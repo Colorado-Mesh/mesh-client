@@ -421,7 +421,11 @@ export class MeshcoreMqttAdapter extends EventEmitter {
 
   connect(
     settings: MQTTSettings,
-    options?: { publishOnly?: boolean; will?: () => MeshcoreMqttWill | null },
+    options?: {
+      publishOnly?: boolean;
+      observerHandoff?: boolean;
+      will?: () => MeshcoreMqttWill | null;
+    },
   ): void {
     const topicPrefix = settings.topicPrefix ?? '';
     if (topicPrefix.includes('+') || topicPrefix.includes('#')) {
@@ -433,6 +437,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     }
     this.disconnect();
     this.publishOnly = options?.publishOnly === true;
+    this.observerHandoffPending = options?.observerHandoff === true;
     this.resolveWill = options?.will ?? null;
     this.lastSettings = settings;
     this.linkStats.beginSession(mqttUsesTls(settings));

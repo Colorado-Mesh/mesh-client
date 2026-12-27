@@ -685,6 +685,134 @@ describe('MeshcoreMqttPool observer', () => {
     expect(clients).toHaveLength(expected);
   });
 
+  function beginCachedWakeLogin(role: 'chat' | 'feed'): string {
+    const id = role === 'chat' ? MESHCORE_MQTT_CHAT_CONNECTION_ID : 'feed-1';
+    pool.connect(
+      id,
+      settings(LETSMESH, {
+        topicPrefix: 'meshcore/SEA',
+        meshcorePacketLoggerEnabled: role === 'feed',
+        maxRetries: 1,
+        tokenExpiresAt: Date.now() + 3_600_000,
+      }),
+      { role, publishOnly: role === 'feed' },
+    );
+    clients[0].handlers.get('close')?.();
+    vi.advanceTimersByTime(82_000);
+    clients.at(-1)!.handlers.get('close')?.();
+    expect(pool.getStatus(id)).toBe('error');
+    startObserver();
+    pool.handlePowerSuspend();
+    pool.handlePowerResume();
+    vi.advanceTimersByTime(5_000);
+    expect(clients).toHaveLength(4);
+    return id;
+  }
+
+  function rejectCachedWakeLogin(role: 'chat' | 'feed'): string {
+    const id = beginCachedWakeLogin(role);
+    clients.at(-1)!.handlers.get('close')?.();
+    expect(pool.getStatus(id)).toBe('error');
+    return id;
+  }
+
+  it.each(['chat', 'feed'] as const)(
+    'restores %s when a fresh wake token arrives after refusal',
+    (role) => {
+      const id = rejectCachedWakeLogin(role);
+      const temporary = startObserver();
+      const expires = Date.now() + 3_600_000;
+      pool.updateToken(id, 'wrong', expires, MESHMAPPER);
+      pool.updateToken(id, 'stale', Date.now(), LETSMESH);
+      expect(temporary.end).not.toHaveBeenCalled();
+      expect(pool.getTokenInfo(id)?.token).toBe('token');
+      pool.updateToken(id, 'fresh', expires, LETSMESH);
+      expect(temporary.end).toHaveBeenCalledOnce();
+      expect(pool.getConnectionIds()).toEqual([id]);
+      expect(pool.getTokenInfo(id)?.token).toBe('fresh');
+      expect(clients).toHaveLength(6);
+      const manual = clients.at(-1)!;
+      accept(manual);
+      if (role === 'chat') pool.publishChat({ v: 1, text: 'hello', channelIdx: 0 });
+      pool.publishPacketLog({ origin: 'Base', publicKey: KEY, snr: 1, rssi: -90, rawHex: FRAME });
+      expect(sent(manual).map(([topic]) => topic)).toEqual([
+        `meshcore/DEN/${KEY}/status`,
+        ...(role === 'chat' ? [`meshcore/SEA/${KEY}/chat`] : []),
+        `meshcore/DEN/${KEY}/packets`,
+        ...(role === 'feed' ? [`meshcore/SEA/${KEY}/packets`] : []),
+      ]);
+      expect(pool.getObserverState().packetsShared).toBe(1);
+    },
+  );
+
+  it('gives up a refused refresh once, even before Observer has reopened', () => {
+    const id = rejectCachedWakeLogin('feed');
+    const expires = Date.now() + 3_600_000;
+    pool.updateToken(id, 'fresh', expires, LETSMESH);
+    expect(clients).toHaveLength(5);
+    clients.at(-1)!.handlers.get('close')?.();
+    expect(pool.getStatus(id)).toBe('error');
+    const observer = startObserver();
+    pool.updateToken(id, 'again', expires, LETSMESH);
+    for (let i = 0; i < 3; i++) {
+      vi.advanceTimersByTime(30_000);
+      observer.handlers.get('packetreceive')?.({ cmd: 'pingresp' });
+    }
+    expect(clients).toHaveLength(6);
+    expect(observer.end).not.toHaveBeenCalled();
+  });
+
+  it.each(['disconnect', 'replace', 'radio change'])(
+    'does not restart a stale wake login after %s',
+    (action) => {
+      const id = rejectCachedWakeLogin('chat');
+      if (action === 'disconnect') pool.disconnect(id);
+      if (action === 'replace') {
+        pool.connect(id, settings(LETSMESH, { maxRetries: 1 }), { role: 'chat' });
+        clients.at(-1)!.handlers.get('close')?.();
+        vi.advanceTimersByTime(5_000);
+        clients.at(-1)!.handlers.get('close')?.();
+      }
+      if (action === 'radio change') pool.setObserver({ ...CONFIG, publicKey: OTHER_KEY });
+      const before = clients.length;
+      pool.updateToken(id, 'late', Date.now() + 3_600_000, LETSMESH);
+      expect(clients).toHaveLength(before);
+    },
+  );
+
+  it('restores only the manual feed when Observer is disabled before a late refresh', () => {
+    const id = rejectCachedWakeLogin('feed');
+    pool.setObserver(null);
+    pool.updateToken(id, 'fresh', Date.now() + 3_600_000, LETSMESH);
+    expect(clients).toHaveLength(5);
+    const manual = clients.at(-1)!;
+    accept(manual);
+    pool.publishPacketLog({ origin: 'Base', publicKey: KEY, snr: 1, rssi: -90, rawHex: FRAME });
+    expect(sent(manual).map(([topic]) => topic)).toEqual([`meshcore/SEA/${KEY}/packets`]);
+    expect(pool.getObserverState().active).toBe(false);
+  });
+
+  it('does not start another login during a radio change between error and close', () => {
+    const id = beginCachedWakeLogin('chat');
+    const cached = clients.at(-1)!;
+    cached.handlers.get('error')?.(new Error('Connection refused'));
+    pool.setObserver({ ...CONFIG, publicKey: OTHER_KEY });
+    pool.updateToken(id, 'fresh', Date.now() + 3_600_000, LETSMESH);
+    expect(clients).toHaveLength(4);
+  });
+
+  it('applies a wake refresh arriving between the cached login error and socket close', () => {
+    const id = beginCachedWakeLogin('chat');
+    const expires = Date.now() + 3_600_000;
+    const cached = clients.at(-1)!;
+    cached.handlers.get('error')?.(new Error('Connection refused'));
+    pool.updateToken(id, 'fresh', expires, LETSMESH);
+    cached.handlers.get('close')?.();
+    expect(clients).toHaveLength(5);
+    accept(clients.at(-1)!);
+    expect(pool.getChatStatus()).toBe('connected');
+  });
+
   it.each(['stable', 'disabled'])('keeps manual retries after a %s handoff', (mode) => {
     const id = MESHCORE_MQTT_CHAT_CONNECTION_ID;
     pool.connect(id, settings(LETSMESH, { maxRetries: 1 }), { role: 'chat' });
