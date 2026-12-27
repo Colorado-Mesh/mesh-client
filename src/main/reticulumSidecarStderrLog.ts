@@ -22,6 +22,8 @@ export function isReticulumSidecarAutoBeaconTxFailure(text: string): boolean {
 
 /** Sidecar stderr lines matching AutoInterface multicast echo timeouts. */
 const AUTO_MULTICAST_ECHO_MISSING_MARKER = 'No multicast echoes received on ';
+const AUTO_MULTICAST_ECHO_MISSING_SUFFIX =
+  '. The networking hardware or a firewall may be blocking multicast traffic.';
 
 export function isReticulumSidecarAutoMulticastEchoMissing(text: string): boolean {
   return text.includes(AUTO_MULTICAST_ECHO_MISSING_MARKER);
@@ -31,13 +33,16 @@ function parseAutoMulticastEchoMissingIface(text: string): string | null {
   const markerIdx = text.indexOf(AUTO_MULTICAST_ECHO_MISSING_MARKER);
   if (markerIdx < 0) return null;
   const rest = text.slice(markerIdx + AUTO_MULTICAST_ECHO_MISSING_MARKER.length);
-  let end = 0;
-  while (end < rest.length) {
-    const ch = rest[end];
-    if (ch === '.' || /\s/.test(ch)) break;
-    end += 1;
+  const suffixIdx = rest.indexOf(AUTO_MULTICAST_ECHO_MISSING_SUFFIX);
+  let iface: string;
+  if (suffixIdx >= 0) {
+    iface = rest.slice(0, suffixIdx).trim();
+  } else {
+    let end = 0;
+    while (end < rest.length && !/\s/.test(rest[end] ?? '')) end += 1;
+    iface = rest.slice(0, end);
+    if (iface.endsWith('.')) iface = iface.slice(0, -1);
   }
-  const iface = rest.slice(0, end);
   return iface.length > 0 ? iface : null;
 }
 
@@ -206,11 +211,16 @@ export class ReticulumSidecarStderrDedupe {
     return { level: 'warn', message };
   }
 
-  /** Test-only reset. */
-  resetForTests(): void {
+  /** Window state is per sidecar child process; call on each spawn. */
+  reset(): void {
     this.lastBeaconFailWarnAt = null;
     this.beaconFailSuppressed = 0;
     this.echoMissingWindows.clear();
+  }
+
+  /** Test-only reset. */
+  resetForTests(): void {
+    this.reset();
   }
 }
 

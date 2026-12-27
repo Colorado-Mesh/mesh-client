@@ -760,6 +760,7 @@ export class ReticulumSidecarManager extends EventEmitter {
     const isCurrentChild = (): boolean => childGen === this.childGeneration;
     this.bleOnly = bleOnly;
     this.tcpReadErrorDedupe.reset();
+    this.stderrDedupe.reset();
     this.recentSidecarOutput = [];
     this.exitRequested = false;
     // Child-local exit diagnostic — do not read this._status.lastError (prior spawn poison).

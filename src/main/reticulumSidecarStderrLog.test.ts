@@ -232,6 +232,17 @@ describe('ReticulumSidecarStderrDedupe', () => {
     expect(dedupe.decide(utunLine, 3_000).level).toBe('debug');
   });
 
+  it('preserves dotted interface identities in echo timeout windows', () => {
+    const vlan100 = echoMissingLine.replace('nan0', 'eth0.100');
+    const vlan200 = echoMissingLine.replace('nan0', 'eth0.200');
+    expect(dedupe.decide(vlan100, 0).level).toBe('warn');
+    expect(dedupe.decide(vlan200, 1_000).level).toBe('warn');
+    expect(dedupe.decide(vlan100, 2_000).level).toBe('debug');
+    const summary = dedupe.decide(vlan100, 60_000);
+    expect(summary.level).toBe('warn');
+    expect(summary.message).toContain('for iface=eth0.100');
+  });
+
   it('passes malformed multicast echo timeout lines through as warn', () => {
     const line = 'ERROR rns_interface::auto: No multicast echoes received on .';
     expect(dedupe.decide(line, 0)).toEqual({ level: 'warn', message: line });
