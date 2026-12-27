@@ -304,9 +304,12 @@ export class MeshcoreMqttPool extends EventEmitter {
   ): void {
     const base: MeshcoreMqttTextEvent = { connectionId, role };
     adapter.on('status', (status: MQTTStatus) => {
-      if (status === 'error' && !adapter.isObserverHandoffPending()) {
+      if (status === 'error') {
         const entry = this.entries.get(connectionId);
-        if (entry?.adapter === adapter) delete entry.refreshRequestId;
+        if (entry?.adapter === adapter) {
+          if (adapter.isObserverHandoffPending()) this.watchWakeRequest(connectionId, entry);
+          else delete entry.refreshRequestId;
+        }
       }
       this.emit('status', { ...base, status } satisfies MeshcoreMqttStatusEvent);
       if (status === 'connected') this.announceObserver(connectionId);
@@ -349,12 +352,21 @@ export class MeshcoreMqttPool extends EventEmitter {
     if (entry?.adapter !== adapter || !settings) return;
     const publicKey = meshcoreMqttPubKey(settings);
     entry.refreshRequestId = ++this.nextRefreshId;
+    if (adapter.getStatus() === 'error') this.watchWakeRequest(connectionId, entry);
     this.emit(event, {
       connectionId,
       serverHost,
       requestId: entry.refreshRequestId,
       ...(publicKey ? { publicKey } : {}),
     } satisfies MeshcoreMqttTokenRefreshEvent);
+  }
+
+  private watchWakeRequest(id: string, entry: PoolEntry): void {
+    const requestId = entry.refreshRequestId;
+    if (requestId === undefined) return;
+    entry.adapter.watchWakeToken(
+      () => this.entries.get(id) === entry && entry.refreshRequestId === requestId,
+    );
   }
 
   disconnect(connectionId?: string): void {
@@ -766,6 +778,14 @@ export class MeshcoreMqttPool extends EventEmitter {
       // A terminal-error entry did not count against the caps; only resume it when the active
       // sessions leave room, otherwise keep the error so the UI can offer a manual retry.
       if (entry.adapter.getStatus() === 'error') {
+        // Keep an outstanding renewal or queued credential across repeated wakes.
+        // A normal wake would replace the request and try the expired token after 5s.
+        if (
+          entry.waitingForSlot ||
+          (entry.refreshRequestId && entry.adapter.isObserverHandoffPending())
+        ) {
+          continue;
+        }
         const config = this.observer?.config;
         const settings = entry.adapter.getSettings();
         if (!settings) continue;
@@ -792,11 +812,10 @@ export class MeshcoreMqttPool extends EventEmitter {
         }
         if (!this.hasRoom(id, entry.role)) continue;
       }
-      // A second wake at capacity must not discard a login still waiting for a slot.
       delete entry.refreshRequestId;
-      delete entry.waitingForSlot;
       entry.adapter.handlePowerResume({ observerHandoff });
     }
+    this.resumeWaitingLogins();
   }
 
   private findChatEntry(): PoolEntry | undefined {

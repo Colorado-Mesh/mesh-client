@@ -231,6 +231,35 @@ export class MeshcoreMqttAdapter extends EventEmitter {
     return this.observerHandoffPending;
   }
 
+  private get retryLimit(): number {
+    return Math.max(
+      1,
+      Math.min(
+        this.lastSettings?.maxRetries ?? MQTT_DEFAULT_RECONNECT_ATTEMPTS,
+        MQTT_MAX_RECONNECT_ATTEMPTS,
+      ),
+    );
+  }
+
+  /**
+   * A rejected wake login has released its slot, so its normal socket retry is inactive.
+   * Give the renderer another chance to sign without reopening the expired login.
+   */
+  watchWakeToken(isCurrent: () => boolean): void {
+    if (!this.observerHandoffPending || this.status !== 'error') return;
+    this.clearTokenRefreshTimer();
+    this.tokenRefreshTimer = setTimeout(() => {
+      this.tokenRefreshTimer = null;
+      if (!isCurrent() || !this.lastSettings || this.status !== 'error') return;
+      if (this.retryCount >= this.retryLimit) {
+        this.setError('MQTT token refresh timed out. Reconnect to try again.');
+        return;
+      }
+      this.retryCount++;
+      this.emit(MeshcoreMqttAdapter.EVENT_TOKEN_REFRESH_NEEDED, this.lastSettings.server);
+    }, MeshcoreMqttAdapter.PENDING_RECONNECT_TIMEOUT_MS);
+  }
+
   getTokenInfo(serverHost: string): { token: string; expiresAt: number } | null {
     const settings = this.lastSettings;
     if (!settings?.server || settings.server !== serverHost) return null;
@@ -827,13 +856,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
         return;
       }
 
-      const maxRetries = Math.max(
-        1,
-        Math.min(
-          this.lastSettings!.maxRetries ?? MQTT_DEFAULT_RECONNECT_ATTEMPTS,
-          MQTT_MAX_RECONNECT_ATTEMPTS,
-        ),
-      );
+      const maxRetries = this.retryLimit;
 
       if (this.retryCount >= maxRetries) {
         const detail = `Connection lost after ${maxRetries} reconnect attempt${maxRetries === 1 ? '' : 's'}`;
@@ -983,6 +1006,7 @@ export class MeshcoreMqttAdapter extends EventEmitter {
   handlePowerResume({ observerHandoff = false }: { observerHandoff?: boolean } = {}): void {
     this.lastPacketReceivedAt = Date.now();
     this.clearConnectionWatchdog();
+    this.clearTokenRefreshTimer();
     if (!this.lastSettings) return;
     console.debug(`${this.logPrefix} power resume — scheduling reconnect`);
     this.retryCount = 0;

@@ -837,6 +837,75 @@ describe('MeshcoreMqttPool observer', () => {
     },
   );
 
+  it.each(['reply', 'no reply', 'disconnect', 'replace', 'radio change', 'second wake'])(
+    'bounds unanswered renewals after a waiting token expires (%s)',
+    async (action) => {
+      const id = rejectCachedWakeLogin('feed');
+      for (let i = 0; i < 10; i++) {
+        pool.connect(`extra-${i}`, settings(`other-${i}.example.org`), {
+          role: 'feed',
+          publishOnly: true,
+        });
+      }
+      const queued = wakeRequest;
+      pool.updateToken(id, 'short', Date.now() + 1_000, LETSMESH, queued);
+      vi.advanceTimersByTime(1_001);
+      pool.disconnect('extra-0');
+      await Promise.resolve();
+      expect(wakeRequest).not.toBe(queued);
+      const missed = wakeRequest;
+      if (action === 'disconnect') pool.disconnect(id);
+      if (action === 'replace') {
+        pool.connect(id, settings(MESHMAPPER), { role: 'feed', publishOnly: true });
+      }
+      if (action === 'radio change') pool.setObserver({ ...CONFIG, publicKey: OTHER_KEY });
+      if (action === 'second wake') {
+        pool.handlePowerSuspend();
+        pool.handlePowerResume();
+      }
+      const before = clients.length;
+      vi.advanceTimersByTime(15_000);
+      expect(clients).toHaveLength(before);
+      const expires = Date.now() + 3_600_000;
+      pool.updateToken(id, 'late', expires, LETSMESH, missed);
+      expect(clients).toHaveLength(before);
+      if (action === 'disconnect' || action === 'replace' || action === 'radio change') {
+        expect(wakeRequest).toBe(missed);
+        return;
+      }
+      const retry = wakeRequest;
+      expect(retry).not.toBe(missed);
+      if (action === 'no reply') {
+        vi.advanceTimersByTime(60_000);
+        expect(wakeRequest).toBe(retry);
+        pool.updateToken(id, 'too late', expires, LETSMESH, retry);
+        expect(clients).toHaveLength(before);
+        expect(pool.getTokenInfo(id)?.token).toBe('short');
+        return;
+      }
+      pool.updateToken(id, 'renewed', expires, LETSMESH, retry);
+      expect(clients).toHaveLength(before + 1);
+      expect(pool.getTokenInfo(id)?.token).toBe('renewed');
+      clients.at(-1)!.handlers.get('close')?.();
+      expect(pool.getStatus(id)).toBe('error');
+      vi.advanceTimersByTime(60_000);
+      expect(wakeRequest).toBe(retry);
+    },
+  );
+
+  it('reissues an unanswered wake request after a cached refusal without displacing Observer', () => {
+    const id = rejectCachedWakeLogin('chat');
+    const missed = wakeRequest;
+    const temporary = startObserver();
+    vi.advanceTimersByTime(15_000);
+    expect(wakeRequest).not.toBe(missed);
+    expect(temporary.end).not.toHaveBeenCalled();
+    pool.updateToken(id, 'fresh', Date.now() + 3_600_000, LETSMESH, wakeRequest);
+    expect(temporary.end).toHaveBeenCalledOnce();
+    accept(clients.at(-1)!);
+    expect(pool.getStatus(id)).toBe('connected');
+  });
+
   it.each(['chat', 'feed'] as const)(
     'recovers %s from a rapid drop after a fresh CONNACK',
     (role) => {
