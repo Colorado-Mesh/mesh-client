@@ -1268,6 +1268,7 @@ export class ReticulumSidecarManager extends EventEmitter {
     const pathOnly = normalized.split('?')[0] ?? normalized;
     // RRC connect includes path discovery + Link handshake + WELCOME wait, and
     // retries up to two failed path routes (DropAndRefresh failover) before erroring.
+    // The sidecar bounds that whole initial connect at 120s; 135s leaves proxy margin.
     // rngit node queries/legacy requests can wait for path discovery + a Link/Resource.
     const postTimeoutMs =
       pathOnly === '/api/v1/rrc/connect' || pathOnly.startsWith('/api/v1/rngit/')

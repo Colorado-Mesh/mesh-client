@@ -29,6 +29,7 @@ pub struct PathSlotCandidate {
     pub hops: u8,
     pub iface: Option<String>,
     pub via: Option<String>,
+    pub interface_id: Option<u64>,
 }
 
 /// Active via_hash from ranked path slots (first active non-empty via).
@@ -84,7 +85,13 @@ pub fn slot_candidate(slot: &serde_json::Value) -> Option<PathSlotCandidate> {
         .and_then(|v| v.as_str())
         .filter(|s| !s.is_empty())
         .map(str::to_string);
-    Some(PathSlotCandidate { hops, iface, via })
+    let interface_id = slot.get("interface_id").and_then(serde_json::Value::as_u64);
+    Some(PathSlotCandidate {
+        hops,
+        iface,
+        via,
+        interface_id,
+    })
 }
 
 fn slot_is_unblocked(

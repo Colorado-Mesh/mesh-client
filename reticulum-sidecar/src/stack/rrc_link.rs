@@ -105,6 +105,19 @@ pub enum RrcPathRefresh {
     /// attach on a live interface after keepalive timeout / transport death
     /// (stale TCP via pin otherwise keeps failing).
     DropAndRefresh,
+    /// Same hub-scoped DropPath + RequestPath recovery for an initial connect
+    /// proof timeout, without evicting shared routes via DropAllVia.
+    InitialDropAndRefresh,
+}
+
+impl RrcPathRefresh {
+    pub(crate) fn is_drop_and_refresh(self) -> bool {
+        matches!(self, Self::DropAndRefresh | Self::InitialDropAndRefresh)
+    }
+
+    fn evicts_shared_vias(self) -> bool {
+        matches!(self, Self::DropAndRefresh)
+    }
 }
 
 /// Route chosen for the next RRC Link (hops must match the live path slot).
@@ -113,6 +126,7 @@ pub struct RrcResolvedRoute {
     pub hops: u8,
     pub iface: Option<String>,
     pub via: Option<String>,
+    pub interface_id: Option<u64>,
 }
 
 /// Accumulated iface/via blocks across reconnect proof failures (Nomad-style).
@@ -203,6 +217,7 @@ pub async fn open_local_rrc_link(
         hops: 1,
         iface: None,
         via: None,
+        interface_id: None,
     };
     open_rrc_link_with_pubkey(transport_tx, identity, dest_hash, pubkey, 1, route).await
 }
@@ -443,15 +458,23 @@ async fn refresh_hub_path(
     let mut options = DestinationResolveOptions::new(PATH_LOOKUP_TIMEOUT);
     options.refresh_cached_path = true;
     let mut snapshot = None;
-    if mode == RrcPathRefresh::DropAndRefresh {
+    let mut failed_route = None;
+    if mode.is_drop_and_refresh() {
         snapshot = query_path_route(transport_tx, dest_hash, PATH_LOOKUP_TIMEOUT).await;
         // Prefer the route that just failed over a possibly re-ranked snapshot
         // (e.g. an initial Refresh proof timeout followed by a fresh DFW slot).
-        let failed_route = failover.last_route.clone().or_else(|| snapshot.clone());
+        failed_route = failover.last_route.clone().or_else(|| snapshot.clone());
         if let Some(ref failed) = failed_route
             && should_apply_rrc_path_failover(failed, failover.rounds)
         {
-            apply_failed_route_failover(transport_tx, dest_hash, failed, failover).await;
+            apply_failed_route_failover(
+                transport_tx,
+                dest_hash,
+                failed,
+                failover,
+                mode.evicts_shared_vias(),
+            )
+            .await;
         }
         // Explicit DropPath covers both cached and uncached identities. Clear
         // drop_existing_path so resolve_destination does not DropPath again on
@@ -482,13 +505,16 @@ async fn refresh_hub_path(
     .await
     .map_err(|e| map_resolve_error(&e))?;
 
-    let resolved = if mode == RrcPathRefresh::DropAndRefresh && snapshot.is_some() {
+    let resolved = if mode.is_drop_and_refresh() && snapshot.is_some() {
         let probe_deadline = tokio::time::Instant::now() + VIA_FAILOVER_PROBE_WAIT;
         if let Some(route) = poll_unblocked_route(
             transport_tx,
             dest_hash,
             failover,
-            snapshot.as_ref().and_then(|s| s.via.as_deref()),
+            failed_route
+                .as_ref()
+                .and_then(|r| r.via.as_deref())
+                .or_else(|| snapshot.as_ref().and_then(|s| s.via.as_deref())),
             probe_deadline,
         )
         .await
@@ -508,6 +534,7 @@ async fn refresh_hub_path(
         hops: fallback_hops,
         iface: snapshot.as_ref().and_then(|s| s.iface.clone()),
         via: snapshot.as_ref().and_then(|s| s.via.clone()),
+        interface_id: snapshot.as_ref().and_then(|s| s.interface_id),
     });
     failover.last_route = Some(route.clone());
     Ok(route)
@@ -529,6 +556,7 @@ async fn apply_failed_route_failover(
     dest_hash: [u8; 16],
     failed: &RrcResolvedRoute,
     failover: &mut RrcPathFailoverState,
+    evict_shared_vias: bool,
 ) {
     if !should_apply_rrc_path_failover(failed, failover.rounds) {
         return;
@@ -546,25 +574,30 @@ async fn apply_failed_route_failover(
         failed.via.as_deref(),
         &[],
     );
-    let _ = transport_rpc(
-        transport_tx,
-        TransportQuery::SuppressCurrentPathInterface {
+    let suppress_query = match failed.interface_id {
+        Some(interface_id) => TransportQuery::SuppressPathInterface {
+            dest: dest_hash,
+            interface_id,
+            duration: ops.suppress_secs,
+        },
+        None => TransportQuery::SuppressCurrentPathInterface {
             dest: dest_hash,
             duration: ops.suppress_secs,
         },
-        PATH_LOOKUP_TIMEOUT,
-    )
-    .await;
-    for via_hex in &ops.vias_to_drop {
-        let Some(next_hop) = parse_dest_hash(via_hex) else {
-            continue;
-        };
-        let _ = transport_rpc(
-            transport_tx,
-            TransportQuery::DropAllVia { next_hop },
-            PATH_LOOKUP_TIMEOUT,
-        )
-        .await;
+    };
+    let _ = transport_rpc(transport_tx, suppress_query, PATH_LOOKUP_TIMEOUT).await;
+    if evict_shared_vias {
+        for via_hex in &ops.vias_to_drop {
+            let Some(next_hop) = parse_dest_hash(via_hex) else {
+                continue;
+            };
+            let _ = transport_rpc(
+                transport_tx,
+                TransportQuery::DropAllVia { next_hop },
+                PATH_LOOKUP_TIMEOUT,
+            )
+            .await;
+        }
     }
     info!(
         target: "rrc",
@@ -635,6 +668,7 @@ async fn query_path_slots_json(
                     "hops": slot.hops,
                     "via_hash": slot.via.map(hex::encode),
                     "interface": slot.interface,
+                    "interface_id": slot.interface_id,
                     "expired": slot.expired,
                 })
             })
@@ -670,6 +704,7 @@ fn path_table_slot_json(entry: &PathTableRpcEntry) -> serde_json::Value {
         "hops": entry.hops,
         "via_hash": entry.via.map(hex::encode),
         "interface": entry.interface,
+        "interface_id": entry.interface_id,
         "expires": entry.expires,
         "expired": path_table_entry_expired(entry.expires),
     })
@@ -700,6 +735,7 @@ fn route_from_candidate(cand: PathSlotCandidate) -> RrcResolvedRoute {
         hops: cand.hops,
         iface: cand.iface,
         via: cand.via,
+        interface_id: cand.interface_id,
     }
 }
 
@@ -975,12 +1011,18 @@ mod tests {
                             .unwrap();
                     }
                     TransportMessage::Rpc {
-                        query: TransportQuery::SuppressCurrentPathInterface { dest: d, duration },
+                        query:
+                            TransportQuery::SuppressPathInterface {
+                                dest: d,
+                                interface_id,
+                                duration,
+                            },
                         response_tx,
                     } => {
                         assert_eq!(d, dest);
+                        assert_eq!(interface_id, 1);
                         assert!(duration > 0.0);
-                        seq.push("SuppressCurrentPathInterface");
+                        seq.push("SuppressPathInterface");
                         response_tx.send(TransportQueryResponse::Ok).unwrap();
                     }
                     TransportMessage::Rpc {
@@ -1051,7 +1093,7 @@ mod tests {
         assert_eq!(
             responder.await.expect("responder join"),
             [
-                "SuppressCurrentPathInterface",
+                "SuppressPathInterface",
                 "DropAllVia",
                 "DropPath",
                 "RequestPath"
@@ -1059,6 +1101,7 @@ mod tests {
         );
         assert_eq!(route.hops, 3);
         assert_eq!(route.iface.as_deref(), Some("Ratspeak"));
+        assert_eq!(route.interface_id, Some(1));
     }
 
     #[tokio::test]
@@ -1256,6 +1299,7 @@ mod tests {
             hops: 4,
             iface: Some("Ratspeak".into()),
             via: Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into()),
+            interface_id: None,
         };
         assert_eq!(rrc_reconnect_hops(2, Some(&route)), 4);
         assert_eq!(rrc_reconnect_hops(2, None), 2);
@@ -1265,7 +1309,8 @@ mod tests {
                 Some(&RrcResolvedRoute {
                     hops: 0,
                     iface: None,
-                    via: None
+                    via: None,
+                    interface_id: None
                 })
             ),
             2
@@ -1278,6 +1323,7 @@ mod tests {
             hops: 2,
             iface: Some("RNS DFW Central".into()),
             via: Some("7cbbe5ada62d88ee2d4dbe0c3cb1bceb".into()),
+            interface_id: None,
         };
         let line = rrc_link_proof_timeout_log_fields(
             "d765e919676aa0340412a1afae006553",
@@ -1403,6 +1449,7 @@ mod tests {
                 hops: 3,
                 iface: Some("Ratspeak".into()),
                 via: Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into()),
+                interface_id: None,
             })
         );
     }
@@ -1415,6 +1462,7 @@ mod tests {
             hops: 2,
             iface: Some("RNS DFW Central".into()),
             via: Some(hex::encode(failed_via)),
+            interface_id: Some(1),
         };
         let (transport_tx, mut transport_rx) = mpsc::channel(8);
         let responder = tokio::spawn(async move {
@@ -1424,10 +1472,16 @@ mod tests {
                 let msg = recv_transport(&mut transport_rx).await;
                 match msg {
                     TransportMessage::Rpc {
-                        query: TransportQuery::SuppressCurrentPathInterface { dest: d, duration },
+                        query:
+                            TransportQuery::SuppressPathInterface {
+                                dest: d,
+                                interface_id,
+                                duration,
+                            },
                         response_tx,
                     } => {
                         assert_eq!(d, dest);
+                        assert_eq!(interface_id, 1);
                         assert!(duration > 0.0);
                         saw_suppress = true;
                         response_tx.send(TransportQueryResponse::Ok).unwrap();
@@ -1447,7 +1501,7 @@ mod tests {
         });
 
         let mut failover = RrcPathFailoverState::default();
-        apply_failed_route_failover(&transport_tx, dest, &failed, &mut failover).await;
+        apply_failed_route_failover(&transport_tx, dest, &failed, &mut failover, true).await;
         assert!(
             responder.await.expect("responder join"),
             "expected Suppress then DropAllVia"
@@ -1473,13 +1527,14 @@ mod tests {
             hops: 2,
             iface: Some("RNS DFW Central".into()),
             via: Some(hex::encode([0x7C; 16])),
+            interface_id: None,
         };
         let (transport_tx, mut transport_rx) = mpsc::channel(4);
         let mut failover = RrcPathFailoverState {
             rounds: path_failover::MAX_VIA_FAILOVERS,
             ..RrcPathFailoverState::default()
         };
-        apply_failed_route_failover(&transport_tx, dest, &failed, &mut failover).await;
+        apply_failed_route_failover(&transport_tx, dest, &failed, &mut failover, true).await;
         assert!(
             tokio::time::timeout(Duration::from_millis(100), transport_rx.recv())
                 .await
@@ -1504,11 +1559,13 @@ mod tests {
             hops: 2,
             iface: Some("RNS DFW Central".into()),
             via: Some(hex::encode([0x7C; 16])),
+            interface_id: None,
         };
         let empty = RrcResolvedRoute {
             hops: 2,
             iface: None,
             via: None,
+            interface_id: None,
         };
         assert!(should_apply_rrc_path_failover(&failed, 0));
         assert!(should_apply_rrc_path_failover(&failed, 1));

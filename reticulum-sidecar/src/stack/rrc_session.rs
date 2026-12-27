@@ -40,6 +40,9 @@ const CLIENT_NAME: &str = "mesh-client";
 const CLIENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const WELCOME_TIMEOUT: Duration = Duration::from_secs(20);
+/// Total budget for one user-initiated initial connect (including failover
+/// retries), leaving margin under the main-process HTTP proxy timeout.
+const INITIAL_CONNECT_DEADLINE: Duration = Duration::from_secs(120);
 const RECONNECT_BASE_MS: u64 = 2_000;
 const RECONNECT_MAX_MS: u64 = 30_000;
 /// Soft cap on simultaneous hub sessions. Reconnecting an already-tracked hub
@@ -696,6 +699,7 @@ struct ConnectJob {
     hops: u8,
     nickname: String,
     local_pubkey: Option<[u8; 64]>,
+    deadline: Option<tokio::time::Instant>,
 }
 
 fn cancel_connect_job(job: &mut Option<ConnectJob>) {
@@ -723,6 +727,7 @@ fn spawn_connect_job(
     path_refresh: RrcPathRefresh,
     local_pubkey: Option<[u8; 64]>,
     reply: Option<oneshot::Sender<Result<(), String>>>,
+    deadline: Option<tokio::time::Instant>,
 ) -> ConnectJob {
     let hex_for_fut = dest_hash_hex.clone();
     let nick_for_fut = nickname.clone();
@@ -735,7 +740,7 @@ fn spawn_connect_job(
                 let mut g = inner.lock().await;
                 g.status = RrcSessionStatus::Connecting;
             }
-            establish_session(
+            let establish = establish_session(
                 &transport_tx,
                 identity,
                 &inner,
@@ -746,8 +751,17 @@ fn spawn_connect_job(
                 &nick_for_fut,
                 path_refresh,
                 local_pubkey,
-            )
-            .await
+            );
+            match deadline {
+                Some(deadline) => match tokio::time::timeout_at(deadline, establish).await {
+                    Ok(result) => result,
+                    Err(_) => Err(RrcEstablishError {
+                        message: "timed out waiting for link proof".into(),
+                        proof_timeout: false,
+                    }),
+                },
+                None => establish.await,
+            }
         }),
         reply,
         dest_hash,
@@ -755,6 +769,7 @@ fn spawn_connect_job(
         hops,
         nickname,
         local_pubkey,
+        deadline,
     }
 }
 
@@ -832,6 +847,9 @@ async fn session_loop(
                                 "status": "connecting",
                             }),
                         );
+                        let deadline = local_pubkey
+                            .is_none()
+                            .then(|| tokio::time::Instant::now() + INITIAL_CONNECT_DEADLINE);
                         connect_job = Some(spawn_connect_job(
                             transport_tx.clone(),
                             identity.clone(),
@@ -845,6 +863,7 @@ async fn session_loop(
                             RrcPathRefresh::Refresh,
                             local_pubkey,
                             Some(reply),
+                            deadline,
                         ));
                     }
                     SessionCommand::Disconnect { reply } => {
@@ -972,6 +991,7 @@ async fn session_loop(
                     hops: job_hops,
                     nickname,
                     local_pubkey,
+                    deadline,
                     ..
                 } = job;
                 match result {
@@ -1064,9 +1084,10 @@ async fn session_loop(
                                 retry_hops,
                                 nickname,
                                 0,
-                                RrcPathRefresh::DropAndRefresh,
+                                RrcPathRefresh::InitialDropAndRefresh,
                                 local_pubkey,
                                 reply,
+                                deadline,
                             ));
                             continue;
                         }
@@ -1152,6 +1173,7 @@ async fn session_loop(
                                     delay,
                                     RrcPathRefresh::DropAndRefresh,
                                     local_pubkey,
+                                    None,
                                     None,
                                 ));
                             }
@@ -1269,6 +1291,7 @@ async fn session_loop(
                                     path_refresh,
                                     local_pubkey,
                                     None,
+                                    None,
                                 ));
                             }
                     }
@@ -1336,6 +1359,7 @@ async fn session_loop(
                                     path_refresh,
                                     local_pubkey,
                                     None,
+                                    None,
                                 ));
                             }
                     }
@@ -1401,7 +1425,7 @@ async fn establish_session(
             if proof_timeout {
                 // The first Refresh attempt starts a failover cycle; only a
                 // retried DropAndRefresh proof failure consumes a failover round.
-                if path_refresh == RrcPathRefresh::DropAndRefresh {
+                if path_refresh.is_drop_and_refresh() {
                     let mut g = inner.lock().await;
                     if g.path_failover.rounds < MAX_VIA_FAILOVERS {
                         g.path_failover.rounds = g.path_failover.rounds.saturating_add(1);
@@ -2486,6 +2510,7 @@ mod tests {
             hops: 2,
             iface: Some("RNS DFW Central".into()),
             via: Some("7cbbe5ada62d88ee2d4dbe0c3cb1bceb".into()),
+            interface_id: None,
         });
         inner.path_failover.rounds = 1;
         reset_hub_metadata(&mut inner);
@@ -2503,6 +2528,7 @@ mod tests {
             hops: 5,
             iface: Some("Ratspeak".into()),
             via: Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into()),
+            interface_id: None,
         });
         assert_eq!(
             rrc_reconnect_hops(2, inner.path_failover.last_route.as_ref()),
@@ -2735,6 +2761,18 @@ mod tests {
                             seen_responder.lock().unwrap().push("DropPath".into());
                             let _ = response_tx.send(TransportQueryResponse::Ok);
                         }
+                        TransportQuery::SuppressPathInterface {
+                            dest: d,
+                            interface_id,
+                            ..
+                        } => {
+                            assert_eq!(d, dest);
+                            seen_responder
+                                .lock()
+                                .unwrap()
+                                .push(format!("SuppressPathInterface:{interface_id}"));
+                            let _ = response_tx.send(TransportQueryResponse::Ok);
+                        }
                         TransportQuery::SuppressCurrentPathInterface { dest: d, .. } => {
                             assert_eq!(d, dest);
                             seen_responder
@@ -2787,26 +2825,27 @@ mod tests {
         assert_eq!(err, "timed out waiting for link proof");
 
         let log = seen.lock().unwrap().clone();
-        assert!(
+        assert_eq!(
             log.iter()
                 .filter(|s| s.starts_with("SendLinkRequest#"))
-                .count()
-                >= 2,
-            "initial proof timeout must retry on another route: {log:?}"
+                .count(),
+            3,
+            "initial proof timeout failover must use one initial attempt plus two retries: {log:?}"
         );
-        let drop_via = log
+        let first_suppress = log
             .iter()
-            .find_map(|s| s.strip_prefix("DropAllVia:"))
-            .expect("failover must DropAllVia the failed next hop");
+            .find_map(|s| s.strip_prefix("SuppressPathInterface:"))
+            .expect("failover must suppress the route-specific interface");
         assert_eq!(
-            drop_via,
-            hex::encode(bad_via),
-            "failover must suppress the failed route, not the current snapshot: {log:?}"
+            first_suppress, "4",
+            "failover must suppress the failed route's interface, not the re-ranked snapshot: {log:?}"
         );
         assert!(
-            log.iter().any(|s| s == "SuppressCurrentPathInterface")
-                && log.iter().any(|s| s == "DropPath")
-                && log.iter().any(|s| s == "RequestPath"),
+            !log.iter().any(|s| s.starts_with("DropAllVia:")),
+            "initial connect failover must stay hub-scoped without DropAllVia: {log:?}"
+        );
+        assert!(
+            log.iter().any(|s| s == "DropPath") && log.iter().any(|s| s == "RequestPath"),
             "failover must suppress, DropPath, then RequestPath: {log:?}"
         );
         responder.abort();
