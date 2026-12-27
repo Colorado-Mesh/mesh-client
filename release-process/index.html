@@ -16,7 +16,7 @@
         <link rel="prev" href="../ci-cd/">
       
       
-        <link rel="next" href="../service-announcements/">
+        <link rel="next" href="../security-assurance/">
       
       
         
@@ -356,7 +356,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../troubleshooting/" class="md-tabs__link">
+        <a href="../verifying-releases/" class="md-tabs__link">
           
   
   
@@ -1439,6 +1439,8 @@
       
         
       
+        
+      
     
     
     
@@ -1483,6 +1485,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../verifying-releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verify a release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -1725,6 +1755,8 @@
   
     
     
+      
+        
       
         
       
@@ -2414,6 +2446,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../security-assurance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security assurance case
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../service-announcements/" class="md-nav__link">
         
   
@@ -2724,7 +2784,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_15" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_16" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2746,14 +2806,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_8_15" id="__nav_8_15_label" tabindex="">
+              <label class="md-nav__link " for="__nav_8_16" id="__nav_8_16_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_15_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8_15">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_16">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -4531,7 +4591,7 @@ approval of the next unsigned Windows release.</p>
 <li>Go to GitHub → <strong>Releases</strong></li>
 <li>Open the new <strong>draft</strong> for the version tag</li>
 <li>Confirm the release <strong>tag</strong> is <code>vX.Y.Z</code> (not <code>untagged-*</code> — a wrong tag breaks the in-app updater footer and AUR/<code>mesh-client-bin</code> download URLs). Finalize CI fails if any matching release is still <code>untagged-*</code>. <strong>Publish can still rebind <code>tag_name</code> to <code>untagged-*</code></strong> even after a green draft verify — the <strong>Repair published release tag</strong> workflow auto-runs on <code>release: published</code> (no approval) and reattaches <code>vX.Y.Z</code>. If that job fails or was skipped, dispatch the same workflow manually from <code>main</code> (requires <code>release-repair</code> environment approval).</li>
-<li>Confirm <strong><code>update-manifest.json</code></strong> and <strong><code>update-manifest.json.sig</code></strong> are present on the draft and the <strong>Sign release update manifest</strong> job is green before clicking Publish. Without both, the app will refuse to auto-install this release.</li>
+<li>Confirm <strong><code>update-manifest.json</code></strong> and <strong><code>update-manifest.json.sig</code></strong> are present on the draft and the <strong>Sign release update manifest</strong> job is green before clicking Publish. Without both, the app will refuse to auto-install this release. Also confirm the <strong>Attest release installers</strong> job is green and <strong><code>mesh-client-electron-attestation.sigstore.json</code></strong> is attached; users can verify downloads as described in <a href="../verifying-releases/">Verify a release</a>. Provenance and the update manifest bind the exact installer bytes verified by those jobs, and a draft is not locked against authorized writers: do not replace or re-upload an installer after attestation. If an installer is replaced, restore the verified bytes or regenerate and verify provenance against the replacement before publishing.</li>
 <li>Confirm artifacts — runner, architecture, and cross-build detail is in <a href="../ci-cd/#build-targets">CI/CD — Build targets</a>:</li>
 </ol>
 <table>
@@ -4553,6 +4613,10 @@ approval of the next unsigned Windows release.</p>
 <tr>
 <td>Linux Flatpak</td>
 <td><code>org.coloradomesh.MeshClient-x86_64.flatpak</code>, <code>org.coloradomesh.MeshClient-aarch64.flatpak</code>, and <code>mesh-client-flatpak-attestation.sigstore.json</code></td>
+</tr>
+<tr>
+<td>Electron builds</td>
+<td><code>mesh-client-electron-attestation.sigstore.json</code> covering the smoke-tested macOS, Linux, and Windows installers</td>
 </tr>
 <tr>
 <td>Windows x64</td>
@@ -4698,7 +4762,7 @@ approval of the next unsigned Windows release.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 15:24:21 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 27, 2026 17:25:14 UTC">December 27, 2026</span>
   </span>
 
     

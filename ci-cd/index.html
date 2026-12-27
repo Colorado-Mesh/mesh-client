@@ -356,7 +356,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../troubleshooting/" class="md-tabs__link">
+        <a href="../verifying-releases/" class="md-tabs__link">
           
   
   
@@ -1439,6 +1439,8 @@
       
         
       
+        
+      
     
     
     
@@ -1483,6 +1485,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../verifying-releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verify a release
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -1725,6 +1755,8 @@
   
     
     
+      
+        
       
         
       
@@ -2514,6 +2546,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../security-assurance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Security assurance case
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../service-announcements/" class="md-nav__link">
         
   
@@ -2824,7 +2884,7 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_15" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_16" >
         
           
           <div class="md-nav__link md-nav__container">
@@ -2846,14 +2906,14 @@
             </a>
             
               
-              <label class="md-nav__link " for="__nav_8_15" id="__nav_8_15_label" tabindex="">
+              <label class="md-nav__link " for="__nav_8_16" id="__nav_8_16_label" tabindex="">
                 <span class="md-nav__icon md-icon"></span>
               </label>
             
           </div>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_15_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8_15">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_16_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_16">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -4570,6 +4630,7 @@
 <h2 id="ci-build-ciyaml">CI Build (<code>ci.yaml</code>)<a class="headerlink" href="#ci-build-ciyaml" title="Permanent link">&para;</a></h2>
 <p>Runs on every push, pull request, and merge-queue <code>merge_group</code> for <code>main</code> (and <code>workflow_dispatch</code>). Independent lanes start concurrently; only Flatpak waits for change detection:</p>
 <ul>
+<li><strong>DCO sign-off:</strong> on pull requests and merge groups, <code>DCO sign-off</code> checks every contributed non-merge commit in the range for a valid <code>Signed-off-by</code> line; bot-like author metadata is not an exemption, and automation PRs must sign off. Its result is folded into the required <code>Build &amp; Test</code> aggregate check. See <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</li>
 <li><strong>Code quality:</strong> format, markdownlint, license allowlist, actionlint (from the <code>github-actionlint</code> devDependency), dependency audit, and yamllint</li>
 <li><strong>ESLint:</strong> full repository lint, split over four parallel shards (<code>ESLint (1/4)</code> to <code>ESLint (4/4)</code>). <code>scripts/ci-eslint-shard.mjs</code> deals every Git-visible file to exactly one shard and runs ESLint on that list with two workers and an 8 GB heap, using <code>eslint.ci.config.mjs</code> to avoid running Prettier again for extensions already covered by the required Code quality job. All type-aware rules and the zero-warning gate remain enabled on every shard. Local development uses the default ESLint config via <code>pnpm run lint</code> (single process, raised heap). CI runs the sharded <code>eslint.ci.config.mjs</code> pass; release preflight runs <code>pnpm run lint --concurrency 2 --config eslint.ci.config.mjs</code> from <code>scripts/release.sh</code>. To change the shard count, edit the <code>shard</code> list in <code>ci.yaml</code>.</li>
 <li><strong>Typecheck:</strong> <code>pnpm run typecheck</code></li>
@@ -4617,6 +4678,7 @@ budgets live in
 <li>Upload the <code>vitest-report</code> artifact (retained 7 days): separate JUnit files for related shards, including empty shards and available reports from failed runs; one merged <code>junit.xml</code> for full runs.</li>
 </ol>
 <p>The three <code>Coverage (...)</code> job names and <code>Merge coverage</code> remain stable for the repository ruleset, including when a project or the whole test matrix has no relevant PR work. Superseded runs for the same pull request or ref are cancelled.</p>
+<p>Coverage thresholds are enforced on the merged full run (statements, branches, functions, and lines). The Electron entry-point wiring (<code>src/main/index.ts</code> and <code>src/preload/index.ts</code>) is excluded from that percentage because it runs only inside Electron and is guarded by the static security/contract suites (<code>src/main/index.contract.test.ts</code>, <code>src/main/index.ipc-security.test.ts</code>, and <code>src/preload/index.contract.test.ts</code>); this matches the untestable-entry exclusions in <code>scripts/coverage-hotspots.mjs</code>.</p>
 <p>Static analysis on PRs is <strong>CodeQL</strong> (security) plus ESLint, Clippy, and pre-commit <code>check:*</code> scanners. AI PR review is <strong>CodeRabbit</strong> (see <a href="#coderabbit">CodeRabbit</a> below). SonarQube Cloud is not used.</p>
 <p>Dynamic analysis includes Electron E2E, Buttonmash browser chaos runs, sidecar Cargo tests, and <code>fast-check</code> property-based fuzzing for the MeshCore RF packet/path parsers (<code>src/shared/meshcoreRfPacketParse.fuzz.test.ts</code>). The fuzz tests live in the normal <code>main</code> Vitest project and run with <code>pnpm run test:run</code>/<code>test:coverage</code> and related PR selection; failures print the fast-check seed and counterexample so a deterministic regression test can be added.</p>
 <p>Test results are available as a downloadable artifact from the workflow run.</p>
@@ -4765,6 +4827,7 @@ The workflow does not change repository security settings. Existing global cover
 <li><code>windows-latest</code> → <code>pnpm run dist:win</code></li>
 <li><strong><code>ci-upload-release-assets.mjs</code></strong> attaches installers / update metadata to the prepare <code>release_id</code> (never <code>POST /releases</code>) via <code>gh api --input</code> path uploads (avoids CodeQL <code>js/file-access-to-http</code> from <code>readFile</code> → <code>fetch</code>). <code>finalize-github-release</code> still consolidates if anything external forked drafts.</li>
 <li>After <code>packaging-smoke</code> passes, <strong><code>sign-update-manifest</code></strong> runs in the protected <strong><code>release-manifest</code></strong> environment. It downloads the smoke-tested artifact digests, downloads the draft Electron installers to hash their final bytes and reject any smoke/draft mismatch, signs <code>update-manifest.json</code> with the <code>UPDATE_MANIFEST_SIGNING_KEY</code> Ed25519 key, uploads <code>update-manifest.json</code> + <code>update-manifest.json.sig</code>, and re-downloads both to verify exact draft coverage and digests. The key is never exposed to build jobs, PR workflows, or <code>build.yaml</code>. See <a href="../release-process/#signed-update-manifests">Signed update manifests</a>.</li>
+<li><strong><code>attest-release-assets</code></strong> also runs after <code>packaging-smoke</code> in its own protected <strong><code>release</code></strong> environment job. It downloads the draft Electron installers, verifies their exact size and SHA-256 against the smoke-tested digests, mints SLSA build provenance with the pinned <code>actions/attest</code> action, verifies the returned statement with <code>gh attestation verify</code> against this repository, workflow, tag ref, and source SHA, and attaches <code>mesh-client-electron-attestation.sigstore.json</code> to the draft. Only this job receives <code>artifact-metadata: write</code>, <code>attestations: write</code>, and <code>id-token: write</code>; the build matrix and manifest-signing job do not. Drafts are not locked after attestation, so replacing an installer requires restoring the verified bytes or regenerating/verifying provenance before publishing. See <a href="../verifying-releases/">Verify a release</a>.</li>
 </ol>
 <p>Linux packaging smoke (<code>verify-linux-packaging.mjs</code>) asserts <code>.deb</code> <strong>Description</strong> metadata is ASCII-only. See <a href="../release-process/">Release Process</a>.</p>
 <p>See <a href="../release-process/">Release Process</a> for the maintainer workflow.</p>
@@ -5354,7 +5417,7 @@ inaccurate only after confirming the resolved version against the lockfile and
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 15:24:21 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 27, 2026 17:25:14 UTC">December 27, 2026</span>
   </span>
 
     
