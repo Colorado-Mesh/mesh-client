@@ -4785,22 +4785,22 @@
    <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>git<span class="w"> </span>-C<span class="w"> </span>.rsstack/rsReticulum<span class="w"> </span>apply<span class="w"> </span>../../reticulum-sidecar/patches/rsReticulum-packet-tap.patch
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>pnpm<span class="w"> </span>run<span class="w"> </span>reticulum:sidecar:build
 </code></pre></div></li>
-<li>On <strong>newer rsReticulum</strong> checkouts that already include the auto-beacon utun fix upstream, only the packet-tap patch is required — <code>apply-rsReticulum-auto-beacon-utun.sh</code> is a no-op.</li>
+<li>On <strong>newer rsReticulum</strong> checkouts that already include the upstream auto-beacon fix, <code>apply-rsReticulum-auto-beacon-utun.sh</code> is a no-op. The reviewed <code>auto/mod.rs</code> layout also requires the <code>nan0</code> filter and one-shot echo-timeout logging markers; rerun <code>./scripts/clone-ratspeak-stack.sh</code> if an older checkout lacks them.</li>
 </ol>
 <p>Quit mesh-client fully, reopen, and click <strong>Start stack</strong> again.</p>
 <h2 id="reticulum-autointerface-log-spam-on-macos-vpn-utun--enobufs">Reticulum AutoInterface log spam on macOS (VPN utun / ENOBUFS)<a class="headerlink" href="#reticulum-autointerface-log-spam-on-macos-vpn-utun--enobufs" title="Permanent link">&para;</a></h2>
-<p><strong>Symptoms</strong>: Log panel floods with <code>[ReticulumSidecar] auto: beacon TX failed</code> on <code>utun0</code>, <code>utun4</code>, or similar every ~1.6 s. Error text may include <code>No buffer space available (os error 55)</code>. Diagnostics may show an <strong>AutoInterface beacon</strong> info row for VPN tunnel interfaces.</p>
-<p><strong>Cause</strong>: Reticulum <strong>AutoInterface</strong> discovers link-local IPv6 on macOS VPN tunnel interfaces (<code>utun*</code>). Those interfaces often cannot transmit IPv6 multicast beacons, so the sidecar retries indefinitely and fills <code>mesh-client.log</code>.</p>
+<p><strong>Symptoms</strong>: Log panel floods with <code>[ReticulumSidecar] auto: beacon TX failed</code> on <code>utun0</code>, <code>utun4</code>, or similar every ~1.6 s. Error text may include <code>No buffer space available (os error 55)</code>. Diagnostics may show an <strong>AutoInterface beacon</strong> info row for VPN tunnel interfaces. A second macOS variant repeats <code>[ReticulumSidecar] ... AutoInterface[Default Interface] No multicast echoes received on nan0. The networking hardware or a firewall may be blocking multicast traffic.</code> every ~4 s while <code>en0</code>/Wi-Fi works normally.</p>
+<p><strong>Cause</strong>: Reticulum <strong>AutoInterface</strong> discovers link-local IPv6 on macOS VPN tunnel interfaces (<code>utun*</code>), which often cannot transmit IPv6 multicast beacons, so the sidecar retries indefinitely and fills <code>mesh-client.log</code>. macOS also exposes link-local IPv6 on the Wi-Fi Aware/NAN interface <code>nan0</code>; it does not echo AutoInterface multicast beacons, so the peer job reports the missing echo on every 4 s cycle.</p>
 <p><strong>Fix</strong>:</p>
 <ol>
-<li><strong>Update mesh-client</strong> to a build that includes the rsReticulum overlay <code>rsReticulum-auto-beacon-utun.patch</code> (skips <code>utun*</code> during enumeration and backs off repeated TX failures).</li>
+<li><strong>Update mesh-client</strong> to a build that includes the rsReticulum overlay <code>rsReticulum-auto-beacon-utun.patch</code> (skips <code>utun*</code> and <code>nan0</code> during enumeration, backs off repeated TX failures, and logs each interface's missing multicast echo once). mesh-client also rate-limits these sidecar lines to one warning per interface per minute.</li>
 <li><strong>Dev rebuild</strong>: from repo root, prefer the canonical recover path, then rebuild:
    <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>./scripts/clone-ratspeak-stack.sh
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>pnpm<span class="w"> </span>run<span class="w"> </span>reticulum:sidecar:build
 </code></pre></div>
    Or apply individual overlays (<code>./scripts/apply-rsReticulum-packet-tap.sh</code>, <code>./scripts/apply-rsReticulum-auto-beacon-utun.sh</code>, <code>./scripts/apply-rsReticulum-link-client-proof-budget.sh</code>, …) then <code>pnpm run reticulum:sidecar:build</code>.</li>
 <li><strong>Workaround on old builds</strong>: disable <strong>AutoInterface</strong> under Connection → Interfaces if LAN discovery is not needed (TCP/RNode paths still work).</li>
-<li><strong>Physical NIC failures</strong> (<code>en0</code>, <code>wlan0</code>, …): restart the stack; check firewall/multicast permissions — that indicates real LAN discovery failure, not VPN noise.</li>
+<li><strong>Physical NIC failures</strong> (<code>en0</code>, <code>wlan0</code>, …): restart the stack; check firewall/multicast permissions — that indicates real LAN discovery failure, not VPN/NAN noise. <code>nan0</code> and VPN/tunnel interfaces are virtual; <code>No multicast echoes received on nan0</code> does not mean <code>en0</code> LAN discovery is broken.</li>
 <li><strong>Local DMs hang with Auto + LAN TCP hub</strong> — see <a href="#reticulum-local-dms-hang-with-autointerface--private-tcp-hub">Reticulum local DMs hang with AutoInterface + private TCP hub</a>.</li>
 </ol>
 <p>Log path: <code>~/Library/Application Support/mesh-client/mesh-client.log</code> (macOS).</p>
@@ -5408,7 +5408,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 26, 2026 18:35:47 UTC">December 26, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 27, 2026 20:19:30 UTC">December 27, 2026</span>
   </span>
 
     
