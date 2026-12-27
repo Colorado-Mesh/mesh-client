@@ -147,12 +147,7 @@ export function flatten(obj, prefix = '') {
 }
 
 function collectSourceFiles(dir, visitedDirs = new Set()) {
-  let realDir;
-  try {
-    realDir = realpathSync(dir);
-  } catch {
-    return [];
-  }
+  const realDir = realpathSync(dir);
   if (visitedDirs.has(realDir)) return [];
   visitedDirs.add(realDir);
 
@@ -162,13 +157,9 @@ function collectSourceFiles(dir, visitedDirs = new Set()) {
     let isDirectory = entry.isDirectory();
     let isFile = entry.isFile();
     if (entry.isSymbolicLink()) {
-      try {
-        const target = statSync(full);
-        isDirectory = target.isDirectory();
-        isFile = target.isFile();
-      } catch {
-        continue;
-      }
+      const target = statSync(full);
+      isDirectory = target.isDirectory();
+      isFile = target.isFile();
     }
     if (isDirectory) {
       if (entry.name === 'locales' || entry.name === 'node_modules') continue;

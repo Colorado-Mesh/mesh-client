@@ -116,4 +116,19 @@ describe('i18n-unused-keys', () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it('throws when a symlinked source entry cannot be resolved so pruning aborts', () => {
+    const root = mkdtempSync(join(tmpdir(), 'i18n-unused-broken-symlink-'));
+    try {
+      const srcDir = join(root, 'src');
+      mkdirSync(srcDir, { recursive: true });
+      const enFile = join(root, 'en.json');
+      writeFileSync(enFile, JSON.stringify({ demo: { used: 'Used' } }));
+      symlinkSync(join(root, 'missing-target.ts'), join(srcDir, 'broken.ts'));
+
+      expect(() => collectUsedI18nKeys(srcDir, enFile)).toThrow();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
