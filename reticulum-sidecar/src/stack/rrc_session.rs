@@ -40,6 +40,9 @@ const CLIENT_NAME: &str = "mesh-client";
 const CLIENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const WELCOME_TIMEOUT: Duration = Duration::from_secs(20);
+/// Total budget for one user-initiated initial connect (including failover
+/// retries), leaving margin under the main-process HTTP proxy timeout.
+const INITIAL_CONNECT_DEADLINE: Duration = Duration::from_secs(120);
 const RECONNECT_BASE_MS: u64 = 2_000;
 const RECONNECT_MAX_MS: u64 = 30_000;
 /// Soft cap on simultaneous hub sessions. Reconnecting an already-tracked hub
@@ -651,7 +654,37 @@ fn session_json(hex: &str, g: &RrcSessionInner) -> serde_json::Value {
     })
 }
 
-type RrcEstablishResult = Result<(RrcLinkHandle, u8), String>;
+type RrcEstablishResult = Result<(RrcLinkHandle, u8), RrcEstablishError>;
+
+#[derive(Debug, Clone)]
+struct RrcEstablishError {
+    message: String,
+    proof_timeout: bool,
+}
+
+impl From<String> for RrcEstablishError {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            proof_timeout: false,
+        }
+    }
+}
+
+impl From<&str> for RrcEstablishError {
+    fn from(message: &str) -> Self {
+        Self {
+            message: message.to_string(),
+            proof_timeout: false,
+        }
+    }
+}
+
+impl std::fmt::Display for RrcEstablishError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
 
 /// (destination, hex, hops, nickname, local hub public key when connecting locally).
 type RrcReconnectIntent = ([u8; 16], String, u8, String, Option<[u8; 64]>);
@@ -663,8 +696,10 @@ struct ConnectJob {
     reply: Option<oneshot::Sender<Result<(), String>>>,
     dest_hash: [u8; 16],
     dest_hash_hex: String,
+    hops: u8,
     nickname: String,
     local_pubkey: Option<[u8; 64]>,
+    deadline: Option<tokio::time::Instant>,
 }
 
 fn cancel_connect_job(job: &mut Option<ConnectJob>) {
@@ -692,6 +727,7 @@ fn spawn_connect_job(
     path_refresh: RrcPathRefresh,
     local_pubkey: Option<[u8; 64]>,
     reply: Option<oneshot::Sender<Result<(), String>>>,
+    deadline: Option<tokio::time::Instant>,
 ) -> ConnectJob {
     let hex_for_fut = dest_hash_hex.clone();
     let nick_for_fut = nickname.clone();
@@ -704,7 +740,7 @@ fn spawn_connect_job(
                 let mut g = inner.lock().await;
                 g.status = RrcSessionStatus::Connecting;
             }
-            establish_session(
+            let establish = establish_session(
                 &transport_tx,
                 identity,
                 &inner,
@@ -715,14 +751,25 @@ fn spawn_connect_job(
                 &nick_for_fut,
                 path_refresh,
                 local_pubkey,
-            )
-            .await
+            );
+            match deadline {
+                Some(deadline) => match tokio::time::timeout_at(deadline, establish).await {
+                    Ok(result) => result,
+                    Err(_) => Err(RrcEstablishError {
+                        message: "timed out waiting for RRC connect".into(),
+                        proof_timeout: false,
+                    }),
+                },
+                None => establish.await,
+            }
         }),
         reply,
         dest_hash,
         dest_hash_hex,
+        hops,
         nickname,
         local_pubkey,
+        deadline,
     }
 }
 
@@ -800,6 +847,9 @@ async fn session_loop(
                                 "status": "connecting",
                             }),
                         );
+                        let deadline = local_pubkey
+                            .is_none()
+                            .then(|| tokio::time::Instant::now() + INITIAL_CONNECT_DEADLINE);
                         connect_job = Some(spawn_connect_job(
                             transport_tx.clone(),
                             identity.clone(),
@@ -813,6 +863,7 @@ async fn session_loop(
                             RrcPathRefresh::Refresh,
                             local_pubkey,
                             Some(reply),
+                            deadline,
                         ));
                     }
                     SessionCommand::Disconnect { reply } => {
@@ -937,8 +988,10 @@ async fn session_loop(
                     reply,
                     dest_hash,
                     dest_hash_hex,
+                    hops: job_hops,
                     nickname,
                     local_pubkey,
+                    deadline,
                     ..
                 } = job;
                 match result {
@@ -990,9 +1043,56 @@ async fn session_loop(
                         }
                     }
                     Err(e) => {
+                        let message = e.message.clone();
+                        let proof_timeout = e.proof_timeout;
                         let is_user_connect = reply.is_some();
+                        let has_reconnect_intent = reconnect_intent.is_some();
+                        let failover_rounds = {
+                            let g = inner.lock().await;
+                            g.path_failover.rounds
+                        };
+                        // Initial Connect starts on the cached Refresh path.
+                        // A proof timeout there means that route is stale; keep
+                        // the HTTP connect pending and retry with DropAndRefresh
+                        // failover while the failover budget allows.
+                        let retry_initial_failover = is_user_connect
+                            && !has_reconnect_intent
+                            && local_pubkey.is_none()
+                            && proof_timeout
+                            && failover_rounds < MAX_VIA_FAILOVERS;
+                        if retry_initial_failover {
+                            let retry_hops = {
+                                let g = inner.lock().await;
+                                rrc_reconnect_hops(
+                                    job_hops,
+                                    g.path_failover.last_route.as_ref(),
+                                )
+                            };
+                            debug!(
+                                target: "rrc",
+                                hub = %dest_hash_hex,
+                                hops = retry_hops,
+                                "rrc initial connect proof timeout; retrying with path failover"
+                            );
+                            connect_job = Some(spawn_connect_job(
+                                transport_tx.clone(),
+                                identity.clone(),
+                                Arc::clone(&inner),
+                                event_tx.clone(),
+                                dest_hash,
+                                dest_hash_hex,
+                                retry_hops,
+                                nickname,
+                                0,
+                                RrcPathRefresh::InitialDropAndRefresh,
+                                local_pubkey,
+                                reply,
+                                deadline,
+                            ));
+                            continue;
+                        }
                         let should_retry =
-                            !is_user_connect && reconnect_intent.is_some();
+                            !is_user_connect && has_reconnect_intent;
                         {
                             let mut g = inner.lock().await;
                             if should_retry {
@@ -1000,24 +1100,24 @@ async fn session_loop(
                             } else {
                                 g.status = RrcSessionStatus::Disconnected;
                             }
-                            g.last_error = Some(e.clone());
+                            g.last_error = Some(message.clone());
                         }
                         emit(
                             &event_tx,
                             "rrc.error",
-                            json!({ "message": e, "hub_dest_hash": dest_hash_hex }),
+                            json!({ "message": message, "hub_dest_hash": dest_hash_hex }),
                         );
                         emit(
                             &event_tx,
                             "rrc.disconnected",
                             json!({
                                 "hub_dest_hash": dest_hash_hex,
-                                "reason": e,
+                                "reason": message,
                                 "will_reconnect": should_retry,
                             }),
                         );
                         if let Some(reply) = reply {
-                            let _ = reply.send(Err(e));
+                            let _ = reply.send(Err(message));
                         } else if should_retry {
                             warn!(
                                 target: "rrc",
@@ -1073,6 +1173,7 @@ async fn session_loop(
                                     delay,
                                     RrcPathRefresh::DropAndRefresh,
                                     local_pubkey,
+                                    None,
                                     None,
                                 ));
                             }
@@ -1190,6 +1291,7 @@ async fn session_loop(
                                     path_refresh,
                                     local_pubkey,
                                     None,
+                                    None,
                                 ));
                             }
                     }
@@ -1257,6 +1359,7 @@ async fn session_loop(
                                     path_refresh,
                                     local_pubkey,
                                     None,
+                                    None,
                                 ));
                             }
                     }
@@ -1293,7 +1396,7 @@ async fn establish_session(
     nickname: &str,
     path_refresh: RrcPathRefresh,
     local_pubkey: Option<[u8; 64]>,
-) -> Result<(RrcLinkHandle, u8), String> {
+) -> Result<(RrcLinkHandle, u8), RrcEstablishError> {
     let mut failover = {
         let g = inner.lock().await;
         g.path_failover.clone()
@@ -1318,8 +1421,11 @@ async fn establish_session(
     let (mut handle, route) = match open {
         Ok(pair) => pair,
         Err(e) => {
-            if is_rrc_link_proof_timeout(&e) {
-                {
+            let proof_timeout = is_rrc_link_proof_timeout(&e);
+            if proof_timeout {
+                // The first Refresh attempt starts a failover cycle; only a
+                // retried DropAndRefresh proof failure consumes a failover round.
+                if path_refresh.is_drop_and_refresh() {
                     let mut g = inner.lock().await;
                     if g.path_failover.rounds < MAX_VIA_FAILOVERS {
                         g.path_failover.rounds = g.path_failover.rounds.saturating_add(1);
@@ -1335,7 +1441,10 @@ async fn establish_session(
                     )
                 );
             }
-            return Err(e.to_string());
+            return Err(RrcEstablishError {
+                message: e.to_string(),
+                proof_timeout,
+            });
         }
     };
     let hops = rrc_reconnect_hops(hops, Some(&route));
@@ -1413,7 +1522,7 @@ async fn establish_session(
                 if env.msg_type == msg_type::ERROR {
                     let msg = body_as_text(env.body.as_ref()).unwrap_or_else(|| "hub ERROR".into());
                     handle.close().await;
-                    return Err(msg);
+                    return Err(msg.into());
                 }
                 // Ignore other frames until WELCOME.
             }
@@ -1421,7 +1530,7 @@ async fn establish_session(
                 // Greeting resources may arrive around WELCOME; ignore until Active.
             }
             Ok(Some(RrcLinkEvent::Closed { reason })) => {
-                return Err(format!("link closed before WELCOME: {reason}"));
+                return Err(format!("link closed before WELCOME: {reason}").into());
             }
             Ok(None) => return Err("link event channel closed".into()),
             Err(_) => {
@@ -2401,6 +2510,7 @@ mod tests {
             hops: 2,
             iface: Some("RNS DFW Central".into()),
             via: Some("7cbbe5ada62d88ee2d4dbe0c3cb1bceb".into()),
+            interface_id: None,
         });
         inner.path_failover.rounds = 1;
         reset_hub_metadata(&mut inner);
@@ -2418,6 +2528,7 @@ mod tests {
             hops: 5,
             iface: Some("Ratspeak".into()),
             via: Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into()),
+            interface_id: None,
         });
         assert_eq!(
             rrc_reconnect_hops(2, inner.path_failover.last_route.as_ref()),
@@ -2552,5 +2663,191 @@ mod tests {
             .try_recv()
             .expect("valid RRC resource should emit rrc.message");
         assert!(frame.contains("welcome notice"));
+    }
+
+    /// Initial Connect must treat a link-proof timeout as a stale route: suppress
+    /// the route that actually failed, DropPath/RequestPath with DropAndRefresh,
+    /// and retry before giving the failure back to the caller.
+    #[tokio::test(start_paused = true)]
+    async fn initial_connect_proof_timeout_retries_after_suppressing_failed_route() {
+        use rns_transport::constants::{PathMedium, PathMediumPreference};
+        use rns_transport::messages::{
+            AnnounceRpcEntry, PathSlotRpcEntry, PathSlotsRpcEntry, RecalledDestinationRpcEntry,
+            TransportMessage, TransportQuery, TransportQueryResponse,
+        };
+
+        let dest = [0x66u8; 16];
+        let dest_hex = hex::encode(dest);
+        let bad_via = [0x68u8; 16];
+        let good_via = [0x7cu8; 16];
+        let remote_pubkey = Identity::new().get_public_key();
+        let (transport_tx, mut transport_rx) = mpsc::channel::<TransportMessage>(64);
+        let seen = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let seen_responder = Arc::clone(&seen);
+
+        let responder = tokio::spawn(async move {
+            let mut link_requests = 0usize;
+            let mut keep_delivery = Vec::new();
+            while let Some(msg) = transport_rx.recv().await {
+                match msg {
+                    TransportMessage::Rpc { query, response_tx } => match query {
+                        TransportQuery::RecallDestination { dest: d } => {
+                            assert_eq!(d, dest);
+                            let mut entry = RecalledDestinationRpcEntry::default();
+                            entry.dest_hash = d;
+                            entry.public_key = remote_pubkey;
+                            entry.hops = 2;
+                            entry.timestamp = 1.0;
+                            entry.hops_known = true;
+                            let _ = response_tx
+                                .send(TransportQueryResponse::RecalledDestination(Some(entry)));
+                        }
+                        TransportQuery::GetRecentAnnounces => {
+                            let mut entry = AnnounceRpcEntry::default();
+                            entry.dest_hash = dest;
+                            entry.public_key = Some(remote_pubkey);
+                            let _ =
+                                response_tx.send(TransportQueryResponse::Announces(vec![entry]));
+                        }
+                        TransportQuery::RecallLinkCost { .. } => {
+                            let _ = response_tx.send(TransportQueryResponse::FloatResult(None));
+                        }
+                        TransportQuery::GetNextHopHardwareMtu { .. } => {
+                            let _ = response_tx.send(TransportQueryResponse::IntResult(-1));
+                        }
+                        TransportQuery::GetPathSlots { dest: d } => {
+                            assert_eq!(d, dest);
+                            let now = 1_000.0;
+                            let slot =
+                                |active: bool, hops: u8, iface: &str, via: [u8; 16], id: u64| {
+                                    PathSlotRpcEntry {
+                                        active,
+                                        hops,
+                                        via: Some(via),
+                                        interface_id: id,
+                                        interface: iface.into(),
+                                        medium: PathMedium::Network,
+                                        timestamp: now,
+                                        expires: now + 3600.0,
+                                        expired: false,
+                                    }
+                                };
+                            // First attempt selects the active RMAP route. After its
+                            // proof timeout the path table has re-ranked DFW first;
+                            // failover must still suppress RMAP (the route that failed),
+                            // not the newly active DFW snapshot.
+                            let slots = if link_requests == 0 {
+                                vec![
+                                    slot(true, 4, "RMAP World", bad_via, 4),
+                                    slot(false, 2, "RNS DFW Central", good_via, 5),
+                                ]
+                            } else {
+                                vec![
+                                    slot(true, 2, "RNS DFW Central", good_via, 5),
+                                    slot(false, 4, "RMAP World", bad_via, 4),
+                                ]
+                            };
+                            let _ = response_tx.send(TransportQueryResponse::PathSlots(
+                                PathSlotsRpcEntry {
+                                    dest: d,
+                                    preference: PathMediumPreference::Lowest,
+                                    pin: None,
+                                    slots,
+                                },
+                            ));
+                        }
+                        TransportQuery::DropPath { dest: d } => {
+                            assert_eq!(d, dest);
+                            seen_responder.lock().unwrap().push("DropPath".into());
+                            let _ = response_tx.send(TransportQueryResponse::Ok);
+                        }
+                        TransportQuery::SuppressPathInterface {
+                            dest: d,
+                            interface_id,
+                            ..
+                        } => {
+                            assert_eq!(d, dest);
+                            seen_responder
+                                .lock()
+                                .unwrap()
+                                .push(format!("SuppressPathInterface:{interface_id}"));
+                            let _ = response_tx.send(TransportQueryResponse::Ok);
+                        }
+                        TransportQuery::SuppressCurrentPathInterface { dest: d, .. } => {
+                            assert_eq!(d, dest);
+                            seen_responder
+                                .lock()
+                                .unwrap()
+                                .push("SuppressCurrentPathInterface".into());
+                            let _ = response_tx.send(TransportQueryResponse::Ok);
+                        }
+                        TransportQuery::DropAllVia { next_hop } => {
+                            seen_responder
+                                .lock()
+                                .unwrap()
+                                .push(format!("DropAllVia:{}", hex::encode(next_hop)));
+                            let _ = response_tx.send(TransportQueryResponse::Ok);
+                        }
+                        other => {
+                            let _ = response_tx.send(TransportQueryResponse::Ok);
+                            let _ = other;
+                        }
+                    },
+                    TransportMessage::RequestPath { destination_hash } => {
+                        assert_eq!(destination_hash, dest);
+                        seen_responder.lock().unwrap().push("RequestPath".into());
+                    }
+                    TransportMessage::RegisterDestination {
+                        delivery_tx: Some(delivery_tx),
+                        ..
+                    } => {
+                        keep_delivery.push(delivery_tx);
+                    }
+                    TransportMessage::SendLinkRequest { result_tx, .. } => {
+                        link_requests += 1;
+                        seen_responder
+                            .lock()
+                            .unwrap()
+                            .push(format!("SendLinkRequest#{link_requests}"));
+                        let _ = result_tx.send(Ok(()));
+                    }
+                    _ => {}
+                }
+            }
+        });
+
+        let (event_tx, _event_rx) = broadcast::channel::<String>(16);
+        let manager = RrcSessionManager::spawn(transport_tx, Identity::new(), event_tx);
+        let err = manager
+            .connect(dest, dest_hex, 2, "tester".into())
+            .await
+            .expect_err("mock transport never sends link proof");
+        assert_eq!(err, "timed out waiting for link proof");
+
+        let log = seen.lock().unwrap().clone();
+        assert_eq!(
+            log.iter()
+                .filter(|s| s.starts_with("SendLinkRequest#"))
+                .count(),
+            3,
+            "initial proof timeout failover must use one initial attempt plus two retries: {log:?}"
+        );
+        let first_suppress = log
+            .iter()
+            .find_map(|s| s.strip_prefix("SuppressPathInterface:"))
+            .expect("failover must suppress the route-specific interface");
+        assert_eq!(
+            first_suppress, "4",
+            "failover must suppress the failed route's interface, not the re-ranked snapshot: {log:?}"
+        );
+        assert!(
+            !log.iter().any(|s| s.starts_with("DropAllVia:")),
+            "initial connect failover must stay hub-scoped without DropAllVia: {log:?}"
+        );
+        assert!(
+            log.iter().any(|s| s == "DropPath") && log.iter().any(|s| s == "RequestPath"),
+            "failover must suppress, DropPath, then RequestPath: {log:?}"
+        );
+        responder.abort();
     }
 }

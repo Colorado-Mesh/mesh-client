@@ -1797,6 +1797,7 @@ impl LiveBridge {
                 hops: failover_hops,
                 iface: failover_iface,
                 via: failover_via,
+                ..
             }) = self
                 .suppress_via_and_rediscover(hash_hex, &blocked_ifaces, &blocked_vias, &live_ifaces)
                 .await
