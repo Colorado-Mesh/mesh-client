@@ -445,7 +445,10 @@ async fn refresh_hub_path(
     let mut snapshot = None;
     if mode == RrcPathRefresh::DropAndRefresh {
         snapshot = query_path_route(transport_tx, dest_hash, PATH_LOOKUP_TIMEOUT).await;
-        if let Some(ref failed) = snapshot
+        // Prefer the route that just failed over a possibly re-ranked snapshot
+        // (e.g. an initial Refresh proof timeout followed by a fresh DFW slot).
+        let failed_route = failover.last_route.clone().or_else(|| snapshot.clone());
+        if let Some(ref failed) = failed_route
             && should_apply_rrc_path_failover(failed, failover.rounds)
         {
             apply_failed_route_failover(transport_tx, dest_hash, failed, failover).await;

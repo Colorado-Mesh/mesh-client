@@ -1266,14 +1266,13 @@ export class ReticulumSidecarManager extends EventEmitter {
     const normalized = assertReticulumProxyPath(apiPath, { ...opts, method: 'POST' });
     assertProxyBodySize(body);
     const pathOnly = normalized.split('?')[0] ?? normalized;
-    // RRC connect includes path discovery + Link handshake + WELCOME wait.
+    // RRC connect includes path discovery + Link handshake + WELCOME wait, and
+    // retries up to two failed path routes (DropAndRefresh failover) before erroring.
     // rngit node queries/legacy requests can wait for path discovery + a Link/Resource.
     const postTimeoutMs =
-      pathOnly === '/api/v1/rrc/connect'
-        ? 60_000
-        : pathOnly.startsWith('/api/v1/rngit/')
-          ? 135_000
-          : 30_000;
+      pathOnly === '/api/v1/rrc/connect' || pathOnly.startsWith('/api/v1/rngit/')
+        ? 135_000
+        : 30_000;
     const res = await fetch(`http://127.0.0.1:${status.port}${normalized}`, {
       method: 'POST',
       headers: this.authHeaders({ 'Content-Type': 'application/json' }),

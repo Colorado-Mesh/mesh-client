@@ -645,6 +645,25 @@ describe('ReticulumSidecarManager', () => {
     );
   });
 
+  it('proxyPost gives RRC connect room for internal path-failover retries', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => null },
+      text: () => Promise.resolve(JSON.stringify({ ok: true })),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+
+    const manager = new ReticulumSidecarManager();
+    setRunning(manager, 59477);
+    try {
+      await manager.proxyPost('/api/v1/rrc/connect', { dest_hash: 'aa'.repeat(16) });
+      expect(timeoutSpy).toHaveBeenCalledWith(135_000);
+    } finally {
+      timeoutSpy.mockRestore();
+    }
+  });
+
   it('mints and consumes a picker capability without exposing the issuer to the operation', async () => {
     const payload = { destination_hash: 'aa'.repeat(16), path: '/tmp/send.txt' };
     const fetchMock = vi
