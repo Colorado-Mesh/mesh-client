@@ -756,7 +756,7 @@ fn spawn_connect_job(
                 Some(deadline) => match tokio::time::timeout_at(deadline, establish).await {
                     Ok(result) => result,
                     Err(_) => Err(RrcEstablishError {
-                        message: "timed out waiting for link proof".into(),
+                        message: "timed out waiting for RRC connect".into(),
                         proof_timeout: false,
                     }),
                 },
