@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  isReticulumSidecarAutoMulticastEchoMissing,
   isReticulumSidecarRawFatalOutput,
   logReticulumSidecarStderrLine,
   normalizeReticulumSidecarOutputLine,
@@ -187,6 +188,8 @@ describe('resolveSidecarRustLog', () => {
 
 describe('ReticulumSidecarStderrDedupe', () => {
   let dedupe: ReticulumSidecarStderrDedupe;
+  const echoMissingLine =
+    '2026-12-27T17:34:31.153356Z ERROR rns_interface::auto: AutoInterface[Default Interface] No multicast echoes received on nan0. The networking hardware or a firewall may be blocking multicast traffic.';
 
   beforeEach(() => {
     dedupe = new ReticulumSidecarStderrDedupe();
@@ -197,6 +200,53 @@ describe('ReticulumSidecarStderrDedupe', () => {
       level: 'warn',
       message: 'sidecar started',
     });
+  });
+
+  it('recognizes AutoInterface multicast echo timeout lines', () => {
+    expect(isReticulumSidecarAutoMulticastEchoMissing(echoMissingLine)).toBe(true);
+    expect(isReticulumSidecarAutoMulticastEchoMissing('auto: beacon TX failed iface=nan0')).toBe(
+      false,
+    );
+  });
+
+  it('rate-limits multicast echo timeout lines per interface to one warn per minute', () => {
+    expect(dedupe.decide(echoMissingLine, 0)).toEqual({
+      level: 'warn',
+      message: echoMissingLine,
+    });
+    expect(dedupe.decide(echoMissingLine, 4_000).level).toBe('debug');
+    expect(dedupe.decide(echoMissingLine, 8_000).level).toBe('debug');
+    const summary = dedupe.decide(echoMissingLine, 60_000);
+    expect(summary.level).toBe('warn');
+    expect(summary.message).toContain(
+      '(suppressed 2 similar AutoInterface multicast echo timeout lines for iface=nan0)',
+    );
+    expect(dedupe.decide(echoMissingLine, 64_000).level).toBe('debug');
+  });
+
+  it('rate-limits multicast echo timeouts independently for each interface', () => {
+    const utunLine = echoMissingLine.replace('nan0', 'utun4');
+    expect(dedupe.decide(echoMissingLine, 0).level).toBe('warn');
+    expect(dedupe.decide(utunLine, 1_000).level).toBe('warn');
+    expect(dedupe.decide(echoMissingLine, 2_000).level).toBe('debug');
+    expect(dedupe.decide(utunLine, 3_000).level).toBe('debug');
+  });
+
+  it('preserves dotted interface identities in echo timeout windows', () => {
+    const vlan100 = echoMissingLine.replace('nan0', 'eth0.100');
+    const vlan200 = echoMissingLine.replace('nan0', 'eth0.200');
+    expect(dedupe.decide(vlan100, 0).level).toBe('warn');
+    expect(dedupe.decide(vlan200, 1_000).level).toBe('warn');
+    expect(dedupe.decide(vlan100, 2_000).level).toBe('debug');
+    const summary = dedupe.decide(vlan100, 60_000);
+    expect(summary.level).toBe('warn');
+    expect(summary.message).toContain('for iface=eth0.100');
+  });
+
+  it('passes malformed multicast echo timeout lines through as warn', () => {
+    const line = 'ERROR rns_interface::auto: No multicast echoes received on .';
+    expect(dedupe.decide(line, 0)).toEqual({ level: 'warn', message: line });
+    expect(dedupe.decide(line, 1_000)).toEqual({ level: 'warn', message: line });
   });
 
   it('rate-limits beacon TX failure lines to one warn per minute', () => {

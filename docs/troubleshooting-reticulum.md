@@ -118,19 +118,19 @@ Keep Rust current with `pnpm run update` (runs `rustup update` and rebuilds the 
    git -C .rsstack/rsReticulum apply ../../reticulum-sidecar/patches/rsReticulum-packet-tap.patch
    pnpm run reticulum:sidecar:build
    ```
-4. On **newer rsReticulum** checkouts that already include the auto-beacon utun fix upstream, only the packet-tap patch is required — `apply-rsReticulum-auto-beacon-utun.sh` is a no-op.
+4. On **newer rsReticulum** checkouts that already include the upstream auto-beacon fix, `apply-rsReticulum-auto-beacon-utun.sh` is a no-op. The reviewed `auto/mod.rs` layout also requires the `nan0` filter and one-shot echo-timeout logging markers; rerun `./scripts/clone-ratspeak-stack.sh` if an older checkout lacks them.
 
 Quit mesh-client fully, reopen, and click **Start stack** again.
 
 ## Reticulum AutoInterface log spam on macOS (VPN utun / ENOBUFS)
 
-**Symptoms**: Log panel floods with `[ReticulumSidecar] auto: beacon TX failed` on `utun0`, `utun4`, or similar every ~1.6 s. Error text may include `No buffer space available (os error 55)`. Diagnostics may show an **AutoInterface beacon** info row for VPN tunnel interfaces.
+**Symptoms**: Log panel floods with `[ReticulumSidecar] auto: beacon TX failed` on `utun0`, `utun4`, or similar every ~1.6 s. Error text may include `No buffer space available (os error 55)`. Diagnostics may show an **AutoInterface beacon** info row for VPN tunnel interfaces. A second macOS variant repeats `[ReticulumSidecar] ... AutoInterface[Default Interface] No multicast echoes received on nan0. The networking hardware or a firewall may be blocking multicast traffic.` every ~4 s while `en0`/Wi-Fi works normally.
 
-**Cause**: Reticulum **AutoInterface** discovers link-local IPv6 on macOS VPN tunnel interfaces (`utun*`). Those interfaces often cannot transmit IPv6 multicast beacons, so the sidecar retries indefinitely and fills `mesh-client.log`.
+**Cause**: Reticulum **AutoInterface** discovers link-local IPv6 on macOS VPN tunnel interfaces (`utun*`), which often cannot transmit IPv6 multicast beacons, so the sidecar retries indefinitely and fills `mesh-client.log`. macOS also exposes link-local IPv6 on the Wi-Fi Aware/NAN interface `nan0`; it does not echo AutoInterface multicast beacons, so the peer job reports the missing echo on every 4 s cycle.
 
 **Fix**:
 
-1. **Update mesh-client** to a build that includes the rsReticulum overlay `rsReticulum-auto-beacon-utun.patch` (skips `utun*` during enumeration and backs off repeated TX failures).
+1. **Update mesh-client** to a build that includes the rsReticulum overlay `rsReticulum-auto-beacon-utun.patch` (skips `utun*` and `nan0` during enumeration, backs off repeated TX failures, and logs each interface's missing multicast echo once). mesh-client also rate-limits these sidecar lines to one warning per interface per minute.
 2. **Dev rebuild**: from repo root, prefer the canonical recover path, then rebuild:
    ```bash
    ./scripts/clone-ratspeak-stack.sh
@@ -138,7 +138,7 @@ Quit mesh-client fully, reopen, and click **Start stack** again.
    ```
    Or apply individual overlays (`./scripts/apply-rsReticulum-packet-tap.sh`, `./scripts/apply-rsReticulum-auto-beacon-utun.sh`, `./scripts/apply-rsReticulum-link-client-proof-budget.sh`, …) then `pnpm run reticulum:sidecar:build`.
 3. **Workaround on old builds**: disable **AutoInterface** under Connection → Interfaces if LAN discovery is not needed (TCP/RNode paths still work).
-4. **Physical NIC failures** (`en0`, `wlan0`, …): restart the stack; check firewall/multicast permissions — that indicates real LAN discovery failure, not VPN noise.
+4. **Physical NIC failures** (`en0`, `wlan0`, …): restart the stack; check firewall/multicast permissions — that indicates real LAN discovery failure, not VPN/NAN noise. `nan0` and VPN/tunnel interfaces are virtual; `No multicast echoes received on nan0` does not mean `en0` LAN discovery is broken.
 5. **Local DMs hang with Auto + LAN TCP hub** — see [Reticulum local DMs hang with AutoInterface + private TCP hub](#reticulum-local-dms-hang-with-autointerface--private-tcp-hub).
 
 Log path: `~/Library/Application Support/mesh-client/mesh-client.log` (macOS).

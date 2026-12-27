@@ -20,7 +20,35 @@ export function isReticulumSidecarAutoBeaconTxFailure(text: string): boolean {
   return text.includes(AUTO_BEACON_TX_FAILED_MARKER);
 }
 
+/** Sidecar stderr lines matching AutoInterface multicast echo timeouts. */
+const AUTO_MULTICAST_ECHO_MISSING_MARKER = 'No multicast echoes received on ';
+const AUTO_MULTICAST_ECHO_MISSING_SUFFIX =
+  '. The networking hardware or a firewall may be blocking multicast traffic.';
+
+export function isReticulumSidecarAutoMulticastEchoMissing(text: string): boolean {
+  return text.includes(AUTO_MULTICAST_ECHO_MISSING_MARKER);
+}
+
+function parseAutoMulticastEchoMissingIface(text: string): string | null {
+  const markerIdx = text.indexOf(AUTO_MULTICAST_ECHO_MISSING_MARKER);
+  if (markerIdx < 0) return null;
+  const rest = text.slice(markerIdx + AUTO_MULTICAST_ECHO_MISSING_MARKER.length);
+  const suffixIdx = rest.indexOf(AUTO_MULTICAST_ECHO_MISSING_SUFFIX);
+  let iface: string;
+  if (suffixIdx >= 0) {
+    iface = rest.slice(0, suffixIdx).trim();
+  } else {
+    let end = 0;
+    while (end < rest.length && !/\s/.test(rest[end] ?? '')) end += 1;
+    iface = rest.slice(0, end);
+    if (iface.endsWith('.')) iface = iface.slice(0, -1);
+  }
+  return iface.length > 0 ? iface : null;
+}
+
 const BEACON_FAIL_WARN_INTERVAL_MS = 60 * MS_PER_SECOND;
+const ECHO_MISSING_WARN_INTERVAL_MS = 60 * MS_PER_SECOND;
+const MAX_ECHO_MISSING_WINDOWS = 64;
 
 /** Default tracing filter for sidecar child processes (overridable via env). */
 // PN connect triage: keep global warn; surface sync/deposit/outbound INFO. Keep
@@ -122,12 +150,16 @@ export interface ReticulumSidecarStderrLogDecision {
   message: string;
 }
 
-/** Rate-limits repetitive AutoInterface beacon TX failure stderr from the sidecar. */
+/** Rate-limits repetitive AutoInterface beacon TX and multicast echo stderr from the sidecar. */
 export class ReticulumSidecarStderrDedupe {
   private lastBeaconFailWarnAt: number | null = null;
   private beaconFailSuppressed = 0;
+  private echoMissingWindows = new Map<string, { lastWarnAt: number; suppressed: number }>();
 
   decide(text: string, nowMs = Date.now()): ReticulumSidecarStderrLogDecision {
+    if (isReticulumSidecarAutoMulticastEchoMissing(text)) {
+      return this.decideEchoMissing(text, nowMs);
+    }
     if (!isReticulumSidecarAutoBeaconTxFailure(text)) {
       return { level: 'warn', message: text };
     }
@@ -147,10 +179,48 @@ export class ReticulumSidecarStderrDedupe {
     return { level: 'debug', message: text };
   }
 
-  /** Test-only reset. */
-  resetForTests(): void {
+  private decideEchoMissing(text: string, nowMs: number): ReticulumSidecarStderrLogDecision {
+    const iface = parseAutoMulticastEchoMissingIface(text);
+    if (!iface) {
+      return { level: 'warn', message: text };
+    }
+    const window = this.echoMissingWindows.get(iface);
+    if (window && nowMs - window.lastWarnAt < ECHO_MISSING_WARN_INTERVAL_MS) {
+      window.suppressed += 1;
+      return { level: 'debug', message: text };
+    }
+    const message =
+      window && window.suppressed > 0
+        ? `${text} (suppressed ${window.suppressed} similar AutoInterface multicast echo timeout lines for iface=${iface})`
+        : text;
+    if (window) {
+      this.echoMissingWindows.delete(iface);
+    } else if (this.echoMissingWindows.size >= MAX_ECHO_MISSING_WINDOWS) {
+      for (const [existingIface, existingWindow] of this.echoMissingWindows) {
+        if (nowMs - existingWindow.lastWarnAt >= ECHO_MISSING_WARN_INTERVAL_MS) {
+          this.echoMissingWindows.delete(existingIface);
+        }
+      }
+      while (this.echoMissingWindows.size >= MAX_ECHO_MISSING_WINDOWS) {
+        const oldestIface = this.echoMissingWindows.keys().next().value;
+        if (oldestIface === undefined) break;
+        this.echoMissingWindows.delete(oldestIface);
+      }
+    }
+    this.echoMissingWindows.set(iface, { lastWarnAt: nowMs, suppressed: 0 });
+    return { level: 'warn', message };
+  }
+
+  /** Window state is per sidecar child process; call on each spawn. */
+  reset(): void {
     this.lastBeaconFailWarnAt = null;
     this.beaconFailSuppressed = 0;
+    this.echoMissingWindows.clear();
+  }
+
+  /** Test-only reset. */
+  resetForTests(): void {
+    this.reset();
   }
 }
 
@@ -288,8 +358,11 @@ export function logReticulumSidecarStderrLine(
 ): void {
   const at = nowMs ?? Date.now();
   const decision = dedupe.decide(text, at);
-  const suppressed = decision.level === 'debug' && isReticulumSidecarAutoBeaconTxFailure(text);
-  tracker?.recordFailure(text, suppressed, at);
+  const isBeacon = isReticulumSidecarAutoBeaconTxFailure(text);
+  if (isBeacon) {
+    const suppressed = decision.level === 'debug';
+    tracker?.recordFailure(text, suppressed, at);
+  }
   if (decision.level === 'warn') {
     sinks.warn(decision.message);
   } else {

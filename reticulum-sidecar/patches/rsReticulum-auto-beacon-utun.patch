@@ -19,10 +19,16 @@ index c14da88..3ab3802 100644
  pub fn rns_interface::auto::discovery_token(&str, &core::net::ip_addr::Ipv6Addr) -> [u8; 32]
  pub fn rns_interface::auto::interface_selectable(rns_interface::auto::AutoPlatform, &str, core::option::Option<&[alloc::string::String]>, &[alloc::string::String]) -> bool
 diff --git a/crates/rns-interface/src/auto/mod.rs b/crates/rns-interface/src/auto/mod.rs
-index 5055913..d6f7096 100644
+index 5055913..1a92a43 100644
 --- a/crates/rns-interface/src/auto/mod.rs
 +++ b/crates/rns-interface/src/auto/mod.rs
-@@ -63,6 +63,11 @@ pub const ANDROID_IGNORE_IFS: &[&str] = &[
+@@ -58,11 +58,16 @@ pub const BITRATE_GUESS: u64 = 10_000_000;
+ pub const PEERING_WAIT: f64 = BEACON_INTERVAL * 1.2;
+ 
+ pub const ALL_IGNORE_IFS: &[&str] = &["lo0"];
+-pub const DARWIN_IGNORE_IFS: &[&str] = &["awdl0", "llw0", "lo0", "en5"];
++pub const DARWIN_IGNORE_IFS: &[&str] = &["awdl0", "llw0", "lo0", "en5", "nan0"];
+ pub const ANDROID_IGNORE_IFS: &[&str] = &[
      "dummy0", "lo", "tun0", "rmnet0", "rmnet1", "rmnet2", "rmnet3", "rmnet4", "rmnet5", "rmnet6",
      "rmnet7",
  ];
@@ -116,18 +122,56 @@ index 5055913..d6f7096 100644
              self.beacon_gap.store(gap.to_bits(), Ordering::Relaxed);
              tokio::time::sleep(std::time::Duration::from_secs_f64(gap)).await;
          }
+@@ -1014,8 +1062,16 @@ impl Shared {
+                 .last_echo(&ifname)
+                 .is_none_or(|t| now.duration_since(t).as_secs_f64() > timeout);
+             let previous = core.set_timed_out(&ifname, timed_out);
+-            if timed_out && previous == Some(false) {
+-                tracing::warn!("Multicast echo timeout for {}. Carrier lost.", ifname);
++            if timed_out && previous != Some(true) {
++                if core.echo_received(&ifname) {
++                    tracing::warn!("Multicast echo timeout for {}. Carrier lost.", ifname);
++                } else {
++                    tracing::error!(
++                        "{} No multicast echoes received on {}. The networking hardware or a firewall may be blocking multicast traffic.",
++                        self,
++                        ifname
++                    );
++                }
+             } else if !timed_out && previous == Some(true) {
+                 tracing::warn!("{} Carrier recovered on {}", self, ifname);
+             }
+@@ -1031,13 +1087,6 @@ impl Shared {
+                     },
+                 });
+             }
+-            if !core.echo_received(&ifname) {
+-                tracing::error!(
+-                    "{} No multicast echoes received on {}. The networking hardware or a firewall may be blocking multicast traffic.",
+-                    self,
+-                    ifname
+-                );
+-            }
+         }
+     }
+ }
 diff --git a/crates/rns-interface/src/auto/tests.rs b/crates/rns-interface/src/auto/tests.rs
-index f3d3480..6d1e76b 100644
+index f3d3480..418c341 100644
 --- a/crates/rns-interface/src/auto/tests.rs
 +++ b/crates/rns-interface/src/auto/tests.rs
-@@ -46,6 +46,32 @@ fn link_locals_group_per_interface_selecting_the_last() {
+@@ -46,6 +46,61 @@ fn link_locals_group_per_interface_selecting_the_last() {
      assert_eq!(nics[1].link_local, c);
  }
  
 +#[test]
 +fn darwin_skips_vpn_tunnels_unless_explicitly_allowed() {
 +    for ifname in ["utun0", "utun4", "ipsec0", "ppp0"] {
-+        assert!(!interface_selectable(AutoPlatform::Darwin, ifname, None, &[]));
++        assert!(!interface_selectable(
++            AutoPlatform::Darwin,
++            ifname,
++            None,
++            &[]
++        ));
 +        let allowed = vec![ifname.to_string()];
 +        assert!(interface_selectable(
 +            AutoPlatform::Darwin,
@@ -141,11 +185,35 @@ index f3d3480..6d1e76b 100644
 +}
 +
 +#[test]
++fn darwin_skips_nan_unless_explicitly_allowed() {
++    assert!(!interface_selectable(
++        AutoPlatform::Darwin,
++        "nan0",
++        None,
++        &[]
++    ));
++    let allowed = vec!["nan0".to_string()];
++    assert!(interface_selectable(
++        AutoPlatform::Darwin,
++        "nan0",
++        Some(&allowed),
++        &[]
++    ));
++    assert!(interface_selectable(AutoPlatform::Other, "nan0", None, &[]));
++}
++
++#[test]
 +fn beacon_tx_backoff_doubles_and_caps() {
 +    assert_eq!(beacon_tx_backoff_secs(BEACON_INTERVAL, 0), BEACON_INTERVAL);
 +    assert_eq!(beacon_tx_backoff_secs(BEACON_INTERVAL, 1), BEACON_INTERVAL);
-+    assert_eq!(beacon_tx_backoff_secs(BEACON_INTERVAL, 2), BEACON_INTERVAL * 2.0);
-+    assert_eq!(beacon_tx_backoff_secs(BEACON_INTERVAL, 3), BEACON_INTERVAL * 4.0);
++    assert_eq!(
++        beacon_tx_backoff_secs(BEACON_INTERVAL, 2),
++        BEACON_INTERVAL * 2.0
++    );
++    assert_eq!(
++        beacon_tx_backoff_secs(BEACON_INTERVAL, 3),
++        BEACON_INTERVAL * 4.0
++    );
 +    assert_eq!(beacon_tx_backoff_secs(BEACON_INTERVAL, 50), 60.0);
 +    assert_eq!(beacon_tx_backoff_secs(BEACON_INTERVAL_BG, 50), 60.0);
 +}

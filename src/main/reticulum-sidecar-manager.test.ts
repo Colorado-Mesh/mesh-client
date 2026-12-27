@@ -435,6 +435,87 @@ describe('ReticulumSidecarManager', () => {
     }
   });
 
+  it('rate-limits repeated AutoInterface multicast echo timeout lines on stderr', async () => {
+    const existsSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+    const mkdirSpy = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    const proc = mockSidecarProc();
+    proc.kill.mockImplementation(() => {
+      proc.emit('exit', 0, null);
+    });
+    spawnMock.mockReturnValue(proc);
+
+    const manager = new ReticulumSidecarManager();
+    try {
+      await manager.start();
+      const stderr = (proc as unknown as { stderr: EventEmitter }).stderr;
+      const line =
+        '2026-12-27T17:34:31.153356Z ERROR rns_interface::auto: AutoInterface[Default Interface] No multicast echoes received on nan0. The networking hardware or a firewall may be blocking multicast traffic.';
+      for (let i = 0; i < 3; i += 1) stderr.emit('data', Buffer.from(`${line}\n`));
+
+      const echoWarns = warnSpy.mock.calls.filter(([, msg]) =>
+        String(msg).includes('No multicast echoes received on nan0'),
+      );
+      expect(echoWarns).toEqual([['mcL0280 [ReticulumSidecar]', line]]);
+      expect(debugSpy).toHaveBeenCalledWith('[ReticulumSidecar]', line);
+      expect(manager.getStatus().autoBeaconAlert).toBeNull();
+    } finally {
+      await manager.stop();
+      warnSpy.mockRestore();
+      debugSpy.mockRestore();
+      existsSpy.mockRestore();
+      mkdirSpy.mockRestore();
+    }
+  });
+
+  it('does not carry AutoInterface echo suppression across sidecar children', async () => {
+    const existsSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
+    const mkdirSpy = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => undefined);
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
+    const line =
+      '2026-12-27T17:34:31.153356Z ERROR rns_interface::auto: AutoInterface[Default Interface] No multicast echoes received on en0. The networking hardware or a firewall may be blocking multicast traffic.';
+    const proc1 = mockSidecarProc();
+    proc1.kill.mockImplementation(() => {
+      proc1.emit('exit', 0, null);
+    });
+    const proc2 = mockSidecarProc(4243);
+    proc2.kill.mockImplementation(() => {
+      proc2.emit('exit', 0, null);
+    });
+    spawnMock.mockReturnValueOnce(proc1).mockReturnValueOnce(proc2);
+
+    const manager = new ReticulumSidecarManager();
+    try {
+      await manager.start();
+      (proc1 as unknown as { stderr: EventEmitter }).stderr.emit('data', Buffer.from(`${line}\n`));
+      await manager.stop();
+
+      await manager.start();
+      (proc2 as unknown as { stderr: EventEmitter }).stderr.emit('data', Buffer.from(`${line}\n`));
+
+      const echoWarns = warnSpy.mock.calls.filter(([, msg]) =>
+        String(msg).includes('No multicast echoes received on en0'),
+      );
+      expect(echoWarns).toEqual([
+        ['mcL0280 [ReticulumSidecar]', line],
+        ['mcL0280 [ReticulumSidecar]', line],
+      ]);
+      expect(
+        debugSpy.mock.calls.filter(([, msg]) =>
+          String(msg).includes('No multicast echoes received on en0'),
+        ),
+      ).toEqual([]);
+    } finally {
+      await manager.stop();
+      warnSpy.mockRestore();
+      debugSpy.mockRestore();
+      existsSpy.mockRestore();
+      mkdirSpy.mockRestore();
+    }
+  });
+
   it('rate-limits repeated TCP connect failures on stderr', async () => {
     const existsSpy = vi.spyOn(fs, 'existsSync').mockReturnValue(true);
     const mkdirSpy = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => undefined);

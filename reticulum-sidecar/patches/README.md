@@ -136,16 +136,18 @@ After the upstream PR merges, advance `RS_RETICULUM_PIN` through review to a ful
 
 ## rsReticulum-auto-beacon-utun.patch
 
-Skip macOS/iOS VPN tunnel interfaces (`utun*`, `ipsec*`, `ppp*`) for AutoInterface link-local enumeration; per-interface exponential backoff and WARN→DEBUG downgrade on repeated beacon TX failures (fixes ENOBUFS log spam on macOS VPN utun).
+Skip macOS/iOS VPN tunnel interfaces (`utun*`, `ipsec*`, `ppp*`) and macOS `nan0` for AutoInterface link-local enumeration; per-interface exponential backoff and WARN→DEBUG downgrade on repeated beacon TX failures; log each interface's missing multicast echo once instead of every peer-job cycle (fixes ENOBUFS and `No multicast echoes received on nan0` log spam).
 
 | Field | Value |
 | ----- | ----- |
-| **Base commit** | `0b7c207b8b5b0f2430f6d85d5ba90766b712b798` (`ratspeak/rsReticulum` v1.6.0; AutoInterface split into `auto/`, beacon backoff adapts to `beacon_gap`) |
+| **Base commit** | `e300fa4c30549a38aafe457211571750c1515b5e` (`ratspeak/rsReticulum` v1.6.2; AutoInterface split into `auto/`, beacon backoff adapts to `beacon_gap`) |
 | **Upstream PR** | https://github.com/ratspeak/rsReticulum/pull/11 |
 
-**Modifies (1 file):**
+**Modifies (3 files):**
 
-- `crates/rns-interface/src/auto.rs` — tunnel iface filter, beacon TX backoff, log downgrade
+- `crates/rns-interface/src/auto/mod.rs` — tunnel + `nan0` iface filter, beacon TX backoff, log downgrade, one-shot multicast echo timeout error
+- `crates/rns-interface/src/auto/tests.rs` — tunnel/`nan0` filter and backoff tests
+- `api/snapshots/rns-interface.txt` — exported helper/constant snapshot
 
 ### Apply locally
 
@@ -171,8 +173,11 @@ cd .rsstack/rsReticulum
 source ../../reticulum-sidecar/ratspeak-stack-pins.env
 git fetch origin "${RS_RETICULUM_PIN}"
 git reset --hard "${RS_RETICULUM_PIN}" && git clean -fd
-# after implementing the utun filter/backoff, then:
-git diff -- crates/rns-interface/src/auto.rs \
+# after implementing the utun/nan0 filter, backoff and echo-log fix, then:
+git diff -- \
+  api/snapshots/rns-interface.txt \
+  crates/rns-interface/src/auto/mod.rs \
+  crates/rns-interface/src/auto/tests.rs \
   > ../../reticulum-sidecar/patches/rsReticulum-auto-beacon-utun.patch
 git -C /tmp/rsReticulum-patch-test fetch origin "${RS_RETICULUM_PIN}"
 git -C /tmp/rsReticulum-patch-test checkout --detach "${RS_RETICULUM_PIN}"

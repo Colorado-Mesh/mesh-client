@@ -36,6 +36,7 @@ import { ReticulumSidecarAutoBeaconTracker } from './reticulumSidecarAutoBeaconT
 import { ReticulumSidecarInterfaceIssueTracker } from './reticulumSidecarIssueTracker';
 import {
   isReticulumSidecarAutoBeaconTxFailure,
+  isReticulumSidecarAutoMulticastEchoMissing,
   logReticulumSidecarStderrLine,
   normalizeReticulumSidecarOutputLine,
   resolveSidecarRustLog,
@@ -759,6 +760,7 @@ export class ReticulumSidecarManager extends EventEmitter {
     const isCurrentChild = (): boolean => childGen === this.childGeneration;
     this.bleOnly = bleOnly;
     this.tcpReadErrorDedupe.reset();
+    this.stderrDedupe.reset();
     this.recentSidecarOutput = [];
     this.exitRequested = false;
     // Child-local exit diagnostic — do not read this._status.lastError (prior spawn poison).
@@ -780,13 +782,18 @@ export class ReticulumSidecarManager extends EventEmitter {
       if (!text) return;
       this.pushSidecarOutputLine(text);
       this.recordSidecarOutputLine(text);
-      if (isReticulumSidecarAutoBeaconTxFailure(text)) {
+      const isAutoBeaconFailure = isReticulumSidecarAutoBeaconTxFailure(text);
+      if (isAutoBeaconFailure || isReticulumSidecarAutoMulticastEchoMissing(text)) {
         logReticulumSidecarStderrLine(
           text,
           this.stderrDedupe,
           {
             warn: (message) => {
-              console.warn('mcL0279 [ReticulumSidecar]', message);
+              if (isAutoBeaconFailure) {
+                console.warn('mcL0279 [ReticulumSidecar]', message);
+              } else {
+                console.warn('mcL0280 [ReticulumSidecar]', message);
+              }
             },
             debug: (message) => {
               console.debug('[ReticulumSidecar]', message);
