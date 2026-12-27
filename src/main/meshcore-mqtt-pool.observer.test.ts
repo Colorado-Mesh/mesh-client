@@ -539,6 +539,38 @@ describe('MeshcoreMqttPool observer', () => {
     expect(pool.getObserverState().retryingServers).toBeUndefined();
   });
 
+  it.each([KEY, KEY.toLowerCase()])(
+    'hands a replacement observer session back to failed chat on wake (%s)',
+    (key) => {
+      const chatId = MESHCORE_MQTT_CHAT_CONNECTION_ID;
+      pool.connect(chatId, settings(LETSMESH, { username: `v1_${key}`, maxRetries: 1 }), {
+        role: 'chat',
+      });
+      clients[0].handlers.get('close')?.();
+      vi.advanceTimersByTime(5_000);
+      clients.at(-1)!.handlers.get('close')?.();
+      expect(pool.getChatStatus()).toBe('error');
+      const replacement = startObserver();
+
+      pool.handlePowerSuspend();
+      pool.handlePowerResume();
+      expect(replacement.end).toHaveBeenCalledOnce();
+      expect(pool.getConnectionIds()).toEqual([chatId]);
+      expect(clients).toHaveLength(4);
+      const chat = clients.at(-1)!;
+      accept(chat);
+      expect(pool.getChatStatus()).toBe('connected');
+      expect(pool.getObserverState().sharedServers).toEqual([LETSMESH]);
+      pool.publishChat({ v: 1, text: 'hello', channelIdx: 0 });
+      pool.publishPacketLog({ origin: 'Base', publicKey: KEY, snr: 1, rssi: -90, rawHex: FRAME });
+      expect(sent(chat).map(([topic]) => topic.split('/').at(-1))).toEqual([
+        'status',
+        'chat',
+        'packets',
+      ]);
+    },
+  );
+
   it('keeps an observer-owned session in retryingServers even when a peer feed is in terminal error', () => {
     pool.setObserver({ ...CONFIG, servers: [LETSMESH] });
     pool.connect('feed-1', settings(LETSMESH, { maxRetries: 1 }), {

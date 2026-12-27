@@ -61,6 +61,10 @@ An observer uploads what one radio hears, plus that radio's own status, the way 
 
 If the area is unsupported, the observer skips Colorado Mesh until you select an accepted area. Other selected analyzers keep using the area you chose.
 
+**Checking with Colorado Mesh Range Check:** On the [Range Check dashboard](https://rangecheck.meshcore.coloradomesh.org), select your observer **before generating a new code**. An observer marked **available** is outside the default targets. A code keeps its original selection. **No map** means the observer has no known coordinates and can still report a receipt.
+
+Send the code on `#cm-reach` from a second radio for a direct test. If you send from the observer radio itself, it must hear a copy over the air, such as a repeater forwarding the message. The send acknowledgement alone does not count. Range Check orders receipts by when they arrive at the server.
+
 **What is shared:** every MeshCore packet the radio hears, and the radio's name (or `mesh-client` if blank), public key, model, firmware version, radio settings, battery and packet counters. mesh-client adds no location. If the radio's own adverts carry a position, other observers can hear that as usual.
 
 **What it needs:** the radio's private key, because analyzers check a login signed with it ([Manual token](#manual-token) explains where it comes from). The key stays on this computer; only the signature is sent. If the stored key belongs to another radio, the observer waits instead of reporting under the wrong name.

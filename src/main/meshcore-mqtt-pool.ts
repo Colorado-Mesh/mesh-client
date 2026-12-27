@@ -462,11 +462,13 @@ export class MeshcoreMqttPool extends EventEmitter {
 
   /** Chat or a feed wants this broker: hand it over instead of holding two sessions. */
   private yieldObserverSession(settings: MQTTSettings): void {
+    const publicKey = meshcoreMqttPubKey(settings);
+    if (!publicKey) return;
     for (const [id, entry] of [...this.entries]) {
       if (!isMeshcoreObserverConnectionId(id)) continue;
       const own = entry.adapter.getSettings();
       if (own?.server.trim().toLowerCase() !== settings.server.trim().toLowerCase()) continue;
-      if (own.username !== settings.username) continue;
+      if (meshcoreMqttPubKey(own) !== publicKey) continue;
       this.endGracefully(entry);
       entry.adapter.removeAllListeners();
       this.entries.delete(id);
@@ -631,6 +633,13 @@ export class MeshcoreMqttPool extends EventEmitter {
   }
 
   handlePowerResume(): void {
+    // A feed cannot publish chat. Give chat its login back before restarting a publish-only
+    // replacement, even when that session appears earlier in the pool.
+    const chat = this.findChatEntry()?.adapter;
+    if (chat?.getStatus() === 'error') {
+      const settings = chat.getSettings();
+      if (settings) this.yieldObserverSession(settings);
+    }
     for (const [id, entry] of this.entries) {
       // A terminal-error entry did not count against the caps; only resume it when the active
       // sessions leave room, otherwise keep the error so the UI can offer a manual retry.
