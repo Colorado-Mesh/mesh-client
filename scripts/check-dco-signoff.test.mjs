@@ -5,7 +5,6 @@ import {
   collectRangeCommits,
   findUnsignedCommits,
   hasDcoSignoff,
-  isAutomationCommit,
   runDcoCheck,
 } from './check-dco-signoff.mjs';
 
@@ -38,45 +37,38 @@ describe('DCO sign-off parsing', () => {
     ).toBe(true);
   });
 
-  it('rejects missing, malformed, or empty sign-offs', () => {
+  it('rejects missing, malformed, whitespace-only names, or empty sign-offs', () => {
     expect(hasDcoSignoff('fix: thing')).toBe(false);
     expect(hasDcoSignoff('fix: thing\n\nSigned-off-by: A Contributor')).toBe(false);
     expect(hasDcoSignoff('fix: thing\n\nSigned-off-by: <a@example.test>')).toBe(false);
+    expect(hasDcoSignoff('fix: thing\n\nSigned-off-by:    <a@example.test>')).toBe(false);
     expect(hasDcoSignoff('fix: thing\n\nSigned-off-by: A Contributor <not-an-email>')).toBe(false);
+    expect(hasDcoSignoff(`fix: thing\n\nSigned-off-by:${' '.repeat(20_000)}<a@example.test>`)).toBe(
+      false,
+    );
     expect(hasDcoSignoff(null)).toBe(false);
   });
 
-  it('skips bot automation commits', () => {
-    expect(
-      isAutomationCommit({
-        authorName: 'github-actions[bot]',
-        authorEmail: '41898282+github-actions[bot]@users.noreply.github.com',
-      }),
-    ).toBe(true);
-    expect(
-      isAutomationCommit({
-        authorName: 'Someone',
-        authorEmail: '123+person[bot]@users.noreply.github.com',
-      }),
-    ).toBe(true);
-    expect(
-      isAutomationCommit({
-        authorName: 'Contributor',
-        authorEmail: 'contributor@example.test',
-      }),
-    ).toBe(false);
-  });
-
-  it('reports only unsigned human commits', () => {
+  it('requires sign-off even when author metadata looks like a bot', () => {
+    const botLike = {
+      authorName: 'github-actions[bot]',
+      authorEmail: '41898282+github-actions[bot]@users.noreply.github.com',
+    };
     const commits = [
       commit(SHA_A, 'feat: signed\n\nSigned-off-by: A Contributor <a@example.test>\n'),
       commit(SHA_B, 'feat: unsigned'),
-      commit(SHA_C, 'chore: bot', {
-        authorName: 'github-actions[bot]',
-        authorEmail: '41898282+github-actions[bot]@users.noreply.github.com',
-      }),
+      commit(
+        SHA_C,
+        'chore: bot\n\nSigned-off-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>',
+        botLike,
+      ),
     ];
     expect(findUnsignedCommits(commits).map((entry) => entry.sha)).toEqual([SHA_B]);
+    expect(
+      findUnsignedCommits([commit(SHA_A, 'chore: unsigned bot', botLike)]).map(
+        (entry) => entry.sha,
+      ),
+    ).toEqual([SHA_A]);
   });
 });
 

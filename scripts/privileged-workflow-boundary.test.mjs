@@ -207,6 +207,7 @@ describe('privileged workflow boundaries', () => {
     expect(source).toContain('dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8');
     const createPr = licenses.jobs.update.steps.find((step) => step.name === 'Create pull request');
     expect(createPr.with.token).toBe('${{ secrets.LICENSE_PR_TOKEN }}');
+    expect(createPr.with.signoff).toBe(true);
     expect(createPr.with['add-paths'].trim()).toBe('docs/third-party-licenses.md');
     expect(stepNames).toContain('Require LICENSE_PR_TOKEN for unattended merge');
     expect(stepNames).toContain('Admin-merge license documentation PR');

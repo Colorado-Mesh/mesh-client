@@ -213,8 +213,10 @@ describe('WindLayer', () => {
     expect(mocks.overlay.addTo).toHaveBeenCalledTimes(3);
     expect(mocks.map.removeLayer).toHaveBeenCalled();
 
+    mocks.map.removeLayer.mockClear();
     unmount();
-    expect(mocks.map.removeLayer).toHaveBeenCalled();
+    expect(mocks.map.removeLayer).toHaveBeenCalledTimes(1);
+    expect(mocks.map.removeLayer).toHaveBeenCalledWith(mocks.overlay);
   });
 
   it('renders no markers below zoom 9, skips drawing when context is unavailable, and handles no points', () => {
@@ -265,8 +267,10 @@ describe('TemperatureLayer', () => {
       mocks.handlers.moveend?.();
     });
     expect(mocks.map.getZoom).toHaveBeenCalled();
+    mocks.map.removeLayer.mockClear();
     unmount();
-    expect(mocks.map.removeLayer).toHaveBeenCalled();
+    expect(mocks.map.removeLayer).toHaveBeenCalledTimes(1);
+    expect(mocks.map.removeLayer).toHaveBeenCalledWith(mocks.overlay);
   });
 
   it('returns null below zoom 8 or with fewer than two valid points and tolerates missing context', () => {

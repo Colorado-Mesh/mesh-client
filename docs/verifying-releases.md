@@ -50,13 +50,20 @@ it. macOS trusted timestamp/notarization details may differ by release, but the 
 ## Windows and Linux Electron packages
 
 The release workflow attests the exact smoke-tested installers and publishes the attestation
-bundle as `mesh-client-electron-attestation.sigstore.json`. Verify a downloaded installer with:
+bundle as `mesh-client-electron-attestation.sigstore.json`. Resolve the source commit for the
+tag at verification time and pass it as `--source-digest`; this rejects evidence from an earlier
+build if the same version tag was recut:
 
 ```bash
+TAG=v6.18.0
+REPO=Colorado-Mesh/mesh-client
+SOURCE_DIGEST=$(gh api "repos/$REPO/commits/$TAG" --jq .sha)
+
 gh attestation verify Mesh-client-Setup-6.18.0.exe \
-  --repo Colorado-Mesh/mesh-client \
+  --repo "$REPO" \
   --signer-workflow Colorado-Mesh/mesh-client/.github/workflows/release.yaml \
-  --source-ref refs/tags/v6.18.0 \
+  --source-ref "refs/tags/$TAG" \
+  --source-digest "$SOURCE_DIGEST" \
   --deny-self-hosted-runners
 ```
 
@@ -66,16 +73,17 @@ instead of fetching it from GitHub:
 
 ```bash
 gh attestation verify Mesh-client-6.18.0.AppImage \
-  --repo Colorado-Mesh/mesh-client \
+  --repo "$REPO" \
   --bundle mesh-client-electron-attestation.sigstore.json \
   --signer-workflow Colorado-Mesh/mesh-client/.github/workflows/release.yaml \
-  --source-ref refs/tags/v6.18.0 \
+  --source-ref "refs/tags/$TAG" \
+  --source-digest "$SOURCE_DIGEST" \
   --deny-self-hosted-runners
 ```
 
-`--signer-workflow` and `--source-ref` are important: they bind the attestation to this
-repository's release workflow at the tag you expect, rather than accepting any provenance from
-this repository.
+`--signer-workflow`, `--source-ref`, and `--source-digest` are important: they bind the
+attestation to this repository's release workflow at the exact commit you resolved for the tag,
+rather than accepting provenance from another build or repository.
 
 The Linux Electron packages are not separately GPG-signed; their integrity for normal use comes
 from the HTTPS download, the provenance attestation, and the signed update manifest.
@@ -86,12 +94,17 @@ Download the Flatpak bundle and `mesh-client-flatpak-attestation.sigstore.json` 
 release, then verify:
 
 ```bash
+TAG=v6.18.0
+REPO=Colorado-Mesh/mesh-client
+SOURCE_DIGEST=$(gh api "repos/$REPO/commits/$TAG" --jq .sha)
+
 gh attestation verify org.coloradomesh.MeshClient.flatpak-x86_64.flatpak \
-  --repo Colorado-Mesh/mesh-client \
+  --repo "$REPO" \
   --bundle mesh-client-flatpak-attestation.sigstore.json \
   --predicate-type https://github.com/Colorado-Mesh/mesh-client/attestations/flatpak-builder/v1 \
   --signer-workflow Colorado-Mesh/mesh-client/.github/workflows/flatpak.yaml \
-  --source-ref refs/tags/v6.18.0 \
+  --source-ref "refs/tags/$TAG" \
+  --source-digest "$SOURCE_DIGEST" \
   --deny-self-hosted-runners
 ```
 

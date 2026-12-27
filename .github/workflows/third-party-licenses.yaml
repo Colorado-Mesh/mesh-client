@@ -117,6 +117,7 @@ jobs:
         with:
           token: ${{ secrets.LICENSE_PR_TOKEN }}
           commit-message: 'docs: update third-party licenses'
+          signoff: true
           title: 'docs: update third-party licenses'
           body: |
             Regenerated `docs/third-party-licenses.md` after dependency changes.

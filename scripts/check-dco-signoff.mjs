@@ -2,19 +2,17 @@
 /**
  * Verify Developer Certificate of Origin sign-off on contributed commits.
  *
- * Runs on PR heads and merge-queue commits before merge. Merge commits and
- * trusted automation commits (for example github-actions[bot]) are skipped.
- * Every other non-merge commit in base..head must carry a well-formed
- * "Signed-off-by: Name <email>" line.
+ * Runs on PR heads and merge-queue commits before merge. Merge commits are
+ * skipped. Every non-merge commit in base..head must carry a well-formed
+ * "Signed-off-by: Name <email>" line; author metadata is never trusted to
+ * exempt a commit from sign-off.
  */
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 export const MAX_DCO_COMMITS = 250;
 const COMMIT_SHA_RE = /^[0-9a-f]{40}$/;
-const SIGN_OFF_RE = /^Signed-off-by:\s+[^<>\r\n]+?\s+<[^<>\s@]+@[^<>\s]+>\s*$/i;
-const AUTOMATION_NAME_RE = /\[bot\]$/i;
-const AUTOMATION_EMAIL_RE = /\[bot\]@users\.noreply\.github\.com$/i;
+const EMAIL_RE = /^[^<>\s@]+@[^<>\s]+$/;
 
 function assertCommitSha(value, label) {
   if (typeof value !== 'string' || !COMMIT_SHA_RE.test(value)) {
@@ -23,16 +21,24 @@ function assertCommitSha(value, label) {
   return value;
 }
 
-export function hasDcoSignoff(message) {
-  if (typeof message !== 'string') return false;
-  return message.split(/\r?\n/).some((line) => SIGN_OFF_RE.test(line.trim()));
+function parseSignOffLine(line) {
+  const trimmed = line.trim();
+  const colon = trimmed.indexOf(':');
+  if (colon < 0 || trimmed.slice(0, colon).toLowerCase() !== 'signed-off-by') return null;
+  const rest = trimmed.slice(colon + 1).trim();
+  if (!rest.endsWith('>')) return null;
+  const lt = rest.lastIndexOf('<');
+  if (lt <= 0) return null;
+  const name = rest.slice(0, lt).trim();
+  if (!name || /[<>]/.test(name)) return null;
+  const email = rest.slice(lt + 1, -1);
+  if (!EMAIL_RE.test(email)) return null;
+  return { name, email };
 }
 
-export function isAutomationCommit(commit) {
-  if (!commit || typeof commit !== 'object') return false;
-  const name = typeof commit.authorName === 'string' ? commit.authorName.trim() : '';
-  const email = typeof commit.authorEmail === 'string' ? commit.authorEmail.trim() : '';
-  return AUTOMATION_NAME_RE.test(name) || AUTOMATION_EMAIL_RE.test(email);
+export function hasDcoSignoff(message) {
+  if (typeof message !== 'string') return false;
+  return message.split(/\r?\n/).some((line) => parseSignOffLine(line) !== null);
 }
 
 export function findUnsignedCommits(commits) {
@@ -42,7 +48,6 @@ export function findUnsignedCommits(commits) {
     if (!commit || typeof commit !== 'object' || typeof commit.sha !== 'string') {
       throw new Error('Invalid commit entry');
     }
-    if (isAutomationCommit(commit)) continue;
     if (!hasDcoSignoff(commit.message)) unsigned.push(commit);
   }
   return unsigned;
