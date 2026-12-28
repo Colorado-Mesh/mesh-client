@@ -40,6 +40,8 @@ export function buildDevConcurrentlyArgs() {
     'esbuild src/main/ai/nativeRuntime.ts --bundle --platform=node --outfile=dist-electron/main/ai-native-runtime.js --format=cjs --watch';
   const identityHydrationBuild =
     'esbuild src/main/identityHydrationSnapshot.ts --bundle --platform=node --outfile=dist-electron/main/identity-hydration.js --format=cjs --watch';
+  const quantlinksBuild =
+    'esbuild src/main/ipc/quantlinks-handlers.ts --bundle --platform=node --outfile=dist-electron/main/quantlinks-handlers.js --external:electron --format=cjs --watch';
   const teamRosterBuild =
     'esbuild src/main/ipc/team-roster-handlers.ts --bundle --platform=node --outfile=dist-electron/main/team-roster-handlers.js --format=cjs --watch';
   const teamRosterFallbackBuild =
@@ -135,7 +137,7 @@ export function buildDevConcurrentlyArgs() {
     '-s',
     'command-electron',
     '--names',
-    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,teamroster,rosterfb,envtel,envtelfb,gattpair,reachcheck,connpreflight,tcpbridge,tcpbridgeloader,tcpbridgefb,beacon,heapsnap,appdatacleanup,satpanel,traydot,schedbc,chathexport,mtrenumber,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,pmtiles,updatemanifest,updater,linkpreview,geosvc,geoboundary,geohandlers,crashbundle,vite,electron',
+    'main,preload,translation,summary,followup,sumprep,models,nativeai,identity,quantlinks,teamroster,rosterfb,envtel,envtelfb,gattpair,reachcheck,connpreflight,tcpbridge,tcpbridgeloader,tcpbridgefb,beacon,heapsnap,appdatacleanup,satpanel,traydot,schedbc,chathexport,mtrenumber,mqttwp,mcpool,mtfeedpool,notifwav,nodeupsert,mqttcoalesce,meshcomdb,meshcomdbfb,reticulumdb,reticulumdbfb,udpbridge,udpbridgeloader,udpbridgefb,translationmanifest,wardrive,wardrivefb,meshprofile,localapi,retdevensure,pmtiles,updatemanifest,updater,linkpreview,geosvc,geoboundary,geohandlers,crashbundle,vite,electron',
     mainBuild,
     preloadBuild,
     translationBuild,
@@ -145,6 +147,7 @@ export function buildDevConcurrentlyArgs() {
     localModelsBuild,
     nativeAiRuntimeBuild,
     identityHydrationBuild,
+    quantlinksBuild,
     teamRosterBuild,
     teamRosterFallbackBuild,
     environmentTelemetryBuild,

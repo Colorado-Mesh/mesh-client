@@ -11770,5 +11770,32 @@
     "enterBody": "Vaše pozice na ploše vstoupila do geofence {{name}}.",
     "exitTitle": "Geofence levého bodu cesty: {{name}}",
     "exitBody": "Vaše pozice na ploše opustila geofence {{name}}."
+  },
+  "quantlinks": {
+    "title": "Přístup k vantlinkům",
+    "subtitle": "Spárovat žádost třetí strany s granty s rozsahem. Klíče a dešifrování zůstávají v postranním vozíku quantlinks.",
+    "chooseNode": "Vyberte složku stavu uzlu quantlinks",
+    "pairingWaiting": "Čekání na schválení majitele v kvantových odkazech",
+    "compareSas": "Potvrďte, že tento ověřovací řetězec odpovídá povrchu vlastníka kvantových odkazů.",
+    "disable": "Zakárnou",
+    "enable": "Povol",
+    "mailbox": "Poštovní schrán",
+    "listObjects": "Seznam objektů",
+    "sealedSize": "Velikost těsnění: {{size}} samoty",
+    "save": "Stáhněte a uložte",
+    "saved": "Uložení na {{path}}",
+    "resources": {
+      "interface": "Rozhraní",
+      "radio": "Rádia",
+      "node": "Uzem"
+    },
+    "errors": {
+      "status": "Nelze přečíst stav kvantových odkazů.",
+      "pairing": "Párování selhalo nebo bylo zamítnuto.",
+      "resources": "Nelze číst prostředky kvantových odkazů.",
+      "change": "Změna kvantových odkazů byla zamítnuta.",
+      "objects": "Nelze vypsat objekty kvantových odkazů.",
+      "download": "Nelze stáhnout a ověřit objekt."
+    }
   }
 }

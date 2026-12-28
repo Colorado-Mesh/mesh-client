@@ -11663,5 +11663,32 @@
     "enterBody": "您的桌面位置输入了 {{name}} 地理标志。",
     "exitTitle": "左路点地理:{{name}}",
     "exitBody": "桌面位置留下了 {{name}} 地理标志。"
+  },
+  "quantlinks": {
+    "title": "Quantlinks 访问",
+    "subtitle": "将第三方申请与范围资助配对。密钥和解密会停留在量子链接的侧边车中。",
+    "chooseNode": "选择 quantlinks 节点状态文件夹",
+    "pairingWaiting": "等待量子链接中所有者的批准",
+    "compareSas": "确认此认证字符串与量子链接所有者表面匹配。",
+    "disable": "禁用",
+    "enable": "启用",
+    "mailbox": "邮箱",
+    "listObjects": "列出对象",
+    "sealedSize": "密封大小:{{size}} 字节",
+    "save": "下载并保存",
+    "saved": "保存到{{path}}",
+    "resources": {
+      "interface": "接口",
+      "radio": "无线电",
+      "node": "节点"
+    },
+    "errors": {
+      "status": "无法读取量子链接状态。",
+      "pairing": "配对失败或被拒绝。",
+      "resources": "无法读取量子链接资源。",
+      "change": "量子链接的变更被拒绝了。",
+      "objects": "无法列出量子链接对象。",
+      "download": "无法下载并验证该对象。"
+    }
   }
 }

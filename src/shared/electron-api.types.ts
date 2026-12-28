@@ -83,6 +83,15 @@ import type {
   PmtilesPickResult,
   SetAllowOfflineDownloadRequest,
 } from './offlineMaps/customMapSources';
+import type {
+  QuantlinksObjectSummary,
+  QuantlinksPairingInfo,
+  QuantlinksPairingPollResult,
+  QuantlinksProtectionMode,
+  QuantlinksRemoteInvitation,
+  QuantlinksResourceSnapshot,
+  QuantlinksStatus,
+} from './quantlinks-types';
 import type { LinkTestRun, RadioHealthSample } from './radioHealth';
 import type { ReachCheckApi } from './reachCheck';
 import type {
@@ -2441,6 +2450,33 @@ export interface ElectronAPI {
       pathCapability: (opts: RemotePathCapabilityRequest) => Promise<PathCapability>;
       getIdentity: () => Promise<RemoteIdentityResponse>;
     };
+  };
+
+  // ─── Quantlinks integration ────────────────────────────────────────────────
+  quantlinks: {
+    status: () => Promise<QuantlinksStatus>;
+    chooseNodeStateDir: () => Promise<{ selected: boolean }>;
+    pairingBegin: (label?: string) => Promise<QuantlinksPairingInfo>;
+    remotePairingBegin: (invitation: QuantlinksRemoteInvitation) => Promise<QuantlinksPairingInfo>;
+    pairingPoll: () => Promise<QuantlinksPairingPollResult>;
+    listResources: (kind: string) => Promise<{ resources: QuantlinksResourceSnapshot[] }>;
+    applyChange: (request: {
+      resource: string;
+      expectedRevision: number;
+      set: Record<string, unknown>;
+    }) => Promise<{ outcome: unknown }>;
+    listObjects: (mailbox: string) => Promise<{ objects: QuantlinksObjectSummary[] }>;
+    downloadSave: (request: {
+      mailbox: string;
+      objectId: number[];
+      offset?: number;
+      length?: number;
+    }) => Promise<{
+      saved: boolean;
+      destination?: string;
+      mode?: QuantlinksProtectionMode;
+      filename?: string;
+    }>;
   };
 
   // ─── Reticulum identity vault ────────────────────────────────────────────────

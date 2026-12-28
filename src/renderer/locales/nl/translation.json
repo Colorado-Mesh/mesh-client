@@ -11629,5 +11629,32 @@
     "enterBody": "Uw bureaubladpositie kwam in de {{name}} geofence.",
     "exitTitle": "Linkerogpunt geofence: {{name}}",
     "exitBody": "Uw bureaubladpositie heeft de {{name}} geofence verlaten."
+  },
+  "quantlinks": {
+    "title": "Quantlinks toegang",
+    "subtitle": "Koppel een aanvraag van derden met scoped subsidies. Sleutels en decodering blijven in de quantlinks zijspan.",
+    "chooseNode": "Selecteer quantlinks knooppuntstatusmap",
+    "pairingWaiting": "Wachten op goedkeuring van de eigenaar in quantlinks",
+    "compareSas": "Bevestig deze authenticerende string overeenkomt met de quantlinks eigenaar oppervlak.",
+    "disable": "Uitschakelelijk",
+    "enable": "Inschakelelijk",
+    "mailbox": "Brievenbus",
+    "listObjects": "Objecten opsommen",
+    "sealedSize": "Verzegelde grootte: {{size}} bytes",
+    "save": "Downloaden en opslaan",
+    "saved": "Opgeslagen in {{path}}",
+    "resources": {
+      "interface": "Interfaces",
+      "radio": "Radios",
+      "node": "Knoppunt"
+    },
+    "errors": {
+      "status": "Kon de status van quantlinks niet lezen.",
+      "pairing": "Koppelen mislukt of werd ontkend.",
+      "resources": "Kon niet lezen quantlinks middelen.",
+      "change": "De quantlinks verandering werd afgewezen.",
+      "objects": "Kon geen quantlinks objecten vermelden.",
+      "download": "Kon het object niet downloaden en verifiëren."
+    }
   }
 }

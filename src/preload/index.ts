@@ -107,6 +107,14 @@ import type {
   ImportPmtilesRequest,
   SetAllowOfflineDownloadRequest,
 } from '../shared/offlineMaps/customMapSources';
+import type {
+  QuantlinksObjectSummary,
+  QuantlinksPairingInfo,
+  QuantlinksPairingPollResult,
+  QuantlinksRemoteInvitation,
+  QuantlinksResourceSnapshot,
+  QuantlinksStatus,
+} from '../shared/quantlinks-types';
 import type { LinkTestRun, RadioHealthSample } from '../shared/radioHealth';
 import type {
   ReachCheckResult,
@@ -2460,6 +2468,35 @@ contextBridge.exposeInMainWorld('electronAPI', {
       getIdentity: () =>
         unwrapReticulumProxy(ipcRenderer.invoke('reticulum:proxyGet', '/api/v1/remote/identity')),
     },
+  },
+
+  // ─── Quantlinks integration ──────────────────────────────────────
+  quantlinks: {
+    status: (): Promise<QuantlinksStatus> => ipcRenderer.invoke('quantlinks:status'),
+    chooseNodeStateDir: (): Promise<{ selected: boolean }> =>
+      ipcRenderer.invoke('quantlinks:chooseNodeStateDir'),
+    pairingBegin: (label?: string): Promise<QuantlinksPairingInfo> =>
+      ipcRenderer.invoke('quantlinks:pairingBegin', label),
+    remotePairingBegin: (invitation: QuantlinksRemoteInvitation): Promise<QuantlinksPairingInfo> =>
+      ipcRenderer.invoke('quantlinks:remotePairingBegin', invitation),
+    pairingPoll: (): Promise<QuantlinksPairingPollResult> =>
+      ipcRenderer.invoke('quantlinks:pairingPoll'),
+    listResources: (kind: string): Promise<{ resources: QuantlinksResourceSnapshot[] }> =>
+      ipcRenderer.invoke('quantlinks:listResources', kind),
+    applyChange: (request: {
+      resource: string;
+      expectedRevision: number;
+      set: Record<string, unknown>;
+    }): Promise<{ outcome: unknown }> => ipcRenderer.invoke('quantlinks:applyChange', request),
+    listObjects: (mailbox: string): Promise<{ objects: QuantlinksObjectSummary[] }> =>
+      ipcRenderer.invoke('quantlinks:listObjects', mailbox),
+    downloadSave: (request: {
+      mailbox: string;
+      objectId: number[];
+      offset?: number;
+      length?: number;
+    }): Promise<{ saved: boolean; destination?: string; filename?: string }> =>
+      ipcRenderer.invoke('quantlinks:downloadSave', request),
   },
 
   // ─── Reticulum identity vault ────────────────────────────────────

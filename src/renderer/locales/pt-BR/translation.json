@@ -11646,5 +11646,32 @@
     "enterBody": "Sua posição de desktop entrou na geofence {{name}}.",
     "exitTitle": "Geofence do ponto de passagem esquerdo: {{name}}",
     "exitBody": "Sua posição na área de trabalho deixou a {{name}} geofence."
+  },
+  "quantlinks": {
+    "title": "Acesso a Quantlinks",
+    "subtitle": "Combine uma inscrição de terceiros com subsídios com escopo. As chaves e a descriptografia permanecem no sidecar quantlinks.",
+    "chooseNode": "Selecione a pasta de estado do nó quantlinks",
+    "pairingWaiting": "Esperando a aprovação do proprietário em quantlinks",
+    "compareSas": "Confirmar esta cadeia de caracteres de autenticação corresponde à superfície do proprietário do quantlinks.",
+    "disable": "Desativar",
+    "enable": "Ativar",
+    "mailbox": "Caixa de correio",
+    "listObjects": "Lista de objetos",
+    "sealedSize": "Tamanho selado: {{size}} bytes",
+    "save": "Baixar e salvar",
+    "saved": "Salva em {{path}}",
+    "resources": {
+      "interface": "Interfaces",
+      "radio": "Rádios",
+      "node": "Node"
+    },
+    "errors": {
+      "status": "Não se podia ler o status de quantlinks.",
+      "pairing": "Emparelhamento falhou ou foi negado.",
+      "resources": "Não consegui ler recursos do quantlinks.",
+      "change": "A mudança de quantlinks foi rejeitada.",
+      "objects": "Não poderia listar objetos quantlinks.",
+      "download": "Não conseguiu baixar e verificar o objeto."
+    }
   }
 }

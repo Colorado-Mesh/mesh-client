@@ -816,6 +816,27 @@ export function createDevElectronApiStub(): ElectronAPI {
         nobleYieldDecisionPending: false,
       }),
     },
+    quantlinks: {
+      status: async () => ({ configured: false }),
+      chooseNodeStateDir: async () => ({ selected: false }),
+      pairingBegin: async () => ({
+        id: '0'.repeat(48),
+        label: 'mesh-client',
+        sas: '123456',
+        expiresAt: 0,
+      }),
+      remotePairingBegin: async () => ({
+        id: '0'.repeat(48),
+        label: 'mesh-client',
+        sas: '123456',
+        expiresAt: 0,
+      }),
+      pairingPoll: async () => ({ approved: false }),
+      listResources: async () => ({ resources: [] }),
+      applyChange: async () => ({ outcome: null }),
+      listObjects: async () => ({ objects: [] }),
+      downloadSave: async () => ({ saved: false }),
+    },
     reticulum: {
       start: async () => ({ running: false, port: 0, pid: null }),
       stop: noopAsync,

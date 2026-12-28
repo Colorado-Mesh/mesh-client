@@ -11637,5 +11637,32 @@
     "enterBody": "La posición de escritorio entró en la geofence {{name}}.",
     "exitTitle": "Geocerca de punto de camino izquierdo: {{name}}",
     "exitBody": "La posición del escritorio dejó la geocerca {{name}}."
+  },
+  "quantlinks": {
+    "title": "Acceso a Quantlinks",
+    "subtitle": "Vincular una solicitud de terceros con subvenciones de alcance. Las llaves y el descifrado permanecen en el sidecar de quantlinks.",
+    "chooseNode": "Seleccione la carpeta de estado de nodo de enlaces cuantenlacos",
+    "pairingWaiting": "A la espera de la aprobación del propietario en quantlinks",
+    "compareSas": "Confirme que esta cadena de autenticación coincide con la superficie del propietario de quantlinks.",
+    "disable": "Deshabilitar",
+    "enable": "Habilitar",
+    "mailbox": "Buzón de correo",
+    "listObjects": "Lista de objetos",
+    "sealedSize": "Tamaño sellado: {{size}} bytes",
+    "save": "Descargue y guardes",
+    "saved": "Guardado en {{path}}",
+    "resources": {
+      "interface": "Interfaces",
+      "radio": "Radios",
+      "node": "Nodo"
+    },
+    "errors": {
+      "status": "No se pudo leer el estado de los enlaces cuantios.",
+      "pairing": "Empareje falló o fue denegado.",
+      "resources": "No se pudieron leer los recursos de cuantos enlaces.",
+      "change": "El cambio de los cuantos enlaces fue rechazado.",
+      "objects": "No se pudieron enumerar los objetos de quantlinks.",
+      "download": "No se pudo descargar y verificar el objeto."
+    }
   }
 }

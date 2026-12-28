@@ -243,6 +243,7 @@ import {
 } from './ipc/mt-mc-identity-db-handlers';
 import { registerNotificationSoundHandlers } from './ipc/notification-sound-handlers';
 import { registerOfflineMapsIpcHandlers } from './ipc/offline-maps-handlers';
+import type * as QuantlinksIntegration from './ipc/quantlinks-handlers';
 import { registerReticulumIpcHandlers, wireReticulumSidecarBridge } from './ipc/reticulum-handlers';
 import { registerReticulumIdentityIpcHandlers } from './ipc/reticulum-identity-handlers';
 import { registerRrcDbIpcHandlers } from './ipc/rrc-db-handlers';
@@ -499,6 +500,8 @@ let takServerManager: TakServerManager | null = null;
 let takServerManagerLoadPromise: Promise<TakServerManager> | null = null;
 
 let reticulumSidecarManager: ReticulumSidecarManager | null = null;
+type QuantlinksIntegrationModule = typeof QuantlinksIntegration;
+let quantlinksIntegrationModule: QuantlinksIntegrationModule | null = null;
 
 function ensureReticulumSidecarManager(): ReticulumSidecarManager {
   if (!reticulumSidecarManager) {
@@ -768,6 +771,14 @@ async function shutdownAppResources(): Promise<void> {
     } catch (err) {
       console.debug(
         '[main] Reticulum sidecar stop during shutdown (ignored):',
+        err instanceof Error ? err.message : err,
+      ); // log-injection-ok internal cleanup
+    }
+    try {
+      await quantlinksIntegrationModule?.stopQuantlinksSidecarManager();
+    } catch (err) {
+      console.debug(
+        '[main] Quantlinks sidecar stop during shutdown (ignored):',
         err instanceof Error ? err.message : err,
       ); // log-injection-ok internal cleanup
     }
@@ -8140,6 +8151,26 @@ registerReticulumIpcHandlers({
   getManager: () => reticulumSidecarManager,
   getMainWindow: () => mainWindow,
 });
+// Production ships `quantlinks-handlers.js` beside index.js (out of measured budget).
+void (async () => {
+  const module: QuantlinksIntegrationModule =
+    process.env.VITEST === 'true'
+      ? await import('./ipc/quantlinks-handlers')
+      : ((await import(
+          pathToFileURL(path.join(__dirname, 'quantlinks-handlers.js')).href
+        )) as QuantlinksIntegrationModule);
+  quantlinksIntegrationModule = module;
+  module.registerQuantlinksIpcHandlers({
+    ipcMain,
+    getMainWindow: () => mainWindow,
+    assertIpcSender,
+  });
+})().catch((err: unknown) => {
+  console.debug(
+    '[main] Quantlinks integration failed to load (ignored):',
+    err instanceof Error ? err.message : err,
+  ); // log-injection-ok internal optional integration
+});
 registerRrcDbIpcHandlers({ ipcMain });
 registerReticulumIdentityIpcHandlers({ ipcMain });
 
@@ -9046,6 +9077,14 @@ app.on('will-quit', (event) => {
     } catch (err) {
       console.debug(
         '[main] Reticulum sidecar stop during will-quit (ignored):',
+        err instanceof Error ? err.message : err,
+      ); // log-injection-ok internal cleanup
+    }
+    try {
+      await quantlinksIntegrationModule?.stopQuantlinksSidecarManager();
+    } catch (err) {
+      console.debug(
+        '[main] Quantlinks sidecar stop during will-quit (ignored):',
         err instanceof Error ? err.message : err,
       ); // log-injection-ok internal cleanup
     }

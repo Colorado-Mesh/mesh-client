@@ -11676,5 +11676,32 @@
     "enterBody": "Masaüstü konumunun {{name}} geofence'a girdi.",
     "exitTitle": "Sol yol noktası jeofes: {{name}}",
     "exitBody": "Masaüstü pozisyonunuz {{name}} geofensi bıraktı."
+  },
+  "quantlinks": {
+    "title": "Quantlinks erişimi",
+    "subtitle": "Kapsamlı hibelerle üçüncü taraf başvurusu eşleştirin. Anahtarlar ve şifre çözme Quantlinks yan arabasında kalır.",
+    "chooseNode": "Quantlinks düğüm devlet klasörü seçin",
+    "pairingWaiting": "Quantlink'lerde sahibi onayı için bekleme",
+    "compareSas": "Bu doğrulayıcı ipin quantlinks sahibi yüzeyi ile eşleştiğini doğrun.",
+    "disable": "Engelli",
+    "enable": "En etkinleştir",
+    "mailbox": "Posta Kutusu",
+    "listObjects": "Nesneleri listeleyin",
+    "sealedSize": "Mühürlü boyut: {{size}} baytlar",
+    "save": "İndir ve kaydedin",
+    "saved": "Saved to {{path}}",
+    "resources": {
+      "interface": "Arayüzler",
+      "radio": "Radyolar",
+      "node": "Node"
+    },
+    "errors": {
+      "status": "Quantlinks statüsünü okutamadım.",
+      "pairing": "Pairing başarısız ya da reddedilmedi.",
+      "resources": "Quantlinks kaynaklarını okutamadım.",
+      "change": "Quantlinks değişikliği reddedildi.",
+      "objects": "Quantlinks nesnelerini listelememedi.",
+      "download": "Nesneyi indiremedi ve doğrulayamadı."
+    }
   }
 }

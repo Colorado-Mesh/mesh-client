@@ -905,6 +905,27 @@ export function createElectronAPIMock(): ElectronAPI {
         nobleYieldDecisionPending: false,
       }),
     },
+    quantlinks: {
+      status: vi.fn().mockResolvedValue({ configured: false }),
+      chooseNodeStateDir: vi.fn().mockResolvedValue({ selected: false }),
+      pairingBegin: vi.fn().mockResolvedValue({
+        id: '0'.repeat(48),
+        label: 'mesh-client',
+        sas: '123456',
+        expiresAt: 0,
+      }),
+      remotePairingBegin: vi.fn().mockResolvedValue({
+        id: '0'.repeat(48),
+        label: 'mesh-client',
+        sas: '123456',
+        expiresAt: 0,
+      }),
+      pairingPoll: vi.fn().mockResolvedValue({ approved: false }),
+      listResources: vi.fn().mockResolvedValue({ resources: [] }),
+      applyChange: vi.fn().mockResolvedValue({ outcome: null }),
+      listObjects: vi.fn().mockResolvedValue({ objects: [] }),
+      downloadSave: vi.fn().mockResolvedValue({ saved: false }),
+    },
     reticulum: {
       start: vi.fn().mockResolvedValue({ running: true, port: 19437, pid: 1 }),
       stop: vi.fn().mockResolvedValue(undefined),

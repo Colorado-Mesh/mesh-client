@@ -24,6 +24,7 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
   localModels: path.join(projectRoot, 'dist-electron/main/ai-local-models.js'),
   nativeAiRuntime: path.join(projectRoot, 'dist-electron/main/ai-native-runtime.js'),
   identityHydration: path.join(projectRoot, 'dist-electron/main/identity-hydration.js'),
+  quantlinks: path.join(projectRoot, 'dist-electron/main/quantlinks-handlers.js'),
   teamRoster: path.join(projectRoot, 'dist-electron/main/team-roster-handlers.js'),
   teamRosterFallback: path.join(projectRoot, 'dist-electron/main/team-roster-handlers-fallback.js'),
   environmentTelemetry: path.join(

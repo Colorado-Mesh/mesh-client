@@ -11839,5 +11839,32 @@
     "enterBody": "Twoja pozycja pulpitu weszła w geofence {{name}}.",
     "exitTitle": "Geofence w lewo: {{name}}",
     "exitBody": "Twoja pozycja na pulpicie opuściła geofence {{name}}."
+  },
+  "quantlinks": {
+    "title": "Dostęp Quantlinks",
+    "subtitle": "Połącz wniosek strony trzeciej z dotacjami. Klucze i odszyfrowanie pozostają w sidecarze kwantów.",
+    "chooseNode": "Wybierz folder stanu węzłów kwantowych",
+    "pairingWaiting": "W oczekiwaniu na zatwierdzenie właściciela w łączach kwantowych",
+    "compareSas": "Potwierdź ten ciąg uwierzytelniający pasuje do powierzchni właściciela łącza kwantowego.",
+    "disable": "Wyłącz",
+    "enable": "Włącz",
+    "mailbox": "Skrzynka Pocztowa",
+    "listObjects": "Obiekty listy",
+    "sealedSize": "Rozmiar uszczelnienia: {{size}} bayty",
+    "save": "Pobierz i zapisz",
+    "saved": "Zapisane do {{path}}",
+    "resources": {
+      "interface": "Interfejsy",
+      "radio": "Radio Radia",
+      "node": "łu"
+    },
+    "errors": {
+      "status": "Nie można odczytanego statusu łączy kwantowych.",
+      "pairing": "Parowanie nie powiodło się lub zostało odrzucone.",
+      "resources": "Nie można było odczytania zasobów łączy kwantowych.",
+      "change": "Zmiana łączy kwantowych została odrzucona.",
+      "objects": "Nie można wymienić obiektów łączy kwantowych.",
+      "download": "Nie można pobrać i zweryfikować obiektu."
+    }
   }
 }

@@ -13,6 +13,7 @@ import CapabilityUnavailableHint from './CapabilityUnavailableHint';
 import { ConfirmModal } from './ConfirmModal';
 import { DeviceFirmwareFlashSection } from './flasher/DeviceFirmwareFlashSection';
 import MeshtasticRemoteShellSection from './MeshtasticRemoteShellSection';
+import { QuantlinksPanel } from './QuantlinksPanel';
 import type { SecurityConfig } from './SecurityPanel';
 import { useToast } from './Toast';
 import { buttonClassName } from './ui/Button';
@@ -316,6 +317,8 @@ export default function AdminPanel({
         isConnected={isConnected}
         targetNodeNum={isRemoteTarget ? configTarget.nodeNum : null}
       />
+
+      <QuantlinksPanel />
 
       {/* ═══ Danger Zone ═══ */}
       {capabilities?.hasFactoryReset === false && (

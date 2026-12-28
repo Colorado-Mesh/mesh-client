@@ -11649,5 +11649,32 @@
     "enterBody": "Posisi desktop Anda memasuki geofence {{name}}.",
     "exitTitle": "Geografi waypoint kiri: {{name}}",
     "exitBody": "Posisi desktop Anda meninggalkan geofence {{name}}."
+  },
+  "quantlinks": {
+    "title": "Akses Quantlinks",
+    "subtitle": "Pasangkan aplikasi pihak ketiga dengan hibah scoped. Tombol dan dekripsi tetap di quantlinks sidecar.",
+    "chooseNode": "Pilih quantlinks node state folder",
+    "pairingWaiting": "Menunggu persetujuan pemilik di quantlinks",
+    "compareSas": "Konfirmasikan string otentikasi ini cocok dengan permukaan pemilik quantlinks.",
+    "disable": "Cacat",
+    "enable": "Dapat Memungkinkan",
+    "mailbox": "Kotak surat",
+    "listObjects": "Daftar objek",
+    "sealedSize": "Ukuran tertutup: {{size}} byte",
+    "save": "Download dan simpan",
+    "saved": "Disimpan ke {{path}}",
+    "resources": {
+      "interface": "Antarmuka",
+      "radio": "Radio",
+      "node": "Node"
+    },
+    "errors": {
+      "status": "Tidak bisa membaca status quantlinks.",
+      "pairing": "Pasangan gagal atau ditolak.",
+      "resources": "Tidak bisa membaca sumber daya quantlinks.",
+      "change": "Perubahan quantlinks ditolak.",
+      "objects": "Tidak bisa daftar objek quantlinks.",
+      "download": "Tidak bisa men-download dan memverifikasi objek."
+    }
   }
 }

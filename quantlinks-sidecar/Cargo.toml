@@ -1,0 +1,16 @@
+[package]
+name = "mesh-client-quantlinks"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[[bin]]
+name = "mesh-client-quantlinks"
+path = "src/main.rs"
+
+[dependencies]
+net-access-client = { package = "quantlinks-access-client", git = "https://github.com/quantlinks/quantlinks.git", rev = "9a83a71e2232d9f822dc7695e3edc27daeeb76d227043a4c4ec7fdb52607d35a" }
+net-access = { package = "quantlinks-net-access", git = "https://github.com/quantlinks/quantlinks.git", rev = "9a83a71e2232d9f822dc7695e3edc27daeeb76d227043a4c4ec7fdb52607d35a" }
+net-local-ipc = { package = "quantlinks-net-local-ipc", git = "https://github.com/quantlinks/quantlinks.git", rev = "9a83a71e2232d9f822dc7695e3edc27daeeb76d227043a4c4ec7fdb52607d35a" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

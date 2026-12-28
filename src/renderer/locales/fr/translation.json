@@ -11648,5 +11648,32 @@
     "enterBody": "Votre position de bureau a entré la géofense {{name}}.",
     "exitTitle": "Géofense de point de passage gauche: {{name}}",
     "exitBody": "Votre position de bureau a quitté la géofense {{name}}."
+  },
+  "quantlinks": {
+    "title": "Accès aux Quantlinks",
+    "subtitle": "Associez une demande de tiers avec des subventions étendues. Les clés et le décryptage restent dans le side-car quantlinks.",
+    "chooseNode": "Sélectionnez le dossier d'état de nœud quantlinks",
+    "pairingWaiting": "En attente de l'approbation du propriétaire dans les liens quant",
+    "compareSas": "Confirmer que cette chaîne d'authentification correspond à la surface du propriétaire des quantlinks.",
+    "disable": "Désactiver",
+    "enable": "Activer",
+    "mailbox": "Boîte aux lettres",
+    "listObjects": "Liste des objets",
+    "sealedSize": "Taille scellée: {{size}} octets",
+    "save": "Télécharger et sauvegarder",
+    "saved": "Enregistré sur {{path}}",
+    "resources": {
+      "interface": "Interfaces",
+      "radio": "Radios",
+      "node": "Node"
+    },
+    "errors": {
+      "status": "Impossible de lire le statut des liens quants.",
+      "pairing": "Le pariage a échoué ou a été refusé.",
+      "resources": "Impossible de lire les ressources de quantlinks.",
+      "change": "Le changement des liens quants a été rejeté.",
+      "objects": "Impossible de liste des objets de liens quants.",
+      "download": "Impossible de télécharger et de vérifier l'objet."
+    }
   }
 }

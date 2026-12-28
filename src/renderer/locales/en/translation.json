@@ -1,4 +1,31 @@
 {
+  "quantlinks": {
+    "title": "Quantlinks access",
+    "subtitle": "Pair a third-party application with scoped grants. Keys and decryption stay in the quantlinks sidecar.",
+    "chooseNode": "Select quantlinks node state folder",
+    "pairingWaiting": "Waiting for owner approval in quantlinks",
+    "compareSas": "Confirm this authenticating string matches the quantlinks owner surface.",
+    "disable": "Disable",
+    "enable": "Enable",
+    "mailbox": "Mailbox",
+    "listObjects": "List objects",
+    "sealedSize": "Sealed size: {{size}} bytes",
+    "save": "Download and save",
+    "saved": "Saved to {{path}}",
+    "resources": {
+      "interface": "Interfaces",
+      "radio": "Radios",
+      "node": "Node"
+    },
+    "errors": {
+      "status": "Could not read quantlinks status.",
+      "pairing": "Pairing failed or was denied.",
+      "resources": "Could not read quantlinks resources.",
+      "change": "The quantlinks change was rejected.",
+      "objects": "Could not list quantlinks objects.",
+      "download": "Could not download and verify the object."
+    }
+  },
   "notificationPolicy": {
     "label": "Chat notifications",
     "all": "All messages",

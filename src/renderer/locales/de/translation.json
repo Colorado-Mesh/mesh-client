@@ -11655,5 +11655,32 @@
     "enterBody": "Ihre Desktop-Position wurde in das {{name}} Geofence eingegeben.",
     "exitTitle": "Linker Wegpunkt Geofence: {{name}}",
     "exitBody": "Ihre Desktop-Position verließ den {{name}}-Geofence."
+  },
+  "quantlinks": {
+    "title": "Quantlinks Zugriff",
+    "subtitle": "Verbinden Sie eine Anwendung eines Drittanbieters mit Gewährungshilfen. Schlüssel und Entschlüsselung bleiben im Quantlinks-Seitenwagen.",
+    "chooseNode": "Wählen Sie Quantlinks-Knotenstatusordner",
+    "pairingWaiting": "Warten auf die Genehmigung des Eigentümers in quantlinks",
+    "compareSas": "Bestätigen Sie, dass diese Authentifizierungszeichenfolge mit der Quantlinks-Besitzeroberfläche übereinstimmt.",
+    "disable": "Deaktivierbar",
+    "enable": "Aktiver",
+    "mailbox": "Mailbox",
+    "listObjects": "Objekte listen",
+    "sealedSize": "Versiegelte Größe: {{size}} Bytes",
+    "save": "Herunterladen und speichern",
+    "saved": "Gespeichert in {{path}}",
+    "resources": {
+      "interface": "Schnittstellen",
+      "radio": "Radios",
+      "node": "Knoten"
+    },
+    "errors": {
+      "status": "Sie konnten nicht quentlinks Status lesen.",
+      "pairing": "Paarung fehlgeschlagen oder abgelehnt.",
+      "resources": "Quantlinks-Ressourcen konnten nicht gelesen wesen.",
+      "change": "Die Quantlinks-Veränderung wurde abgelehnt.",
+      "objects": "Quantlinks-Objekte konnten nicht auflisten.",
+      "download": "Das Objekt konnte nicht heruntergeladen und überprüft."
+    }
   }
 }
