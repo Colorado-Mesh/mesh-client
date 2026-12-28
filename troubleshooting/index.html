@@ -1663,6 +1663,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#crash-reports-and-automatic-crash-log-bundles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Crash reports and automatic crash log bundles
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -4839,6 +4850,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#crash-reports-and-automatic-crash-log-bundles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Crash reports and automatic crash log bundles
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6215,6 +6237,14 @@
 </ul>
 <p>Developer bundle only: <code>reticulum/config</code> (rnsd INI) and <code>reticulum/mesh_client_stack.json</code> (mnemonic redacted).</p>
 <p>Attach the GitHub report zip (or paste <code>debug-snapshot.json</code> from it; redact <code>myNodeNum</code> if you prefer). Do <strong>not</strong> attach the developer bundle or <code>mesh-client.db</code> to this public issue.</p>
+<h3 id="crash-reports-and-automatic-crash-log-bundles">Crash reports and automatic crash log bundles<a class="headerlink" href="#crash-reports-and-automatic-crash-log-bundles" title="Permanent link">&para;</a></h3>
+<p>When an unhandled exception, unhandled promise rejection, renderer crash (<code>render-process-gone</code>), or serious caught main-process failure occurs, Mesh-Client shows a native crash dialog with three options (nothing leaves the app unless you choose <strong>Report on GitHub</strong>). The dialog also names the folder that bundles are saved in:</p>
+<ul>
+<li><strong>Report on GitHub</strong> — after explicit consent, saves a public-safe redacted crash bundle zip (<code>mesh-client-crash-report-&lt;timestamp&gt;.zip</code>) under <code>&lt;userData&gt;/crash-reports/</code>, opens it in your file manager for one-step drag-and-drop, and opens a pre-filled GitHub issue containing build/runtime/memory details, the redacted error and stack trace, and a recent redacted log excerpt. Opening that page sends the pre-filled text to GitHub, even if you do not submit the issue. The zip stays on your computer until you attach it.</li>
+<li><strong>Save Crash Logs…</strong> — saves and reveals the same public-safe redacted crash bundle zip locally without opening GitHub (useful when sharing logs privately or on Discord).</li>
+<li><strong>Dismiss</strong> — closes the notice without writing a bundle or opening a browser.</li>
+</ul>
+<p>Each crash bundle zip is strictly public-safe (<code>crash-report.md</code>, <code>crash-report.json</code>, redacted <code>mesh-client.log</code>, redacted <code>mesh-client.log.1</code> when present, <code>manifest.json</code>, and <code>README.txt</code>). Home-directory paths, embedded URL credentials, Authorization headers, key/value and JSON secrets, TAK account names, MeshCore/MeshCom CLI secrets, and long (32+ char) hex hashes are redacted. <code>mesh-client.db</code>, saved passwords/mnemonics, Reticulum config/stack files, MECP audit logs, and raw <code>.dmp</code> minidumps are never included (only <code>.dmp</code> filenames, sizes, and timestamps are listed in <code>crash-report.json</code>). Up to 10 recent crash zips are retained under <code>&lt;userData&gt;/crash-reports/</code>.</p>
 <h2 id="system-requirements">System requirements<a class="headerlink" href="#system-requirements" title="Permanent link">&para;</a></h2>
 <p>Packaged Mesh-Client (Electron <strong>45</strong>) needs:</p>
 <table>
@@ -7335,7 +7365,7 @@ allocations as <code>mainLiveness</code>.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 27, 2026 20:19:30 UTC">December 27, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 28, 2026 01:33:36 UTC">December 28, 2026</span>
   </span>
 
     
