@@ -89,6 +89,7 @@ export const DEV_ELECTRON_BUNDLE_PATHS = {
   geoBoundaryService: path.join(projectRoot, 'dist-electron/main/geo-boundary-service.js'),
   geoBoundaryHandlers: path.join(projectRoot, 'dist-electron/main/geo-boundary-handlers.js'),
   geoHandlers: path.join(projectRoot, 'dist-electron/main/geo-handlers.js'),
+  crashReportBundle: path.join(projectRoot, 'dist-electron/main/crash-report-bundle.js'),
 };
 
 /**
