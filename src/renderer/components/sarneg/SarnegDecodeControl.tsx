@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { SarnegDecodedMapButton } from '@/renderer/components/sarneg/SarnegDecodedMapButton';
@@ -50,7 +50,7 @@ export function shouldShowSarnegDecode(
   return { show: false, maybe: false, missingWord: false };
 }
 
-export function SarnegDecodeControl({
+export const SarnegDecodeControl = memo(function SarnegDecodeControl({
   payload,
   messageTimestampMs,
   onOpenSettings,
@@ -79,7 +79,6 @@ export function SarnegDecodeControl({
     if (!autoDecode || autoDecodeDismissed || !visibility.show || word == null || decoded != null)
       return;
     try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- auto-decode into local display state
       setDecoded(decodeSarneg(payload, word));
 
       setOpen(true);
@@ -188,4 +187,4 @@ export function SarnegDecodeControl({
       ) : null}
     </div>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -68,7 +68,7 @@ export function chatRfHopLabelPresentation(
  * path, Meshtastic last relay, or why no route is known). Briefly accents when late event 136
  * corrected a stored value.
  */
-export function ChatRfHopLabel({
+export const ChatRfHopLabel = memo(function ChatRfHopLabel({
   rxHops,
   msg,
   senderName,
@@ -191,4 +191,4 @@ export function ChatRfHopLabel({
         )}
     </>
   );
-}
+});

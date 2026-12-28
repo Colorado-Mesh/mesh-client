@@ -1,6 +1,6 @@
 import { MapPin } from 'lucide-react-motion';
 import type { ReactNode } from 'react';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ChatInlineImage } from '@/renderer/components/chat/ChatInlineImage';
@@ -299,6 +299,9 @@ export interface ChatPayloadTextProps {
   query: string;
   /** Fired when async link-preview content mounts and row height may have grown. */
   onContentResize?: () => void;
+  /** Stable virtual row index/callback pair for memo-friendly resize notifications. */
+  rowIndex?: number;
+  onRowContentResize?: (rowIndex: number) => void;
   /** Active protocol supports rncp; otherwise rncp sentinel text is shown verbatim. */
   rncpControlEnabled?: boolean;
   /** Sender is a detected bot; hides its `[1a2b] ` request token even on unrecognized replies. */
@@ -316,10 +319,12 @@ export interface ChatPayloadTextProps {
  * compact inline labels (brackets hidden), http/https URLs as clickable links that
  * open in the system browser, and optional search highlighting.
  */
-export function ChatPayloadText({
+export const ChatPayloadText = memo(function ChatPayloadText({
   text,
   query,
   onContentResize,
+  rowIndex,
+  onRowContentResize,
   rncpControlEnabled = false,
   senderIsBot = false,
   healthCheckPrefixes,
@@ -327,6 +332,13 @@ export function ChatPayloadText({
   onAddContactCard,
 }: ChatPayloadTextProps) {
   const { t } = useTranslation();
+  const notifyContentResize = useCallback(() => {
+    if (rowIndex != null) {
+      onRowContentResize?.(rowIndex);
+      return;
+    }
+    onContentResize?.();
+  }, [onContentResize, onRowContentResize, rowIndex]);
   const allContactTuples = contactTuplesEnabled
     ? findContactTuples(text, Number.MAX_SAFE_INTEGER)
     : [];
@@ -349,7 +361,7 @@ export function ChatPayloadText({
   if (gifId) {
     return (
       <div>
-        <MeshcoreGifEmbed gifId={gifId} query={query} onContentResize={onContentResize} />
+        <MeshcoreGifEmbed gifId={gifId} query={query} onContentResize={notifyContentResize} />
         {contactCards}
       </div>
     );
@@ -360,7 +372,7 @@ export function ChatPayloadText({
     if (droneReport) {
       return (
         <div>
-          <DroneReportCard report={droneReport} onContentResize={onContentResize} />
+          <DroneReportCard report={droneReport} onContentResize={notifyContentResize} />
           {contactCards}
         </div>
       );
@@ -374,7 +386,7 @@ export function ChatPayloadText({
             lon={location.lon}
             mapUrl={location.mapUrl}
             query={query}
-            onContentResize={onContentResize}
+            onContentResize={notifyContentResize}
           />
           {contactCards}
         </div>
@@ -479,10 +491,10 @@ export function ChatPayloadText({
       {previewUrls.length > 0 && (
         <div className="space-y-2">
           {previewUrls.map((url) => (
-            <HttpsLinkPreview key={url} url={url} onContentResize={onContentResize} />
+            <HttpsLinkPreview key={url} url={url} onContentResize={notifyContentResize} />
           ))}
         </div>
       )}
     </div>
   );
-}
+});

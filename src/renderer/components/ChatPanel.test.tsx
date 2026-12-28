@@ -1415,7 +1415,7 @@ describe('ChatPanel scroll pinning', () => {
   });
 
   it('configures TanStack Virtual with chat scroll contract', () => {
-    render(
+    const { container } = render(
       <ToastProvider>
         <ChatPanel {...baseProps} messages={[makeMsg(0)]} />
       </ToastProvider>,
@@ -1424,6 +1424,11 @@ describe('ChatPanel scroll pinning', () => {
     expect(lastVirtualizerOptions?.followOnAppend).toBe(true);
     expect(lastVirtualizerOptions?.scrollEndThreshold).toBe(CHAT_SCROLL_END_THRESHOLD);
     expect(lastVirtualizerOptions?.measureElement).toBeTypeOf('function');
+    expect(lastVirtualizerOptions?.directDomUpdates).toBe(true);
+    // directDomUpdates owns the container height and row transforms.
+    const rowEl = container.querySelector('[data-index="0"]');
+    expect(rowEl?.getAttribute('style')).toBeNull();
+    expect(rowEl?.parentElement?.getAttribute('style')).toBeNull();
     const adjust = lastVirtualizerInstance?.shouldAdjustScrollPositionOnItemSizeChange as (
       item: { index: number; key: string; start: number },
       delta: number,
@@ -3284,6 +3289,43 @@ describe('ChatPanel unread watermarks', () => {
       await waitFor(() => {
         expect(storedMarks()['ch:0']).toBe(ts);
       });
+    });
+
+    it('recalculates clock-dependent read eligibility when marking read', async () => {
+      const initialNow = Date.now();
+      const futureTs = initialNow + 10 * 60_000;
+      const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(initialNow);
+      try {
+        const { container } = render(
+          <ToastProvider>
+            <ChatPanel
+              {...baseProps}
+              messages={[
+                {
+                  sender_id: 2,
+                  sender_name: 'Alice',
+                  payload: 'Future clock line',
+                  channel: 0,
+                  timestamp: futureTs,
+                  status: 'acked',
+                },
+              ]}
+            />
+          </ToastProvider>,
+        );
+
+        await screen.findByText('Future clock line');
+        expect(storedMarks()['ch:0']).toBeUndefined();
+
+        // Once the clock advances, the sender stamp is no longer poisoned and can set the mark.
+        nowSpy.mockReturnValue(futureTs - 4 * 60_000);
+        fireEvent.scroll(container.querySelector('[data-chat-scroll-root]')!);
+        await waitFor(() => {
+          expect(storedMarks()['ch:0']).toBe(futureTs);
+        });
+      } finally {
+        nowSpy.mockRestore();
+      }
     });
 
     it('Mark unread leaves the newest arrival unread', async () => {
