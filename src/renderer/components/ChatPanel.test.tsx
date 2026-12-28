@@ -3291,6 +3291,43 @@ describe('ChatPanel unread watermarks', () => {
       });
     });
 
+    it('recalculates clock-dependent read eligibility when marking read', async () => {
+      const initialNow = Date.now();
+      const futureTs = initialNow + 10 * 60_000;
+      const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(initialNow);
+      try {
+        const { container } = render(
+          <ToastProvider>
+            <ChatPanel
+              {...baseProps}
+              messages={[
+                {
+                  sender_id: 2,
+                  sender_name: 'Alice',
+                  payload: 'Future clock line',
+                  channel: 0,
+                  timestamp: futureTs,
+                  status: 'acked',
+                },
+              ]}
+            />
+          </ToastProvider>,
+        );
+
+        await screen.findByText('Future clock line');
+        expect(storedMarks()['ch:0']).toBeUndefined();
+
+        // Once the clock advances, the sender stamp is no longer poisoned and can set the mark.
+        nowSpy.mockReturnValue(futureTs - 4 * 60_000);
+        fireEvent.scroll(container.querySelector('[data-chat-scroll-root]')!);
+        await waitFor(() => {
+          expect(storedMarks()['ch:0']).toBe(futureTs);
+        });
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
     it('Mark unread leaves the newest arrival unread', async () => {
       mockIsAtEnd = false;
       const ts = Date.now();

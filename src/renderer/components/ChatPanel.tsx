@@ -2805,25 +2805,25 @@ function ChatPanel({
     [editScheduledOutbox],
   );
 
-  // Computed once per message/view change rather than on every scroll event near the bottom.
-  const viewLatestReadMs = useMemo(() => {
+  // Keep the readable row set memoized, but evaluate latestChatReadMs when marking read:
+  // eligibility is clock-dependent (future-skewed rows become usable as the clock advances).
+  const readableViewMessages = useMemo(() => {
     // Starred is not a conversation, so opening it must not stamp a watermark.
-    if (viewMode === 'starred') return 0;
-    if (viewMode === 'dm' && activeDmNode == null) return 0;
+    if (viewMode === 'starred') return [];
+    if (viewMode === 'dm' && activeDmNode == null) return [];
 
     // Same row set as unread badges: exclude MeshCom ACK/REJ-shaped payloads.
-    const readable =
-      protocol === 'meshcom'
-        ? viewMessages.filter((m) => !isMeshcomAckChatPayload(m.payload))
-        : viewMessages;
-    return latestChatReadMs(readable);
+    return protocol === 'meshcom'
+      ? viewMessages.filter((m) => !isMeshcomAckChatPayload(m.payload))
+      : viewMessages;
   }, [activeDmNode, protocol, viewMessages, viewMode]);
 
   const markCurrentViewRead = useCallback(() => {
-    if (viewLatestReadMs === 0) return;
-    if ((persistedLastReadRef.current[readKey] ?? 0) >= viewLatestReadMs) return;
-    setPersistedLastRead((prev) => mergeReadWatermarks(prev, [[readKey, viewLatestReadMs]]));
-  }, [readKey, viewLatestReadMs]);
+    const latest = latestChatReadMs(readableViewMessages);
+    if (latest === 0) return;
+    if ((persistedLastReadRef.current[readKey] ?? 0) >= latest) return;
+    setPersistedLastRead((prev) => mergeReadWatermarks(prev, [[readKey, latest]]));
+  }, [readKey, readableViewMessages]);
 
   // On view switch: snapshot lastRead for divider + arm scroll trigger
   useEffect(() => {
