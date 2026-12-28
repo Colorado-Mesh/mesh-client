@@ -109,7 +109,9 @@ describe('packaging sidecar workflow gates', () => {
     expect(sidecars).toContain('version: 0.15.1');
     expect(sidecars).not.toContain('version: latest');
     expect(sidecars).toContain('Install cargo-zigbuild');
-    expect(sidecars).toContain('cargo install cargo-zigbuild --version 0.24.1 --locked');
+    expect(sidecars).toContain('cargo install cargo-zigbuild --version 0.25.1 --locked');
+    const flatpak = read('.github/workflows/flatpak.yaml');
+    expect(flatpak).toContain('cargo install cargo-zigbuild --version 0.25.1 --locked');
     expect(sidecars).toContain('docs/ci-cd.md#linux-sidecar-glibc');
     expect(sidecars).not.toMatch(/continue-on-error:/);
     const smoke = yaml

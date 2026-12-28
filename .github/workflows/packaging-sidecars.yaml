@@ -69,7 +69,8 @@ jobs:
           targets: ${{ matrix.target }}
       - name: Install cargo-zigbuild
         if: matrix.platform == 'linux'
-        run: cargo install cargo-zigbuild --version 0.24.1 --locked
+        # 0.25.1 filters rustc's -mfix-cortex-a53-843419 linker arg, which Zig cc rejects.
+        run: cargo install cargo-zigbuild --version 0.25.1 --locked
       # Swatinem/rust-cache v2.9.2; isolate packaging from the validation workflow.
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
