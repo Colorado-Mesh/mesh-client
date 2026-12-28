@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -50,6 +50,19 @@ describe('MecpComposeModal', () => {
     expect(onSend).toHaveBeenCalled();
     expect(String(onSend.mock.calls[0]?.[0])).toMatch(/^MECP\/3\//);
     expect(String(onSend.mock.calls[0]?.[0])).toMatch(/M01/);
+  });
+
+  it('normalizes whitespace in compose freetext before sending', async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(<MecpComposeModal open onClose={() => {}} onSend={onSend} />);
+    await user.click(screen.getByRole('button', { name: 'Medical' }));
+    await user.click(screen.getByRole('button', { name: /M01 /i }));
+    fireEvent.change(screen.getByLabelText('Free text (pax, GPS, notes)'), {
+      target: { value: '  help\tme\nnow  ' },
+    });
+    await user.click(screen.getByRole('button', { name: /send mecp/i }));
+    expect(onSend).toHaveBeenCalledWith('MECP/3/M01 help me now');
   });
 
   it('focuses requests on reports and exposes the full standard code list when needed', async () => {

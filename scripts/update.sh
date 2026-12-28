@@ -773,14 +773,10 @@ RATSPEAK_RELEASE_WATCH_ENTRIES=(
 )
 
 # Non-Ratspeak vendored upstreams (same file:<path>@<sha> reviewed-ref format).
-# Protocol + language packs: https://github.com/mecp-org/MECP (default branch main).
-# Reference engine lives in https://github.com/mecp-org/mecp-app — mesh-client's
-# freetext decode is intentionally ahead of mecp-app until that engine implements
-# MECP 1.4.1 §6.1 patterns (R03 decimal-fraction rejection + envelope); bump the engine pin when re-syncing from mecp-app.
+# MECP encode/decode comes from the `@mecp/mecp` npm package (`latest` in package.json);
+# only the language packs (not shipped in the package) are vendored from mecp-org/MECP.
 MECP_UPSTREAM_WATCH_ENTRIES=(
-  'mecp-org/mecp-app||MECP engine (vendored in renderer)|file:engine/src@59090c8d157754216261018aba1bdae61c28184d'
   'mecp-org/MECP||MECP language packs (vendored in renderer)|file:languages@07b6b54e8c79c9f5adff8483c4b16bd85392199a'
-  'mecp-org/MECP||MECP freetext patterns (vendored in renderer)|file:freetext@63e6b727374dd149203320c42ab0561a8962e329'
 )
 
 # MeshCom firmware wire contract (no npm SDK). Format matches RATSPEAK_RELEASE_WATCH_ENTRIES.
@@ -919,7 +915,7 @@ check_mecp_upstream() {
   local file_rc
 
   echo ''
-  echo 'Checking MECP upstream vendored engine/languages...'
+  echo 'Checking MECP upstream vendored languages...'
 
   for entry in "${MECP_UPSTREAM_WATCH_ENTRIES[@]}"; do
     IFS='|' read -r repo stub label reviewed <<< "${entry}"

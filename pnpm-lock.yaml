@@ -55,6 +55,9 @@ importers:
       '@bufbuild/protobuf':
         specifier: ^2.17.0
         version: 2.17.0
+      '@mecp/mecp':
+        specifier: latest
+        version: 1.6.1
       '@meshtastic/protobufs':
         specifier: npm:@jsr/meshtastic__protobufs@^2.8.3
         version: '@jsr/meshtastic__protobufs@2.8.3'
@@ -897,6 +900,10 @@ packages:
   '@malept/flatpak-bundler@0.4.0':
     resolution: {integrity: sha512-9QOtNffcOF/c1seMCDnjckb3R9WHcG34tky+FHpNKKCW0wc/scYLwMtO+ptyGUfMW0/b/n4qRiALlaFHc9Oj7Q==}
     engines: {node: '>= 10.0.0'}
+
+  '@mecp/mecp@1.6.1':
+    resolution: {integrity: sha512-iCm6rdSDFM30GYtnt/02HW0w/TOEVw2iXaZMQQWJzB03Rlksln9DJIhtpO4LN52/IYYSkq7QqdoHBScth0XYpg==}
+    engines: {node: '>=20'}
 
   '@michaelhart/meshcore-decoder@0.4.0':
     resolution: {integrity: sha512-Z0Mkye8aY9o2RxrWBVd5o985edfXtORr+WNnThnFcXEsPnfwO6wsuNHF8rReSAumu+0gdtAYGaL952Ty0LZ+4Q==}
@@ -2605,6 +2612,7 @@ packages:
 
   esptool-js@0.8.0:
     resolution: {integrity: sha512-y6hEAzwBgL4rdIoo1/SNQ08t9PrgjsziDkiPLZyKUK9cJHs6PUct8VHupNBt+mAaRk7DE49C7lyNORS91od4aQ==}
+    deprecated: Renamed to @espressif/esptool-js. Install @espressif/esptool-js instead.
 
   esquery@1.7.0:
     resolution: {integrity: sha512-Ap6G0WQwcU/LHsvLwON1fAQX9Zp0A2Y6Y/cJBl9r/JbW90Zyg4/zbG6zzKa2OTALELarYHmKu0GhpM5EO+7T0g==}
@@ -5351,6 +5359,8 @@ snapshots:
       tmp-promise: 3.0.3
     transitivePeerDependencies:
       - supports-color
+
+  '@mecp/mecp@1.6.1': {}
 
   '@michaelhart/meshcore-decoder@0.4.0':
     dependencies:

@@ -1,28 +1,23 @@
 /**
- * MECP 1.6.0 freetext conformance — mirrors mecp-org/MECP scripts/check-freetext.mjs
- * against vendored freetext/tests.json and patterns.json.
+ * MECP freetext conformance — mirrors mecp-org/MECP v1.6.1 freetext tests against
+ * the `@mecp/mecp` reference codec and its pinned fixture.
  *
  * Upstream cases use `{ title, input, expect, message, canonical }` (manifest
  * schemaVersion 3): `expect` is the full decoded convention map (null values =
  * not decoded), or `null` when the message is invalid. `message` holds severity,
  * codes, and remaining freetext after convention claims. `canonical` is the
- * §6.6 re-encode; mesh-client does not emit canonical strings.
+ * §6.6 re-encode.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { decode as decodeReference } from '@mecp/mecp';
 import { describe, expect, it } from 'vitest';
 
-import { decode } from './decoder';
-import patterns from './freetext/patterns.json';
+import { decode, FREETEXT_EXTRACT_MAX_CHARS, MECP_PROTOCOL_VERSION } from './engine';
+import manifest from './freetext/manifest.json';
 import tests from './freetext/tests.json';
-import {
-  extractFreetextConventions,
-  FREETEXT_EXTRACT_MAX_CHARS,
-  matchMessageEnvelope,
-  MESSAGE_ENVELOPE_RE,
-} from './freetextExtract';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 
@@ -47,65 +42,38 @@ function stripNullExpect(expectMap: Record<string, unknown>): Record<string, unk
   return Object.fromEntries(Object.entries(expectMap).filter(([, v]) => v !== null));
 }
 
-/** Full convention map from one message, or null when the envelope does not match. */
+/** Full convention map from one message through the app adapter, or null when invalid. */
 function decodeMessageConventions(input: string): Record<string, unknown> | null {
-  const env = matchMessageEnvelope(input);
-  if (!env) return null;
-  const extracted = extractFreetextConventions(env.freetext, env.codes);
+  const parsed = decode(input);
+  if (!parsed.valid) return null;
   const got: Record<string, unknown> = {};
-  if (extracted.appDesignator != null) got.appDesignator = extracted.appDesignator;
-  if (extracted.count != null) got.pax = extracted.count;
-  if (extracted.gps != null) got.gps = extracted.gps;
-  if (extracted.duration != null) got.duration = extracted.duration;
-  if (extracted.reference != null) got.reference = extracted.reference;
-  if (extracted.language != null) got.language = extracted.language;
-  if (extracted.timestamp != null) got.timestamp = extracted.timestamp;
-  if (extracted.callsign != null) got.callsign = extracted.callsign;
+  if (parsed.extracted.appDesignator != null) got.appDesignator = parsed.extracted.appDesignator;
+  if (parsed.extracted.count != null) got.pax = parsed.extracted.count;
+  if (parsed.extracted.gps != null) got.gps = parsed.extracted.gps;
+  if (parsed.extracted.duration != null) got.duration = parsed.extracted.duration;
+  if (parsed.extracted.reference != null) got.reference = parsed.extracted.reference;
+  if (parsed.extracted.language != null) got.language = parsed.extracted.language;
+  if (parsed.extracted.timestamp != null) got.timestamp = parsed.extracted.timestamp;
+  if (parsed.extracted.callsign != null) got.callsign = parsed.extracted.callsign;
   return got;
 }
 
-describe('MECP 1.6.0 freetext patterns fixture', () => {
-  it('keeps every pattern string loadable from patterns.json', () => {
-    expect(typeof patterns.message.decode).toBe('string');
-    expect(MESSAGE_ENVELOPE_RE.test('MECP/1/T05')).toBe(true);
-    expect(matchMessageEnvelope('MECP/1/T05 ')).toEqual({
-      severity: '1',
-      codes: ['T05'],
-      freetext: '',
-    });
-    expect(patterns.duration.scope).toBe('R03');
-    expect(Array.isArray(patterns.duration.decode)).toBe(true);
-  });
-
-  it('vendors tests.json and manifest.json beside patterns.json', () => {
-    const raw = readFileSync(join(ROOT, 'freetext/tests.json'), 'utf8');
-    expect(JSON.parse(raw)).toEqual(tests);
-    const manifest = JSON.parse(readFileSync(join(ROOT, 'freetext/manifest.json'), 'utf8')) as {
-      protocolVersion: string;
-      schemaVersion: number;
-      tests: string;
-      patterns: string;
-      schema?: string;
-    };
-    expect(manifest.protocolVersion).toBe('1.6.0');
+describe('MECP freetext patterns fixture', () => {
+  it('pins the freetext tests.json manifest to the installed codec release', () => {
+    expect(manifest.protocolVersion).toBe(MECP_PROTOCOL_VERSION);
     expect(manifest.schemaVersion).toBe(3);
     expect(manifest.tests).toBe('tests.json');
     expect(manifest.patterns).toBe('patterns.json');
     expect(manifest.schema).toBe('schema.json');
-    expect(readFileSync(join(ROOT, 'freetext/schema.json'), 'utf8').length).toBeGreaterThan(0);
   });
 
-  it('drops seconds from duration encode patterns (1.4.0+)', () => {
-    for (const pat of patterns.duration.encode) {
-      expect(pat).not.toMatch(/\[Ss\]/);
-      expect(pat).not.toMatch(/\)s$/);
-    }
-    expect(patterns.duration.encode).toHaveLength(3);
-    expect(patterns.duration.decode).toHaveLength(5);
+  it('vendors tests.json beside manifest.json', () => {
+    const raw = readFileSync(join(ROOT, 'freetext/tests.json'), 'utf8');
+    expect(JSON.parse(raw)).toEqual(tests);
   });
 });
 
-describe('MECP 1.6.0 freetext conformance (upstream tests.json)', () => {
+describe('MECP freetext conformance (upstream tests.json)', () => {
   it.each(CASES)('$title', (t) => {
     const got = decodeMessageConventions(t.input);
     if (t.expect === null) {
@@ -115,13 +83,10 @@ describe('MECP 1.6.0 freetext conformance (upstream tests.json)', () => {
       return;
     }
     expect(got).toEqual(stripNullExpect(t.expect));
-  });
 
-  it('uses strict duration encode patterns without spaces before units', () => {
-    for (const pat of patterns.duration.encode) {
-      expect(pat).not.toMatch(/ \?/);
-      expect(pat).not.toContain(' ?');
-    }
+    const reference = decodeReference(t.input);
+    expect(reference?.message).toEqual(t.message);
+    expect(reference?.canonical).toBe(t.canonical);
   });
 
   it('decode() still accepts spaced duration tokens on ingest', () => {

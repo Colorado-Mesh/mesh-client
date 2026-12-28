@@ -6,6 +6,12 @@
 # nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age
 minimumReleaseAge: 720
 
+# @mecp/mecp tracks the MECP protocol release from the maintainer's spec repo;
+# the repo intentionally runs it at the latest published version (no pin), so it
+# is exempt from the 12h maturation wait and picks up same-day protocol releases.
+minimumReleaseAgeExclude:
+  - '@mecp/mecp'
+
 # Reject transitive git/tarball/exotic sources (registry + scoped JSR only)
 blockExoticSubdeps: true
 

@@ -129,9 +129,9 @@ describe('update.sh Reticulum stack functionality check', () => {
     expect(result.stdout).toContain('  ratspeak-core');
     expect(result.stdout).toContain('MECP_UPSTREAM_WATCH_ENTRIES:');
     expect(result.stdout).toContain('MECP_PR_WATCH_ENTRIES:');
-    expect(result.stdout).toContain('file:engine/src@59090c8d1577');
     expect(result.stdout).toContain('file:languages@07b6b54e8c79');
-    expect(result.stdout).toContain('file:freetext@63e6b727374d');
+    expect(result.stdout).not.toContain('file:engine/src@');
+    expect(result.stdout).not.toContain('file:freetext@');
     expect(result.stdout).not.toContain('xiang-dev-1/MECP|5|M16 medical supply drop|');
     expect(result.stdout).toContain('MESHCOM_UPSTREAM_WATCH_ENTRIES:');
     expect(result.stdout).toContain(

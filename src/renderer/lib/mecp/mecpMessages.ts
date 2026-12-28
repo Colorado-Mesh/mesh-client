@@ -1,6 +1,6 @@
 /**
- * App-facing MECP helpers wrapping the vendored engine
- * (https://github.com/mecp-org/mecp-app, GPLv3; protocol https://github.com/mecp-org/MECP).
+ * App-facing MECP helpers wrapping the `@mecp/mecp` reference codec
+ * (https://github.com/mecp-org/MECP).
  */
 
 import type { CategoryLetter, LanguageFile, ParsedMessage, Severity } from './engine';

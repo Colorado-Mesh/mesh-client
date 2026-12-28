@@ -156,13 +156,16 @@ export function MecpComposeModal({
         : t('mecp.compose.title');
   const responseMode = mode === 'response';
 
-  const encoded = useMemo(
-    () => encode(severity, codes, freetext.trim() || undefined),
-    [severity, codes, freetext],
-  );
+  const encoded = useMemo(() => {
+    const normalized = freetext
+      .replace(/\uFEFF/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return encode(severity, codes, normalized || undefined);
+  }, [severity, codes, freetext]);
 
   const byteLen = encoded.byteLength || getByteLength(encoded.message);
-  const canSend = codes.length > 0 && !encoded.overLimit && !sending;
+  const canSend = codes.length > 0 && encoded.ok && !sending;
 
   const clearError = useCallback(() => {
     setError(null);

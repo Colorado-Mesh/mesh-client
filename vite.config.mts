@@ -228,6 +228,14 @@ export default defineConfig({
               priority: 21,
             },
             {
+              // MECP reference codec + app adapter/messages/ACK are shared by chat, incidents,
+              // TAK and every protocol runtime; a dedicated chunk keeps protocol-runtimes-config
+              // under the 1200 kB advisory limit after adopting `@mecp/mecp`.
+              name: 'mecp-codec',
+              test: /(?:node_modules[\\/]@mecp[\\/]mecp[\\/]|[\\/]lib[\\/]mecp[\\/](?:engine[\\/]|mecpMessages\.ts$|mecpAck\.ts$))/,
+              priority: 24,
+            },
+            {
               // Keep emergency/MECP handling out of App-*.js (1000 kB entry budget).
               name: 'emergency',
               test: /[\\/](useMecpAlertWatcher|mecpRebroadcast|mecpComposeRoles|mecpBlockStore|mecpAckTracker)\.[tj]sx?$/,

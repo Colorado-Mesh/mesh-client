@@ -1,8 +1,8 @@
 {
-  "protocolVersion": "1.6.0",
+  "protocolVersion": "1.6.1",
   "schemaVersion": 3,
-  "meaningChanges": true,
-  "generatedAt": "2026-12-26T18:39:54.562Z",
+  "meaningChanges": false,
+  "generatedAt": "2026-12-28T16:38:34.979Z",
   "tests": "tests.json",
   "patterns": "patterns.json",
   "schema": "schema.json",

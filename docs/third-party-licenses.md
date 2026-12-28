@@ -14,6 +14,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | Name                       | License type                  | Defined version | Installed version | Link                                                          |
 | :------------------------- | :---------------------------- | :-------------- | :---------------- | :------------------------------------------------------------ |
 | @bufbuild/protobuf         | (Apache-2.0 AND BSD-3-Clause) | ^2.17.0         | 2.17.0            | git+https://github.com/bufbuild/protobuf-es.git               |
+| @mecp/mecp                 | MIT                           | latest          | 1.6.1             | git+https://github.com/mecp-org/MECP.git                      |
 | @jsr/meshtastic__protobufs | n/a                           | ^2.8.3          | 2.8.3             | n/a                                                           |
 | @noble/ciphers             | MIT                           | ^2.5.0          | 2.5.0             | git+https://github.com/paulmillr/noble-ciphers.git            |
 | @noble/hashes              | MIT                           | ^2.5.1          | 2.5.1             | git+https://github.com/paulmillr/noble-hashes.git             |
@@ -101,7 +102,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | mqtt-packet                           | MIT             | ^10.0.0         | 10.0.0            | git+https://github.com/mqttjs/mqtt-packet.git                                         |
 | oxlint                                | MIT             | ^1.99.0         | 1.99.0            | git+https://github.com/oxc-project/oxc                                                |
 | prettier                              | MIT             | ^3.10.3         | 3.10.3            | git+https://github.com/prettier/prettier.git                                          |
-| prettier-plugin-sh                    | MIT             | ^0.20.2         | 0.20.2            | https://registry.npmjs.org/prettier-plugin-sh/-/prettier-plugin-sh-0.20.2.tgz         |
+| prettier-plugin-sh                    | MIT             | ^0.20.2         | 0.20.2            | https://github.com/un-ts/prettier/tree/master/packages/sh                             |
 | prettier-plugin-tailwindcss           | MIT             | ^0.8.1          | 0.8.1             | git+https://github.com/tailwindlabs/prettier-plugin-tailwindcss.git                   |
 | react                                 | MIT             | ^19.3.1         | 19.3.1            | git+https://github.com/react/react.git                                                |
 | react-dom                             | MIT             | ^19.3.1         | 19.3.1            | git+https://github.com/react/react.git                                                |
