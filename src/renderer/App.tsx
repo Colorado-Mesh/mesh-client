@@ -238,6 +238,7 @@ import {
 } from './components/ProtocolAutoConnectCoordinator';
 import { ProtocolSwitcher } from './components/ProtocolSwitcher';
 import RemoteAdminErrorNotifier from './components/RemoteAdminErrorNotifier';
+import { ReticulumLocalDiscoverySection } from './components/ReticulumLocalDiscoverySection';
 import { ReticulumPeerDetailErrorBoundary } from './components/ReticulumPeerDetailErrorBoundary';
 import { ReticulumStackAutostartCoordinator } from './components/ReticulumStackAutostartCoordinator';
 import { ReticulumTxBufferingHeaderIndicator } from './components/ReticulumTxBufferingHeaderIndicator';
@@ -9050,29 +9051,41 @@ function AppContent() {
                           <ErrorBoundary>
                             <Suspense fallback={<PanelSkeleton />}>
                               {capabilities.hasReticulumNetworkPanel ? (
-                                <ReticulumNetworkPanel
-                                  connecting={reticulumConnectionView.state.status === 'connecting'}
-                                  onStartStack={startReticulumStackManual}
-                                  propagationSectionOpenKey={reticulumPropagationNavKey}
-                                  onOpenInterfaces={handleNavigateToReticulumConnection}
-                                  onOpenSetupGuide={() => {
-                                    const target = findFilteredTabIndexForPanel(
-                                      selectByProtocol(tabsByProtocol, 'reticulum'),
-                                      0,
-                                    );
-                                    if (target < 0) return false;
-                                    useReticulumSetupGuideStore.getState().setOpen(true);
-                                    setActiveTab(target);
-                                    return true;
-                                  }}
-                                  onOpenAppGpsSettings={() => {
-                                    const appTabIdx = tabSlotIds.indexOf('App');
-                                    if (appTabIdx >= 0) {
-                                      setAppTabVisited(true);
-                                      setActiveTab(appTabIdx);
+                                <>
+                                  <ReticulumLocalDiscoverySection
+                                    sidecarApiReady={
+                                      reticulumConnectionView.state.status !== 'disconnected'
                                     }
-                                  }}
-                                />
+                                    sidecarRunning={
+                                      reticulumConnectionView.state.status !== 'disconnected'
+                                    }
+                                  />
+                                  <ReticulumNetworkPanel
+                                    connecting={
+                                      reticulumConnectionView.state.status === 'connecting'
+                                    }
+                                    onStartStack={startReticulumStackManual}
+                                    propagationSectionOpenKey={reticulumPropagationNavKey}
+                                    onOpenInterfaces={handleNavigateToReticulumConnection}
+                                    onOpenSetupGuide={() => {
+                                      const target = findFilteredTabIndexForPanel(
+                                        selectByProtocol(tabsByProtocol, 'reticulum'),
+                                        0,
+                                      );
+                                      if (target < 0) return false;
+                                      useReticulumSetupGuideStore.getState().setOpen(true);
+                                      setActiveTab(target);
+                                      return true;
+                                    }}
+                                    onOpenAppGpsSettings={() => {
+                                      const appTabIdx = tabSlotIds.indexOf('App');
+                                      if (appTabIdx >= 0) {
+                                        setAppTabVisited(true);
+                                        setActiveTab(appTabIdx);
+                                      }
+                                    }}
+                                  />
+                                </>
                               ) : (
                                 <>
                                   {configureNodeSelector}

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useMeshcoreProfileScan } from '@/renderer/hooks/useMeshcoreProfileScan';
+import { useRegionalProfileSelection } from '@/renderer/hooks/useRegionalProfileSelection';
 import type { MeshCoreSelfInfo } from '@/renderer/lib/meshcore/meshcoreHookTypes';
 import type { MeshtasticLoraSnapshot } from '@/renderer/lib/meshtastic/meshBeaconJoin';
 import type { HeardMeshBeacon } from '@/renderer/lib/meshtastic/meshtasticModuleEvents';
@@ -69,9 +70,7 @@ function MeshcoreProfileScanPanel({
 }) {
   const { t } = useTranslation();
   const profiles = useMemo(() => regionalScanProfilesForProtocol('meshcore'), []);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(
-    () => new Set(profiles.map((profile) => profile.id)),
-  );
+  const selection = useRegionalProfileSelection(profiles);
   const [dwellSecs, setDwellSecs] = useState<number>(DEFAULT_SCAN_DWELL_SECS);
   const canUseRadio = isConnected && applyRadioParams != null && getNodes != null;
   const paramsReady =
@@ -85,7 +84,7 @@ function MeshcoreProfileScanPanel({
     applyRadioParams: applyRadioParams ?? (() => Promise.resolve()),
     getNodes: getNodes ?? (() => new Map()),
   });
-  const selectedProfiles = profiles.filter((profile) => selectedIds.has(profile.id));
+  const selectedProfiles = selection.selectedProfiles;
   const notReadyMessages: string[] = [];
   if (!isConnected) notReadyMessages.push(t('radioPanel.localDiscovery.notConnected'));
   else if (canUseRadio && !paramsReady) {
@@ -99,21 +98,10 @@ function MeshcoreProfileScanPanel({
       title={t('radioPanel.localDiscovery.title')}
       description={t('radioPanel.localDiscovery.descriptionMeshCore')}
       profiles={profiles}
-      selectedIds={selectedIds}
-      onToggle={(id) => {
-        setSelectedIds((prev) => {
-          const next = new Set(prev);
-          if (next.has(id)) next.delete(id);
-          else next.add(id);
-          return next;
-        });
-      }}
-      onSelectAll={() => {
-        setSelectedIds(new Set(profiles.map((profile) => profile.id)));
-      }}
-      onClear={() => {
-        setSelectedIds(new Set());
-      }}
+      selectedIds={selection.selectedIds}
+      onToggle={selection.toggle}
+      onSelectAll={selection.selectAll}
+      onClear={selection.clear}
       dwellSecs={dwellSecs}
       onDwellChange={setDwellSecs}
       notReadyMessages={notReadyMessages}
