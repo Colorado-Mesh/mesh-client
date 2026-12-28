@@ -16,7 +16,7 @@
         <link rel="prev" href="../meshcore-companion-cli/">
       
       
-        <link rel="next" href="../hobbyist-gaps/">
+        <link rel="next" href="../local-mesh-discovery/">
       
       
         
@@ -2335,6 +2335,8 @@
       
         
       
+        
+      
     
     
     
@@ -3299,6 +3301,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../local-mesh-discovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local mesh discovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../hobbyist-gaps/" class="md-nav__link">
         
   
@@ -4192,7 +4222,7 @@
 <p>SQLite tables <code>meshcom_messages</code> / <code>meshcom_contacts</code> with IPC <code>db:*Meshcom*</code>. Hydration via <code>hydrateIdentityStoresFromDb('meshcom', …)</code>.</p>
 <p><strong>App → Danger zone is protocol-aware:</strong> <strong>Clear Messages</strong> uses <code>db:getMeshcomMessageChannels</code> + <code>db:clearMeshcomMessages</code> / <code>db:clearMeshcomMessagesByChannel</code> (channel <code>0</code> = ALL, <code>-1</code> = DM, positive = GRC id) and then rehydrates MeshCom from SQLite; it never touches the Meshtastic <code>messages</code> table. <strong>Clear All Nodes</strong> uses <code>db:clearMeshcomContacts</code> (MeshCom nodes are its saved contacts) and replaces the MeshCom node bucket. Both are scoped to <code>meshcomPersistIdentityId()</code> (<code>offline-meshcom</code>) plus pre-rebind <code>*</code> rows.</p>
 <h2 id="licensed-amateur-radio-notice">Licensed amateur radio notice<a class="headerlink" href="#licensed-amateur-radio-notice" title="Permanent link">&para;</a></h2>
-<p>MeshCom operates on region-selected ham LoRa frequencies (<code>--setctry</code> / Country Setting — worldwide profiles in <code>meshcomCountryProfiles.ts</code>). First enable in App → Protocols requires an i18n acknowledgment (<code>meshcom.licenseNotice*</code>); Connection panel shows a persistent hint. Distinct from Meshtastic’s licensed-ham frequency unlock toggle.</p>
+<p>MeshCom operates on region-selected ham LoRa frequencies (<code>--setctry</code> / Country Setting — worldwide profiles generated into <code>src/shared/regionalProfiles/meshcomCountries.json</code> and re-exported by <code>meshcomCountryProfiles.ts</code>). The table carries firmware CR 4/6, preamble 8, canonical <code>EU</code> → <code>EU8</code>, and <code>MAN</code>/<code>none</code> semantics. First enable in App → Protocols requires an i18n acknowledgment (<code>meshcom.licenseNotice*</code>); Connection panel shows a persistent hint. Distinct from Meshtastic’s licensed-ham frequency unlock toggle.</p>
 <h2 id="app--protocols-hide--stop">App → Protocols (hide / stop)<a class="headerlink" href="#app--protocols-hide--stop" title="Permanent link">&para;</a></h2>
 <p>MeshCom is <strong>opt-in</strong>: default <code>hiddenProtocols</code> includes <code>meshcom</code>. Unchecking <strong>Enable MeshCom</strong> in App → Protocols adds it to <code>hiddenProtocols</code>, which:</p>
 <ul>
@@ -4234,7 +4264,7 @@
 <p>Each catalog row carries a <code>channel</code> in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/renderer/lib/meshcom/meshcomCommands.ts"><code>meshcomCommands.ts</code></a>: <strong><code>app</code></strong> means the command can be sent from Serial <strong>and</strong> the BLE companion (<code>0xA0</code>); the Device Configuration UI labels these as App+Serial. <strong><code>serial</code></strong> is reserved for USB-console-only entries (none in the current ICSSW catalog). <code>meshcomCommandWire.ts</code> stays in the hot App path; load the full catalog only from the lazy Radio panel.</p>
 <ul>
 <li><strong>Read on connect</strong>: after Serial/BLE attach, <code>refreshMeshcomDeviceSettings</code> loads the node’s current values — Serial via <code>--info</code> text parse + <code>--wx</code> weather dump, BLE via <code>{HELLO}</code> companion JSON (<code>TYP</code> I/SN/SW/G/SA/W/… then <code>CONFFIN</code>) with <code>--info</code> / <code>--wx</code> fallback. Firmware waits ~3s after HELLO before draining the config burst, so the BLE <code>CONFFIN</code> wait is 15s. Snapshot prefills Device User / Country and Radio command rows (<code>meshcomDeviceSettings.ts</code>) and seeds Telemetry.</li>
-<li><strong>Country Apply</strong> (above Device Configuration) saves <code>meshcomCountryCode</code> and, on Serial/BLE, sends <code>--setctry &lt;code&gt;</code> (reboots after ~15s on the node).</li>
+<li><strong>Country Apply</strong> (above Device Configuration) saves the canonical <code>meshcomCountryCode</code> (<code>EU</code> migrates to <code>EU8</code>) and, on Serial/BLE, sends <code>--setctry &lt;code&gt;</code> (reboots after ~15s on the node). The Discover local mesh panel lists MeshCom regional profiles for reference without automated stepping because of that reboot.</li>
 <li><strong>Auto <code>--settime</code></strong>: app setting <code>meshcomAutoSettime</code> (default off). When enabled, after each Serial/BLE connect the runtime sends <code>--settime yyyy.mm.dd hh:mm:ss</code> in host UTC.</li>
 <li>Meshtastic Device Role / Position / Power / WiFi / Display / Bluetooth shells stay off for MeshCom so the Radio tab is not an empty config heading.</li>
 </ul>
@@ -4414,7 +4444,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 26, 2026 21:05:59 UTC">December 26, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 28, 2026 19:05:45 UTC">December 28, 2026</span>
   </span>
 
     
