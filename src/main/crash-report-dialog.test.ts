@@ -221,7 +221,10 @@ describe('describeReportContents', () => {
     expect(detail).toContain('mesh-client.log');
     expect(detail).toContain('No database (mesh-client.db)');
     expect(detail).toContain('raw memory minidumps');
-    expect(detail).toContain('Nothing is sent automatically');
+    // Loading the pre-filled page already sends its text, so the notice must not promise otherwise.
+    expect(detail).not.toContain('Nothing is sent');
+    expect(detail).toContain('Opening the page sends the pre-filled text to GitHub');
+    expect(detail).toContain('The zip stays on this computer until you attach it');
   });
 });
 
@@ -361,6 +364,62 @@ describe('showCrashReportDialog', () => {
     expect(strFromU8(files['mesh-client.log'] ?? new Uint8Array())).toContain('/Users/<user>/file');
   });
 
+  it('names the folder bundles are saved in, without relying on the file manager', () => {
+    queueDialogResponses(2);
+    showCrashReportDialog({ source: 'uncaughtException', error: new Error('boom') });
+    expect(mockedShowMessageBoxSync.mock.calls[0]?.[0]).toMatchObject({
+      detail: expect.stringContaining(path.join(mockUserDataDir, 'crash-reports')),
+    });
+
+    const url = buildCrashReportUrl(
+      { source: 'uncaughtException', error: new Error('boom') },
+      { bundleFileName: 'mesh-client-crash-report-x.zip' },
+    );
+    const body = new URL(url).searchParams.get('body') ?? '';
+    expect(body).toContain('`crash-reports` folder');
+    expect(body).not.toContain(mockUserDataDir);
+  });
+
+  it('still asks for consent, saves, and opens GitHub when memory use cannot be read', () => {
+    const memoryUsage = vi.spyOn(process, 'memoryUsage').mockImplementation(() => {
+      throw new Error('uv_resident_set_memory: too many open files');
+    });
+    try {
+      queueDialogResponses(0, 1);
+      expect(showCrashReportDialog({ source: 'uncaughtException', error: new Error('boom') })).toBe(
+        true,
+      );
+    } finally {
+      memoryUsage.mockRestore();
+    }
+    expect(mockedShowMessageBoxSync).toHaveBeenCalledTimes(2);
+    expect(mockedShowItemInFolder).toHaveBeenCalledTimes(1);
+    const body =
+      new URL(mockedOpenExternal.mock.calls[0]?.[0] ?? '').searchParams.get('body') ?? '';
+    expect(body).toContain('boom');
+    expect(body).toContain('process memory unavailable');
+  });
+
+  it('opens GitHub when no runtime details can be collected after consent was stored', () => {
+    store.set(CRASH_REPORT_CONSENT_SETTING_KEY, CRASH_REPORT_CONSENT_GRANTED_VALUE);
+    const api = bundleLoader.loadCrashReportBundle();
+    const load = vi.spyOn(bundleLoader, 'loadCrashReportBundle').mockReturnValue({
+      ...api,
+      collectRuntimeSnapshot: () => {
+        throw new Error('no runtime details');
+      },
+    });
+    try {
+      queueDialogResponses(0);
+      expect(showCrashReportDialog({ source: 'uncaughtException', error: new Error('boom') })).toBe(
+        true,
+      );
+    } finally {
+      load.mockRestore();
+    }
+    expect(mockedOpenExternal).toHaveBeenCalledTimes(1);
+  });
+
   it('tells the user when Save Crash Logs… could not write the bundle', () => {
     queueDialogResponses(1); // Save Crash Logs…
     // A file where the crash-reports directory belongs makes the save fail.
@@ -492,17 +551,27 @@ describe('showCrashReportDialog', () => {
 
   it('still opens the pre-filled GitHub issue if saving the local crash zip fails', () => {
     store.set(CRASH_REPORT_CONSENT_SETTING_KEY, CRASH_REPORT_CONSENT_GRANTED_VALUE);
-    vi.mocked(app.getPath).mockImplementationOnce(() => {
+    const getPath = vi.mocked(app.getPath).getMockImplementation();
+    vi.mocked(app.getPath).mockImplementation(() => {
       throw new Error('userData unavailable');
     });
     queueDialogResponses(0); // Report
 
-    const result = showCrashReportDialog({
-      source: 'uncaughtException',
-      error: new Error('early crash'),
-    });
+    let result: boolean;
+    try {
+      result = showCrashReportDialog({
+        source: 'uncaughtException',
+        error: new Error('early crash'),
+      });
+    } finally {
+      if (getPath) vi.mocked(app.getPath).mockImplementation(getPath);
+    }
 
     expect(result).toBe(true);
+    // The notice still shows the error, just without a folder it cannot name.
+    const notice = mockedShowMessageBoxSync.mock.calls[0]?.[0] as { detail?: string } | undefined;
+    expect(notice?.detail).toContain('early crash');
+    expect(notice?.detail).not.toContain('Bundles are saved in');
     expect(mockedShowItemInFolder).not.toHaveBeenCalled();
     expect(mockedOpenExternal).toHaveBeenCalledTimes(1);
     const openedUrl = mockedOpenExternal.mock.calls[0]?.[0] ?? '';

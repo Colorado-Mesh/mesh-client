@@ -69,8 +69,9 @@ export function redactSensitiveForReport(text: string): string {
       /(\[TakEnroll\] Enroll(?:ing|ed)) .+?(?= at \S+:\d+$|; \d+ CA certificate\(s\)$|$)/gm,
       '$1 <user>',
     )
-    // Windows user profile paths → C:\Users\<user>
-    .replace(/([A-Za-z]:\\Users\\)[^\\/\r\n]+/g, '$1<user>')
+    // Windows user profile paths → C:\Users\<user>. JSON text doubles each backslash, and nested
+    // JSON doubles them again. A quote cannot be part of a Windows name, so it ends the match.
+    .replace(/([a-z]:\\+Users\\+)[^\\/"\r\n]+/gi, '$1<user>')
     // POSIX home paths → /home/<user> or /Users/<user>
     .replace(/((?:\/home|\/Users)\/)[^/\r\n]+/g, '$1<user>')
     // Embedded URL credentials → scheme://<redacted>@host

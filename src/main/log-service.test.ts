@@ -1301,6 +1301,55 @@ describe('getUnflushedLogLines and formatLogEntryLine', () => {
     expect(getUnflushedLogLines()).toEqual([]);
   });
 
+  it.each(['before', 'after'] as const)(
+    'does not bring back a line logged %s init when its write fails after the log was cleared',
+    async (when) => {
+      vi.resetModules();
+      const {
+        appendLine,
+        clearLogFile,
+        flushLogBeforeQuit,
+        getFailedLogLines,
+        getUnflushedLogLines,
+        initLogFile,
+      } = await import('./log-service');
+      const diskFull = Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+      let failAppend = (): void => undefined;
+      vi.mocked(fs.promises.appendFile).mockClear();
+      vi.mocked(fs.promises.appendFile).mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            failAppend = () => {
+              reject(diskFull);
+            };
+          }),
+      );
+      const appendSync = vi.spyOn(fs, 'appendFileSync').mockImplementation(() => {
+        throw diskFull;
+      });
+
+      if (when === 'before') appendLine('error', 'main', 'cleared line');
+      initLogFile();
+      if (when === 'after') appendLine('error', 'main', 'cleared line');
+      await vi.waitFor(() => {
+        expect(fs.promises.appendFile).toHaveBeenCalledTimes(1);
+      });
+
+      clearLogFile();
+      expect(getUnflushedLogLines()).toEqual([]);
+
+      vi.mocked(fs.promises.appendFile).mockRejectedValue(diskFull);
+      appendLine('error', 'main', 'new line');
+      failAppend();
+      await flushLogBeforeQuit();
+
+      const kept = getFailedLogLines();
+      expect(kept).toHaveLength(1);
+      expect(kept[0]).toContain('new line');
+      appendSync.mockRestore();
+    },
+  );
+
   it('keeps a bounded record of lines that never reached disk, without writing them again', async () => {
     vi.resetModules();
     const {

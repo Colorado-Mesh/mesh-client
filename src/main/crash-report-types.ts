@@ -68,13 +68,14 @@ export interface CrashRuntimeSnapshot {
     v8?: string;
   };
   uptimeSec: number;
+  /** Null when the operating system refused the read (for example, no free file descriptors). */
   processMemory: {
     rss: number;
     heapTotal: number;
     heapUsed: number;
     external: number;
     arrayBuffers: number;
-  };
+  } | null;
   systemMemory: {
     totalBytes: number;
     freeBytes: number;

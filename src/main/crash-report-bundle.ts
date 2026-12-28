@@ -115,9 +115,27 @@ function formatCrashDetailsLine(details: CrashContext['details']): string | null
   return parts.length > 0 ? parts.join(', ') : null;
 }
 
+/** `process.memoryUsage()` throws when the process has run out of file descriptors. */
+function readProcessMemory(): CrashRuntimeSnapshot['processMemory'] {
+  try {
+    const { rss, heapTotal, heapUsed, external, arrayBuffers } = process.memoryUsage();
+    return { rss, heapTotal, heapUsed, external, arrayBuffers };
+  } catch (e: unknown) {
+    console.debug(
+      '[main/crash-report-bundle] process.memoryUsage:',
+      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+    );
+    return null;
+  }
+}
+
+function formatProcessMemory(memory: CrashRuntimeSnapshot['processMemory']): string {
+  if (!memory) return 'process memory unavailable';
+  return `RSS ${formatMegabytes(memory.rss)}, heap ${formatMegabytes(memory.heapUsed)}`;
+}
+
 /** Complete the runtime snapshot with what plain Node can read. */
 export function collectRuntimeSnapshot(facts: CrashRuntimeFacts): CrashRuntimeSnapshot {
-  const { rss, heapTotal, heapUsed, external, arrayBuffers } = process.memoryUsage();
   const { electron, chrome, node, v8 } = process.versions;
   let cpuCount = 0;
   try {
@@ -135,14 +153,14 @@ export function collectRuntimeSnapshot(facts: CrashRuntimeFacts): CrashRuntimeSn
     flatpakId: process.env.FLATPAK_ID || null,
     versions: { electron, chrome, node, v8 },
     uptimeSec: Math.floor(process.uptime()),
-    processMemory: { rss, heapTotal, heapUsed, external, arrayBuffers },
+    processMemory: readProcessMemory(),
     systemMemory: { totalBytes: os.totalmem(), freeBytes: os.freemem() },
     cpuCount,
   };
 }
 
-/** Detail text of the first crash dialog. */
-export function describeCrashNotice(ctx: CrashContext): string {
+/** Detail text of the first crash dialog. Names the folder in case the file manager does not open. */
+export function describeCrashNotice(ctx: CrashContext, userDataDir: string | null): string {
   const message = ctx.error instanceof Error ? ctx.error.message : ctx.error;
   return [
     `Source: ${sanitizeLogMessage(ctx.source)}`,
@@ -152,6 +170,9 @@ export function describeCrashNotice(ctx: CrashContext): string {
     'Report on GitHub opens a pre-filled issue and saves a redacted crash log bundle',
     '(opened in your file manager) so you can drag and drop it onto the issue.',
     'Save Crash Logs… saves the redacted bundle locally without opening GitHub.',
+    ...(userDataDir
+      ? ['', `Bundles are saved in: ${joinUnderRoot(userDataDir, CRASH_REPORTS_DIR_NAME)}`]
+      : []),
   ].join('\n');
 }
 
@@ -173,8 +194,10 @@ export function describeReportContents(ctx: CrashContext, runtime: CrashRuntimeS
     'No database (mesh-client.db), saved passwords, mnemonics, MECP audit logs,',
     'or raw memory minidumps are included. Home-directory paths, embedded URL',
     'credentials, long identity/key hashes, MeshCore/MeshCom CLI secrets, and',
-    'obvious secrets are redacted. Nothing is sent automatically — you review,',
-    'attach the zip, and submit the issue yourself.',
+    'obvious secrets are redacted.',
+    '',
+    'Opening the page sends the pre-filled text to GitHub, even if you do not submit',
+    'the issue. The zip stays on this computer until you attach it.',
   ].join('\n');
 }
 
@@ -593,7 +616,7 @@ function buildFullCrashMarkdown(opts: {
     `- App version: ${formatBuildSummary(runtime)}`,
     `- Packaged: ${packaged}${runtime.flatpakId ? ` (Flatpak: ${sanitizeLogMessage(runtime.flatpakId)})` : ''}`,
     `- Electron / Chromium / Node: ${runtime.versions.electron ?? 'n/a'} / ${runtime.versions.chrome ?? 'n/a'} / ${runtime.versions.node ?? 'n/a'}`,
-    `- Process: uptime ${runtime.uptimeSec}s, RSS ${formatMegabytes(runtime.processMemory.rss)}, heap ${formatMegabytes(runtime.processMemory.heapUsed)} / ${formatMegabytes(runtime.processMemory.heapTotal)}`,
+    `- Process: uptime ${runtime.uptimeSec}s, ${formatProcessMemory(runtime.processMemory)}${runtime.processMemory ? ` / ${formatMegabytes(runtime.processMemory.heapTotal)}` : ''}`,
     `- System memory: ${formatMegabytes(runtime.systemMemory.freeBytes)} free / ${formatMegabytes(runtime.systemMemory.totalBytes)} total (${runtime.cpuCount} CPUs)`,
     `- Verbose logging: ${verboseLogging ? 'enabled' : 'off (warn/error only)'}`,
   ];
@@ -1006,11 +1029,7 @@ function buildBodyWithBudgets(opts: {
         `- Runtime: Electron ${runtime.versions.electron ?? 'n/a'} / Node ${runtime.versions.node ?? 'n/a'}`,
       );
     }
-    const procParts = [
-      `uptime ${runtime.uptimeSec}s`,
-      `RSS ${formatMegabytes(runtime.processMemory.rss)}`,
-      `heap ${formatMegabytes(runtime.processMemory.heapUsed)}`,
-    ];
+    const procParts = [`uptime ${runtime.uptimeSec}s`, formatProcessMemory(runtime.processMemory)];
     if (runtime.mainLiveness) {
       if (runtime.mainLiveness.lastRendererHeartbeatAgeMs !== null) {
         procParts.push(`hb ${runtime.mainLiveness.lastRendererHeartbeatAgeMs}ms`);
@@ -1078,7 +1097,7 @@ function buildBodyWithBudgets(opts: {
   }
 
   const bundleText = bundleFileName
-    ? `Drag and drop \`${bundleFileName}\` here (saved and opened in your file manager — contains full redacted logs & diagnostics).`
+    ? `Drag and drop \`${bundleFileName}\` here (saved in the app's \`crash-reports\` folder, which should be open in your file manager — contains full redacted logs & diagnostics).`
     : 'Attach the zip from **App → Support / Bug reports → Export for GitHub** if the app is still responsive.';
 
   sections.push(

@@ -138,9 +138,9 @@ Attach the GitHub report zip (or paste `debug-snapshot.json` from it; redact `my
 
 ### Crash reports and automatic crash log bundles
 
-When an unhandled exception, unhandled promise rejection, renderer crash (`render-process-gone`), or serious caught main-process failure occurs, Mesh-Client shows a native crash dialog with three options (nothing is transmitted automatically):
+When an unhandled exception, unhandled promise rejection, renderer crash (`render-process-gone`), or serious caught main-process failure occurs, Mesh-Client shows a native crash dialog with three options (nothing leaves the app unless you choose **Report on GitHub**). The dialog also names the folder that bundles are saved in:
 
-- **Report on GitHub** — after explicit consent, saves a public-safe redacted crash bundle zip (`mesh-client-crash-report-<timestamp>.zip`) under `<userData>/crash-reports/`, opens it in your file manager for one-step drag-and-drop, and opens a pre-filled GitHub issue containing build/runtime/memory details, the redacted error and stack trace, and a recent redacted log excerpt.
+- **Report on GitHub** — after explicit consent, saves a public-safe redacted crash bundle zip (`mesh-client-crash-report-<timestamp>.zip`) under `<userData>/crash-reports/`, opens it in your file manager for one-step drag-and-drop, and opens a pre-filled GitHub issue containing build/runtime/memory details, the redacted error and stack trace, and a recent redacted log excerpt. Opening that page sends the pre-filled text to GitHub, even if you do not submit the issue. The zip stays on your computer until you attach it.
 - **Save Crash Logs…** — saves and reveals the same public-safe redacted crash bundle zip locally without opening GitHub (useful when sharing logs privately or on Discord).
 - **Dismiss** — closes the notice without writing a bundle or opening a browser.
 

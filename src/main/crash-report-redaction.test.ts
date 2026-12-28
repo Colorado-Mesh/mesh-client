@@ -78,6 +78,19 @@ describe('redactSensitiveForReport credentials', () => {
   });
 });
 
+describe('redactSensitiveForReport Windows home paths', () => {
+  it.each([
+    ['a JSON object argument', JSON.stringify({ path: 'C:\\Users\\Alice\\file', n: 1 })],
+    ['JSON nested in a JSON string', JSON.stringify(JSON.stringify({ p: 'C:\\Users\\Alice\\f' }))],
+    ['a path that ends at the user name', JSON.stringify({ home: 'C:\\Users\\Alice', n: 1 })],
+    ['a lower-case path', 'opening c:\\users\\Alice\\file'],
+  ])('hides the user name in %s', (_name, text) => {
+    const redacted = redactSensitiveForReport(text);
+    expect(redacted).not.toContain('Alice');
+    expect(redacted).toBe(text.replace('Alice', '<user>'));
+  });
+});
+
 describe('redactSensitiveForReport TAK enrollment lines', () => {
   const prefix = '2026-12-08T22:00:00.000 [debug] [main] ';
 

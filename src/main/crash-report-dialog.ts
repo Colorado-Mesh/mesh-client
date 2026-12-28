@@ -5,7 +5,7 @@
  * public-safe redacted crash bundle zip (logs + structured diagnostics) and
  * open a pre-filled GitHub issue without any backend, telemetry, or tokens.
  *
- * Consent model (opt-in, nothing is sent automatically):
+ * Consent model (opt-in, nothing leaves the app before the user agrees):
  *   1. Crash notice  — "An unexpected error occurred." with Report on GitHub /
  *      Save Crash Logs… / Dismiss.
  *   2. Consent step  — before anything leaves the app (or before a GitHub-bound
@@ -17,7 +17,8 @@
  *   3. Local bundle + browser — after consent, saves a public-safe zip under
  *      `<userData>/crash-reports/`, reveals it in the OS file manager for
  *      one-step drag-and-drop, and opens the pre-filled GitHub "new issue" page.
- *      The user still reviews, attaches the zip, and submits themselves.
+ *      Loading that page sends its pre-filled text to GitHub. The zip stays local
+ *      until the user attaches it, and only the user can submit the issue.
  *
  * Sync API note: the process-level `uncaughtException` / `unhandledRejection`
  * handlers are synchronous and may exit right after, so this uses
@@ -298,7 +299,11 @@ export function showCrashReportDialog(ctx: CrashContext): boolean {
   // Without the bundle module nothing can be redacted, so leave the error text out and offer no report.
   const redactedDetail = attempt(
     'describeCrashNotice',
-    () => loadCrashReportBundle().describeCrashNotice(ctx),
+    () =>
+      loadCrashReportBundle().describeCrashNotice(
+        ctx,
+        attempt('getPath userData', () => app.getPath('userData'), null),
+      ),
     null,
   );
   const choice = attempt(
@@ -348,7 +353,7 @@ export function showCrashReportDialog(ctx: CrashContext): boolean {
     }
   }
 
-  const runtimeSnapshot = collectRuntimeSnapshot();
+  const runtimeSnapshot = attempt('collectRuntimeSnapshot', collectRuntimeSnapshot, undefined);
   const bundle = saveCrashReportBundle(ctx, runtimeSnapshot);
   if (bundle) {
     revealCrashBundle(bundle.zipPath);

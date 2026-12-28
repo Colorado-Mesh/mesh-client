@@ -92,6 +92,8 @@ let appendChain: Promise<void> = Promise.resolve();
 let verboseLoggingEnabled = process.env.MESH_CLIENT_VERBOSE_LOG === '1';
 
 function recordFailedDiskWrite(lines: readonly string[]): void {
+  // `clearLogFile` stops tracking the writes it overtakes, so cleared lines cannot come back here.
+  if (!inFlightDiskWrites.has(lines)) return;
   failedDiskLines.push(...lines);
   if (failedDiskLines.length > RECENT_MAX) {
     failedDiskLines.splice(0, failedDiskLines.length - RECENT_MAX);
@@ -467,6 +469,7 @@ export async function exportLogTo(destPath: string): Promise<void> {
 export function clearLogFile(): void {
   recentEntries.length = 0;
   pendingBuffer.length = 0;
+  inFlightDiskWrites.clear();
   failedDiskLines.length = 0;
   const p = getLogFilePath();
   appendChain = appendChain
