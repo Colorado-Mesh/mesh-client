@@ -91,7 +91,8 @@ jobs:
         with:
           version: 0.15.1
       - name: Install cargo-zigbuild
-        run: cargo install cargo-zigbuild --version 0.24.1 --locked
+        # 0.25.1 filters rustc's -mfix-cortex-a53-843419 linker arg, which Zig cc rejects.
+        run: cargo install cargo-zigbuild --version 0.25.1 --locked
 
       - name: Install Reticulum sidecar Linux build deps
         run: bash scripts/ci-apt-install.sh libdbus-1-dev pkg-config
