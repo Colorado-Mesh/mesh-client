@@ -1415,7 +1415,7 @@ describe('ChatPanel scroll pinning', () => {
   });
 
   it('configures TanStack Virtual with chat scroll contract', () => {
-    render(
+    const { container } = render(
       <ToastProvider>
         <ChatPanel {...baseProps} messages={[makeMsg(0)]} />
       </ToastProvider>,
@@ -1424,6 +1424,11 @@ describe('ChatPanel scroll pinning', () => {
     expect(lastVirtualizerOptions?.followOnAppend).toBe(true);
     expect(lastVirtualizerOptions?.scrollEndThreshold).toBe(CHAT_SCROLL_END_THRESHOLD);
     expect(lastVirtualizerOptions?.measureElement).toBeTypeOf('function');
+    expect(lastVirtualizerOptions?.directDomUpdates).toBe(true);
+    // directDomUpdates owns the container height and row transforms.
+    const rowEl = container.querySelector('[data-index="0"]');
+    expect(rowEl?.getAttribute('style')).toBeNull();
+    expect(rowEl?.parentElement?.getAttribute('style')).toBeNull();
     const adjust = lastVirtualizerInstance?.shouldAdjustScrollPositionOnItemSizeChange as (
       item: { index: number; key: string; start: number },
       delta: number,

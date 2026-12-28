@@ -50,6 +50,26 @@ describe('translated message display', () => {
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
   });
+  it('routes content resize through the stable row callback when rowIndex is provided', () => {
+    useTranslationStore.getState().setMessage(key, {
+      loading: false,
+      showTranslation: true,
+      result: { ok: true, text: 'Hello everyone', detectedLang: 'fr', provider: 'offline' },
+    });
+    const resize = vi.fn();
+    const rowResize = vi.fn();
+    render(
+      <TranslatedMessageBlock
+        messageKey="one"
+        text={text}
+        rowIndex={3}
+        onContentResize={resize}
+        onRowContentResize={rowResize}
+      />,
+    );
+    expect(rowResize).toHaveBeenCalledWith(3);
+    expect(resize).not.toHaveBeenCalled();
+  });
   it('links missing packs to App settings and sends online only on explicit click', async () => {
     const status = translationStatus();
     status.libre.enabled = true;

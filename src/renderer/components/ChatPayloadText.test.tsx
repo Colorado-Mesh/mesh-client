@@ -264,6 +264,26 @@ describe('ChatPayloadText', () => {
     expect(onContentResize).toHaveBeenCalled();
   });
 
+  it('routes content resize through the stable row callback when rowIndex is provided', async () => {
+    const onContentResize = vi.fn();
+    const onRowContentResize = vi.fn();
+    mockFetch.mockResolvedValue({ title: 'Example Site', description: 'desc' });
+    render(
+      <ChatPayloadText
+        text="see https://example.com"
+        query=""
+        rowIndex={7}
+        onContentResize={onContentResize}
+        onRowContentResize={onRowContentResize}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Example Site')).toBeInTheDocument();
+    });
+    expect(onRowContentResize).toHaveBeenCalledWith(7);
+    expect(onContentResize).not.toHaveBeenCalled();
+  });
+
   it('renders kind:image embeds without a path extension', async () => {
     mockFetch.mockResolvedValue({
       title: 'abc123',

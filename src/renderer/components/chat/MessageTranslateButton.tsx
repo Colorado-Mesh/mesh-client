@@ -1,4 +1,5 @@
 import { Languages, PARENT_HOVER_ATTR } from 'lucide-react-motion';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useMessageTranslation } from '@/renderer/hooks/useMessageTranslation';
@@ -17,7 +18,7 @@ export interface MessageTranslateButtonProps extends MessageTranslationProps {
 
 const DEFAULT_BUTTON_CLASS = 'message-action text-muted shrink-0 rounded p-1 text-xs';
 
-export function MessageTranslateButton({
+export const MessageTranslateButton = memo(function MessageTranslateButton({
   messageKey,
   text,
   className = DEFAULT_BUTTON_CLASS,
@@ -41,4 +42,4 @@ export function MessageTranslateButton({
       <Languages aria-hidden size={iconSize} />
     </button>
   );
-}
+});

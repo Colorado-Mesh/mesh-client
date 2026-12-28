@@ -189,6 +189,7 @@ import { CHAT_DOCS_URL } from '@/shared/docsSite';
 import type { ChatExportMessage } from '@/shared/electron-api.types';
 import { formatIsoDate, formatIsoDateTime } from '@/shared/formatIsoDate';
 import type { MeshBeaconMessageMeta } from '@/shared/meshBeaconMessage';
+import type { MeshcoreContactTuple } from '@/shared/meshcoreContactTuple';
 import { contactTupleImportUri } from '@/shared/meshcoreContactTuple';
 import { formatMeshtasticNodeId, isMeshtasticBroadcastNodeNum } from '@/shared/nodeNameUtils';
 import { CHAT_COMPACT_CONTINUATION_TIME_GAP_MS } from '@/shared/timeConstants';
@@ -1152,6 +1153,20 @@ function ChatPanel({
       resolveChatDmPeer(msg, ownNodeIdSet, protocol, chatUnreadDmOptions),
     [chatUnreadDmOptions, ownNodeIdSet, protocol],
   );
+
+  /** Stable callback so memoized message payload rows skip re-rendering while scrolling. */
+  const hasContactTupleCards = capabilities.hasContactTupleCards;
+  const addContactCardFromTuple = useMemo<
+    ((tuple: MeshcoreContactTuple) => Promise<boolean>) | undefined
+  >(() => {
+    if (!hasContactTupleCards || !onImportContactFromQr) return undefined;
+    return async (tuple: MeshcoreContactTuple) =>
+      (await onImportContactFromQr(contactTupleImportUri(tuple))).ok;
+  }, [hasContactTupleCards, onImportContactFromQr]);
+
+  const openSarnegSettings = useCallback(() => {
+    requestOpenSetting({ slot: 'App', id: 'app.sarneg.word' });
+  }, []);
 
   const scrollToTop = useCallback(() => {
     scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2410,6 +2425,9 @@ function ChatPanel({
     anchorTo: 'end',
     followOnAppend: true,
     scrollEndThreshold: CHAT_SCROLL_END_THRESHOLD,
+    // Keep scroll measurement updates out of React so the whole panel (rows, composer, toolbar)
+    // does not re-render for every newly measured row while scrolling.
+    directDomUpdates: true,
   });
 
   useEffect(() => {
@@ -2787,20 +2805,25 @@ function ChatPanel({
     [editScheduledOutbox],
   );
 
-  const markCurrentViewRead = useCallback(() => {
+  // Computed once per message/view change rather than on every scroll event near the bottom.
+  const viewLatestReadMs = useMemo(() => {
     // Starred is not a conversation, so opening it must not stamp a watermark.
-    if (viewMode === 'starred') return;
-    if (viewMode === 'dm' && activeDmNode == null) return;
+    if (viewMode === 'starred') return 0;
+    if (viewMode === 'dm' && activeDmNode == null) return 0;
 
     // Same row set as unread badges: exclude MeshCom ACK/REJ-shaped payloads.
     const readable =
       protocol === 'meshcom'
         ? viewMessages.filter((m) => !isMeshcomAckChatPayload(m.payload))
         : viewMessages;
-    const latest = latestChatReadMs(readable);
-    if (latest === 0) return;
-    setPersistedLastRead((prev) => mergeReadWatermarks(prev, [[readKey, latest]]));
-  }, [activeDmNode, protocol, readKey, viewMessages, viewMode]);
+    return latestChatReadMs(readable);
+  }, [activeDmNode, protocol, viewMessages, viewMode]);
+
+  const markCurrentViewRead = useCallback(() => {
+    if (viewLatestReadMs === 0) return;
+    if ((persistedLastReadRef.current[readKey] ?? 0) >= viewLatestReadMs) return;
+    setPersistedLastRead((prev) => mergeReadWatermarks(prev, [[readKey, viewLatestReadMs]]));
+  }, [readKey, viewLatestReadMs]);
 
   // On view switch: snapshot lastRead for divider + arm scroll trigger
   useEffect(() => {
@@ -5450,11 +5473,7 @@ function ChatPanel({
                       : t('chatPanel.emptyConnectFirst')}
             </div>
           ) : (
-            <div
-              ref={messageVirtualizer.containerRef}
-              className="relative w-full"
-              style={{ height: `${messageVirtualizer.getTotalSize()}px` }}
-            >
+            <div ref={messageVirtualizer.containerRef} className="relative w-full">
               {messageVirtualizer.getVirtualItems().map((vi) => {
                 const i = vi.index;
                 const msg = filteredMessages[i];
@@ -5599,7 +5618,6 @@ function ChatPanel({
                           ? 'pb-2'
                           : 'pb-3'
                     }`}
-                    style={{ transform: `translateY(${vi.start}px)` }}
                   >
                     <div className={isContinuation ? '!mt-0' : undefined}>
                       {daySeparator}
@@ -5993,20 +6011,10 @@ function ChatPanel({
                                   rncpControlEnabled={capabilities.hasRncpTransfer}
                                   senderIsBot={botSenders.has(msg.sender_id)}
                                   healthCheckPrefixes={reachCheckCodePrefixes}
-                                  contactTuplesEnabled={capabilities.hasContactTupleCards}
-                                  onAddContactCard={
-                                    capabilities.hasContactTupleCards && onImportContactFromQr
-                                      ? async (tuple) =>
-                                          (
-                                            await onImportContactFromQr(
-                                              contactTupleImportUri(tuple),
-                                            )
-                                          ).ok
-                                      : undefined
-                                  }
-                                  onContentResize={() => {
-                                    scheduleMessageRowRemeasure(i);
-                                  }}
+                                  contactTuplesEnabled={hasContactTupleCards}
+                                  onAddContactCard={addContactCardFromTuple}
+                                  rowIndex={i}
+                                  onRowContentResize={scheduleMessageRowRemeasure}
                                 />
                               )}
                               {(() => {
@@ -6031,9 +6039,7 @@ function ChatPanel({
                                 }
                                 licensedBlocked={sarnegLicensedBlocked}
                                 autoDecode={sarnegIncidentAutoDecode}
-                                onOpenSettings={() => {
-                                  requestOpenSetting({ slot: 'App', id: 'app.sarneg.word' });
-                                }}
+                                onOpenSettings={openSarnegSettings}
                               />
                             </div>
 
@@ -6043,9 +6049,8 @@ function ChatPanel({
                               messageKey={`${protocol}:${identityId ?? myNodeNum}:${msg.id}`}
                               text={msg.payload}
                               incoming={!isOwn && isActive}
-                              onContentResize={() => {
-                                scheduleMessageRowRemeasure(i);
-                              }}
+                              rowIndex={i}
+                              onRowContentResize={scheduleMessageRowRemeasure}
                             />
 
                             {/* Transport + RF hop count on continuations (no header line) */}

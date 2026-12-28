@@ -59,6 +59,9 @@ export function resolveChartTheme(): ChartTheme {
   };
 }
 
+/** Keep chart tooltips above later positioned settings sections. */
+const CHART_TOOLTIP_Z_INDEX = 50;
+
 /** Shared recharts Tooltip / axis style objects from a resolved theme. */
 export function chartTooltipStyles(theme: ChartTheme = resolveChartTheme()) {
   return {
@@ -69,6 +72,7 @@ export function chartTooltipStyles(theme: ChartTheme = resolveChartTheme()) {
     },
     labelStyle: { color: theme.ink },
     itemStyle: { color: theme.muted },
+    wrapperStyle: { zIndex: CHART_TOOLTIP_Z_INDEX },
   };
 }
 

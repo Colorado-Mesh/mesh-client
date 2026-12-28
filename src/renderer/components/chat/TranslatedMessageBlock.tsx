@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useAutoTranslate } from '@/renderer/hooks/useAutoTranslate';
@@ -6,20 +6,34 @@ import { useMessageTranslation } from '@/renderer/hooks/useMessageTranslation';
 
 import type { MessageTranslationProps } from './MessageTranslateButton';
 
-export function TranslatedMessageBlock({
+export interface TranslatedMessageBlockProps extends MessageTranslationProps {
+  rowIndex?: number;
+  onRowContentResize?: (rowIndex: number) => void;
+}
+
+export const TranslatedMessageBlock = memo(function TranslatedMessageBlock({
   messageKey,
   text,
   incoming = false,
   onContentResize,
-}: MessageTranslationProps) {
+  rowIndex,
+  onRowContentResize,
+}: TranslatedMessageBlockProps) {
   const { t, i18n } = useTranslation();
   const translation = useMessageTranslation(messageKey, text);
   const { state } = translation;
   useAutoTranslate(messageKey, text, incoming);
-  const resizeRef = useRef(onContentResize);
+  const notifyContentResize = useCallback(() => {
+    if (rowIndex != null) {
+      onRowContentResize?.(rowIndex);
+      return;
+    }
+    onContentResize?.();
+  }, [onContentResize, onRowContentResize, rowIndex]);
+  const resizeRef = useRef(notifyContentResize);
   useLayoutEffect(() => {
-    resizeRef.current = onContentResize;
-  }, [onContentResize]);
+    resizeRef.current = notifyContentResize;
+  }, [notifyContentResize]);
   useEffect(() => {
     if (state.loading || state.result) resizeRef.current?.();
   }, [state]);
@@ -104,4 +118,4 @@ export function TranslatedMessageBlock({
       )}
     </div>
   );
-}
+});
