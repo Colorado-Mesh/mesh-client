@@ -180,6 +180,13 @@ export default defineConfig({
               priority: 24,
             },
             {
+              // Radio write-binding helper is imported by the MeshCore runtime; keeping it in
+              // its own small chunk keeps the runtime shell under the 1200 kB advisory limit.
+              name: 'radio-write',
+              test: /[\\/]lib[\\/]meshcore[\\/]meshcoreRadioWrite\.ts$/,
+              priority: 24,
+            },
+            {
               // Mesh Beacon codecs/detection are shared by App, the protocol runtimes, and chat
               // UI; keep them together so they do not tip protocol-runtimes-config over budget.
               name: 'mesh-beacon',
