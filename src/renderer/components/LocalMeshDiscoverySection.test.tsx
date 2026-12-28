@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -6,6 +6,15 @@ import {
   MESHCORE_CAPABILITIES,
   MESHTASTIC_CAPABILITIES,
 } from '@/renderer/lib/radio/BaseRadioProvider';
+import {
+  clearProfileScanRecovery,
+  listProfileScanRecoveries,
+  saveProfileScanRecovery,
+} from '@/renderer/lib/radioProfileScan/recoveryStorage';
+import {
+  releaseProfileScan,
+  tryAcquireProfileScan,
+} from '@/renderer/lib/radioProfileScan/scanOwnership';
 import { MESHCORE_PRESETS } from '@/shared/regionalProfiles/meshcore';
 
 import { LocalMeshDiscoverySection } from './LocalMeshDiscoverySection';
@@ -22,6 +31,7 @@ beforeEach(() => {
   startMock.mockReset().mockResolvedValue(null);
   cancelMock.mockReset();
   scanState = { running: false, progress: null, result: null, error: null };
+  clearProfileScanRecovery('meshcore:');
 });
 
 const baseScanProps = {
@@ -127,5 +137,47 @@ describe('LocalMeshDiscoverySection', () => {
     expect(screen.getByText('Current MeshCom country setting: UK8')).toBeInTheDocument();
     expect(screen.getByText(/MeshCom UK/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Discover local mesh' })).not.toBeInTheDocument();
+  });
+
+  it('waits for scan ownership to release before recovering a pending radio profile', async () => {
+    const key = 'meshcore:local';
+    const snapshot = { freq: 915_000_000, bw: 250_000, sf: 10, cr: 5, txPower: 17 };
+    const applied = { freq: 910_525_000, bw: 62_500, sf: 7, cr: 5, txPower: 17 };
+    saveProfileScanRecovery(key, snapshot, applied);
+    const token = { connection: {}, setupGeneration: 1 };
+    const applyRadioParamsWithToken = vi.fn().mockResolvedValue(undefined);
+    const onApply = vi.fn().mockResolvedValue(undefined);
+    const abort = new AbortController();
+    expect(tryAcquireProfileScan(key, abort)).toBe(true);
+    render(
+      <LocalMeshDiscoverySection
+        {...baseScanProps}
+        onApplyMeshcoreRadioParams={onApply}
+        meshcoreScanRadio={{
+          captureWriteToken: () => token,
+          isWriteTokenCurrent: () => true,
+          applyRadioParamsWithToken,
+          getCurrentRadioParams: () => ({
+            radioFreq: applied.freq,
+            radioBw: applied.bw,
+            radioSf: applied.sf,
+            radioCr: applied.cr,
+            txPower: applied.txPower,
+          }),
+        }}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(applyRadioParamsWithToken).not.toHaveBeenCalled();
+
+    act(() => {
+      releaseProfileScan(key, abort);
+    });
+    await waitFor(() => {
+      expect(applyRadioParamsWithToken).toHaveBeenCalledWith(token, snapshot, applied);
+    });
+    expect(listProfileScanRecoveries(key)).toEqual([]);
   });
 });

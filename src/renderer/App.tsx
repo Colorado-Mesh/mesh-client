@@ -9107,6 +9107,8 @@ function AppContent() {
                                     meshcoreScanRadio={{
                                       captureWriteToken:
                                         meshcorePanelActions.captureMeshcoreRadioWriteToken,
+                                      isWriteTokenCurrent:
+                                        meshcorePanelActions.isMeshcoreRadioWriteTokenCurrent,
                                       applyRadioParamsWithToken:
                                         meshcorePanelActions.setRadioParamsWithToken,
                                       getCurrentRadioParams:

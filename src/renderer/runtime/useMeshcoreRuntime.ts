@@ -676,6 +676,7 @@ import {
   isProtocolSerialRfAutoConnectInFlight,
   resetProtocolRfAutoConnectCancel,
 } from '../lib/protocolRfAutoConnectGate';
+import { runExclusiveRadioWrite } from '../lib/radioProfileScan/scanOwnership';
 import {
   clearRadioSelfPosition,
   readRadioSelfPosition,
@@ -7315,31 +7316,46 @@ export function useMeshcoreRuntime() {
     [],
   );
 
+  const isMeshcoreRadioWriteTokenCurrent = useCallback(
+    (token: MeshcoreRadioWriteToken) =>
+      token.connection === connRef.current &&
+      token.setupGeneration === meshcoreSetupGenerationRef.current,
+    [],
+  );
+
   const setRadioParamsWithToken = useCallback(
     async (
       token: MeshcoreRadioWriteToken,
       p: { freq: number; bw: number; sf: number; cr: number; txPower: number },
+      expected?: { freq: number; bw: number; sf: number; cr: number; txPower: number },
     ) => {
-      await applyMeshcoreRadioParamsWithToken(token, p, {
-        connRef,
-        setupGenerationRef: meshcoreSetupGenerationRef,
-        selfInfoRef,
-        setSelfInfo,
-      });
+      await applyMeshcoreRadioParamsWithToken(
+        token,
+        p,
+        {
+          connRef,
+          setupGenerationRef: meshcoreSetupGenerationRef,
+          selfInfoRef,
+          setSelfInfo,
+        },
+        expected,
+      );
     },
     [],
   );
 
   const setRadioParams = useCallback(
     async (p: { freq: number; bw: number; sf: number; cr: number; txPower: number }) => {
-      const token = captureMeshcoreRadioWriteToken();
-      if (!token) {
-        console.warn(
-          'mcL1262 [useMeshcoreRuntime] setRadioParams: connRef.current is null, aborting',
-        );
-        throw new Error('Not connected to radio');
-      }
-      await setRadioParamsWithToken(token, p);
+      await runExclusiveRadioWrite('meshcore:', async () => {
+        const token = captureMeshcoreRadioWriteToken();
+        if (!token) {
+          console.warn(
+            'mcL1262 [useMeshcoreRuntime] setRadioParams: connRef.current is null, aborting',
+          );
+          throw new Error('Not connected to radio');
+        }
+        await setRadioParamsWithToken(token, p);
+      });
     },
     [captureMeshcoreRadioWriteToken, setRadioParamsWithToken],
   );
@@ -12827,6 +12843,7 @@ export function useMeshcoreRuntime() {
       setRadioParams,
       setRadioParamsWithToken,
       captureMeshcoreRadioWriteToken,
+      isMeshcoreRadioWriteTokenCurrent,
       getCurrentMeshcoreRadioParams,
       meshcoreContactsForTelemetry: latest_meshcoreContactsForTelemetryRef.current,
       meshcoreRadioContactsLoaded,
@@ -12973,6 +12990,7 @@ export function useMeshcoreRuntime() {
       setRadioParams,
       setRadioParamsWithToken,
       captureMeshcoreRadioWriteToken,
+      isMeshcoreRadioWriteTokenCurrent,
       getCurrentMeshcoreRadioParams,
       meshcoreContactsForTelemetry,
       meshcoreRadioContactsLoaded,

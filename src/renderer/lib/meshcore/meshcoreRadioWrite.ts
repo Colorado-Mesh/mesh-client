@@ -41,10 +41,51 @@ export function readMeshcoreRadioParams(
   };
 }
 
+const connectionWriteQueues = new WeakMap<object, Promise<void>>();
+
+async function runSerializedConnectionWrite<T>(
+  conn: MeshCoreConnection,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const previous = connectionWriteQueues.get(conn) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const tail = previous.then(() => gate);
+  connectionWriteQueues.set(conn, tail);
+  await previous;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (connectionWriteQueues.get(conn) === tail) connectionWriteQueues.delete(conn);
+  }
+}
+
+function matchesExpectedParams(
+  selfInfo: Pick<
+    MeshCoreSelfInfo,
+    'radioFreq' | 'radioBw' | 'radioSf' | 'radioCr' | 'txPower'
+  > | null,
+  expected: MeshcoreRadioParamsWrite | undefined,
+): boolean {
+  if (!expected) return true;
+  if (!selfInfo) return false;
+  return (
+    selfInfo.radioFreq === expected.freq &&
+    selfInfo.radioBw === expected.bw &&
+    selfInfo.radioSf === expected.sf &&
+    selfInfo.radioCr === expected.cr &&
+    selfInfo.txPower === expected.txPower
+  );
+}
+
 export async function applyMeshcoreRadioParamsWithToken(
   token: MeshcoreRadioWriteToken,
   p: MeshcoreRadioParamsWrite,
   bindings: MeshcoreRadioWriteBindings,
+  expected?: MeshcoreRadioParamsWrite,
 ): Promise<void> {
   const conn = token.connection as MeshCoreConnection;
   const assertOwnedConnection = (): void => {
@@ -55,41 +96,51 @@ export async function applyMeshcoreRadioParamsWithToken(
       throw new Error('MeshCore radio connection changed; aborting radio settings write');
     }
   };
-  assertOwnedConnection();
-  try {
-    // MeshCore protocol: freq as UInt32 in kHz (910525 = 910.525 MHz), bw in Hz.
-    const freqKhz = Math.round(p.freq / 1000);
-    await conn.setRadioParams(freqKhz, p.bw, p.sf, p.cr);
-  } catch (e) {
-    console.error('mcL1263 [useMeshcoreRuntime] setRadioParams threw: ' + errLikeToLogString(e));
-    throw normalizeMeshCoreError(
-      e,
-      'Failed to apply radio settings. The device may not support changing radio parameters over this connection.',
-    );
-  }
-  assertOwnedConnection();
-  const modemRadio = {
-    radioFreq: p.freq,
-    radioBw: p.bw,
-    radioSf: p.sf,
-    radioCr: p.cr,
-  };
-  if (bindings.selfInfoRef.current) {
-    bindings.selfInfoRef.current = { ...bindings.selfInfoRef.current, ...modemRadio };
-  }
-  bindings.setSelfInfo((prev) => (prev ? { ...prev, ...modemRadio } : prev));
-  try {
-    await conn.setTxPower(p.txPower);
-  } catch (e) {
-    console.error('mcL1264 [useMeshcoreRuntime] setTxPower threw: ' + errLikeToLogString(e));
-    throw normalizeMeshCoreError(
-      e,
-      'Failed to set TX power. The device may not support changing it over this connection.',
-    );
-  }
-  assertOwnedConnection();
-  if (bindings.selfInfoRef.current) {
-    bindings.selfInfoRef.current = { ...bindings.selfInfoRef.current, txPower: p.txPower };
-  }
-  bindings.setSelfInfo((prev) => (prev ? { ...prev, txPower: p.txPower } : prev));
+  await runSerializedConnectionWrite(conn, async () => {
+    assertOwnedConnection();
+    if (
+      expected &&
+      !matchesExpectedParams(readMeshcoreRadioParams(bindings.selfInfoRef.current), expected)
+    ) {
+      throw new Error(
+        'Radio settings changed during the scan; refusing to overwrite newer settings.',
+      );
+    }
+    try {
+      // MeshCore protocol: freq as UInt32 in kHz (910525 = 910.525 MHz), bw in Hz.
+      const freqKhz = Math.round(p.freq / 1000);
+      await conn.setRadioParams(freqKhz, p.bw, p.sf, p.cr);
+    } catch (e) {
+      console.error('mcL1263 [useMeshcoreRuntime] setRadioParams threw: ' + errLikeToLogString(e));
+      throw normalizeMeshCoreError(
+        e,
+        'Failed to apply radio settings. The device may not support changing radio parameters over this connection.',
+      );
+    }
+    assertOwnedConnection();
+    const modemRadio = {
+      radioFreq: p.freq,
+      radioBw: p.bw,
+      radioSf: p.sf,
+      radioCr: p.cr,
+    };
+    if (bindings.selfInfoRef.current) {
+      bindings.selfInfoRef.current = { ...bindings.selfInfoRef.current, ...modemRadio };
+    }
+    bindings.setSelfInfo((prev) => (prev ? { ...prev, ...modemRadio } : prev));
+    try {
+      await conn.setTxPower(p.txPower);
+    } catch (e) {
+      console.error('mcL1264 [useMeshcoreRuntime] setTxPower threw: ' + errLikeToLogString(e));
+      throw normalizeMeshCoreError(
+        e,
+        'Failed to set TX power. The device may not support changing it over this connection.',
+      );
+    }
+    assertOwnedConnection();
+    if (bindings.selfInfoRef.current) {
+      bindings.selfInfoRef.current = { ...bindings.selfInfoRef.current, txPower: p.txPower };
+    }
+    bindings.setSelfInfo((prev) => (prev ? { ...prev, txPower: p.txPower } : prev));
+  });
 }

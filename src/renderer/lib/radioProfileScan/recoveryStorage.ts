@@ -9,24 +9,36 @@ interface StoredRecoveryEntry {
 type StoredRecoveryMap = Record<string, StoredRecoveryEntry>;
 
 let memoryFallback: string | null = null;
+let hasUnpersistedFallback = false;
 
 function readRaw(): string | null {
-  if (typeof localStorage === 'undefined') return memoryFallback;
+  if (hasUnpersistedFallback) return memoryFallback;
+  if (typeof localStorage === 'undefined') {
+    hasUnpersistedFallback = true;
+    return memoryFallback;
+  }
   try {
     return localStorage.getItem(RECOVERY_STORAGE_KEY);
   } catch (error) {
     console.debug('[profileScanRecovery] read failed ' + String(error));
+    hasUnpersistedFallback = true;
     return memoryFallback;
   }
 }
 
 function writeRaw(raw: string | null): void {
   memoryFallback = raw;
-  if (typeof localStorage === 'undefined') return;
+  if (typeof localStorage === 'undefined') {
+    hasUnpersistedFallback = true;
+    return;
+  }
   try {
     if (raw === null) localStorage.removeItem(RECOVERY_STORAGE_KEY);
     else localStorage.setItem(RECOVERY_STORAGE_KEY, raw);
+    hasUnpersistedFallback = false;
   } catch (error) {
+    // Keep the newer in-memory value authoritative until a later write persists.
+    hasUnpersistedFallback = true;
     console.debug('[profileScanRecovery] write failed ' + String(error));
   }
 }

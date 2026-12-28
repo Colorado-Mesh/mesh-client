@@ -2129,7 +2129,10 @@ export default function RadioPanel({
         identityId={identityId}
         meshcomCountryCode={meshcomCountryCode}
         meshtasticBeacon={
-          capabilities?.hasChannelConfig && meshBeacons && getNodeName && !configTarget
+          capabilities?.hasChannelConfig &&
+          meshBeacons &&
+          getNodeName &&
+          configTarget?.mode !== 'remote'
             ? {
                 beacons: meshBeacons,
                 getNodeName,

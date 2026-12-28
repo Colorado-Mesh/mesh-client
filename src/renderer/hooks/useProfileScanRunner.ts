@@ -2,6 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { pushAppToast } from '@/renderer/components/Toast';
 import i18n from '@/renderer/lib/i18n';
+import {
+  releaseProfileScan,
+  tryAcquireProfileScan,
+} from '@/renderer/lib/radioProfileScan/scanOwnership';
 import type {
   ProfileScanProgress,
   SteppedProfileScanResult,
@@ -19,9 +23,9 @@ type ProfileScanRunner = (
   onProgress: (progress: ProfileScanProgress) => void,
 ) => Promise<SteppedProfileScanResult>;
 
-// Module-level locks keep scan ownership outside the tab-scoped hook so an unmount
-// during restoration cannot allow a newly mounted panel to start a second scan.
-const activeProfileScans = new Map<string, AbortController>();
+// Module-level locks in scanOwnership.ts keep scan ownership outside the tab-scoped
+// hook so an unmount during restoration cannot allow a newly mounted panel to start a
+// second scan or recovery pass.
 
 const INITIAL_STATE: ProfileScanRunnerState = {
   running: false,
@@ -50,10 +54,10 @@ export function useProfileScanRunner() {
   }, []);
 
   const start = useCallback(async (runner: ProfileScanRunner, ownerKey = 'default') => {
-    if (abortRef.current || activeProfileScans.has(ownerKey)) return null;
+    if (abortRef.current) return null;
     const abort = new AbortController();
+    if (!tryAcquireProfileScan(ownerKey, abort)) return null;
     abortRef.current = abort;
-    activeProfileScans.set(ownerKey, abort);
     setState({ running: true, progress: null, result: null, error: null });
     try {
       const result = await runner(abort.signal, (progress) => {
@@ -81,7 +85,7 @@ export function useProfileScanRunner() {
       return null;
     } finally {
       if (abortRef.current === abort) abortRef.current = null;
-      if (activeProfileScans.get(ownerKey) === abort) activeProfileScans.delete(ownerKey);
+      releaseProfileScan(ownerKey, abort);
     }
   }, []);
 

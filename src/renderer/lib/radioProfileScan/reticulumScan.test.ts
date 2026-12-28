@@ -168,6 +168,13 @@ describe('Reticulum scan driver', () => {
       spreading_factor: 7,
       coding_rate: 5,
       txpower: 14,
+      expected_rf: {
+        frequency: 914_875_000,
+        bandwidth: 125_000,
+        spreading_factor: 8,
+        coding_rate: 5,
+        txpower: 14,
+      },
     });
     expect(activate).toHaveBeenCalledTimes(1);
     expect(await driver.collectHits(expect.objectContaining({ id: 'rnode_us' }), 0)).toEqual([
@@ -182,6 +189,13 @@ describe('Reticulum scan driver', () => {
       spreading_factor: original.spreading_factor,
       coding_rate: original.coding_rate,
       txpower: original.txpower,
+      expected_rf: {
+        frequency: 910_525_000,
+        bandwidth: 62_500,
+        spreading_factor: 7,
+        coding_rate: 5,
+        txpower: original.txpower,
+      },
     });
     expect(activate).toHaveBeenCalledTimes(2);
     expect(listProfileScanRecoveries('reticulum:')).toEqual([]);
@@ -244,6 +258,7 @@ describe('Reticulum scan driver', () => {
       bandwidth: 62_500,
       spreading_factor: 7,
       coding_rate: 5,
+      txpower: 14,
     };
     saveProfileScanRecovery('reticulum:rnode-recover', snapshot, applied);
     const iface = {
@@ -268,6 +283,7 @@ describe('Reticulum scan driver', () => {
       spreading_factor: snapshot.spreading_factor,
       coding_rate: snapshot.coding_rate,
       txpower: snapshot.txpower,
+      expected_rf: applied,
     });
     expect(activate).toHaveBeenCalledTimes(1);
     expect(listProfileScanRecoveries('reticulum:')).toEqual([]);
@@ -326,5 +342,86 @@ describe('Reticulum scan driver', () => {
     await expect(driver.prepare?.()).rejects.toThrow(
       'Selected RNode interface has no complete RF snapshot',
     );
+  });
+
+  it('preserves a TX-power-only operator edit instead of restoring the snapshot', async () => {
+    clearProfileScanRecovery('reticulum:rnode-tx-conflict');
+    const iface = {
+      id: 'rnode-tx-conflict',
+      name: 'RNode',
+      type: 'rnode',
+      enabled: true,
+      frequency: 914_875_000,
+      bandwidth: 125_000,
+      spreading_factor: 8,
+      coding_rate: 5,
+      txpower: 14,
+    };
+    const proxyGet = vi.fn(() => Promise.resolve({ interfaces: [{ ...iface }], peers: [] }));
+    const proxyPut = vi.fn((_path: string, body: unknown): Promise<unknown> => {
+      const patch = { ...(body as Record<string, unknown>) };
+      delete patch.expected_rf;
+      Object.assign(iface, patch);
+      return Promise.resolve({ ok: true });
+    });
+    const activate = vi.fn().mockResolvedValue(undefined);
+    const driver = createReticulumScanDriver({
+      interfaceId: 'rnode-tx-conflict',
+      proxyGet,
+      proxyPut,
+      activate,
+    });
+    await driver.prepare?.();
+    await driver.applyProfile({
+      id: 'rnode_us',
+      protocol: 'reticulum',
+      label: 'United States',
+      frequencyHz: 910_525_000,
+      bandwidthHz: 62_500,
+      spreadingFactor: 7,
+      codingRate: 5,
+    });
+    iface.txpower = 20;
+    await expect(driver.restore()).rejects.toThrow('changed during the scan');
+    expect(iface.txpower).toBe(20);
+    expect(listProfileScanRecoveries('reticulum:')).toEqual([]);
+  });
+
+  it('keeps a recovery record when activation fails and retries activation later', async () => {
+    clearProfileScanRecovery('reticulum:rnode-activate');
+    const snapshot = {
+      interfaceName: 'RNode',
+      frequency: 914_875_000,
+      bandwidth: 125_000,
+      spreading_factor: 8,
+      coding_rate: 5,
+      txpower: 14,
+    };
+    const applied = {
+      frequency: 910_525_000,
+      bandwidth: 62_500,
+      spreading_factor: 7,
+      coding_rate: 5,
+      txpower: 14,
+    };
+    saveProfileScanRecovery('reticulum:rnode-activate', snapshot, applied);
+    const proxyGet = vi.fn().mockResolvedValue({
+      interfaces: [
+        { id: 'rnode-activate', name: 'RNode', type: 'rnode', enabled: true, ...snapshot },
+      ],
+    });
+    const proxyPut = vi.fn().mockResolvedValue({ ok: true });
+    const activate = vi.fn().mockRejectedValueOnce(new Error('stack restart failed'));
+    const first = await recoverPendingReticulumScans({ proxyGet, proxyPut, activate });
+    expect(first.errors).toEqual(['stack restart failed']);
+    expect(proxyPut).not.toHaveBeenCalled();
+    expect(listProfileScanRecoveries('reticulum:')).toHaveLength(1);
+
+    activate.mockResolvedValueOnce(undefined);
+    const second = await recoverPendingReticulumScans({ proxyGet, proxyPut, activate });
+    expect(second).toEqual({ recovered: ['RNode'], errors: [] });
+    expect(proxyPut).not.toHaveBeenCalled();
+    expect(activate).toHaveBeenCalledTimes(2);
+    expect(listProfileScanRecoveries('reticulum:')).toEqual([]);
   });
 });

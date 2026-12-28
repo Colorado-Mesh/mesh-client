@@ -43,6 +43,9 @@ describe('useProfileScanRunner', () => {
     expect(secondRunner).not.toHaveBeenCalled();
 
     first.unmount();
+    // Unmount aborts the runner but its restore still owns the lock until settled.
+    expect(await second.result.current.start(secondRunner, 'meshcore:radio-1')).toBeNull();
+    expect(secondRunner).not.toHaveBeenCalled();
     await act(async () => {
       resolveFirst(emptyResult('restore rejected'));
       await firstPromise;

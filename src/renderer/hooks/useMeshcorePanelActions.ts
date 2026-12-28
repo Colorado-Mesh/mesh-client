@@ -45,6 +45,7 @@ export function useMeshcorePanelActions(runtime: MeshcoreRuntime) {
       setRadioParams: runtime.setRadioParams,
       setRadioParamsWithToken: runtime.setRadioParamsWithToken,
       captureMeshcoreRadioWriteToken: runtime.captureMeshcoreRadioWriteToken,
+      isMeshcoreRadioWriteTokenCurrent: runtime.isMeshcoreRadioWriteTokenCurrent,
       getCurrentMeshcoreRadioParams: runtime.getCurrentMeshcoreRadioParams,
       refreshMeshcoreAutoaddFromDevice: runtime.refreshMeshcoreAutoaddFromDevice,
       clearAllMeshcoreContacts: runtime.clearAllMeshcoreContacts,

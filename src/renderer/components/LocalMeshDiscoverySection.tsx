@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useMeshcoreProfileScan } from '@/renderer/hooks/useMeshcoreProfileScan';
+import { useProfileScanOwnershipVersion } from '@/renderer/hooks/useProfileScanOwnershipVersion';
 import { useRegionalProfileSelection } from '@/renderer/hooks/useRegionalProfileSelection';
 import type {
   MeshcoreScanRadioBridge,
@@ -15,6 +16,10 @@ import {
   type MeshcoreRadioParams,
   recoverPendingMeshcoreScan,
 } from '@/renderer/lib/radioProfileScan/meshcoreScan';
+import {
+  isProfileScanOwned,
+  isRadioWriteExclusive,
+} from '@/renderer/lib/radioProfileScan/scanOwnership';
 import type { MeshNode } from '@/renderer/lib/types';
 import { regionalScanProfilesForProtocol } from '@/shared/regionalProfiles/catalog';
 import { meshcomCountryRadioProfiles } from '@/shared/regionalProfiles/meshcom';
@@ -82,6 +87,7 @@ function MeshcoreProfileScanPanel({
     Number.isFinite(selfInfo.radioSf) &&
     Number.isFinite(selfInfo.radioCr);
   const scanKey = `meshcore:${identityId ?? 'local'}`;
+  const ownershipVersion = useProfileScanOwnershipVersion();
   const scanRadioRef = useRef(scanRadio);
   useEffect(() => {
     scanRadioRef.current = scanRadio;
@@ -100,11 +106,13 @@ function MeshcoreProfileScanPanel({
     ownerKey: scanKey,
     recoveryKey: scanKey,
     captureWriteToken: scanRadio?.captureWriteToken,
+    isWriteTokenCurrent: scanRadio?.isWriteTokenCurrent,
     applyRadioParamsWithToken: scanRadio?.applyRadioParamsWithToken,
     getCurrentRadioParams: scanRadio?.getCurrentRadioParams,
   });
   useEffect(() => {
     if (!isConnected || !paramsReady) return;
+    if (isProfileScanOwned(scanKey) || isRadioWriteExclusive('meshcore:')) return;
     let cancelled = false;
     const bridge = scanRadioRef.current;
     void (async () => {
@@ -113,6 +121,7 @@ function MeshcoreProfileScanPanel({
         getCurrentRadioParams: () => bridge?.getCurrentRadioParams() ?? null,
         applyRadioParams: fallbackApply,
         captureWriteToken: bridge?.captureWriteToken,
+        isWriteTokenCurrent: bridge?.isWriteTokenCurrent,
         applyRadioParamsWithToken: bridge?.applyRadioParamsWithToken,
       });
       if (cancelled) return;
@@ -122,7 +131,7 @@ function MeshcoreProfileScanPanel({
     return () => {
       cancelled = true;
     };
-  }, [fallbackApply, isConnected, paramsReady, scanKey]);
+  }, [fallbackApply, isConnected, paramsReady, scanKey, ownershipVersion]);
   const selectedProfiles = selection.selectedProfiles;
   const notReadyMessages: string[] = [];
   if (!isConnected) notReadyMessages.push(t('radioPanel.localDiscovery.notConnected'));

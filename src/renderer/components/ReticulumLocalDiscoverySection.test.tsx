@@ -1,5 +1,15 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  clearProfileScanRecovery,
+  listProfileScanRecoveries,
+  saveProfileScanRecovery,
+} from '@/renderer/lib/radioProfileScan/recoveryStorage';
+import {
+  releaseProfileScan,
+  tryAcquireProfileScan,
+} from '@/renderer/lib/radioProfileScan/scanOwnership';
 
 import { ReticulumLocalDiscoverySection } from './ReticulumLocalDiscoverySection';
 
@@ -9,6 +19,9 @@ let scanState: Record<string, unknown>;
 
 vi.mock('@/renderer/hooks/useReticulumProfileScan', () => ({
   useReticulumProfileScan: () => ({ ...scanState, start: startMock, cancel: cancelMock }),
+}));
+vi.mock('@/renderer/lib/reticulum/restartReticulumStack', () => ({
+  restartReticulumStack: vi.fn().mockResolvedValue({ ok: true, restarted: true }),
 }));
 
 beforeEach(() => {
@@ -33,6 +46,10 @@ beforeEach(() => {
 });
 
 describe('ReticulumLocalDiscoverySection', () => {
+  beforeEach(() => {
+    clearProfileScanRecovery('reticulum:');
+  });
+
   it('loads enabled RNode interfaces and allows starting a scan', async () => {
     render(<ReticulumLocalDiscoverySection sidecarApiReady sidecarRunning />);
     expect(screen.getByTestId('local-mesh-discovery-reticulum')).toBeInTheDocument();
@@ -95,5 +112,69 @@ describe('ReticulumLocalDiscoverySection', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Could not restore original radio settings: patch failed',
     );
+  });
+
+  it('skips recovery while a scan owns the interface and retries after release', async () => {
+    const snapshot = {
+      interfaceName: 'Test RNode',
+      frequency: 914_875_000,
+      bandwidth: 125_000,
+      spreading_factor: 8,
+      coding_rate: 5,
+      txpower: 14,
+    };
+    const applied = {
+      frequency: 910_525_000,
+      bandwidth: 62_500,
+      spreading_factor: 7,
+      coding_rate: 5,
+      txpower: 14,
+    };
+    saveProfileScanRecovery('reticulum:rnode-1', snapshot, applied);
+    const iface = {
+      id: 'rnode-1',
+      name: 'Test RNode',
+      type: 'rnode',
+      enabled: true,
+      ...applied,
+    };
+    const proxyPut = vi.fn((_path: string, body: unknown) => {
+      const patch = { ...(body as Record<string, unknown>) };
+      delete patch.expected_rf;
+      Object.assign(iface, patch);
+      return Promise.resolve({ ok: true });
+    });
+    window.electronAPI.reticulum.proxyPut = proxyPut;
+    window.electronAPI.reticulum.proxyGet = vi.fn((path: string) =>
+      path === '/api/v1/interfaces'
+        ? Promise.resolve({ interfaces: [{ ...iface }] })
+        : Promise.resolve({ peers: [] }),
+    );
+    const abort = new AbortController();
+    expect(tryAcquireProfileScan('reticulum:rnode-1', abort)).toBe(true);
+    render(<ReticulumLocalDiscoverySection sidecarApiReady sidecarRunning />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(proxyPut).not.toHaveBeenCalled();
+    expect(window.electronAPI.reticulum.proxyGet).not.toHaveBeenCalled();
+
+    act(() => {
+      releaseProfileScan('reticulum:rnode-1', abort);
+    });
+    await waitFor(() => {
+      expect(proxyPut).toHaveBeenCalledWith(
+        '/api/v1/interfaces/rnode-1',
+        expect.objectContaining({
+          frequency: snapshot.frequency,
+          bandwidth: snapshot.bandwidth,
+          spreading_factor: snapshot.spreading_factor,
+          coding_rate: snapshot.coding_rate,
+          txpower: snapshot.txpower,
+          expected_rf: applied,
+        }),
+      );
+    });
+    expect(listProfileScanRecoveries('reticulum:')).toEqual([]);
   });
 });

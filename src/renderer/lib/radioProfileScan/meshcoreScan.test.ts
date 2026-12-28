@@ -139,20 +139,34 @@ describe('MeshCore scan driver', () => {
     });
     await driver.restore();
     expect(applyRadioParams).not.toHaveBeenCalled();
-    expect(applyRadioParamsWithToken).toHaveBeenNthCalledWith(1, token, {
-      freq: 910_525_000,
-      bw: 62_500,
-      sf: 7,
-      cr: 5,
-      txPower: 17,
-    });
-    expect(applyRadioParamsWithToken).toHaveBeenNthCalledWith(2, token, {
-      freq: 915_000_000,
-      bw: 250_000,
-      sf: 10,
-      cr: 5,
-      txPower: 17,
-    });
+    expect(applyRadioParamsWithToken).toHaveBeenNthCalledWith(
+      1,
+      token,
+      {
+        freq: 910_525_000,
+        bw: 62_500,
+        sf: 7,
+        cr: 5,
+        txPower: 17,
+      },
+      {
+        freq: 915_000_000,
+        bw: 250_000,
+        sf: 10,
+        cr: 5,
+        txPower: 17,
+      },
+    );
+    expect(applyRadioParamsWithToken.mock.calls[1]?.slice(0, 2)).toEqual([
+      token,
+      {
+        freq: 915_000_000,
+        bw: 250_000,
+        sf: 10,
+        cr: 5,
+        txPower: 17,
+      },
+    ]);
 
     const disconnected = createMeshcoreScanDriver({
       selfInfo: {
@@ -232,7 +246,7 @@ describe('MeshCore scan driver', () => {
       cr: 5,
       txPower: 17,
     };
-    saveProfileScanRecovery(key, snapshot, applied);
+    saveProfileScanRecovery(key, snapshot, [applied]);
     let current = {
       radioFreq: applied.freq,
       radioBw: applied.bw,
@@ -260,5 +274,144 @@ describe('MeshCore scan driver', () => {
     expect(result).toEqual({ recovered: true, errors: [] });
     expect(applyRadioParams).toHaveBeenCalledWith(snapshot);
     expect(listProfileScanRecoveries(key)).toEqual([]);
+  });
+
+  it('keeps the acknowledged profile separate from a failing pending write and restores original settings', async () => {
+    const key = 'meshcore:pending-write';
+    clearProfileScanRecovery(key);
+    const snapshot = {
+      radioFreq: 915_000_000,
+      radioBw: 250_000,
+      radioSf: 10,
+      radioCr: 5,
+      txPower: 17,
+    };
+    let current = { ...snapshot };
+    const applyRadioParams = vi.fn(
+      (params: { freq: number; bw: number; sf: number; cr: number; txPower: number }) => {
+        current = {
+          radioFreq: params.freq,
+          radioBw: params.bw,
+          radioSf: params.sf,
+          radioCr: params.cr,
+          txPower: params.txPower,
+        };
+        if (applyRadioParams.mock.calls.length === 1) {
+          return Promise.reject(new Error('tx power failed'));
+        }
+        return Promise.resolve();
+      },
+    );
+    const driver = createMeshcoreScanDriver({
+      selfInfo: snapshot,
+      applyRadioParams,
+      getCurrentRadioParams: () => current,
+      recoveryKey: key,
+      getNodes: () => new Map(),
+    });
+    await driver.prepare?.();
+    await expect(
+      driver.applyProfile({
+        id: 'profile',
+        protocol: 'meshcore',
+        label: 'Profile',
+        frequencyHz: 910_525_000,
+        bandwidthHz: 62_500,
+        spreadingFactor: 7,
+        codingRate: 5,
+      }),
+    ).rejects.toThrow('tx power failed');
+    await driver.restore();
+    expect(applyRadioParams).toHaveBeenLastCalledWith({
+      freq: 915_000_000,
+      bw: 250_000,
+      sf: 10,
+      cr: 5,
+      txPower: 17,
+    });
+    expect(listProfileScanRecoveries(key)).toEqual([]);
+  });
+
+  it('fences the next profile write when the operator changes settings during a dwell', async () => {
+    let current = {
+      radioFreq: 915_000_000,
+      radioBw: 250_000,
+      radioSf: 10,
+      radioCr: 5,
+      txPower: 17,
+    };
+    const applyRadioParams = vi.fn(
+      (params: { freq: number; bw: number; sf: number; cr: number; txPower: number }) => {
+        current = {
+          radioFreq: params.freq,
+          radioBw: params.bw,
+          radioSf: params.sf,
+          radioCr: params.cr,
+          txPower: params.txPower,
+        };
+        return Promise.resolve();
+      },
+    );
+    const driver = createMeshcoreScanDriver({
+      selfInfo: current,
+      applyRadioParams,
+      getCurrentRadioParams: () => current,
+      getNodes: () => new Map(),
+    });
+    await driver.prepare?.();
+    const first = {
+      id: 'first',
+      protocol: 'meshcore' as const,
+      label: 'First',
+      frequencyHz: 910_525_000,
+      bandwidthHz: 62_500,
+      spreadingFactor: 7,
+      codingRate: 5,
+    };
+    await driver.applyProfile(first);
+    current = { ...current, radioFreq: 920_000_000 };
+    await expect(
+      driver.applyProfile({ ...first, id: 'second', frequencyHz: 915_800_000 }),
+    ).rejects.toThrow('refusing to overwrite newer settings');
+    expect(applyRadioParams).toHaveBeenCalledTimes(1);
+    expect(current.radioFreq).toBe(920_000_000);
+  });
+
+  it('preserves recovery state when the captured connection is replaced before cleanup', async () => {
+    const key = 'meshcore:connection-replaced';
+    clearProfileScanRecovery(key);
+    const snapshot = {
+      radioFreq: 915_000_000,
+      radioBw: 250_000,
+      radioSf: 10,
+      radioCr: 5,
+      txPower: 17,
+    };
+    const token = { connection: {}, setupGeneration: 3 };
+    let tokenCurrent = true;
+    const applyRadioParamsWithToken = vi.fn().mockResolvedValue(undefined);
+    const driver = createMeshcoreScanDriver({
+      selfInfo: snapshot,
+      applyRadioParams: vi.fn().mockResolvedValue(undefined),
+      applyRadioParamsWithToken,
+      captureWriteToken: () => token,
+      isWriteTokenCurrent: () => tokenCurrent,
+      getCurrentRadioParams: () => snapshot,
+      recoveryKey: key,
+      getNodes: () => new Map(),
+    });
+    await driver.prepare?.();
+    await driver.applyProfile({
+      id: 'profile',
+      protocol: 'meshcore',
+      label: 'Profile',
+      frequencyHz: 910_525_000,
+      bandwidthHz: 62_500,
+      spreadingFactor: 7,
+      codingRate: 5,
+    });
+    tokenCurrent = false;
+    await expect(driver.restore()).rejects.toThrow('recovery remains queued');
+    expect(listProfileScanRecoveries(key)).toHaveLength(1);
   });
 });

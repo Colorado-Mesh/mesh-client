@@ -10,6 +10,7 @@ import {
   listProfileScanRecoveries,
   saveProfileScanRecovery,
 } from './recoveryStorage';
+import { isProfileScanOwned, isRadioWriteExclusive } from './scanOwnership';
 import type { ProfileScanHit, SteppedProfileScanDriver } from './steppedScan';
 
 export interface MeshcoreRadioParams {
@@ -102,32 +103,49 @@ export async function recoverPendingMeshcoreScan(opts: {
   getCurrentRadioParams: () => RadioParamsSelfInfo | null;
   applyRadioParams: (params: MeshcoreRadioParams) => Promise<void>;
   captureWriteToken?: () => MeshcoreRadioWriteToken | null;
+  isWriteTokenCurrent?: (token: MeshcoreRadioWriteToken) => boolean;
   applyRadioParamsWithToken?: (
     token: MeshcoreRadioWriteToken,
     params: MeshcoreRadioParams,
+    expected?: MeshcoreRadioParams,
   ) => Promise<void>;
 }): Promise<MeshcoreScanRecoveryResult> {
+  if (isProfileScanOwned(opts.key) || isRadioWriteExclusive('meshcore:')) {
+    return { recovered: false, errors: [] };
+  }
   const record = listProfileScanRecoveries(opts.key).find((entry) => entry.key === opts.key);
   if (!record) return { recovered: false, errors: [] };
   const snapshot = record.snapshot as MeshcoreScanSnapshot;
-  const applied = record.applied as MeshcoreScanSnapshot;
+  const ownedRaw = record.applied as MeshcoreScanSnapshot | MeshcoreScanSnapshot[];
+  const owned = Array.isArray(ownedRaw) ? ownedRaw : [ownedRaw];
   try {
+    const token = opts.captureWriteToken?.() ?? null;
+    if (opts.captureWriteToken && !token) throw new Error('Not connected to radio');
+    const assertTokenCurrent = (): void => {
+      if (token && opts.isWriteTokenCurrent && !opts.isWriteTokenCurrent(token)) {
+        throw new Error(
+          'MeshCore radio connection changed; original radio recovery remains queued.',
+        );
+      }
+    };
+    assertTokenCurrent();
     const current = meshcoreScanSnapshotFromSelfInfo(opts.getCurrentRadioParams());
-    if (current && snapshotsMatch(current, snapshot)) {
+    if (!current) throw new Error('MeshCore radio settings are not available yet');
+    if (snapshotsMatch(current, snapshot)) {
+      assertTokenCurrent();
       clearProfileScanRecovery(opts.key);
       return { recovered: false, errors: [] };
     }
-    if (current && !snapshotsMatch(current, applied)) {
+    if (!owned.some((entry) => snapshotsMatch(current, entry))) {
       clearProfileScanRecovery(opts.key);
       return {
         recovered: false,
         errors: ['Pending MeshCore scan recovery skipped: radio settings changed.'],
       };
     }
-    const token = opts.captureWriteToken?.() ?? null;
-    if (opts.captureWriteToken && !token) throw new Error('Not connected to radio');
     if (opts.applyRadioParamsWithToken && token) {
-      await opts.applyRadioParamsWithToken(token, snapshot);
+      await opts.applyRadioParamsWithToken(token, snapshot, current);
+      assertTokenCurrent();
     } else {
       await opts.applyRadioParams(snapshot);
     }
@@ -147,8 +165,10 @@ export interface CreateMeshcoreScanDriverOptions {
   applyRadioParamsWithToken?: (
     token: MeshcoreRadioWriteToken,
     params: MeshcoreRadioParams,
+    expected?: MeshcoreRadioParams,
   ) => Promise<void>;
   getCurrentRadioParams?: () => RadioParamsSelfInfo | null;
+  isWriteTokenCurrent?: (token: MeshcoreRadioWriteToken) => boolean;
   recoveryKey?: string;
 }
 
@@ -163,15 +183,31 @@ export function createMeshcoreScanDriver(
   let snapshot: MeshcoreScanSnapshot | null = null;
   let writeToken: MeshcoreRadioWriteToken | null = null;
   let lastApplied: MeshcoreScanSnapshot | null = null;
+  let pendingApplied: MeshcoreScanSnapshot | null = null;
   let baseline: ReadonlyMap<number, MeshNode> = new Map();
 
-  const applyParams = async (params: MeshcoreRadioParams): Promise<void> => {
+  const ownedStates = (): MeshcoreScanSnapshot[] =>
+    [lastApplied, pendingApplied].filter((entry): entry is MeshcoreScanSnapshot => entry != null);
+
+  const persistRecovery = (states: MeshcoreScanSnapshot[]): void => {
+    if (opts.recoveryKey && snapshot) {
+      saveProfileScanRecovery(opts.recoveryKey, snapshot, states);
+    }
+  };
+
+  const tokenStillCurrent = (): boolean =>
+    writeToken == null || opts.isWriteTokenCurrent == null || opts.isWriteTokenCurrent(writeToken);
+
+  const applyParams = async (
+    params: MeshcoreRadioParams,
+    expected?: MeshcoreRadioParams,
+  ): Promise<void> => {
     if (opts.captureWriteToken) {
       if (!writeToken) throw new Error('Not connected to radio');
       if (!opts.applyRadioParamsWithToken) {
         throw new Error('Bound radio write is unavailable');
       }
-      await opts.applyRadioParamsWithToken(writeToken, params);
+      await opts.applyRadioParamsWithToken(writeToken, params, expected);
       return;
     }
     await opts.applyRadioParams(params);
@@ -190,7 +226,18 @@ export function createMeshcoreScanDriver(
     },
     applyProfile: async (profile: RegionalRadioProfile) => {
       if (!snapshot) throw new Error('MeshCore scan was not prepared');
-      baseline = opts.getNodes();
+      if (!tokenStillCurrent()) {
+        throw new Error('MeshCore radio connection changed; refusing to write scan profile.');
+      }
+      const expected = lastApplied ?? snapshot;
+      if (opts.getCurrentRadioParams) {
+        const current = meshcoreScanSnapshotFromSelfInfo(opts.getCurrentRadioParams());
+        if (!current || !snapshotsMatch(current, expected)) {
+          throw new Error(
+            'Radio settings changed during the scan; refusing to overwrite newer settings.',
+          );
+        }
+      }
       const applied: MeshcoreScanSnapshot = {
         freq: profile.frequencyHz,
         bw: profile.bandwidthHz,
@@ -198,36 +245,66 @@ export function createMeshcoreScanDriver(
         cr: profile.codingRate,
         txPower: snapshot.txPower,
       };
+      pendingApplied = applied;
+      persistRecovery(ownedStates());
+      await applyParams(applied, expected);
       lastApplied = applied;
-      if (opts.recoveryKey) {
-        saveProfileScanRecovery(opts.recoveryKey, snapshot, applied);
-      }
-      await applyParams(applied);
+      pendingApplied = null;
+      persistRecovery([applied]);
+      baseline = opts.getNodes();
     },
-    collectHits: () => diffMeshcoreNodesHeard(baseline, opts.getNodes()),
+    collectHits: () => {
+      if (opts.getCurrentRadioParams && lastApplied) {
+        const current = meshcoreScanSnapshotFromSelfInfo(opts.getCurrentRadioParams());
+        if (!current || !snapshotsMatch(current, lastApplied)) {
+          throw new Error(
+            'Radio settings changed during the scan; refusing to overwrite newer settings.',
+          );
+        }
+      }
+      return diffMeshcoreNodesHeard(baseline, opts.getNodes());
+    },
     restore: async () => {
       if (!snapshot) return;
       const key = opts.recoveryKey;
-      if (!lastApplied) {
+      const states = ownedStates();
+      if (!tokenStillCurrent()) {
+        if (states.length > 0) {
+          throw new Error(
+            'MeshCore radio connection changed; original radio recovery remains queued.',
+          );
+        }
+        return;
+      }
+      if (states.length === 0) {
         if (key) clearProfileScanRecovery(key);
         return;
       }
       const currentParams = opts.getCurrentRadioParams?.() ?? null;
       const current = currentParams ? meshcoreScanSnapshotFromSelfInfo(currentParams) : null;
+      if (opts.getCurrentRadioParams && !current) {
+        throw new Error(
+          'MeshCore radio settings are unavailable; original radio recovery remains queued.',
+        );
+      }
       if (current && snapshotsMatch(current, snapshot)) {
         if (key) clearProfileScanRecovery(key);
         lastApplied = null;
+        pendingApplied = null;
         return;
       }
-      if (current && !snapshotsMatch(current, lastApplied)) {
+      if (current && !states.some((entry) => snapshotsMatch(current, entry))) {
         if (key) clearProfileScanRecovery(key);
+        lastApplied = null;
+        pendingApplied = null;
         throw new Error(
           'Radio settings changed during the scan; left the newer settings in place.',
         );
       }
-      await applyParams({ ...snapshot });
+      await applyParams({ ...snapshot }, current ?? undefined);
       if (key) clearProfileScanRecovery(key);
       lastApplied = null;
+      pendingApplied = null;
     },
   };
 }

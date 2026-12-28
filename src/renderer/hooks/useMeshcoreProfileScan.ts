@@ -24,9 +24,11 @@ export interface MeshcoreProfileScanOptions {
   ownerKey?: string;
   recoveryKey?: string;
   captureWriteToken?: () => MeshcoreRadioWriteToken | null;
+  isWriteTokenCurrent?: (token: MeshcoreRadioWriteToken) => boolean;
   applyRadioParamsWithToken?: (
     token: MeshcoreRadioWriteToken,
     params: MeshcoreRadioParams,
+    expected?: MeshcoreRadioParams,
   ) => Promise<void>;
   getCurrentRadioParams?: () => Pick<
     MeshCoreSelfInfo,
@@ -51,6 +53,7 @@ export function useMeshcoreProfileScan(opts: MeshcoreProfileScanOptions) {
           applyRadioParams: current.applyRadioParams,
           getNodes: current.getNodes,
           captureWriteToken: current.captureWriteToken,
+          isWriteTokenCurrent: current.isWriteTokenCurrent,
           applyRadioParamsWithToken: current.applyRadioParamsWithToken,
           getCurrentRadioParams: current.getCurrentRadioParams,
           recoveryKey: current.recoveryKey,

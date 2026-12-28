@@ -180,10 +180,11 @@ export default defineConfig({
               priority: 24,
             },
             {
-              // Radio write-binding helper is imported by the MeshCore runtime; keeping it in
-              // its own small chunk keeps the runtime shell under the 1200 kB advisory limit.
+              // Radio write-binding and scan-ownership helpers are imported by the MeshCore
+              // runtime; keeping them in their own small chunk keeps the runtime shell under
+              // the 1200 kB advisory limit.
               name: 'radio-write',
-              test: /[\\/]lib[\\/]meshcore[\\/]meshcoreRadioWrite\.ts$/,
+              test: /[\\/]lib[\\/](meshcore[\\/]meshcoreRadioWrite|radioProfileScan[\\/]scanOwnership)\.ts$/,
               priority: 24,
             },
             {

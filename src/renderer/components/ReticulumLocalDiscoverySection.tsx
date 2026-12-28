@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useProfileScanOwnershipVersion } from '@/renderer/hooks/useProfileScanOwnershipVersion';
 import { useRegionalProfileSelection } from '@/renderer/hooks/useRegionalProfileSelection';
 import { useReticulumProfileScan } from '@/renderer/hooks/useReticulumProfileScan';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
@@ -10,6 +11,7 @@ import {
   type ReticulumRnodeScanInterface,
   reticulumScanSnapshotFromInterface,
 } from '@/renderer/lib/radioProfileScan/reticulumScan';
+import { hasActiveProfileScan } from '@/renderer/lib/radioProfileScan/scanOwnership';
 import { restartReticulumStack } from '@/renderer/lib/reticulum/restartReticulumStack';
 import { invalidateReticulumInterfacesCache } from '@/renderer/lib/reticulum/reticulumSidecarReads';
 import { regionalScanProfilesForProtocol } from '@/shared/regionalProfiles/catalog';
@@ -29,6 +31,7 @@ export function ReticulumLocalDiscoverySection({
   sidecarRunning: boolean;
 }) {
   const { t } = useTranslation();
+  const ownershipVersion = useProfileScanOwnershipVersion();
   const profiles = useMemo(() => regionalScanProfilesForProtocol('reticulum'), []);
   const selection = useRegionalProfileSelection(profiles);
   const [interfaces, setInterfaces] = useState<ReticulumRnodeScanInterface[] | null>(null);
@@ -50,6 +53,7 @@ export function ReticulumLocalDiscoverySection({
 
   useEffect(() => {
     if (!sidecarRunning || !sidecarApiReady) return;
+    if (hasActiveProfileScan('reticulum:')) return;
     let cancelled = false;
     void (async () => {
       let recoveryErrors: string[];
@@ -79,7 +83,7 @@ export function ReticulumLocalDiscoverySection({
     return () => {
       cancelled = true;
     };
-  }, [sidecarRunning, sidecarApiReady, activate]);
+  }, [sidecarRunning, sidecarApiReady, activate, ownershipVersion]);
 
   const rows = interfaces ?? [];
   const activeInterfaceId =

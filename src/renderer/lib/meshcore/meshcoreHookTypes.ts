@@ -9,9 +9,11 @@ export interface MeshcoreRadioWriteToken {
 
 export interface MeshcoreScanRadioBridge {
   captureWriteToken: () => MeshcoreRadioWriteToken | null;
+  isWriteTokenCurrent: (token: MeshcoreRadioWriteToken) => boolean;
   applyRadioParamsWithToken: (
     token: MeshcoreRadioWriteToken,
     params: { freq: number; bw: number; sf: number; cr: number; txPower: number },
+    expected?: { freq: number; bw: number; sf: number; cr: number; txPower: number },
   ) => Promise<void>;
   getCurrentRadioParams: () => Pick<
     MeshCoreSelfInfo,
