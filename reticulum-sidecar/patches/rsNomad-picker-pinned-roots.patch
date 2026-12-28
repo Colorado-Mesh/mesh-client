@@ -1,8 +1,8 @@
 diff --git a/crates/nomad-core/src/paths.rs b/crates/nomad-core/src/paths.rs
-index b813460..e21a2c1 100644
+index 993d8f1..a992a08 100644
 --- a/crates/nomad-core/src/paths.rs
 +++ b/crates/nomad-core/src/paths.rs
-@@ -151,12 +151,15 @@ pub fn validate_content_relative_path(rel: &str) -> Result<(), NomadError> {
+@@ -159,12 +159,15 @@ pub fn validate_content_relative_path(rel: &str) -> Result<(), NomadError> {
  /// Resolve `rel` under `root`, rejecting escapes and symlink components.
  pub fn resolve_under_root(root: &Path, rel: &str) -> Result<PathBuf, NomadError> {
      validate_content_relative_path(rel)?;
@@ -20,7 +20,7 @@ index b813460..e21a2c1 100644
          root.canonicalize().map_err(NomadError::Io)?
      } else {
          root.to_path_buf()
-@@ -175,6 +178,9 @@ pub fn resolve_under_root(root: &Path, rel: &str) -> Result<PathBuf, NomadError>
+@@ -183,6 +186,9 @@ pub fn resolve_under_root(root: &Path, rel: &str) -> Result<PathBuf, NomadError>
      }
  
      if cur.exists() {
@@ -30,17 +30,17 @@ index b813460..e21a2c1 100644
          let canon = cur.canonicalize().map_err(NomadError::Io)?;
          if !canon.starts_with(&root_canon) {
              return Err(NomadError::PathTraversal);
-@@ -184,6 +190,9 @@ pub fn resolve_under_root(root: &Path, rel: &str) -> Result<PathBuf, NomadError>
-     if let Some(parent) = cur.parent() {
-         if parent.exists() {
-             reject_if_symlink(parent)?;
-+            if picker_pinned {
-+                return Ok(cur);
-+            }
-             let parent_canon = parent.canonicalize().map_err(NomadError::Io)?;
-             if !parent_canon.starts_with(&root_canon) {
-                 return Err(NomadError::PathTraversal);
-@@ -193,6 +202,27 @@ pub fn resolve_under_root(root: &Path, rel: &str) -> Result<PathBuf, NomadError>
+@@ -193,6 +199,9 @@ pub fn resolve_under_root(root: &Path, rel: &str) -> Result<PathBuf, NomadError>
+         && parent.exists()
+     {
+         reject_if_symlink(parent)?;
++        if picker_pinned {
++            return Ok(cur);
++        }
+         let parent_canon = parent.canonicalize().map_err(NomadError::Io)?;
+         if !parent_canon.starts_with(&root_canon) {
+             return Err(NomadError::PathTraversal);
+@@ -201,6 +210,27 @@ pub fn resolve_under_root(root: &Path, rel: &str) -> Result<PathBuf, NomadError>
      Ok(cur)
  }
  
@@ -68,7 +68,7 @@ index b813460..e21a2c1 100644
  /// Reject `path` when it is a symlink (does not follow the link).
  pub(crate) fn reject_if_symlink(path: &Path) -> Result<(), NomadError> {
      let meta = fs::symlink_metadata(path).map_err(NomadError::Io)?;
-@@ -225,6 +255,19 @@ mod tests {
+@@ -233,6 +263,19 @@ mod tests {
      use super::*;
      use tempfile::tempdir;
  
@@ -88,10 +88,10 @@ index b813460..e21a2c1 100644
      /// Page routes are normalized.
      #[test]
      fn page_route_normalization() {
-@@ -398,6 +441,29 @@ mod tests {
+@@ -405,6 +448,29 @@ mod tests {
+         ));
      }
  
-     /// A root that does not exist yet keeps the logical path.
 +    #[cfg(any(target_os = "linux", target_os = "macos"))]
 +    #[test]
 +    fn content_store_sink_keeps_pinned_root_after_path_replacement() {
@@ -115,6 +115,6 @@ index b813460..e21a2c1 100644
 +        assert_eq!(store.read_page_rel("index.mu").unwrap(), b"picked");
 +    }
 +
+     /// A root that does not exist yet keeps the logical path.
      #[test]
      fn resolve_under_missing_root_keeps_logical_path() {
-         let dir = tempdir().unwrap();

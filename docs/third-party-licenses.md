@@ -34,7 +34,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | mgrs                       | MIT                           | ^2.2.0          | 2.2.0             | git://github.com/proj4js/mgrs.git                             |
 | motion                     | MIT                           | ^15.0.3         | 15.0.3            | git+https://github.com/motiondivision/motion.git              |
 | mqtt                       | MIT                           | ^5.18.1         | 5.18.1            | git://github.com/mqttjs/MQTT.js.git                           |
-| node-forge                 | (BSD-3-Clause OR GPL-2.0)     | ^1.4.3          | 1.4.5             | git+https://github.com/digitalbazaar/forge.git                |
+| node-forge                 | (BSD-3-Clause OR GPL-2.0)     | ^1.4.3          | 1.5.0             | git+https://github.com/digitalbazaar/forge.git                |
 | pmtiles                    | BSD-3-Clause                  | ^4.5.0          | 4.5.0             | https://github.com/protomaps/pmtiles                          |
 | qr                         | (MIT OR Apache-2.0)           | ^0.7.2          | 0.7.2             | git+https://github.com/paulmillr/qr.git                       |
 | react-i18next              | MIT                           | ^18.0.5         | 18.0.5            | git+https://github.com/i18next/react-i18next.git              |
@@ -91,8 +91,8 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | eslint-plugin-security                | Apache-2.0      | ^4.2.1          | 4.2.1             | git+https://github.com/eslint-community/eslint-plugin-security.git                    |
 | eslint-plugin-simple-import-sort      | MIT             | ^14.0.0         | 14.0.0            | git+https://github.com/lydell/eslint-plugin-simple-import-sort.git                    |
 | fake-indexeddb                        | Apache-2.0      | ^6.2.9          | 6.2.9             | git://github.com/dumbmatter/fakeIndexedDB.git                                         |
-| fallow                                | MIT             | ^4.0.1          | 4.0.1             | git+https://github.com/fallow-rs/fallow.git                                           |
-| fallow-type-aware                     | MIT             | ^4.0.1          | 4.0.1             | git+https://github.com/fallow-rs/fallow.git                                           |
+| fallow                                | MIT             | ^4.1.0          | 4.1.0             | git+https://github.com/fallow-rs/fallow.git                                           |
+| fallow-type-aware                     | MIT             | ^4.1.0          | 4.1.0             | git+https://github.com/fallow-rs/fallow.git                                           |
 | fast-check                            | MIT             | ^5.0.1          | 5.0.1             | git+https://github.com/dubzzz/fast-check.git                                          |
 | github-actionlint                     | MIT             | ^1.7.12         | 1.7.12            | git+https://github.com/judeallred/github-actionlint.git                               |
 | js-yaml                               | MIT             | ^5.6.1          | 5.6.1             | git+https://github.com/nodeca/js-yaml.git                                             |
