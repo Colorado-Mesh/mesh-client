@@ -18,7 +18,7 @@ use net_access::{
 };
 use net_access_client::{
     AccessClient, LocalAccessClient, LocalPairingSession, RemoteAccessClient, RemotePairingSession,
-    verify_and_save_object,
+    verify_and_save_object_with_service,
 };
 use net_local_ipc::LocalEndpoint;
 use serde::{Deserialize, Serialize};
@@ -354,7 +354,13 @@ impl Sidecar {
                     .get("destination")
                     .and_then(Value::as_str)
                     .ok_or_else(|| "destination is required".to_owned())?;
-                let (mut client, _) = self.client()?;
+                let (mut client, stored) = self.client()?;
+                let service_key = stored
+                    .grant
+                    .body
+                    .server
+                    .as_ref()
+                    .unwrap_or(&stored.grant.body.issuer);
                 let Response::Objects { objects } = client
                     .request(Request::ListObjects {
                         mailbox: mailbox.to_owned(),
@@ -377,9 +383,10 @@ impl Sidecar {
                         .download_range(&object_id, mailbox, 0, summary.sealed_size)
                         .map_err(|e| e.to_string())?;
                     let device = self.device_key()?;
-                    let saved = verify_and_save_object(
+                    let saved = verify_and_save_object_with_service(
                         &bytes,
                         Some(&device),
+                        Some(service_key),
                         now_secs(),
                         Path::new(destination),
                     )

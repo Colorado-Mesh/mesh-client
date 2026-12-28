@@ -9,8 +9,8 @@ name = "mesh-client-quantlinks"
 path = "src/main.rs"
 
 [dependencies]
-net-access-client = { package = "quantlinks-access-client", git = "https://github.com/quantlinks/quantlinks.git", rev = "9a83a71e2232d9f822dc7695e3edc27daeeb76d227043a4c4ec7fdb52607d35a" }
-net-access = { package = "quantlinks-net-access", git = "https://github.com/quantlinks/quantlinks.git", rev = "9a83a71e2232d9f822dc7695e3edc27daeeb76d227043a4c4ec7fdb52607d35a" }
-net-local-ipc = { package = "quantlinks-net-local-ipc", git = "https://github.com/quantlinks/quantlinks.git", rev = "9a83a71e2232d9f822dc7695e3edc27daeeb76d227043a4c4ec7fdb52607d35a" }
+net-access-client = { package = "quantlinks-access-client", git = "https://github.com/quantlinks/quantlinks.git", rev = "39ce9f42a3529461cfb3a1cbcc4deb871de80ef7692fbceae59efccff27ea3db" }
+net-access = { package = "quantlinks-net-access", git = "https://github.com/quantlinks/quantlinks.git", rev = "39ce9f42a3529461cfb3a1cbcc4deb871de80ef7692fbceae59efccff27ea3db" }
+net-local-ipc = { package = "quantlinks-net-local-ipc", git = "https://github.com/quantlinks/quantlinks.git", rev = "39ce9f42a3529461cfb3a1cbcc4deb871de80ef7692fbceae59efccff27ea3db" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
