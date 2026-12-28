@@ -4394,6 +4394,7 @@ export type AppTranslationKey =
   | 'mecp.compose.byteBudget'
   | 'mecp.compose.category'
   | 'mecp.compose.codes'
+  | 'mecp.compose.encodeFailed'
   | 'mecp.compose.freetext'
   | 'mecp.compose.gpsFailed'
   | 'mecp.compose.openRequest'

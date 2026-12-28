@@ -8037,7 +8037,8 @@
       "requestTitle": "MECPの要求または報告",
       "responseTitle": "MECP応答",
       "showAllCodes": "すべてのMECPコードを表示",
-      "openRequest": "MECPにリクエストまたは報告する"
+      "openRequest": "MECPにリクエストまたは報告する",
+      "encodeFailed": "このMECPメッセージをエンコードできなかった。選択したコードとフリーテキストを確認してください。"
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",

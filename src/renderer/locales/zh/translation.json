@@ -8034,7 +8034,8 @@
       "requestTitle": "MECP请求或报告",
       "responseTitle": "MECP响应",
       "showAllCodes": "显示所有MECP代码",
-      "openRequest": "向MECP申请或报告"
+      "openRequest": "向MECP申请或报告",
+      "encodeFailed": "无法编码此MECP消息。检查所选代码和免费文本。"
     },
     "rebroadcast": {
       "title": "MECP射频重播",

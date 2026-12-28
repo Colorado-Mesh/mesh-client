@@ -26,7 +26,7 @@ overrides:
   js-yaml@<4.3.2: ^4.3.2
   katex@<0.18.2: '>=0.18.2'
   minimatch: ^11.0.3
-  node-forge: ^1.4.3
+  node-forge: ^1.5.0
   plist@<5.0.1: ^5.0.1
   postcss: ^8.5.25
   semver@>=7.0.0 <7.8.6: ^7.8.6
@@ -55,6 +55,9 @@ importers:
       '@bufbuild/protobuf':
         specifier: ^2.17.0
         version: 2.17.0
+      '@mecp/mecp':
+        specifier: latest
+        version: 1.6.1
       '@meshtastic/protobufs':
         specifier: npm:@jsr/meshtastic__protobufs@^2.8.3
         version: '@jsr/meshtastic__protobufs@2.8.3'
@@ -113,8 +116,8 @@ importers:
         specifier: ^5.18.1
         version: 5.18.1(supports-color@11.0.0)
       node-forge:
-        specifier: ^1.4.3
-        version: 1.4.5
+        specifier: ^1.5.0
+        version: 1.5.0
       pmtiles:
         specifier: ^4.5.0
         version: 4.5.0
@@ -270,11 +273,11 @@ importers:
         specifier: ^6.2.9
         version: 6.2.9
       fallow:
-        specifier: ^4.0.1
-        version: 4.0.1
+        specifier: ^4.1.0
+        version: 4.1.0
       fallow-type-aware:
-        specifier: ^4.0.1
-        version: 4.0.1
+        specifier: ^4.1.0
+        version: 4.1.0
       fast-check:
         specifier: ^5.0.1
         version: 5.0.1
@@ -783,47 +786,47 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fallow-cli/darwin-arm64@4.0.1':
-    resolution: {integrity: sha512-kyfos2hr+TYUpH+wg/bJpdBKSxxZcCzGTOZiqYgpGeTBriSE/2r4A4/ewwpEZVwL2nfv56X8ikCo2CgnYiun4A==}
+  '@fallow-cli/darwin-arm64@4.1.0':
+    resolution: {integrity: sha512-25F7pk3sz8J2w6CLmikfCCp7wbNqmW5Q+wIWUqMcZKj9b7B0mb1dNHA4ZRnQG1e42/ZfwafAnq0oa608fvicSw==}
     cpu: [arm64]
     os: [darwin]
 
-  '@fallow-cli/darwin-x64@4.0.1':
-    resolution: {integrity: sha512-u9hXXmYGFG9atIzBh9m2VQaZd/D1ujuzpbSNEriaN7kPApmnn27a4nBDCIuiCGurdtNWJ8oI3Ia+AnsRPMneog==}
+  '@fallow-cli/darwin-x64@4.1.0':
+    resolution: {integrity: sha512-97xqEnqzpb73sxzL84hSW40qh2oDnRYQyfO0MUSe9R16nw5w+HVeAtJiu2wzeDmfP+JowDm6UpKPow6FMyJ1wQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@fallow-cli/linux-arm64-gnu@4.0.1':
-    resolution: {integrity: sha512-+L977Qj3doUJ1XbFgK8BuJsvqUCe3tVy/SarTqjyx7qIWb7TJEqnsuvjl9gpL+m6HVmIHgLGxilKDdQh5kWM0Q==}
+  '@fallow-cli/linux-arm64-gnu@4.1.0':
+    resolution: {integrity: sha512-R8kWzvILF+9gR27TlA29FW5wDBj9ow0YpoPLURNx2H5gGV1z2zbmCV81J+QihwH+/rTS/UqUZg+qeJ2jz/SRsg==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@fallow-cli/linux-arm64-musl@4.0.1':
-    resolution: {integrity: sha512-qTNOpC+zbRvcQz2G3WldzUdq1bp6WY5dwVqgFQtxUA1PNsdDWIt1ZanPpc0B+oeOWDuAyJFmzoqTpkMR2F7yrA==}
+  '@fallow-cli/linux-arm64-musl@4.1.0':
+    resolution: {integrity: sha512-dm0qTGqKdWZKgm5UkwKCWZ7G4S6U9DJ5PYKeXTrWosoM/AhgTsawZF8a5whvqPXpOZ+jctS46o78fGWeLldLCw==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@fallow-cli/linux-x64-gnu@4.0.1':
-    resolution: {integrity: sha512-OdvA0OMNe/3uU9akUAUyLytv3eP6BfIWYgqDoRGSX1/zFTps8kfadVAjEUlncc3xPTHWYsa+AuHYlnsvShJ/EA==}
+  '@fallow-cli/linux-x64-gnu@4.1.0':
+    resolution: {integrity: sha512-+DfrmxbND/EeqAvdMteZS/gSd15xRNqnhmKK/4cZ0sdI9clmdU8hX6AJjREp1kuR6MZlzRDRHJ2Q3rwwto3IvA==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@fallow-cli/linux-x64-musl@4.0.1':
-    resolution: {integrity: sha512-64PVuSVlDlmOH2Ih9ZhgmFEcx6tgMwd353CXOgwRkCEFHgizgtWgGTXYgW+nglLdG0AHmvsA+q1R2xzECzZ8jA==}
+  '@fallow-cli/linux-x64-musl@4.1.0':
+    resolution: {integrity: sha512-4PWA5fRXvx1uB1kP6qtMPoMrBr/tj9N8SZ9xBARWRwZRj+tgUc9H6J/myR9kfzbVP8WNrYBrrypI7ncL5vrq/A==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@fallow-cli/win32-arm64-msvc@4.0.1':
-    resolution: {integrity: sha512-LVk9UKi1hLcI4hzsmeLKItvO26LKu8MKOjdFvfMUd0N0BCjiJ6EuhdAQTe8BBI4NN3g8qZTn/3I37NsUH6OVZw==}
+  '@fallow-cli/win32-arm64-msvc@4.1.0':
+    resolution: {integrity: sha512-iyOJi51YB/whKUnGvh7/nCnE6a+egNhieH37i68UvrGKcRms5xuG+unMNggDb+7CMw/CBoo2knrYC6h9MVHcBQ==}
     cpu: [arm64]
     os: [win32]
 
-  '@fallow-cli/win32-x64-msvc@4.0.1':
-    resolution: {integrity: sha512-IfKm1Ws0POie1ncv4pdSe3127/oBSJsB2Hjmnxa3M8verfTYgNNiTXfOZUSp1QqYsZE0dT6FJTkjb912xgEYCw==}
+  '@fallow-cli/win32-x64-msvc@4.1.0':
+    resolution: {integrity: sha512-CL4nppmpWo1svGPodwBuNSHEWWU2WTV01LIlJD8RBkNy8uekFYU4HpaYHqC1t/4dkV3kYIhJUzC3lB6EYp13Jg==}
     cpu: [x64]
     os: [win32]
 
@@ -897,6 +900,10 @@ packages:
   '@malept/flatpak-bundler@0.4.0':
     resolution: {integrity: sha512-9QOtNffcOF/c1seMCDnjckb3R9WHcG34tky+FHpNKKCW0wc/scYLwMtO+ptyGUfMW0/b/n4qRiALlaFHc9Oj7Q==}
     engines: {node: '>= 10.0.0'}
+
+  '@mecp/mecp@1.6.1':
+    resolution: {integrity: sha512-iCm6rdSDFM30GYtnt/02HW0w/TOEVw2iXaZMQQWJzB03Rlksln9DJIhtpO4LN52/IYYSkq7QqdoHBScth0XYpg==}
+    engines: {node: '>=20'}
 
   '@michaelhart/meshcore-decoder@0.4.0':
     resolution: {integrity: sha512-Z0Mkye8aY9o2RxrWBVd5o985edfXtORr+WNnThnFcXEsPnfwO6wsuNHF8rReSAumu+0gdtAYGaL952Ty0LZ+4Q==}
@@ -1850,8 +1857,8 @@ packages:
   ajv@6.15.1:
     resolution: {integrity: sha512-mKs4JNcB+u0Oc33E0AWfBgLCy4SCWKhJHBgpwxem9SwAR4x7AOPWdz/3qhAOQdyNMDMgyE6TttQD7uacwzYj3w==}
 
-  ajv@8.20.0:
-    resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
+  ajv@8.21.0:
+    resolution: {integrity: sha512-Eyl0v5TPG03C86vR1zCZ0FWzVkgnLBKhjRcw9UgatB4nKgQtjdyJkfz2ZZtELcr8Mi/8hYgaHs8dDN5vRkwgTA==}
 
   ansi-regex@5.0.1:
     resolution: {integrity: sha512-quJQXlTSUGL2LH9SUXo8VwsY4soanhgo6LNSm84E1LBcE8s3O0wpdiRzyR9z/ZZJMlMWv37qOOb9pdJlMUEKFQ==}
@@ -1945,6 +1952,10 @@ packages:
 
   async-function@1.0.0:
     resolution: {integrity: sha512-hsU18Ae8CDTR6Kgu9DYf0EbCr/a5iGL0rytQDobUcdpYOKokk8LEjVphnXkDkgpi0wYVsqrXuP0bZxJaTqdgoA==}
+    engines: {node: '>= 0.4'}
+
+  async-generator-function@1.0.0:
+    resolution: {integrity: sha512-+NAXNqgCrB95ya4Sr66i1CL2hqLVckAk7xwRYWdcm39/ELQ6YNn1aw5r0bdQtqNZgQpEWzc5yc/igXc7aL5SLA==}
     engines: {node: '>= 0.4'}
 
   async@3.2.6:
@@ -2605,6 +2616,7 @@ packages:
 
   esptool-js@0.8.0:
     resolution: {integrity: sha512-y6hEAzwBgL4rdIoo1/SNQ08t9PrgjsziDkiPLZyKUK9cJHs6PUct8VHupNBt+mAaRk7DE49C7lyNORS91od4aQ==}
+    deprecated: Renamed to @espressif/esptool-js. Install @espressif/esptool-js instead.
 
   esquery@1.7.0:
     resolution: {integrity: sha512-Ap6G0WQwcU/LHsvLwON1fAQX9Zp0A2Y6Y/cJBl9r/JbW90Zyg4/zbG6zzKa2OTALELarYHmKu0GhpM5EO+7T0g==}
@@ -2643,8 +2655,8 @@ packages:
     resolution: {integrity: sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg==}
     engines: {node: '>=18'}
 
-  fallow-type-aware@4.0.1:
-    resolution: {integrity: sha512-W7bEUqPDTab7MW8qYWKC0515X2EkARFDilC3tnNn2xBmgIrWiXIaBCs7tF+1EIQ/W6ZR5jVXo/lIbbzsB55sUA==}
+  fallow-type-aware@4.1.0:
+    resolution: {integrity: sha512-vpR3e7jO8dH2W9NduFRd29jDPR7w++/fXcXSdkwscbVDhPnUPM9wp7y0NgFoyFrDX1k7XNFQXY/flI5O+3jzdA==}
     engines: {node: '>=20'}
     hasBin: true
     peerDependencies:
@@ -2653,8 +2665,8 @@ packages:
       tsrs:
         optional: true
 
-  fallow@4.0.1:
-    resolution: {integrity: sha512-LcfTW4CIIZmfN3usIu3lkBIACM5D1ulbJmt/B/GRSDCnGqO8Ryd2gTZrcSBpxbZssvjetI058KbUwhWco8X3NQ==}
+  fallow@4.1.0:
+    resolution: {integrity: sha512-1mN7NulAr/FisEt5hfS1oMqEWKGQpGAq3sN+jUztiogiXI9hhE9+EIbJ3GEXI2IzZp8+2EhPAerUFodh/Bt0GA==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -2662,8 +2674,8 @@ packages:
     resolution: {integrity: sha512-QhqzI5HwDBlYie0+RelgFvb/M8vadSaq23nAGsVU8KDYrVAog+2xMJ7OOLLhQEsCR4hjQ+UMSNMXaBBnKjZ7fA==}
     engines: {node: '>=22.12.0'}
 
-  fast-deep-equal@3.1.3:
-    resolution: {integrity: sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q==}
+  fast-deep-equal@3.1.5:
+    resolution: {integrity: sha512-FtbypQDYF6ec2oKHa0VSv9i/6OLyorn5YhL0q72e4VVu8Inec6UaCbRBhvEVluXXr6JO3Y/612ajh9VnS1N2wQ==}
 
   fast-diff@1.3.0:
     resolution: {integrity: sha512-VxPP4NqbUjj6MaAOafWeUn2cXWLcCtljklUtZf0Ind4XQ+QPtmA0b18zZy0jIQx+ExRVCR/ZQpBmik5lXshNsw==}
@@ -2800,8 +2812,8 @@ packages:
     resolution: {integrity: sha512-XjH1AECxf0giL2V1aU8vKyRR2ppRUb5c0EvT7zuJTokQ74bNo52zOtghqdWIqrhUD79fo3x0WfKZdOqxF6LG1Q==}
     engines: {node: '>=18'}
 
-  get-intrinsic@1.3.0:
-    resolution: {integrity: sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==}
+  get-intrinsic@1.3.1:
+    resolution: {integrity: sha512-fk1ZVEeOX9hVZ6QzoBNEC55+Ucqg4sTVwrVuigZhuRPESVFpMyXnd3sbXvPOwp7Y9riVyANiqhEuRF0G1aVSeQ==}
     engines: {node: '>= 0.4'}
 
   get-proto@1.0.1:
@@ -3240,8 +3252,8 @@ packages:
     resolution: {integrity: sha512-ZZow9HBI5O6EPgSJLUb8n2NKgmVWTwCvHGwFuJlMjvLFqlGG6pjirPhtdsseaLZjSibD8eegzmYpUZwoIlj2cQ==}
     engines: {node: '>=4.0'}
 
-  katex@0.19.2:
-    resolution: {integrity: sha512-4r4PIvWU9ocypqm5oshBhZlpaXLcZe0Xij7w8bdryFC0XPpa2iBt6RrojtnrcpeWMQeMKTjscLRzsMnj6LMl3g==}
+  katex@0.19.4:
+    resolution: {integrity: sha512-A6BFAST8DIJsneMOcyX59AYfUi7CMul1Mr37YVBLGtXNaSvhY0LBLZPffzlrLtWz2eAtV2DYrR6RkK1rvq2aXw==}
     hasBin: true
 
   keyv@4.5.4:
@@ -3556,8 +3568,8 @@ packages:
     resolution: {integrity: sha512-I9jwMn07Sy/IwOj3zVkVik2JTvgpaykDZEigL6Rx6N9LbMywwUSMtxET+7lVoDLLd3O3IXwJwvuuns8UB/HeAg==}
     engines: {node: '>=4'}
 
-  minimatch@11.0.27:
-    resolution: {integrity: sha512-HQaSFmoT5Cy7s1cXEk2XeYHHywac41rzs7TKboATQgUyaXmgEt+V+MEBknUdMkDTSaEdjUm4UPmOCrWUafR9/Q==}
+  minimatch@11.0.28:
+    resolution: {integrity: sha512-jtXG/cRrI1RoEbBqbbMYLA/+rXk52vFbsbo5wW4+YnBnUwhQHbVT0/mPgdfwTlKq2m2MGRrWKELY/UomAaL0VQ==}
     engines: {node: 20 || >=22}
 
   minimist@1.2.8:
@@ -3635,8 +3647,8 @@ packages:
     resolution: {integrity: sha512-kXs9Go0cah0qHVV2v389IXQLdLCeE1xfFtjOAF+iobu0OIoG1pje8At2vMHyaPMiPMnG/LWP50twML21eMcAag==}
     engines: {node: '>= 0.4'}
 
-  node-forge@1.4.5:
-    resolution: {integrity: sha512-z5BfO63F15VDXH2JaidFCClCyILPNIKoy1IewBTLXecAmQGNsSGbepQR+jOpam3QXvs94vj1VP6j6i4QtOojmA==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp-build@4.8.4:
@@ -4218,8 +4230,8 @@ packages:
     resolution: {integrity: sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==}
     engines: {node: '>=8'}
 
-  shell-quote@1.12.0:
-    resolution: {integrity: sha512-PcByqNyT/38F2kDNi006HAMRJaULuBzq/FOsw3qdZvX/GA9W/jamDaRskgHjubHiftXK5sIFxLNkvrXUwcof6Q==}
+  shell-quote@1.12.1:
+    resolution: {integrity: sha512-sQ6hnTp4V2/qmAV5HniaAkzIuAO6BmdVkf4V98XJEXNP8PMDf5OLyPBGyia3cXuL24QSD3moZ36UFV3FgUyPZA==}
     engines: {node: '>= 0.4'}
 
   side-channel-list@1.0.1:
@@ -4379,8 +4391,8 @@ packages:
     resolution: {integrity: sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w==}
     engines: {node: '>= 0.4'}
 
-  synckit@0.12.5:
-    resolution: {integrity: sha512-2OzFh+skG6WSFgMyTZQJk0POi7SBzsf4mCj3zPzxNrpMg/bDVg3d0bnq6w4P+UNg7WKbGufevjg9eqwcpRQphA==}
+  synckit@0.12.6:
+    resolution: {integrity: sha512-Z1YecCftKMEqT0teqsrVHY7NmPbpzf9kS5Jtxg+iVsCvf7QEXAZV26kEeiH5XWx4bmUwnHyN3mBEy8IDTq7h8g==}
     engines: {node: ^14.18.0 || >=16.0.0}
 
   tailwindcss@4.3.5:
@@ -4390,8 +4402,8 @@ packages:
     resolution: {integrity: sha512-PLvwBVHOkT+I3o03s88ZTNf9xid1+7kS5qGKxIXUsC8iEfpmvRYCzptLiajDcpbS8tVmMUlAFQk9NdgF1UUQWA==}
     engines: {node: '>=6'}
 
-  tar@8.2.1:
-    resolution: {integrity: sha512-UEFA/1FvBZJDftJjqng+aNGmjCOno9kKg2dpKeXDFwn08CwPCfkPOsVj1ChABiMDs/BMPvRMo11KAsKAxh+C5A==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   temp-file@3.4.0:
@@ -5033,7 +5045,7 @@ snapshots:
   '@electron/asar@4.3.4':
     dependencies:
       glob: 14.0.9
-      minimatch: 11.0.27
+      minimatch: 11.0.28
 
   '@electron/fuses@1.8.0':
     dependencies:
@@ -5105,7 +5117,7 @@ snapshots:
       debug: 4.4.3(patch_hash=cf37fa96f5df733456b16c82c9e1c9054a92f6216692aa33d5e2e1e208888e37)(supports-color@11.0.0)
       dir-compare: 4.2.0
       fs-extra: 11.4.1
-      minimatch: 11.0.27
+      minimatch: 11.0.28
       plist: 5.2.2
     transitivePeerDependencies:
       - supports-color
@@ -5210,7 +5222,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(patch_hash=cf37fa96f5df733456b16c82c9e1c9054a92f6216692aa33d5e2e1e208888e37)(supports-color@11.0.0)
-      minimatch: 11.0.27
+      minimatch: 11.0.28
     transitivePeerDependencies:
       - supports-color
 
@@ -5237,28 +5249,28 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.5.1
 
-  '@fallow-cli/darwin-arm64@4.0.1':
+  '@fallow-cli/darwin-arm64@4.1.0':
     optional: true
 
-  '@fallow-cli/darwin-x64@4.0.1':
+  '@fallow-cli/darwin-x64@4.1.0':
     optional: true
 
-  '@fallow-cli/linux-arm64-gnu@4.0.1':
+  '@fallow-cli/linux-arm64-gnu@4.1.0':
     optional: true
 
-  '@fallow-cli/linux-arm64-musl@4.0.1':
+  '@fallow-cli/linux-arm64-musl@4.1.0':
     optional: true
 
-  '@fallow-cli/linux-x64-gnu@4.0.1':
+  '@fallow-cli/linux-x64-gnu@4.1.0':
     optional: true
 
-  '@fallow-cli/linux-x64-musl@4.0.1':
+  '@fallow-cli/linux-x64-musl@4.1.0':
     optional: true
 
-  '@fallow-cli/win32-arm64-msvc@4.0.1':
+  '@fallow-cli/win32-arm64-msvc@4.1.0':
     optional: true
 
-  '@fallow-cli/win32-x64-msvc@4.0.1':
+  '@fallow-cli/win32-x64-msvc@4.1.0':
     optional: true
 
   '@humanfs/core@0.19.2':
@@ -5351,6 +5363,8 @@ snapshots:
       tmp-promise: 3.0.3
     transitivePeerDependencies:
       - supports-color
+
+  '@mecp/mecp@1.6.1': {}
 
   '@michaelhart/meshcore-decoder@0.4.0':
     dependencies:
@@ -5933,7 +5947,7 @@ snapshots:
       '@typescript-eslint/types': 8.77.0
       '@typescript-eslint/visitor-keys': 8.77.0
       debug: 4.4.3(patch_hash=cf37fa96f5df733456b16c82c9e1c9054a92f6216692aa33d5e2e1e208888e37)(supports-color@11.0.0)
-      minimatch: 11.0.27
+      minimatch: 11.0.28
       semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@6.0.3)
@@ -6083,14 +6097,14 @@ snapshots:
 
   ajv@6.15.1:
     dependencies:
-      fast-deep-equal: 3.1.3
+      fast-deep-equal: 3.1.5
       fast-json-stable-stringify: 2.1.0
       json-schema-traverse: 0.4.1
       uri-js: 4.4.1
 
-  ajv@8.20.0:
+  ajv@8.21.0:
     dependencies:
-      fast-deep-equal: 3.1.3
+      fast-deep-equal: 3.1.5
       fast-uri: 3.1.9
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
@@ -6120,7 +6134,7 @@ snapshots:
       '@noble/hashes': 1.8.2
       '@peculiar/webcrypto': 1.7.2
       '@types/fs-extra': 9.0.13
-      ajv: 8.20.0
+      ajv: 8.21.0
       asn1js: 3.1.0
       async-exit-hook: 2.0.1
       builder-util: 26.16.0(supports-color@11.0.0)
@@ -6141,13 +6155,13 @@ snapshots:
       js-yaml: 4.3.3
       json5: 2.2.3
       lazy-val: 1.0.5
-      minimatch: 11.0.27
+      minimatch: 11.0.28
       pkijs: 3.4.3
       plist: 5.2.2
       proper-lockfile: 4.1.2
       resedit: 1.7.2
       semver: 7.8.6
-      tar: 8.2.1
+      tar: 8.2.3
       temp-file: 3.4.0
       tiny-async-pool: 1.3.0
       unzipper: 0.12.5
@@ -6229,7 +6243,7 @@ snapshots:
       define-properties: 1.2.1
       es-abstract: 1.24.2
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       is-array-buffer: 3.0.5
 
   asn1js@3.1.0:
@@ -6251,6 +6265,8 @@ snapshots:
   async-exit-hook@2.0.1: {}
 
   async-function@1.0.0: {}
+
+  async-generator-function@1.0.0: {}
 
   async@3.2.6: {}
 
@@ -6383,13 +6399,13 @@ snapshots:
     dependencies:
       call-bind-apply-helpers: 1.0.2
       es-define-property: 1.0.1
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       set-function-length: 1.2.2
 
   call-bound@1.0.4:
     dependencies:
       call-bind-apply-helpers: 1.0.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
 
   caniuse-lite@1.0.30001835: {}
 
@@ -6460,7 +6476,7 @@ snapshots:
     dependencies:
       chalk: 6.0.1
       rxjs: 7.8.2
-      shell-quote: 1.12.0
+      shell-quote: 1.12.1
       supports-color: 11.0.0
       tree-kill: 1.2.2
       yargs: 18.2.0
@@ -6618,7 +6634,7 @@ snapshots:
 
   dir-compare@4.2.0:
     dependencies:
-      minimatch: 11.0.27
+      minimatch: 11.0.28
       p-limit: 3.1.0
 
   dmg-builder@26.18.0(electron-builder-squirrel-windows@26.18.0)(supports-color@11.0.0):
@@ -6785,7 +6801,7 @@ snapshots:
       es-set-tostringtag: 2.1.0
       es-to-primitive: 1.3.4
       function.prototype.name: 1.2.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       get-proto: 1.0.1
       get-symbol-description: 1.1.0
       globalthis: 1.0.4
@@ -6839,7 +6855,7 @@ snapshots:
       es-errors: 1.3.0
       es-set-tostringtag: 2.1.0
       function-bind: 1.1.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       globalthis: 1.0.4
       gopd: 1.2.0
       has-property-descriptors: 1.0.2
@@ -6858,7 +6874,7 @@ snapshots:
   es-set-tostringtag@2.1.0:
     dependencies:
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       has-tostringtag: 1.0.2
       hasown: 2.0.4
 
@@ -6955,7 +6971,7 @@ snapshots:
       hasown: 2.0.4
       is-core-module: 2.19.0
       is-glob: 4.0.3
-      minimatch: 11.0.27
+      minimatch: 11.0.28
       object.fromentries: 2.0.8
       object.groupby: 1.0.3
       object.values: 1.2.1
@@ -6983,7 +6999,7 @@ snapshots:
       hasown: 2.0.4
       jsx-ast-utils: 3.3.5
       language-tags: 1.0.9
-      minimatch: 11.0.27
+      minimatch: 11.0.28
       object.fromentries: 2.0.8
       safe-regex-test: 1.1.0
       string.prototype.includes: 2.0.1
@@ -6997,7 +7013,7 @@ snapshots:
       eslint: 10.17.0(jiti@2.7.0)(supports-color@11.0.0)
       prettier: 3.10.3
       prettier-linter-helpers: 1.0.1
-      synckit: 0.12.5
+      synckit: 0.12.6
     optionalDependencies:
       eslint-config-prettier: 10.2.0(eslint@10.17.0(jiti@2.7.0)(supports-color@11.0.0))
 
@@ -7024,7 +7040,7 @@ snapshots:
       estraverse: 5.3.0
       hasown: 2.0.4
       jsx-ast-utils: 3.3.5
-      minimatch: 11.0.27
+      minimatch: 11.0.28
       object.entries: 1.1.9
       object.fromentries: 2.0.8
       object.values: 1.2.1
@@ -7072,7 +7088,7 @@ snapshots:
       espree: 11.2.0
       esquery: 1.7.0
       esutils: 2.0.3
-      fast-deep-equal: 3.1.3
+      fast-deep-equal: 3.1.5
       file-entry-cache: 11.1.7
       find-up: 5.0.0
       glob-parent: 6.0.2
@@ -7080,7 +7096,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.27
+      minimatch: 11.0.28
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -7126,28 +7142,28 @@ snapshots:
 
   fake-indexeddb@6.2.9: {}
 
-  fallow-type-aware@4.0.1:
+  fallow-type-aware@4.1.0:
     dependencies:
       typescript: 7.0.2
 
-  fallow@4.0.1:
+  fallow@4.1.0:
     dependencies:
       detect-libc: 2.1.2
     optionalDependencies:
-      '@fallow-cli/darwin-arm64': 4.0.1
-      '@fallow-cli/darwin-x64': 4.0.1
-      '@fallow-cli/linux-arm64-gnu': 4.0.1
-      '@fallow-cli/linux-arm64-musl': 4.0.1
-      '@fallow-cli/linux-x64-gnu': 4.0.1
-      '@fallow-cli/linux-x64-musl': 4.0.1
-      '@fallow-cli/win32-arm64-msvc': 4.0.1
-      '@fallow-cli/win32-x64-msvc': 4.0.1
+      '@fallow-cli/darwin-arm64': 4.1.0
+      '@fallow-cli/darwin-x64': 4.1.0
+      '@fallow-cli/linux-arm64-gnu': 4.1.0
+      '@fallow-cli/linux-arm64-musl': 4.1.0
+      '@fallow-cli/linux-x64-gnu': 4.1.0
+      '@fallow-cli/linux-x64-musl': 4.1.0
+      '@fallow-cli/win32-arm64-msvc': 4.1.0
+      '@fallow-cli/win32-x64-msvc': 4.1.0
 
   fast-check@5.0.1:
     dependencies:
       pure-rand: 8.4.2
 
-  fast-deep-equal@3.1.3: {}
+  fast-deep-equal@3.1.5: {}
 
   fast-diff@1.3.0: {}
 
@@ -7186,7 +7202,7 @@ snapshots:
 
   filelist@1.0.6:
     dependencies:
-      minimatch: 11.0.27
+      minimatch: 11.0.28
 
   fill-range@7.1.1:
     dependencies:
@@ -7291,13 +7307,16 @@ snapshots:
 
   get-east-asian-width@1.7.0: {}
 
-  get-intrinsic@1.3.0:
+  get-intrinsic@1.3.1:
     dependencies:
+      async-function: 1.0.0
+      async-generator-function: 1.0.0
       call-bind-apply-helpers: 1.0.2
       es-define-property: 1.0.1
       es-errors: 1.3.0
       es-object-atoms: 1.1.2
       function-bind: 1.1.2
+      generator-function: 2.0.1
       get-proto: 1.0.1
       gopd: 1.2.0
       has-symbols: 1.1.0
@@ -7315,14 +7334,14 @@ snapshots:
     dependencies:
       call-bound: 1.0.4
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
 
   git-hooks-list@4.3.1: {}
 
   github-actionlint@1.7.12:
     dependencies:
       adm-zip: 0.6.1
-      tar: 8.2.1
+      tar: 8.2.3
 
   glob-parent@5.1.2:
     dependencies:
@@ -7334,7 +7353,7 @@ snapshots:
 
   glob@14.0.9:
     dependencies:
-      minimatch: 11.0.27
+      minimatch: 11.0.28
       minipass: 7.1.3
       path-scurry: 3.0.3
 
@@ -7343,7 +7362,7 @@ snapshots:
       fs.realpath: 1.0.0
       inflight: 1.0.6
       inherits: 2.0.4
-      minimatch: 11.0.27
+      minimatch: 11.0.28
       once: 1.4.0
       path-is-absolute: 1.0.1
 
@@ -7513,7 +7532,7 @@ snapshots:
     dependencies:
       call-bind: 1.0.9
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
 
   is-async-function@2.1.1:
     dependencies:
@@ -7541,7 +7560,7 @@ snapshots:
   is-data-view@1.0.3:
     dependencies:
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       is-typed-array: 1.1.15
 
   is-date-object@1.1.0:
@@ -7631,7 +7650,7 @@ snapshots:
   is-weakset@2.0.4:
     dependencies:
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
 
   isarray@1.0.0: {}
 
@@ -7651,7 +7670,7 @@ snapshots:
     dependencies:
       define-data-property: 1.1.4
       es-object-atoms: 1.1.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       get-proto: 1.0.1
       has-symbols: 1.1.0
       set-function-name: 2.0.2
@@ -7744,7 +7763,7 @@ snapshots:
       object.assign: 4.1.7
       object.values: 1.2.1
 
-  katex@0.19.2:
+  katex@0.19.4:
     dependencies:
       commander: 15.1.0
 
@@ -7999,7 +8018,7 @@ snapshots:
     dependencies:
       '@types/katex': 0.16.8
       devlop: 1.1.0
-      katex: 0.19.2
+      katex: 0.19.4
       micromark-factory-space: 2.1.0
       micromark-util-character: 2.1.1
       micromark-util-symbol: 2.0.1
@@ -8136,7 +8155,7 @@ snapshots:
 
   min-indent@1.0.1: {}
 
-  minimatch@11.0.27:
+  minimatch@11.0.28:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.13
       brace-expansion: 5.1.6
@@ -8228,7 +8247,7 @@ snapshots:
       object.entries: 1.1.9
       semver: 6.3.2
 
-  node-forge@1.4.5: {}
+  node-forge@1.5.0: {}
 
   node-gyp-build@4.8.4: {}
 
@@ -8240,7 +8259,7 @@ snapshots:
       nopt: 9.0.0
       proc-log: 6.1.0
       semver: 7.8.6
-      tar: 8.2.1
+      tar: 8.2.3
       tinyglobby: 0.2.17
       undici: 7.30.5
       which: 6.0.1
@@ -8315,7 +8334,7 @@ snapshots:
   own-keys@1.0.2:
     dependencies:
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       object-keys: 1.1.1
       safe-push-apply: 1.0.0
 
@@ -8613,7 +8632,7 @@ snapshots:
       es-abstract: 1.24.2
       es-errors: 1.3.0
       es-object-atoms: 1.1.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       get-proto: 1.0.1
       which-builtin-type: 1.2.1
 
@@ -8717,7 +8736,7 @@ snapshots:
     dependencies:
       call-bind: 1.0.9
       call-bound: 1.0.4
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       has-symbols: 1.1.0
       isarray: 2.0.5
 
@@ -8790,7 +8809,7 @@ snapshots:
       define-data-property: 1.1.4
       es-errors: 1.3.0
       function-bind: 1.1.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       gopd: 1.2.0
       has-property-descriptors: 1.0.2
 
@@ -8815,7 +8834,7 @@ snapshots:
 
   shebang-regex@3.0.0: {}
 
-  shell-quote@1.12.0: {}
+  shell-quote@1.12.1: {}
 
   side-channel-list@1.0.1:
     dependencies:
@@ -8826,14 +8845,14 @@ snapshots:
     dependencies:
       call-bound: 1.0.4
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       object-inspect: 1.14.0
 
   side-channel-weakmap@1.0.2:
     dependencies:
       call-bound: 1.0.4
       es-errors: 1.3.0
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       object-inspect: 1.14.0
       side-channel-map: 1.0.1
 
@@ -8934,7 +8953,7 @@ snapshots:
       es-abstract: 1.24.2
       es-errors: 1.3.0
       es-object-atoms: 1.1.2
-      get-intrinsic: 1.3.0
+      get-intrinsic: 1.3.1
       gopd: 1.2.0
       has-symbols: 1.1.0
       internal-slot: 1.1.0
@@ -9007,7 +9026,7 @@ snapshots:
 
   supports-preserve-symlinks-flag@1.0.0: {}
 
-  synckit@0.12.5:
+  synckit@0.12.6:
     dependencies:
       '@pkgr/core': 0.3.6
 
@@ -9015,7 +9034,7 @@ snapshots:
 
   tapable@2.3.6: {}
 
-  tar@8.2.1: {}
+  tar@8.2.3: {}
 
   temp-file@3.4.0:
     dependencies:

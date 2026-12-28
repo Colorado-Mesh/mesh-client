@@ -10098,7 +10098,8 @@
       "requestTitle": "MECP request or report",
       "responseTitle": "MECP response",
       "showAllCodes": "Show all MECP codes",
-      "openRequest": "Request or report with MECP"
+      "openRequest": "Request or report with MECP",
+      "encodeFailed": "Could not encode this MECP message. Check the selected codes and free text."
     },
     "rebroadcast": {
       "title": "RF rebroadcast bridge",

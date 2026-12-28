@@ -95,6 +95,7 @@ describe('vite build config', () => {
       'chat-runtime',
       'peer-network',
       'emergency',
+      'mecp-codec',
       'tak-relay',
       'app-widgets',
     ]) {

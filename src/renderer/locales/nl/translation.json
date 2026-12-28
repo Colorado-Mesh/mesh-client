@@ -8039,7 +8039,8 @@
       "requestTitle": "MECP-aanvraag of -rapport",
       "responseTitle": "MECP-respons",
       "showAllCodes": "Alle MECP-codes weergeven",
-      "openRequest": "Aanvragen of melden bij MECP"
+      "openRequest": "Aanvragen of melden bij MECP",
+      "encodeFailed": "Kon dit MECP bericht niet coderen. Controleer de geselecteerde codes en gratis tekst."
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",

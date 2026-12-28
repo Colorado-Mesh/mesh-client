@@ -8158,7 +8158,8 @@
       "requestTitle": "Żądanie lub raport MECP",
       "responseTitle": "Odpowiedź MECP",
       "showAllCodes": "Pokaż wszystkie kody MECP",
-      "openRequest": "Wniosek lub raport z MECP"
+      "openRequest": "Wniosek lub raport z MECP",
+      "encodeFailed": "Nie można zakodować tej wiadomości MECP. Sprawdź wybrane kody i darmowy tekst."
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",

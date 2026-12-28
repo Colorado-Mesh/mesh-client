@@ -14,6 +14,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | Name                       | License type                  | Defined version | Installed version | Link                                                          |
 | :------------------------- | :---------------------------- | :-------------- | :---------------- | :------------------------------------------------------------ |
 | @bufbuild/protobuf         | (Apache-2.0 AND BSD-3-Clause) | ^2.17.0         | 2.17.0            | git+https://github.com/bufbuild/protobuf-es.git               |
+| @mecp/mecp                 | MIT                           | latest          | 1.6.1             | git+https://github.com/mecp-org/MECP.git                      |
 | @jsr/meshtastic__protobufs | n/a                           | ^2.8.3          | 2.8.3             | n/a                                                           |
 | @noble/ciphers             | MIT                           | ^2.5.0          | 2.5.0             | git+https://github.com/paulmillr/noble-ciphers.git            |
 | @noble/hashes              | MIT                           | ^2.5.1          | 2.5.1             | git+https://github.com/paulmillr/noble-hashes.git             |
@@ -33,7 +34,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | mgrs                       | MIT                           | ^2.2.0          | 2.2.0             | git://github.com/proj4js/mgrs.git                             |
 | motion                     | MIT                           | ^15.0.3         | 15.0.3            | git+https://github.com/motiondivision/motion.git              |
 | mqtt                       | MIT                           | ^5.18.1         | 5.18.1            | git://github.com/mqttjs/MQTT.js.git                           |
-| node-forge                 | (BSD-3-Clause OR GPL-2.0)     | ^1.4.3          | 1.4.5             | git+https://github.com/digitalbazaar/forge.git                |
+| node-forge                 | (BSD-3-Clause OR GPL-2.0)     | ^1.4.3          | 1.5.0             | git+https://github.com/digitalbazaar/forge.git                |
 | pmtiles                    | BSD-3-Clause                  | ^4.5.0          | 4.5.0             | https://github.com/protomaps/pmtiles                          |
 | qr                         | (MIT OR Apache-2.0)           | ^0.7.2          | 0.7.2             | git+https://github.com/paulmillr/qr.git                       |
 | react-i18next              | MIT                           | ^18.0.5         | 18.0.5            | git+https://github.com/i18next/react-i18next.git              |
@@ -90,8 +91,8 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | eslint-plugin-security                | Apache-2.0      | ^4.2.1          | 4.2.1             | git+https://github.com/eslint-community/eslint-plugin-security.git                    |
 | eslint-plugin-simple-import-sort      | MIT             | ^14.0.0         | 14.0.0            | git+https://github.com/lydell/eslint-plugin-simple-import-sort.git                    |
 | fake-indexeddb                        | Apache-2.0      | ^6.2.9          | 6.2.9             | git://github.com/dumbmatter/fakeIndexedDB.git                                         |
-| fallow                                | MIT             | ^4.0.1          | 4.0.1             | git+https://github.com/fallow-rs/fallow.git                                           |
-| fallow-type-aware                     | MIT             | ^4.0.1          | 4.0.1             | git+https://github.com/fallow-rs/fallow.git                                           |
+| fallow                                | MIT             | ^4.1.0          | 4.1.0             | git+https://github.com/fallow-rs/fallow.git                                           |
+| fallow-type-aware                     | MIT             | ^4.1.0          | 4.1.0             | git+https://github.com/fallow-rs/fallow.git                                           |
 | fast-check                            | MIT             | ^5.0.1          | 5.0.1             | git+https://github.com/dubzzz/fast-check.git                                          |
 | github-actionlint                     | MIT             | ^1.7.12         | 1.7.12            | git+https://github.com/judeallred/github-actionlint.git                               |
 | js-yaml                               | MIT             | ^5.6.1          | 5.6.1             | git+https://github.com/nodeca/js-yaml.git                                             |
@@ -101,7 +102,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | mqtt-packet                           | MIT             | ^10.0.0         | 10.0.0            | git+https://github.com/mqttjs/mqtt-packet.git                                         |
 | oxlint                                | MIT             | ^1.99.0         | 1.99.0            | git+https://github.com/oxc-project/oxc                                                |
 | prettier                              | MIT             | ^3.10.3         | 3.10.3            | git+https://github.com/prettier/prettier.git                                          |
-| prettier-plugin-sh                    | MIT             | ^0.20.2         | 0.20.2            | https://registry.npmjs.org/prettier-plugin-sh/-/prettier-plugin-sh-0.20.2.tgz         |
+| prettier-plugin-sh                    | MIT             | ^0.20.2         | 0.20.2            | https://github.com/un-ts/prettier/tree/master/packages/sh                             |
 | prettier-plugin-tailwindcss           | MIT             | ^0.8.1          | 0.8.1             | git+https://github.com/tailwindlabs/prettier-plugin-tailwindcss.git                   |
 | react                                 | MIT             | ^19.3.1         | 19.3.1            | git+https://github.com/react/react.git                                                |
 | react-dom                             | MIT             | ^19.3.1         | 19.3.1            | git+https://github.com/react/react.git                                                |

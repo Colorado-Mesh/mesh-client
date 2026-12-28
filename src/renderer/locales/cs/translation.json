@@ -8108,7 +8108,8 @@
       "requestTitle": "Požadavek nebo zpráva MECP",
       "responseTitle": "Odpověď MECP",
       "showAllCodes": "Zobrazit všechny kódy MECP",
-      "openRequest": "Žádost nebo hlášení s MECP"
+      "openRequest": "Žádost nebo hlášení s MECP",
+      "encodeFailed": "Nemohu zakódovat tuto zprávu MECP. Zkontrolujte vybrané kódy a text zdarma."
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",

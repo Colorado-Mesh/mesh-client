@@ -1,3 +1,4 @@
+import { protocolVersion } from '@mecp/mecp';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -15,8 +16,9 @@ import {
 } from './mecpMessages';
 
 describe('MECP_PROTOCOL_VERSION', () => {
-  it('claims MECP 1.6.0 adherence', () => {
-    expect(MECP_PROTOCOL_VERSION).toBe('1.6.0');
+  it('matches the installed @mecp/mecp protocol version', () => {
+    expect(MECP_PROTOCOL_VERSION).toBe(protocolVersion);
+    expect(MECP_PROTOCOL_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });
 
@@ -140,7 +142,31 @@ describe('encode / byte limit', () => {
 
   it('flags over-limit messages', () => {
     const long = 'x'.repeat(250);
-    const { overLimit } = encode(3, ['L01'], long);
+    const { ok, overLimit, error } = encode(3, ['L01'], long);
+    expect(ok).toBe(false);
     expect(overLimit).toBe(true);
+    expect(error).toMatch(/exceeds 200 byte limit/);
+  });
+
+  it('uses the reference encoder canonical form (sorted codes, structured callsign)', () => {
+    const result = encode(0, ['R01', 'M01'], 'on way', { callsign: 'KD5IHC' });
+    expect(result.ok).toBe(true);
+    expect(result.message).toBe('MECP/0/M01 R01 ~KD5IHC on way');
+    expect(result.byteLength).toBe(getByteLength(result.message));
+    expect(tryParseMecp(result.message)?.extracted.callsign).toBe('KD5IHC');
+  });
+
+  it('rejects input the reference encoder cannot serialize', () => {
+    const result = encode(0, []);
+    expect(result.ok).toBe(false);
+    expect(result.message).toBe('');
+    expect(result.error).toMatch(/Pick at least one code/);
+  });
+
+  it('refuses freetext that the wire decoder would read as an unselected code', () => {
+    const result = encode(0, ['M01'], 'M07 help');
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/code token/);
+    expect(encode(0, ['M01'], 'help M07').ok).toBe(true);
   });
 });

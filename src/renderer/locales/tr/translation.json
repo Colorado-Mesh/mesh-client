@@ -8038,7 +8038,8 @@
       "requestTitle": "MECP talebi veya raporu",
       "responseTitle": "MECP yanıtı",
       "showAllCodes": "Tüm MECP kodlarını göster",
-      "openRequest": "MECP ile talepte bulunun veya rapor verin"
+      "openRequest": "MECP ile talepte bulunun veya rapor verin",
+      "encodeFailed": "Bu MECP mesajlarını kod akamadı. Seçilen kodları ve ücretsiz metni kontrol edin."
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",

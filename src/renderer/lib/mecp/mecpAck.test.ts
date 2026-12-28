@@ -39,11 +39,11 @@ function incident(partial: Partial<EmergencyIncident> & Pick<EmergencyIncident, 
 describe('composeGeneralAck', () => {
   it('round-trips R01 + echoed codes + callsign, and is not a beacon ACK', () => {
     const msg = composeGeneralAck(0, ['M01', 'P05'], { callsign: 'KD5IHC', freetext: 'on way' });
-    expect(msg).toBe('MECP/0/R01 M01 P05 on way ~KD5IHC');
+    expect(msg).toBe('MECP/0/M01 P05 R01 ~KD5IHC on way');
     expect(MECP_REGEX.test(msg)).toBe(true);
     const parsed = tryParseMecp(msg)!;
     expect(parsed.severity).toBe(0);
-    expect(parsed.codes).toEqual(['R01', 'M01', 'P05']);
+    expect(parsed.codes).toEqual(['M01', 'P05', 'R01']);
     expect(parsed.extracted.callsign).toBe('KD5IHC');
     expect(isBeaconAck(parsed.codes)).toBe(false);
     expect(isGeneralAck(parsed.codes)).toBe(true);
@@ -59,14 +59,14 @@ describe('composeGeneralAck', () => {
 
   it('preserves ITU-style slash callsigns within the 12-char bound', () => {
     const msg = composeGeneralAck(3, ['L20'], { callsign: 'VK2/OK1ABC/P' });
-    expect(msg).toBe('MECP/3/R01 L20 ~VK2/OK1ABC/P');
+    expect(msg).toBe('MECP/3/L20 R01 ~VK2/OK1ABC/P');
     expect(tryParseMecp(msg)!.extracted.callsign).toBe('VK2/OK1ABC/P');
   });
 
   it('stays under the byte limit and keeps the callsign', () => {
     const msg = composeGeneralAck(1, ['M01'], { callsign: 'EOC1', freetext: 'é'.repeat(300) });
     expect(getByteLength(msg)).toBeLessThanOrEqual(MAX_MESSAGE_BYTES);
-    expect(msg.endsWith(' ~EOC1')).toBe(true);
+    expect(msg).toMatch(/^MECP\/1\/M01 R01 ~EOC1 /);
     expect(tryParseMecp(msg)!.extracted.callsign).toBe('EOC1');
   });
 
@@ -74,7 +74,7 @@ describe('composeGeneralAck', () => {
     const codes = Array.from({ length: 60 }, (_, i) => `M${String(i % 100).padStart(2, '0')}`);
     const msg = composeGeneralAck(0, codes, { callsign: 'EOC1' });
     expect(getByteLength(msg)).toBeLessThanOrEqual(MAX_MESSAGE_BYTES);
-    expect(tryParseMecp(msg)!.codes[0]).toBe('R01');
+    expect(tryParseMecp(msg)!.codes).toContain('R01');
   });
 });
 
