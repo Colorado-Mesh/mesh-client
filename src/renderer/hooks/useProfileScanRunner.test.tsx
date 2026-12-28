@@ -60,4 +60,31 @@ describe('useProfileScanRunner', () => {
     expect(afterLock).toEqual(emptyResult());
     expect(secondRunner).toHaveBeenCalledTimes(1);
   });
+
+  it('clears results when the owner key changes and aborts when scanning becomes inactive', async () => {
+    const { result, rerender } = renderHook(
+      ({ resetKey, active }: { resetKey: string; active: boolean }) =>
+        useProfileScanRunner({ resetKey, active }),
+      { initialProps: { resetKey: 'meshcore:a', active: true } },
+    );
+    await act(async () => {
+      await result.current.start(vi.fn().mockResolvedValue(emptyResult()), 'meshcore:a');
+    });
+    expect(result.current.result).toEqual(emptyResult());
+
+    rerender({ resetKey: 'meshcore:b', active: true });
+    expect(result.current.result).toBeNull();
+
+    let aborted = false;
+    act(() => {
+      void result.current.start((signal) => {
+        signal.addEventListener('abort', () => {
+          aborted = true;
+        });
+        return new Promise(() => undefined);
+      }, 'meshcore:b');
+    });
+    rerender({ resetKey: 'meshcore:b', active: false });
+    expect(aborted).toBe(true);
+  });
 });

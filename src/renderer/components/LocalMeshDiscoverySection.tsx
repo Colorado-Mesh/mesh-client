@@ -14,6 +14,7 @@ import type { ProtocolCapabilities } from '@/renderer/lib/radio/BaseRadioProvide
 import { formatScanProfileSummary } from '@/renderer/lib/radioProfileScan/format';
 import {
   type MeshcoreRadioParams,
+  meshcoreScanRecoveryKey,
   recoverPendingMeshcoreScan,
 } from '@/renderer/lib/radioProfileScan/meshcoreScan';
 import {
@@ -86,7 +87,7 @@ function MeshcoreProfileScanPanel({
     Number.isFinite(selfInfo.radioBw) &&
     Number.isFinite(selfInfo.radioSf) &&
     Number.isFinite(selfInfo.radioCr);
-  const scanKey = `meshcore:${identityId ?? 'local'}`;
+  const scanKey = meshcoreScanRecoveryKey(identityId);
   const ownershipVersion = useProfileScanOwnershipVersion();
   const scanRadioRef = useRef(scanRadio);
   useEffect(() => {
@@ -94,6 +95,15 @@ function MeshcoreProfileScanPanel({
   }, [scanRadio]);
   const [recoveryReady, setRecoveryReady] = useState(false);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [recoverySkipped, setRecoverySkipped] = useState(false);
+  const recoveryGate = `${scanKey}:${String(isConnected)}:${String(paramsReady)}`;
+  const [recoveryGateSeen, setRecoveryGateSeen] = useState(recoveryGate);
+  if (recoveryGate !== recoveryGateSeen) {
+    setRecoveryGateSeen(recoveryGate);
+    setRecoveryReady(false);
+    setRecoveryError(null);
+    setRecoverySkipped(false);
+  }
   const fallbackApply = useCallback(
     (params: MeshcoreRadioParams) =>
       applyRadioParams ? applyRadioParams(params) : Promise.resolve(),
@@ -109,6 +119,7 @@ function MeshcoreProfileScanPanel({
     isWriteTokenCurrent: scanRadio?.isWriteTokenCurrent,
     applyRadioParamsWithToken: scanRadio?.applyRadioParamsWithToken,
     getCurrentRadioParams: scanRadio?.getCurrentRadioParams,
+    scanActive: isConnected,
   });
   useEffect(() => {
     if (!isConnected || !paramsReady) return;
@@ -126,6 +137,7 @@ function MeshcoreProfileScanPanel({
       });
       if (cancelled) return;
       setRecoveryError(result.errors.length > 0 ? result.errors.join(' ') : null);
+      setRecoverySkipped(result.skipped);
       setRecoveryReady(true);
     })();
     return () => {
@@ -138,7 +150,13 @@ function MeshcoreProfileScanPanel({
   else if (canUseRadio && !paramsReady) {
     notReadyMessages.push(t('radioPanel.localDiscovery.paramsPending'));
   }
-  if (recoveryError) notReadyMessages.push(recoveryError);
+  if (recoveryError) {
+    notReadyMessages.push(
+      t('radioPanel.localDiscovery.recoveryFailed', { message: recoveryError }),
+    );
+  } else if (recoverySkipped) {
+    notReadyMessages.push(t('radioPanel.localDiscovery.recoverySkipped'));
+  }
 
   return (
     <SteppedProfileScanPanel
@@ -239,6 +257,7 @@ export function LocalMeshDiscoverySection({
   if (capabilities?.hasCompanionContactManagementConfig) {
     return (
       <MeshcoreProfileScanPanel
+        key={identityId ?? 'local'}
         isConnected={isConnected}
         selfInfo={meshcoreSelfInfo ?? null}
         applyRadioParams={onApplyMeshcoreRadioParams}

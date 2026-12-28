@@ -5964,11 +5964,11 @@
       "notConnected": "Podłącz radio, aby użyć stopniowego odkrywania profilu.",
       "paramsPending": "Czekanie, aż radio zgłosi jego aktualną częstotliwość i ustawienia modemu.",
       "selectAll": "Wybierz wszystkie",
-      "clear": "Jasne",
+      "clear": "Wyczyść",
       "selectedCount": "{{count}} wybrane",
-      "dwellLabel": "Mieszkanie na profil",
+      "dwellLabel": "Czas nasłuchu na profil",
       "dwellOption": "{{seconds}} s",
-      "dwellNote": "Adverts może być w odstępie od wielu minut; krótkie mieszkania mogą przegapić sieci.",
+      "dwellNote": "Adverts mogą być oddalone o wiele minut; krótki czas nasłuchu może pominąć sieci.",
       "profilesLabel": "Profile do skanowania",
       "start": "Odkryj lokalną siatkę",
       "cancel": "Anulować skanowanie",
@@ -5991,7 +5991,12 @@
       "hops_one": "{{count}} przeskok",
       "hops_other": "{{count}} przeskoków",
       "hops_few": "{{count}} przeskoki",
-      "hops_many": "{{count}} przeskoków"
+      "hops_many": "{{count}} przeskoków",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "Pominięto przywracanie oczekującego skanowania, ponieważ zmieniły się ustawienia radia.",
+      "recoverySkippedNamed": "Pominięto przywracanie oczekującego skanowania dla {{name}}, ponieważ zmieniły się ustawienia interfejsu.",
+      "recoveryFailed": "Nie można przywrócić oczekujących ustawień skanowania: {{message}}"
     }
   },
   "rawPacketLog": {

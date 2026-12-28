@@ -3,8 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MeshNode } from '@/renderer/lib/types';
 
 import {
+  clearMeshcoreScanRecoveryAfterOperatorWrite,
   createMeshcoreScanDriver,
   diffMeshcoreNodesHeard,
+  meshcoreScanRecoveryKey,
   meshcoreScanSnapshotFromSelfInfo,
   recoverPendingMeshcoreScan,
 } from './meshcoreScan';
@@ -47,6 +49,15 @@ describe('MeshCore scan driver', () => {
         txPower: 17,
       }),
     ).toEqual({ freq: 915_000_000, bw: 250_000, sf: 10, cr: 5, txPower: 17 });
+    expect(
+      meshcoreScanSnapshotFromSelfInfo({
+        radioFreq: 910_525,
+        radioBw: 250,
+        radioSf: 11,
+        radioCr: 5,
+        txPower: 17,
+      }),
+    ).toEqual({ freq: 910_525_000, bw: 250_000, sf: 11, cr: 5, txPower: 17 });
   });
 
   it('detects only nodes whose last-heard advanced during the dwell', () => {
@@ -271,7 +282,7 @@ describe('MeshCore scan driver', () => {
       getCurrentRadioParams: () => current,
       applyRadioParams,
     });
-    expect(result).toEqual({ recovered: true, errors: [] });
+    expect(result).toEqual({ recovered: true, skipped: false, errors: [] });
     expect(applyRadioParams).toHaveBeenCalledWith(snapshot);
     expect(listProfileScanRecoveries(key)).toEqual([]);
   });
@@ -413,5 +424,80 @@ describe('MeshCore scan driver', () => {
     tokenCurrent = false;
     await expect(driver.restore()).rejects.toThrow('recovery remains queued');
     expect(listProfileScanRecoveries(key)).toHaveLength(1);
+  });
+
+  it('restores a kHz firmware snapshot in Hz after an interrupted scan', async () => {
+    const key = 'meshcore:khz-recovery';
+    clearProfileScanRecovery(key);
+    const snapshot = meshcoreScanSnapshotFromSelfInfo({
+      radioFreq: 910_525,
+      radioBw: 250,
+      radioSf: 11,
+      radioCr: 5,
+      txPower: 17,
+    });
+    expect(snapshot).toEqual({ freq: 910_525_000, bw: 250_000, sf: 11, cr: 5, txPower: 17 });
+    const applied = { freq: 869_525_000, bw: 62_500, sf: 7, cr: 5, txPower: 17 };
+    saveProfileScanRecovery(key, snapshot, [applied]);
+    const applyRadioParams = vi.fn().mockResolvedValue(undefined);
+    const result = await recoverPendingMeshcoreScan({
+      key,
+      getCurrentRadioParams: () => ({
+        radioFreq: 869_525,
+        radioBw: 62.5,
+        radioSf: 7,
+        radioCr: 5,
+        txPower: 17,
+      }),
+      applyRadioParams,
+    });
+    expect(result).toEqual({ recovered: true, skipped: false, errors: [] });
+    expect(applyRadioParams).toHaveBeenCalledWith(snapshot);
+  });
+
+  it('skips recovery without an error when the radio no longer holds the scan profile', async () => {
+    const key = 'meshcore:skip-recovery';
+    clearProfileScanRecovery(key);
+    saveProfileScanRecovery(key, { freq: 915_000_000, bw: 250_000, sf: 10, cr: 5, txPower: 17 }, [
+      { freq: 910_525_000, bw: 62_500, sf: 7, cr: 5, txPower: 17 },
+    ]);
+    const applyRadioParams = vi.fn().mockResolvedValue(undefined);
+    const result = await recoverPendingMeshcoreScan({
+      key,
+      getCurrentRadioParams: () => ({
+        radioFreq: 920_000_000,
+        radioBw: 250_000,
+        radioSf: 10,
+        radioCr: 5,
+        txPower: 17,
+      }),
+      applyRadioParams,
+    });
+    expect(result).toEqual({ recovered: false, skipped: true, errors: [] });
+    expect(applyRadioParams).not.toHaveBeenCalled();
+    expect(listProfileScanRecoveries(key)).toEqual([]);
+  });
+
+  it('clears the pending journal after an operator radio write', async () => {
+    const key = meshcoreScanRecoveryKey('radio-1');
+    clearProfileScanRecovery(key);
+    saveProfileScanRecovery(key, { freq: 915_000_000, bw: 250_000, sf: 10, cr: 5, txPower: 17 }, [
+      { freq: 910_525_000, bw: 62_500, sf: 7, cr: 5, txPower: 17 },
+    ]);
+    clearMeshcoreScanRecoveryAfterOperatorWrite('radio-1');
+    const applyRadioParams = vi.fn().mockResolvedValue(undefined);
+    const result = await recoverPendingMeshcoreScan({
+      key,
+      getCurrentRadioParams: () => ({
+        radioFreq: 910_525_000,
+        radioBw: 62_500,
+        radioSf: 7,
+        radioCr: 5,
+        txPower: 17,
+      }),
+      applyRadioParams,
+    });
+    expect(result).toEqual({ recovered: false, skipped: false, errors: [] });
+    expect(applyRadioParams).not.toHaveBeenCalled();
   });
 });

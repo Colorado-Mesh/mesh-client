@@ -5876,11 +5876,11 @@
       "notConnected": "Connectez une radio pour utiliser la découverte de profils stestus.",
       "paramsPending": "J'attends que la radio signale ses paramètres actuels de fréquence et de modem.",
       "selectAll": "Sélectionner tout",
-      "clear": "Claire",
+      "clear": "Effacer",
       "selectedCount": "{{count}} sélectionné",
-      "dwellLabel": "Dwell par profil",
+      "dwellLabel": "Durée d'écoute par profil",
       "dwellOption": "{{seconds}} s",
-      "dwellNote": "Adverts peut être à plusieurs minutes d'intervalle; les courts habits peuvent manquer les réseaux.",
+      "dwellNote": "Les Adverts peuvent être espacés de plusieurs minutes ; une courte durée d'écoute peut manquer des réseaux.",
       "profilesLabel": "Profils à scanner",
       "start": "Découvrez les mailles locales",
       "cancel": "Annuler scanner",
@@ -5901,7 +5901,12 @@
       "reticulumInterfaceIncomplete": "Cette interface ne signale pas un instantané RF complet (fréquence, bande passante, SF, CR).",
       "stoppedOnError": "Scan arrêté après une erreur; les paramètres radio d'origine ont été restaurés.",
       "hops_one": "{{count}} hop",
-      "hops_other": "{{count}} sauts"
+      "hops_other": "{{count}} sauts",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "La récupération du scan en attente a été ignorée, car les paramètres radio ont changé.",
+      "recoverySkippedNamed": "La récupération du scan en attente pour {{name}} a été ignorée, car les paramètres d'interface ont changé.",
+      "recoveryFailed": "Impossible de restaurer les paramètres de scan en attente : {{message}}"
     }
   },
   "rawPacketLog": {

@@ -177,4 +177,49 @@ describe('ReticulumLocalDiscoverySection', () => {
     });
     expect(listProfileScanRecoveries('reticulum:')).toEqual([]);
   });
+
+  it('keeps Start enabled when recovery skips because interface settings changed', async () => {
+    saveProfileScanRecovery(
+      'reticulum:rnode-1',
+      {
+        interfaceName: 'Test RNode',
+        frequency: 914_875_000,
+        bandwidth: 125_000,
+        spreading_factor: 8,
+        coding_rate: 5,
+        txpower: 14,
+      },
+      {
+        frequency: 910_525_000,
+        bandwidth: 62_500,
+        spreading_factor: 7,
+        coding_rate: 5,
+        txpower: 14,
+      },
+    );
+    window.electronAPI.reticulum.proxyGet = vi.fn().mockResolvedValue({
+      interfaces: [
+        {
+          id: 'rnode-1',
+          name: 'Test RNode',
+          type: 'rnode',
+          enabled: true,
+          frequency: 920_000_000,
+          bandwidth: 125_000,
+          spreading_factor: 8,
+          coding_rate: 5,
+          txpower: 14,
+        },
+      ],
+    });
+    render(<ReticulumLocalDiscoverySection sidecarApiReady sidecarRunning />);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Discover local mesh' })).toBeEnabled();
+    });
+    expect(
+      screen.getByText(
+        'Pending scan recovery was skipped for Test RNode because the interface settings changed.',
+      ),
+    ).toBeInTheDocument();
+  });
 });

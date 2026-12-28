@@ -56,10 +56,10 @@ export function isReticulumRnodeScanInterface(
   return iface.enabled && normalizeReticulumInterfaceType(iface.type) === 'rnode';
 }
 
-export function reticulumScanSnapshotFromInterface(
+function reticulumRfSnapshotFromInterface(
   iface: ReticulumRnodeScanInterface | null | undefined,
 ): ReticulumScanSnapshot | null {
-  if (!iface || !isReticulumRnodeScanInterface(iface)) return null;
+  if (!iface || normalizeReticulumInterfaceType(iface.type) !== 'rnode') return null;
   const { frequency, bandwidth, spreading_factor, coding_rate, txpower } = iface;
   if (
     !Number.isFinite(frequency) ||
@@ -83,17 +83,30 @@ export function reticulumScanSnapshotFromInterface(
   };
 }
 
+export function reticulumScanSnapshotFromInterface(
+  iface: ReticulumRnodeScanInterface | null | undefined,
+): ReticulumScanSnapshot | null {
+  if (!iface || !isReticulumRnodeScanInterface(iface)) return null;
+  return reticulumRfSnapshotFromInterface(iface);
+}
+
 function parseInterfaceList(body: unknown): ReticulumRnodeScanInterface[] {
   if (typeof body !== 'object' || body === null) return [];
   const interfaces = (body as { interfaces?: unknown }).interfaces;
   return Array.isArray(interfaces) ? (interfaces as ReticulumRnodeScanInterface[]) : [];
 }
 
-export async function fetchReticulumScanInterfaces(
+async function fetchReticulumInterfaces(
   proxyGet: ReticulumProxyGet,
 ): Promise<ReticulumRnodeScanInterface[]> {
   const body = await proxyGet('/api/v1/interfaces');
-  return parseInterfaceList(body)
+  return parseInterfaceList(body);
+}
+
+export async function fetchReticulumScanInterfaces(
+  proxyGet: ReticulumProxyGet,
+): Promise<ReticulumRnodeScanInterface[]> {
+  return (await fetchReticulumInterfaces(proxyGet))
     .filter((iface) => isReticulumRnodeScanInterface(iface))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -197,6 +210,7 @@ function errorText(error: unknown): string {
 
 export interface ReticulumScanRecoveryResult {
   recovered: string[];
+  skipped: string[];
   errors: string[];
 }
 
@@ -211,11 +225,11 @@ export async function recoverPendingReticulumScans(opts: {
     snapshot: record.snapshot as ReticulumScanSnapshot,
     applied: record.applied as ReticulumAppliedRf,
   }));
-  const result: ReticulumScanRecoveryResult = { recovered: [], errors: [] };
+  const result: ReticulumScanRecoveryResult = { recovered: [], skipped: [], errors: [] };
   if (records.length === 0) return result;
   let interfaces: ReticulumRnodeScanInterface[];
   try {
-    interfaces = await fetchReticulumScanInterfaces(opts.proxyGet);
+    interfaces = await fetchReticulumInterfaces(opts.proxyGet);
   } catch (error) {
     // catch-no-log-ok recovery errors are returned for the panel to display
     result.errors.push(errorText(error));
@@ -228,15 +242,12 @@ export async function recoverPendingReticulumScans(opts: {
     try {
       const iface = interfaces.find((row) => row.id === interfaceId);
       if (!iface) {
-        clearProfileScanRecovery(key);
         continue;
       }
-      const current = reticulumScanSnapshotFromInterface(iface);
+      const current = reticulumRfSnapshotFromInterface(iface);
       if (current && !rfMatches(current, record.snapshot) && !rfMatches(current, record.applied)) {
         clearProfileScanRecovery(key);
-        result.errors.push(
-          `Pending Reticulum scan recovery skipped for ${iface.name}: interface settings changed.`,
-        );
+        result.skipped.push(iface.name);
         continue;
       }
       if (!current || !rfMatches(current, record.snapshot)) {
@@ -321,13 +332,27 @@ export function createReticulumScanDriver(
         coding_rate: profile.codingRate,
         txpower: snapshot.txpower,
       };
-      const putResult = await opts.proxyPut(patchPath, {
-        ...rfPatch(nextRf),
-        expected_rf: rfPatch(expected),
-      });
-      assertReticulumProxyOk(putResult, 'Could not apply Reticulum scan profile');
+      const previousApplied = lastApplied;
       lastApplied = nextRf;
       saveProfileScanRecovery(key, snapshot, nextRf);
+      try {
+        const putResult = await opts.proxyPut(patchPath, {
+          ...rfPatch(nextRf),
+          expected_rf: rfPatch(expected),
+        });
+        assertReticulumProxyOk(putResult, 'Could not apply Reticulum scan profile');
+      } catch (error) {
+        const currentInterfaces = await fetchReticulumScanInterfaces(opts.proxyGet);
+        const current = reticulumScanSnapshotFromInterface(
+          currentInterfaces.find((row) => row.id === opts.interfaceId),
+        );
+        if (current && rfMatches(current, expected)) {
+          lastApplied = previousApplied;
+          if (previousApplied) saveProfileScanRecovery(key, snapshot, previousApplied);
+          else clearProfileScanRecovery(key);
+        }
+        throw error;
+      }
       await opts.activate({ suppressAnnounces: true });
       await assertReticulumCurrentRf(nextRf, 'refusing to continue with a different profile.');
       const peersBody = await opts.proxyGet('/api/v1/peers');

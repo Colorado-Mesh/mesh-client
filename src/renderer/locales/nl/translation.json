@@ -5876,11 +5876,11 @@
       "notConnected": "Sluit een radio aan om gestapte profielontdekking te gebruiken.",
       "paramsPending": "Wachten tot de radio de huidige frequentie en modeminstellingen rapporteert.",
       "selectAll": "Selecteer alle",
-      "clear": "Duidelijk",
+      "clear": "Wissen",
       "selectedCount": "{{count}} geselecteerd",
-      "dwellLabel": "Woon per profiel",
+      "dwellLabel": "Luistertijd per profiel",
       "dwellOption": "{{seconds}} s",
-      "dwellNote": "Adverts kan vele minuten uit elkaar liggen; korte woningen kunnen netwerken missen.",
+      "dwellNote": "Adverts kunnen vele minuten uit elkaar liggen; een korte luistertijd kan netwerken missen.",
       "profilesLabel": "Profielen om te scannen",
       "start": "Ontdek lokale mesh",
       "cancel": "Scan annuleren",
@@ -5901,7 +5901,12 @@
       "reticulumInterfaceIncomplete": "Deze interface rapporteert geen volledige RF-momentopname (frequentie, bandbreedte, SF, CR).",
       "stoppedOnError": "Scan gestopt na een fout; originele radio-instellingen werden hersteld.",
       "hops_one": "{{count}} hop",
-      "hops_other": "{{count}} hop"
+      "hops_other": "{{count}} hop",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "Herstel van de openstaande scan is overgeslagen omdat de radio-instellingen zijn gewijzigd.",
+      "recoverySkippedNamed": "Herstel van de openstaande scan voor {{name}} is overgeslagen omdat de interface-instellingen zijn gewijzigd.",
+      "recoveryFailed": "Kan openstaande scaninstellingen niet herstellen: {{message}}"
     }
   },
   "rawPacketLog": {

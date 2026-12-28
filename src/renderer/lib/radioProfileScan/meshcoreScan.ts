@@ -2,6 +2,10 @@ import type {
   MeshcoreRadioWriteToken,
   MeshCoreSelfInfo,
 } from '@/renderer/lib/meshcore/meshcoreHookTypes';
+import {
+  meshcoreSelfInfoBwToDisplayKhz,
+  meshcoreSelfInfoFreqToDisplayHz,
+} from '@/renderer/lib/meshcoreUtils';
 import type { MeshNode } from '@/renderer/lib/types';
 import type { RegionalRadioProfile } from '@/shared/regionalProfiles/types';
 
@@ -34,6 +38,15 @@ export type RadioParamsSelfInfo = Pick<
   'radioFreq' | 'radioBw' | 'radioSf' | 'radioCr' | 'txPower'
 >;
 
+export function meshcoreScanRecoveryKey(identityId?: string | null): string {
+  return `meshcore:${identityId ?? 'local'}`;
+}
+
+/** Drop a pending MeshCore scan journal after an operator radio write owns the live RF. */
+export function clearMeshcoreScanRecoveryAfterOperatorWrite(identityId?: string | null): void {
+  clearProfileScanRecovery(meshcoreScanRecoveryKey(identityId));
+}
+
 /** Extract a restorable MeshCore radio snapshot from self-info, or null when incomplete. */
 export function meshcoreScanSnapshotFromSelfInfo(
   selfInfo: RadioParamsSelfInfo | null | undefined,
@@ -51,8 +64,8 @@ export function meshcoreScanSnapshotFromSelfInfo(
     return null;
   }
   return {
-    freq: radioFreq,
-    bw: radioBw!,
+    freq: meshcoreSelfInfoFreqToDisplayHz(radioFreq),
+    bw: meshcoreSelfInfoBwToDisplayKhz(radioBw!) * 1000,
     sf: radioSf!,
     cr: radioCr!,
     txPower,
@@ -94,6 +107,7 @@ export function diffMeshcoreNodesHeard(
 
 export interface MeshcoreScanRecoveryResult {
   recovered: boolean;
+  skipped: boolean;
   errors: string[];
 }
 
@@ -111,10 +125,10 @@ export async function recoverPendingMeshcoreScan(opts: {
   ) => Promise<void>;
 }): Promise<MeshcoreScanRecoveryResult> {
   if (isProfileScanOwned(opts.key) || isRadioWriteExclusive('meshcore:')) {
-    return { recovered: false, errors: [] };
+    return { recovered: false, skipped: false, errors: [] };
   }
   const record = listProfileScanRecoveries(opts.key).find((entry) => entry.key === opts.key);
-  if (!record) return { recovered: false, errors: [] };
+  if (!record) return { recovered: false, skipped: false, errors: [] };
   const snapshot = record.snapshot as MeshcoreScanSnapshot;
   const ownedRaw = record.applied as MeshcoreScanSnapshot | MeshcoreScanSnapshot[];
   const owned = Array.isArray(ownedRaw) ? ownedRaw : [ownedRaw];
@@ -134,14 +148,11 @@ export async function recoverPendingMeshcoreScan(opts: {
     if (snapshotsMatch(current, snapshot)) {
       assertTokenCurrent();
       clearProfileScanRecovery(opts.key);
-      return { recovered: false, errors: [] };
+      return { recovered: false, skipped: false, errors: [] };
     }
     if (!owned.some((entry) => snapshotsMatch(current, entry))) {
       clearProfileScanRecovery(opts.key);
-      return {
-        recovered: false,
-        errors: ['Pending MeshCore scan recovery skipped: radio settings changed.'],
-      };
+      return { recovered: false, skipped: true, errors: [] };
     }
     if (opts.applyRadioParamsWithToken && token) {
       await opts.applyRadioParamsWithToken(token, snapshot, current);
@@ -150,10 +161,10 @@ export async function recoverPendingMeshcoreScan(opts: {
       await opts.applyRadioParams(snapshot);
     }
     clearProfileScanRecovery(opts.key);
-    return { recovered: true, errors: [] };
+    return { recovered: true, skipped: false, errors: [] };
   } catch (error) {
     // catch-no-log-ok recovery errors are returned for the panel to display
-    return { recovered: false, errors: [errorText(error)] };
+    return { recovered: false, skipped: false, errors: [errorText(error)] };
   }
 }
 

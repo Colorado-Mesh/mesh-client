@@ -103,7 +103,7 @@ use super::rncp_transfer::RncpTransferManager;
 use super::rnsh_session::RnshSessionManager;
 use super::rrc_defaults::RRC_HUB_ASPECT;
 use super::rrc_hub::RrcHubHandle;
-use super::rrc_session::RrcSessionManager;
+use super::rrc_session::{RrcSessionManager, initial_connect_deadline_from};
 use super::stamp_activity;
 use super::types::NomadServingStatus;
 use super::types::{ContactRow, InterfaceRow, LxmfReactionRequest, LxmfSendRequest, PeerRow};
@@ -3097,28 +3097,43 @@ impl LiveBridge {
                 Err(error) => serde_json::json!({ "ok": false, "error": error }),
             };
         }
-        let _ = self.refresh_outbound_path_table().await;
-        let mut route = self.best_rrc_path_route(&dest_hash_hex).await;
-        if route.is_none() {
-            // Hubs often show announce hops in the peer list while live path
-            // slots are empty until RequestPath completes (especially after
-            // overnight idle). Discover before rejecting — the full eight-second
-            // budget covers ensure + path-table refresh + second route select so
-            // a stalled transport cannot delay "path not ready" beyond that.
-            route = self
-                .rediscover_rrc_path_route(&dest_hash_hex, RRC_CONNECT_PATH_REDISCOVERY_BUDGET)
-                .await;
-        }
-        let Some((path_hops, path_iface)) = route else {
-            tracing::debug!(
-                target: "rrc",
-                hub = %dest_hash_hex,
-                stored_hops = hops,
-                "rrc connect rejected — no viable network path (≤8 hops)"
-            );
-            return rrc_path_not_ready_response();
+        let deadline = initial_connect_deadline_from(tokio::time::Instant::now());
+        let preflight = async {
+            let _ = self.refresh_outbound_path_table().await;
+            let mut route = self.best_rrc_path_route(&dest_hash_hex).await;
+            if route.is_none() {
+                // Hubs often show announce hops in the peer list while live path
+                // slots are empty until RequestPath completes (especially after
+                // overnight idle). Discover before rejecting — the full eight-second
+                // budget covers ensure + path-table refresh + second route select so
+                // a stalled transport cannot delay "path not ready" beyond that.
+                route = self
+                    .rediscover_rrc_path_route(&dest_hash_hex, RRC_CONNECT_PATH_REDISCOVERY_BUDGET)
+                    .await;
+            }
+            let Some((path_hops, path_iface)) = route else {
+                tracing::debug!(
+                    target: "rrc",
+                    hub = %dest_hash_hex,
+                    stored_hops = hops,
+                    "rrc connect rejected — no viable network path (≤8 hops)"
+                );
+                return Err(rrc_path_not_ready_response());
+            };
+            let ifaces = self.fetch_interfaces().await.unwrap_or_default();
+            Ok((path_hops, path_iface, ifaces))
         };
-        let ifaces = self.fetch_interfaces().await.unwrap_or_default();
+        let (path_hops, path_iface, ifaces) =
+            match tokio::time::timeout_at(deadline, preflight).await {
+                Ok(Ok(ready)) => ready,
+                Ok(Err(response)) => return response,
+                Err(_) => {
+                    return serde_json::json!({
+                        "ok": false,
+                        "error": "timed out waiting for RRC connect",
+                    });
+                }
+            };
         let egress = resolve_lxmf_sent_via(path_iface.as_deref(), &ifaces, None);
         let egress_atom = match egress.as_str() {
             "ble" => "ble",
@@ -3141,7 +3156,13 @@ impl LiveBridge {
         }
         match self
             .rrc_session
-            .connect(dest_hash, dest_hash_hex, link_hops, nickname)
+            .connect(
+                dest_hash,
+                dest_hash_hex,
+                link_hops,
+                nickname,
+                Some(deadline),
+            )
             .await
         {
             Ok(()) => serde_json::json!({
@@ -9837,6 +9858,22 @@ mod announce_display_name_tests {
         let rem = rrc_rediscovery_remaining(future).expect("future deadline");
         assert!(rem <= Duration::from_secs(2));
         assert!(!rem.is_zero());
+    }
+
+    #[test]
+    fn rrc_connect_deadline_starts_at_http_entry_and_covers_preflight() {
+        let start = tokio::time::Instant::now();
+        let deadline = initial_connect_deadline_from(start);
+        assert_eq!(
+            deadline.saturating_duration_since(start),
+            Duration::from_secs(120)
+        );
+        let after_preflight = start + Duration::from_secs(16);
+        let remaining = deadline.saturating_duration_since(after_preflight);
+        assert!(remaining < Duration::from_secs(120));
+        assert!(remaining > Duration::from_secs(100));
+        // 135s proxy timeout still has margin after a 120s sidecar budget.
+        assert!(Duration::from_secs(135) > Duration::from_secs(120));
     }
 
     #[test]

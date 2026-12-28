@@ -7214,7 +7214,12 @@
       "reticulumInterfaceIncomplete": "This interface does not report a complete RF snapshot (frequency, bandwidth, SF, CR).",
       "stoppedOnError": "Scan stopped after an error; original radio settings were restored.",
       "hops_one": "{{count}} hop",
-      "hops_other": "{{count}} hops"
+      "hops_other": "{{count}} hops",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "Pending scan recovery was skipped because the radio settings changed.",
+      "recoverySkippedNamed": "Pending scan recovery was skipped for {{name}} because the interface settings changed.",
+      "recoveryFailed": "Could not restore pending scan settings: {{message}}"
     }
   },
   "connectionTroubleshooter": {

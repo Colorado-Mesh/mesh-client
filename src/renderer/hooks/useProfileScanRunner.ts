@@ -35,10 +35,13 @@ const INITIAL_STATE: ProfileScanRunnerState = {
 };
 
 /** Shared async state machine for protocol-specific stepped profile scan hooks. */
-export function useProfileScanRunner() {
+export function useProfileScanRunner(opts?: { resetKey?: string; active?: boolean }) {
   const [state, setState] = useState<ProfileScanRunnerState>(INITIAL_STATE);
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
+  const resetKey = opts?.resetKey;
+  const active = opts?.active ?? true;
+  const prevResetKeyRef = useRef(resetKey);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -48,6 +51,18 @@ export function useProfileScanRunner() {
       abortRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (prevResetKeyRef.current === resetKey) return;
+    prevResetKeyRef.current = resetKey;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setState(INITIAL_STATE);
+  }, [resetKey]);
+
+  useEffect(() => {
+    if (!active) abortRef.current?.abort();
+  }, [active]);
 
   const cancel = useCallback(() => {
     abortRef.current?.abort();

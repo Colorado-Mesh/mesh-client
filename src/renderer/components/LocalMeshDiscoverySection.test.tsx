@@ -180,4 +180,44 @@ describe('LocalMeshDiscoverySection', () => {
     });
     expect(listProfileScanRecoveries(key)).toEqual([]);
   });
+
+  it('keeps Start enabled after a recovery skip and re-gates Start after reconnect', async () => {
+    const key = 'meshcore:local';
+    saveProfileScanRecovery(
+      key,
+      { freq: 915_000_000, bw: 250_000, sf: 10, cr: 5, txPower: 17 },
+      { freq: 910_525_000, bw: 62_500, sf: 7, cr: 5, txPower: 17 },
+    );
+    const { rerender } = render(
+      <LocalMeshDiscoverySection
+        {...baseScanProps}
+        meshcoreScanRadio={{
+          captureWriteToken: () => ({ connection: {}, setupGeneration: 1 }),
+          isWriteTokenCurrent: () => true,
+          applyRadioParamsWithToken: vi.fn().mockResolvedValue(undefined),
+          getCurrentRadioParams: () => ({
+            radioFreq: 920_000_000,
+            radioBw: 250_000,
+            radioSf: 10,
+            radioCr: 5,
+            txPower: 17,
+          }),
+        }}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Discover local mesh' })).toBeEnabled();
+    });
+    expect(
+      screen.getByText('Pending scan recovery was skipped because the radio settings changed.'),
+    ).toBeInTheDocument();
+
+    rerender(<LocalMeshDiscoverySection {...baseScanProps} isConnected={false} />);
+    expect(screen.getByRole('button', { name: 'Discover local mesh' })).toBeDisabled();
+    rerender(<LocalMeshDiscoverySection {...baseScanProps} isConnected />);
+    expect(screen.getByRole('button', { name: 'Discover local mesh' })).toBeDisabled();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Discover local mesh' })).toBeEnabled();
+    });
+  });
 });

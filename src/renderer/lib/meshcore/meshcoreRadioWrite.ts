@@ -1,5 +1,6 @@
 import { normalizeMeshCoreError } from '../../hooks/meshcore/meshcoreHookPreamble';
 import { errLikeToLogString } from '../errLikeToLogString';
+import { meshcoreSelfInfoBwToDisplayKhz, meshcoreSelfInfoFreqToDisplayHz } from '../meshcoreUtils';
 import type {
   MeshCoreConnection,
   MeshcoreRadioWriteToken,
@@ -72,9 +73,12 @@ function matchesExpectedParams(
 ): boolean {
   if (!expected) return true;
   if (!selfInfo) return false;
+  const currentBw = selfInfo.radioBw;
+  if (!Number.isFinite(selfInfo.radioFreq) || !Number.isFinite(currentBw)) return false;
   return (
-    selfInfo.radioFreq === expected.freq &&
-    selfInfo.radioBw === expected.bw &&
+    meshcoreSelfInfoFreqToDisplayHz(selfInfo.radioFreq) ===
+      meshcoreSelfInfoFreqToDisplayHz(expected.freq) &&
+    meshcoreSelfInfoBwToDisplayKhz(currentBw!) === meshcoreSelfInfoBwToDisplayKhz(expected.bw) &&
     selfInfo.radioSf === expected.sf &&
     selfInfo.radioCr === expected.cr &&
     selfInfo.txPower === expected.txPower
