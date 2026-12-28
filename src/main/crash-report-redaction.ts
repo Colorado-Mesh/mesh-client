@@ -88,8 +88,8 @@ function redactIpLiterals(text: string): string {
     .replace(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/g, (match) =>
       isIpv4Literal(match) ? '<redacted-ip>' : match,
     )
-    .replace(/\[[^\]]+\]/g, (match) =>
-      match.includes(':') && /^[0-9a-fA-F:.[\]]+$/.test(match) ? '[<redacted-ip>]' : match,
+    .replace(/\[[^\][]+\]/g, (match) =>
+      match.includes(':') && /^\[[0-9a-fA-F:.]+\]$/.test(match) ? '[<redacted-ip>]' : match,
     );
 }
 
@@ -104,13 +104,10 @@ function redactGpsFixLine(text: string): string {
 }
 
 function redactCoordPair(text: string): string {
-  return text.replace(/-?\d+\.\d+, ?-?\d+\.\d+/g, (match) => {
-    const [lat, lon] = match.split(',').map((part) => part.trim());
-    if ((lat?.split('.')[1]?.length ?? 0) >= 4 && (lon?.split('.')[1]?.length ?? 0) >= 4) {
-      return '<redacted-coords>';
-    }
-    return match;
-  });
+  return text.replace(
+    /(^|[^0-9.])(-?\d{1,3}\.\d{4,}, ?-?\d{1,3}\.\d{4,})(?![0-9])/g,
+    '$1<redacted-coords>',
+  );
 }
 
 function redactUrlCredentials(text: string): string {

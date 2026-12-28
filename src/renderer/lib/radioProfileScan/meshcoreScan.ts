@@ -78,6 +78,47 @@ function snapshotsMatch(a: MeshcoreScanSnapshot, b: MeshcoreScanSnapshot): boole
   );
 }
 
+/** Normalize a journaled MeshCore snapshot to Hz, preserving values already in Hz. */
+export function normalizeMeshcoreScanSnapshot(raw: unknown): MeshcoreScanSnapshot | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const record = raw as Partial<MeshcoreScanSnapshot>;
+  const { freq, bw, sf, cr, txPower } = record;
+  if (
+    typeof freq !== 'number' ||
+    typeof bw !== 'number' ||
+    typeof sf !== 'number' ||
+    typeof cr !== 'number' ||
+    typeof txPower !== 'number' ||
+    !Number.isFinite(freq) ||
+    freq <= 0 ||
+    !Number.isFinite(bw) ||
+    bw <= 0 ||
+    !Number.isFinite(sf) ||
+    !Number.isFinite(cr) ||
+    !Number.isFinite(txPower)
+  ) {
+    return null;
+  }
+  return {
+    freq: meshcoreSelfInfoFreqToDisplayHz(freq),
+    bw: meshcoreSelfInfoBwToDisplayKhz(bw) * 1000,
+    sf,
+    cr,
+    txPower,
+  };
+}
+
+function normalizeOwnedMeshcoreSnapshots(raw: unknown): MeshcoreScanSnapshot[] | null {
+  const rows = Array.isArray(raw) ? raw : [raw];
+  const owned: MeshcoreScanSnapshot[] = [];
+  for (const row of rows) {
+    const snapshot = normalizeMeshcoreScanSnapshot(row);
+    if (!snapshot) return null;
+    owned.push(snapshot);
+  }
+  return owned;
+}
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -129,9 +170,15 @@ export async function recoverPendingMeshcoreScan(opts: {
   }
   const record = listProfileScanRecoveries(opts.key).find((entry) => entry.key === opts.key);
   if (!record) return { recovered: false, skipped: false, errors: [] };
-  const snapshot = record.snapshot as MeshcoreScanSnapshot;
-  const ownedRaw = record.applied as MeshcoreScanSnapshot | MeshcoreScanSnapshot[];
-  const owned = Array.isArray(ownedRaw) ? ownedRaw : [ownedRaw];
+  const snapshot = normalizeMeshcoreScanSnapshot(record.snapshot);
+  const owned = normalizeOwnedMeshcoreSnapshots(record.applied);
+  if (!snapshot || !owned) {
+    return {
+      recovered: false,
+      skipped: false,
+      errors: ['Pending MeshCore scan recovery journal could not be normalized.'],
+    };
+  }
   try {
     const token = opts.captureWriteToken?.() ?? null;
     if (opts.captureWriteToken && !token) throw new Error('Not connected to radio');

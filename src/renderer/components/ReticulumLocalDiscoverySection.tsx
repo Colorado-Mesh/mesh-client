@@ -57,7 +57,7 @@ export function ReticulumLocalDiscoverySection({
     proxyPut,
     activate,
     resetKey: selectedInterfaceId,
-    scanActive: sidecarRunning && sidecarApiReady,
+    scanActive: sidecarRunning,
   });
 
   useEffect(() => {

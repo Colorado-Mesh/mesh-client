@@ -8,6 +8,7 @@ import {
   diffMeshcoreNodesHeard,
   meshcoreScanRecoveryKey,
   meshcoreScanSnapshotFromSelfInfo,
+  normalizeMeshcoreScanSnapshot,
   recoverPendingMeshcoreScan,
 } from './meshcoreScan';
 import {
@@ -476,6 +477,73 @@ describe('MeshCore scan driver', () => {
     expect(result).toEqual({ recovered: false, skipped: true, errors: [] });
     expect(applyRadioParams).not.toHaveBeenCalled();
     expect(listProfileScanRecoveries(key)).toEqual([]);
+  });
+
+  it('normalizes a kHz journal snapshot before restore and keeps the journal if migration fails', async () => {
+    expect(
+      normalizeMeshcoreScanSnapshot({
+        freq: 910_525,
+        bw: 250,
+        sf: 11,
+        cr: 5,
+        txPower: 17,
+      }),
+    ).toEqual({ freq: 910_525_000, bw: 250_000, sf: 11, cr: 5, txPower: 17 });
+    expect(
+      normalizeMeshcoreScanSnapshot({
+        freq: 910_525_000,
+        bw: 250_000,
+        sf: 11,
+        cr: 5,
+        txPower: 17,
+      }),
+    ).toEqual({ freq: 910_525_000, bw: 250_000, sf: 11, cr: 5, txPower: 17 });
+
+    const key = 'meshcore:khz-journal';
+    clearProfileScanRecovery(key);
+    saveProfileScanRecovery(key, { freq: 910_525, bw: 250, sf: 11, cr: 5, txPower: 17 }, [
+      { freq: 869_525_000, bw: 62_500, sf: 7, cr: 5, txPower: 17 },
+    ]);
+    const applyRadioParams = vi.fn().mockResolvedValue(undefined);
+    const recovered = await recoverPendingMeshcoreScan({
+      key,
+      getCurrentRadioParams: () => ({
+        radioFreq: 869_525,
+        radioBw: 62.5,
+        radioSf: 7,
+        radioCr: 5,
+        txPower: 17,
+      }),
+      applyRadioParams,
+    });
+    expect(recovered).toEqual({ recovered: true, skipped: false, errors: [] });
+    expect(applyRadioParams).toHaveBeenCalledWith({
+      freq: 910_525_000,
+      bw: 250_000,
+      sf: 11,
+      cr: 5,
+      txPower: 17,
+    });
+
+    saveProfileScanRecovery(key, { freq: 'bad' }, [
+      { freq: 869_525_000, bw: 62_500, sf: 7, cr: 5, txPower: 17 },
+    ]);
+    const failed = await recoverPendingMeshcoreScan({
+      key,
+      getCurrentRadioParams: () => ({
+        radioFreq: 869_525_000,
+        radioBw: 62_500,
+        radioSf: 7,
+        radioCr: 5,
+        txPower: 17,
+      }),
+      applyRadioParams,
+    });
+    expect(failed.errors).toEqual([
+      'Pending MeshCore scan recovery journal could not be normalized.',
+    ]);
+    expect(listProfileScanRecoveries(key)).toHaveLength(1);
+    clearProfileScanRecovery(key);
   });
 
   it('clears the pending journal after an operator radio write', async () => {

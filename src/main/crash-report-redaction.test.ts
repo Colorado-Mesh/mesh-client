@@ -84,6 +84,19 @@ describe('redactSensitiveForReport credentials', () => {
     expect(redactSensitiveForReport('release 6.18.0')).toBe('release 6.18.0');
   });
 
+  it('redacts long hostile bracket and digit inputs without quadratic scanning', () => {
+    const started = performance.now();
+    const brackets = '['.repeat(8192);
+    const digits = '9'.repeat(8192);
+    expect(redactSensitiveForReport(brackets)).toBe(brackets);
+    expect(redactSensitiveForReport(digits)).not.toContain('39.739236');
+    expect(redactSensitiveForReport('peer [2001:db8::1]')).toBe('peer [<redacted-ip>]');
+    expect(redactSensitiveForReport('seen at 39.739236, -104.990251')).toBe(
+      'seen at <redacted-coords>',
+    );
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   it('is stable when applied twice', () => {
     const once = redactSensitiveForReport(
       'Authorization: Basic dXNl {"token":"a b"} password=x Bearer y /Users/al/z',

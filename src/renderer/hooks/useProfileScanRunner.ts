@@ -39,6 +39,7 @@ export function useProfileScanRunner(opts?: { resetKey?: string; active?: boolea
   const [state, setState] = useState<ProfileScanRunnerState>(INITIAL_STATE);
   const abortRef = useRef<AbortController | null>(null);
   const mountedRef = useRef(true);
+  const runIdRef = useRef(0);
   const resetKey = opts?.resetKey;
   const active = opts?.active ?? true;
   const prevResetKeyRef = useRef(resetKey);
@@ -55,6 +56,7 @@ export function useProfileScanRunner(opts?: { resetKey?: string; active?: boolea
   useEffect(() => {
     if (prevResetKeyRef.current === resetKey) return;
     prevResetKeyRef.current = resetKey;
+    runIdRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
     setState(INITIAL_STATE);
@@ -73,10 +75,12 @@ export function useProfileScanRunner(opts?: { resetKey?: string; active?: boolea
     const abort = new AbortController();
     if (!tryAcquireProfileScan(ownerKey, abort)) return null;
     abortRef.current = abort;
+    const runId = runIdRef.current;
+    const stillCurrent = () => mountedRef.current && runIdRef.current === runId;
     setState({ running: true, progress: null, result: null, error: null });
     try {
       const result = await runner(abort.signal, (progress) => {
-        if (mountedRef.current) {
+        if (stillCurrent()) {
           setState((prev) => (prev.running ? { ...prev, progress } : prev));
         }
       });
@@ -87,14 +91,14 @@ export function useProfileScanRunner(opts?: { resetKey?: string; active?: boolea
           8000,
         );
       }
-      if (mountedRef.current) {
+      if (stillCurrent()) {
         setState({ running: false, progress: null, result, error: null });
       }
       return result;
     } catch (error) {
       // catch-no-log-ok scan failure is stored in UI state
       const text = error instanceof Error ? error.message : String(error);
-      if (mountedRef.current) {
+      if (stillCurrent()) {
         setState({ running: false, progress: null, result: null, error: text });
       }
       return null;
