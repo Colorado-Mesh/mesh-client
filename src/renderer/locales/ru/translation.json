@@ -5990,7 +5990,12 @@
       "reticulumStackStopped": "Начните Reticulum стопку, чтобы найти местные RNode профили.",
       "reticulumNoInterface": "Не включено RNode интерфейс. Включить RNode в соединение → Интерфейсы первыми.",
       "reticulumInterfaceLabel": "RNode интерфейс",
-      "reticulumInterfaceIncomplete": "Этот интерфейс не сообщает полный RF-снимок (частота, пропускная способность, SF, CR)."
+      "reticulumInterfaceIncomplete": "Этот интерфейс не сообщает полный RF-снимок (частота, пропускная способность, SF, CR).",
+      "stoppedOnError": "Сканирование прекратилось после ошибки; оригинальные настройки радио были восстановлены.",
+      "hops_one": "{{count}} хоп",
+      "hops_other": "{{count}} хопов",
+      "hops_few": "{{count}} хопа",
+      "hops_many": "{{count}} хопов"
     }
   },
   "rawPacketLog": {

@@ -5896,7 +5896,10 @@
       "reticulumStackStopped": "Reticulum スタックを起動して、ローカルの RNode プロファイルを見つけましょう。",
       "reticulumNoInterface": "有効なRNodeインターフェースは見つかりなかった。接続 → インターフェースで RNode を最初に有効にしてください。",
       "reticulumInterfaceLabel": "RNode インターフェース",
-      "reticulumInterfaceIncomplete": "このインターフェースは、完全なRFスナップショット(周波数、帯域幅、SF、CR)を報告しません。"
+      "reticulumInterfaceIncomplete": "このインターフェースは、完全なRFスナップショット(周波数、帯域幅、SF、CR)を報告しません。",
+      "stoppedOnError": "エラーがエラーの後にスキャンが停止し、元のラジオ設定が復元されました。",
+      "hops_one": "{{count}}ホップ",
+      "hops_other": "{{count}}ホップ"
     }
   },
   "rawPacketLog": {

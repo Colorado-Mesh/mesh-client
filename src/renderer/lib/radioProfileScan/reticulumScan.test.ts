@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  clearProfileScanRecovery,
+  listProfileScanRecoveries,
+  saveProfileScanRecovery,
+} from './recoveryStorage';
+import {
+  assertReticulumProxyOk,
   createReticulumScanDriver,
   fetchReticulumScanInterfaces,
   isReticulumRnodeScanInterface,
   normalizeReticulumInterfaceType,
+  recoverPendingReticulumScans,
   reticulumScanSnapshotFromInterface,
 } from './reticulumScan';
 
@@ -30,6 +37,7 @@ describe('Reticulum scan driver', () => {
         txpower: null,
       }),
     ).toEqual({
+      interfaceName: 'A',
       frequency: 914_875_000,
       bandwidth: 125_000,
       spreading_factor: 8,
@@ -64,7 +72,7 @@ describe('Reticulum scan driver', () => {
     expect(proxyGet).toHaveBeenCalledWith('/api/v1/interfaces');
   });
 
-  it('patches an RNode interface per profile, detects new announces, and restores', async () => {
+  it('patches an RNode interface per profile, detects interface announces, activates, and restores', async () => {
     const iface = {
       id: 'rnode-1',
       name: 'RNode',
@@ -76,68 +84,244 @@ describe('Reticulum scan driver', () => {
       coding_rate: 5,
       txpower: 14,
     };
+    const original = { ...iface };
     let peerCalls = 0;
     const proxyGet = vi.fn((path: string): Promise<unknown> => {
-      if (path === '/api/v1/interfaces') return Promise.resolve({ interfaces: [iface] });
+      if (path === '/api/v1/interfaces') return Promise.resolve({ interfaces: [{ ...iface }] });
       if (path === '/api/v1/peers') {
         peerCalls += 1;
         return Promise.resolve({
           peers:
             peerCalls === 1
-              ? [{ destination_hash: 'aa11', display_name: 'Alpha', last_seen: 100, hops: 1 }]
+              ? [
+                  {
+                    destination_hash: 'aa11',
+                    display_name: 'Alpha',
+                    last_seen: 100,
+                    hops: 1,
+                    interface: 'RNode',
+                  },
+                  {
+                    destination_hash: 'dd44',
+                    display_name: 'Other',
+                    last_seen: 10,
+                    hops: 1,
+                    interface: 'TCP',
+                  },
+                ]
               : [
-                  { destination_hash: 'aa11', display_name: 'Alpha', last_seen: 120, hops: 1 },
-                  { destination_hash: 'bb22', display_name: 'Beta', last_seen: 50, hops: 2 },
-                  { destination_hash: 'cc33', last_seen: 40 },
+                  {
+                    destination_hash: 'aa11',
+                    display_name: 'Alpha',
+                    last_seen: 120,
+                    hops: 1,
+                    interface: 'RNode',
+                  },
+                  {
+                    destination_hash: 'bb22',
+                    display_name: 'Beta',
+                    last_seen: 50,
+                    hops: 2,
+                    interface: 'RNode',
+                  },
+                  {
+                    destination_hash: 'cc33',
+                    last_seen: 40,
+                    interface: 'RNode',
+                  },
+                  {
+                    destination_hash: 'ee55',
+                    display_name: 'Via TCP',
+                    last_seen: 80,
+                    hops: 1,
+                    interface: 'TCP',
+                  },
                 ],
         });
       }
       return Promise.reject(new Error(`unexpected GET ${path}`));
     });
-    const proxyPut = vi.fn().mockResolvedValue({});
+    const proxyPut = vi.fn((_path: string, body: unknown): Promise<unknown> => {
+      Object.assign(iface, body as Record<string, unknown>);
+      return Promise.resolve({ ok: true });
+    });
+    const activate = vi.fn().mockResolvedValue(undefined);
     const driver = createReticulumScanDriver({
       interfaceId: 'rnode-1',
       proxyGet,
       proxyPut,
+      activate,
     });
     await driver.prepare?.();
     await driver.applyProfile({
       id: 'rnode_us',
       protocol: 'reticulum',
       label: 'United States',
-      frequencyHz: 914_875_000,
-      bandwidthHz: 125_000,
-      spreadingFactor: 8,
+      frequencyHz: 910_525_000,
+      bandwidthHz: 62_500,
+      spreadingFactor: 7,
       codingRate: 5,
     });
     expect(proxyPut).toHaveBeenLastCalledWith('/api/v1/interfaces/rnode-1', {
-      frequency: 914_875_000,
-      bandwidth: 125_000,
-      spreading_factor: 8,
+      frequency: 910_525_000,
+      bandwidth: 62_500,
+      spreading_factor: 7,
       coding_rate: 5,
       txpower: 14,
     });
+    expect(activate).toHaveBeenCalledTimes(1);
     expect(await driver.collectHits(expect.objectContaining({ id: 'rnode_us' }), 0)).toEqual([
-      { id: 'aa11', name: 'Alpha', detail: '1 hop' },
-      { id: 'bb22', name: 'Beta', detail: '2 hops' },
+      { id: 'aa11', name: 'Alpha', hops: 1 },
+      { id: 'bb22', name: 'Beta', hops: 2 },
       { id: 'cc33', name: 'cc33' },
     ]);
     await driver.restore();
     expect(proxyPut).toHaveBeenLastCalledWith('/api/v1/interfaces/rnode-1', {
+      frequency: original.frequency,
+      bandwidth: original.bandwidth,
+      spreading_factor: original.spreading_factor,
+      coding_rate: original.coding_rate,
+      txpower: original.txpower,
+    });
+    expect(activate).toHaveBeenCalledTimes(2);
+    expect(listProfileScanRecoveries('reticulum:')).toEqual([]);
+  });
+
+  it('surfaces sidecar ok:false responses for apply and restore', async () => {
+    const iface = {
+      id: 'rnode-1',
+      name: 'RNode',
+      type: 'rnode',
+      enabled: true,
       frequency: 914_875_000,
       bandwidth: 125_000,
       spreading_factor: 8,
       coding_rate: 5,
       txpower: 14,
+    };
+    const proxyGet = vi.fn().mockResolvedValue({ interfaces: [iface], peers: [] });
+    const proxyPut = vi.fn().mockResolvedValue({ ok: false, error: 'validation rejected patch' });
+    const activate = vi.fn().mockResolvedValue(undefined);
+    const driver = createReticulumScanDriver({
+      interfaceId: 'rnode-1',
+      proxyGet,
+      proxyPut,
+      activate,
     });
+    await driver.prepare?.();
+    await expect(
+      driver.applyProfile({
+        id: 'rnode_us',
+        protocol: 'reticulum',
+        label: 'United States',
+        frequencyHz: 910_525_000,
+        bandwidthHz: 62_500,
+        spreadingFactor: 7,
+        codingRate: 5,
+      }),
+    ).rejects.toThrow('validation rejected patch');
+    expect(activate).not.toHaveBeenCalled();
+    expect(() => {
+      assertReticulumProxyOk({ ok: false, error: 'denied' }, 'fallback');
+    }).toThrow('denied');
+    expect(() => {
+      assertReticulumProxyOk({ ok: true }, 'fallback');
+    }).not.toThrow();
   });
 
+  it('recovers interrupted scans only when the interface still holds the scan profile', async () => {
+    clearProfileScanRecovery('reticulum:rnode-recover');
+    const snapshot = {
+      interfaceName: 'RNode',
+      frequency: 914_875_000,
+      bandwidth: 125_000,
+      spreading_factor: 8,
+      coding_rate: 5,
+      txpower: 14,
+    };
+    const applied = {
+      frequency: 910_525_000,
+      bandwidth: 62_500,
+      spreading_factor: 7,
+      coding_rate: 5,
+    };
+    saveProfileScanRecovery('reticulum:rnode-recover', snapshot, applied);
+    const iface = {
+      id: 'rnode-recover',
+      name: 'RNode',
+      type: 'rnode',
+      enabled: true,
+      ...applied,
+      txpower: 14,
+    };
+    const proxyGet = vi.fn().mockResolvedValue({ interfaces: [iface] });
+    const proxyPut = vi.fn((_path: string, body: unknown): Promise<unknown> => {
+      Object.assign(iface, body as Record<string, unknown>);
+      return Promise.resolve({ ok: true });
+    });
+    const activate = vi.fn().mockResolvedValue(undefined);
+    const result = await recoverPendingReticulumScans({ proxyGet, proxyPut, activate });
+    expect(result).toEqual({ recovered: ['RNode'], errors: [] });
+    expect(proxyPut).toHaveBeenCalledWith('/api/v1/interfaces/rnode-recover', {
+      frequency: snapshot.frequency,
+      bandwidth: snapshot.bandwidth,
+      spreading_factor: snapshot.spreading_factor,
+      coding_rate: snapshot.coding_rate,
+      txpower: snapshot.txpower,
+    });
+    expect(activate).toHaveBeenCalledTimes(1);
+    expect(listProfileScanRecoveries('reticulum:')).toEqual([]);
+  });
+
+  it('refuses to restore over interface settings changed after the scan applied them', async () => {
+    clearProfileScanRecovery('reticulum:rnode-conflict');
+    const iface = {
+      id: 'rnode-conflict',
+      name: 'RNode',
+      type: 'rnode',
+      enabled: true,
+      frequency: 914_875_000,
+      bandwidth: 125_000,
+      spreading_factor: 8,
+      coding_rate: 5,
+      txpower: 14,
+    };
+    const proxyGet = vi.fn(() => Promise.resolve({ interfaces: [{ ...iface }], peers: [] }));
+    const proxyPut = vi.fn((_path: string, body: unknown): Promise<unknown> => {
+      Object.assign(iface, body as Record<string, unknown>);
+      return Promise.resolve({ ok: true });
+    });
+    const activate = vi.fn().mockResolvedValue(undefined);
+    const driver = createReticulumScanDriver({
+      interfaceId: 'rnode-conflict',
+      proxyGet,
+      proxyPut,
+      activate,
+    });
+    await driver.prepare?.();
+    await driver.applyProfile({
+      id: 'rnode_scan',
+      protocol: 'reticulum',
+      label: 'Test',
+      frequencyHz: 910_525_000,
+      bandwidthHz: 62_500,
+      spreadingFactor: 7,
+      codingRate: 5,
+    });
+    // Operator edits the interface from another panel before cleanup.
+    iface.frequency = 920_000_000;
+    await expect(driver.restore()).rejects.toThrow('changed during the scan');
+    expect(iface.frequency).toBe(920_000_000);
+    expect(activate).toHaveBeenCalledTimes(1);
+    expect(listProfileScanRecoveries('reticulum:')).toEqual([]);
+  });
   it('fails prepare when interface is missing or incomplete', async () => {
     const proxyGet = vi.fn().mockResolvedValue({ interfaces: [] });
     const driver = createReticulumScanDriver({
       interfaceId: 'missing',
       proxyGet,
       proxyPut: vi.fn(),
+      activate: vi.fn().mockResolvedValue(undefined),
     });
     await expect(driver.prepare?.()).rejects.toThrow(
       'Selected RNode interface has no complete RF snapshot',

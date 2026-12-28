@@ -161,7 +161,11 @@ import {
   MESHCOM_COUNTRY_PROFILES,
   meshcomCountryOptionLabel,
 } from '../lib/meshcom/meshcomCountryProfiles';
-import type { MeshCoreContactRaw, MeshCoreSelfInfo } from '../lib/meshcore/meshcoreHookTypes';
+import type {
+  MeshCoreContactRaw,
+  MeshcoreScanRadioBridge,
+  MeshCoreSelfInfo,
+} from '../lib/meshcore/meshcoreHookTypes';
 import type { MeshcoreAutoaddWireState } from '../lib/meshcoreContactAutoAdd';
 import { type MeshcoreDefaultFloodScope } from '../lib/meshcoreDefaultFloodScope';
 import {
@@ -280,6 +284,7 @@ export interface Props {
   getNodeName?: (nodeNum: number) => string;
   /** MeshCore discovery scan node snapshot getter. */
   getMeshcoreNodes?: () => ReadonlyMap<number, MeshNode>;
+  meshcoreScanRadio?: MeshcoreScanRadioBridge;
   isConnected: boolean;
   deviceFixedPosition?: boolean | null;
   ourPosition?: OurPosition | null;
@@ -976,6 +981,7 @@ export default function RadioPanel({
   meshBeacons,
   getNodeName,
   getMeshcoreNodes,
+  meshcoreScanRadio,
   isConnected,
   deviceFixedPosition,
   ourPosition,
@@ -2119,6 +2125,8 @@ export default function RadioPanel({
         meshcoreSelfInfo={meshcoreSelfInfo}
         onApplyMeshcoreRadioParams={onApplyLoraParams}
         getMeshcoreNodes={getMeshcoreNodes}
+        meshcoreScanRadio={meshcoreScanRadio}
+        identityId={identityId}
         meshcomCountryCode={meshcomCountryCode}
         meshtasticBeacon={
           capabilities?.hasChannelConfig && meshBeacons && getNodeName && !configTarget

@@ -21,11 +21,11 @@ Regional data lives under [`src/shared/regionalProfiles/`](../../src/shared/regi
 
 ### MeshCore
 
-`meshcore.ts` bundles the community `suggested_radio_settings` snapshot and a tolerant parser for the live API response (`parseMeshcoreSuggestedRadioSettings` keeps optional `network_settings.path_hash_size`). MeshCore `setRadioParams` applies live without a reboot. The scan driver snapshots `freq/BW/SF/CR/TX` from `selfInfo`, applies each profile with the same TX power, and reports nodes whose `last_heard` changes during the dwell.
+`meshcore.ts` bundles the community `suggested_radio_settings` snapshot and a tolerant parser for the live API response (`parseMeshcoreSuggestedRadioSettings` keeps optional `network_settings.path_hash_size`). MeshCore `setRadioParams` applies live without a reboot. The scan driver snapshots `freq/BW/SF/CR/TX` from `selfInfo`, applies each profile with the same TX power, reports nodes whose `last_heard` changes during the dwell, and binds every write to an opaque connection/generation token captured at prepare so cleanup cannot target a successor connection. A recovery record in `profileScanRecovery` is written before tuning and cleared after restore; on the next panel mount it restores only if the radio still holds the applied profile, and restore refuses to overwrite settings changed by another control during the scan.
 
 ### Reticulum
 
-`reticulum.ts` exposes coordinated, community (Reticulum wiki), and fallback profiles; legacy aliases stay out of scan defaults. The scan driver patches an enabled `rnode` interface through the sidecar proxy (`PUT /api/v1/interfaces/:id`), snapshots the original RF fields, and reports peers whose `last_seen`/`emitted` advances during the dwell. Only RNode interfaces with a complete frequency/BW/SF/CR snapshot can be scanned.
+`reticulum.ts` exposes coordinated, community (Reticulum wiki), and fallback profiles; legacy aliases stay out of scan defaults. The scan driver patches an enabled `rnode` interface through the sidecar proxy (`PUT /api/v1/interfaces/:id`), checks the HTTP-200 `{ ok:false }` application result, and restarts the stack to activate the live RNode before each dwell. Peers are compared only when their `interface` matches the selected RNode's name, and only with the selected interface's baseline timestamps. Temporary settings are journaled for crash recovery; restore verifies the interface still holds the scan-applied profile before writing the original snapshot and clears the journal only after restoration and activation succeed. Only RNode interfaces with a complete frequency/BW/SF/CR snapshot can be scanned.
 
 ### MeshCom
 
@@ -35,7 +35,7 @@ MeshCom country profiles are generated data from the firmware table (including C
 
 - [`src/renderer/lib/radioProfileScan/steppedScan.ts`](../../src/renderer/lib/radioProfileScan/steppedScan.ts): sequential driver runner with `prepare`, per-profile `applyProfile`/`collectHits`, and a `finally` restore. Apply/collect failures stop further tuning and still restore; abort keeps partial hits and restores; restore failures are returned separately (`restoreError`).
 - Protocol adapters: `meshcoreScan.ts`, `reticulumScan.ts`.
-- Shared hook state: `useProfileScanRunner.ts`; thin protocol hooks inject the adapter. `useRegionalProfileSelection.ts` shares profile checkbox selection.
+- Shared hook state: `useProfileScanRunner.ts` (module-level per-owner lock survives unmount/restore, and restore failures raise an app toast even if the panel unmounted); thin protocol hooks inject the adapter. `useRegionalProfileSelection.ts` shares profile checkbox selection.
 - UI: `SteppedProfileScanPanel.tsx` renders the profile checklist, dwell selector (5/15/30/60 s), progress, cancel, restore error, and hit results. `LocalMeshDiscoverySection.tsx` hosts MeshCore scanning plus the Meshtastic MeshBeacon list/join and MeshCom catalog; `ReticulumLocalDiscoverySection.tsx` hosts the RNode scan on the Reticulum Radio/Network tab.
 
 ## Tests

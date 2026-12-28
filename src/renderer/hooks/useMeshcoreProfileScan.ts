@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import type { MeshCoreSelfInfo } from '@/renderer/lib/meshcore/meshcoreHookTypes';
+import type {
+  MeshcoreRadioWriteToken,
+  MeshCoreSelfInfo,
+} from '@/renderer/lib/meshcore/meshcoreHookTypes';
 import {
   createMeshcoreScanDriver,
   type MeshcoreRadioParams,
@@ -18,6 +21,17 @@ export interface MeshcoreProfileScanOptions {
   > | null;
   applyRadioParams: (params: MeshcoreRadioParams) => Promise<void>;
   getNodes: () => ReadonlyMap<number, MeshNode>;
+  ownerKey?: string;
+  recoveryKey?: string;
+  captureWriteToken?: () => MeshcoreRadioWriteToken | null;
+  applyRadioParamsWithToken?: (
+    token: MeshcoreRadioWriteToken,
+    params: MeshcoreRadioParams,
+  ) => Promise<void>;
+  getCurrentRadioParams?: () => Pick<
+    MeshCoreSelfInfo,
+    'radioFreq' | 'radioBw' | 'radioSf' | 'radioCr' | 'txPower'
+  > | null;
 }
 
 export function useMeshcoreProfileScan(opts: MeshcoreProfileScanOptions) {
@@ -36,6 +50,10 @@ export function useMeshcoreProfileScan(opts: MeshcoreProfileScanOptions) {
           selfInfo: current.selfInfo,
           applyRadioParams: current.applyRadioParams,
           getNodes: current.getNodes,
+          captureWriteToken: current.captureWriteToken,
+          applyRadioParamsWithToken: current.applyRadioParamsWithToken,
+          getCurrentRadioParams: current.getCurrentRadioParams,
+          recoveryKey: current.recoveryKey,
         });
         return runSteppedProfileScan({
           profiles,
@@ -44,7 +62,7 @@ export function useMeshcoreProfileScan(opts: MeshcoreProfileScanOptions) {
           signal,
           onProgress,
         });
-      }),
+      }, optsRef.current.ownerKey ?? 'meshcore'),
     [runScan],
   );
 

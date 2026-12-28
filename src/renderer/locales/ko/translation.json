@@ -5898,7 +5898,10 @@
       "reticulumStackStopped": "Reticulum 스택을 시작하여 로컬 RNode 프로필을 발견합니다.",
       "reticulumNoInterface": "활성화된 RNode 인터페이스가 없습니다. 연결 → 인터페이스에서 RNode를 먼저 활성화합니다.",
       "reticulumInterfaceLabel": "RNode 인터페이스",
-      "reticulumInterfaceIncomplete": "이 인터페이스는 완전한 RF 스냅샷(주파수, 대역폭, SF, CR)을 보고하지 않습니다."
+      "reticulumInterfaceIncomplete": "이 인터페이스는 완전한 RF 스냅샷(주파수, 대역폭, SF, CR)을 보고하지 않습니다.",
+      "stoppedOnError": "스캔은 오류 후 중지; 원래 라디오 설정이 복원되었습니다.",
+      "hops_one": "{{count}} 홉",
+      "hops_other": "{{count}} 홉"
     }
   },
   "rawPacketLog": {

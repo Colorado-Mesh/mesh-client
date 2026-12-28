@@ -84,11 +84,13 @@ function meshtasticPresetDisplayName(presetEnumName: string): string {
   return PRESET_DISPLAY_NAMES[presetEnumName.toUpperCase()] ?? 'Invalid';
 }
 
-/** Firmware djb2 hash (`uint32_t`) used for default frequency-slot selection. */
+const UTF8_ENCODER = new TextEncoder();
+
+/** Firmware djb2 hash over the UTF-8 bytes of the channel name (uint32_t). */
 function meshtasticHashString(value: string): number {
   let hash = 5381;
-  for (let i = 0; i < value.length; i++) {
-    hash = ((hash << 5) + hash + value.charCodeAt(i)) >>> 0;
+  for (const byte of UTF8_ENCODER.encode(value)) {
+    hash = ((hash << 5) + hash + byte) >>> 0;
   }
   return hash >>> 0;
 }
@@ -106,6 +108,59 @@ function meshtasticModemPresetParams(
   };
 }
 
+const EU_SWAPPABLE_ENUM_NAMES = ['EU_868', 'EU_866', 'EU_N_868'] as const;
+
+/** Firmware `checkOrClampConfigLora` preset normalization (default + EU sibling swap). */
+function normalizeMeshtasticRegionPreset(
+  region: MeshtasticRegion,
+  requestedPreset: string | undefined,
+  usePreset: boolean,
+): { region: MeshtasticRegion; presetName: string } {
+  const fallbackPreset = region.defaultPresetEnumName.toUpperCase();
+  if (!usePreset) {
+    return {
+      region,
+      presetName: (requestedPreset ?? fallbackPreset).toUpperCase(),
+    };
+  }
+  const wanted = (requestedPreset ?? fallbackPreset).toUpperCase();
+  const currentProfile = getMeshtasticRegionProfile(region.profileId);
+  if (currentProfile?.presets.includes(wanted)) {
+    return { region, presetName: wanted };
+  }
+  if ((EU_SWAPPABLE_ENUM_NAMES as readonly string[]).includes(region.enumName)) {
+    for (const enumName of EU_SWAPPABLE_ENUM_NAMES) {
+      const sibling = getMeshtasticRegionByEnumName(enumName);
+      const siblingProfile = sibling ? getMeshtasticRegionProfile(sibling.profileId) : undefined;
+      if (sibling && siblingProfile?.presets.includes(wanted)) {
+        return { region: sibling, presetName: wanted };
+      }
+    }
+  }
+  return { region, presetName: fallbackPreset };
+}
+
+function meshtasticEffectiveBandwidthKhz(
+  region: MeshtasticRegion,
+  presetEnumName: string,
+  usePreset: boolean,
+  customBandwidthKhz: number | undefined,
+): number | null {
+  const profile = getMeshtasticRegionProfile(region.profileId);
+  if (!profile) return null;
+  if (usePreset) {
+    return meshtasticModemPresetParams(presetEnumName, region.wideLora)?.bandwidthKhz ?? null;
+  }
+  const requested = customBandwidthKhz ?? 250;
+  const spanFits =
+    region.freqEndMhz - region.freqStartMhz >=
+    profile.spacingMhz + profile.paddingMhz * 2 + requested / 1000;
+  if (spanFits) return requested;
+  return (
+    meshtasticModemPresetParams(region.defaultPresetEnumName, region.wideLora)?.bandwidthKhz ?? 250
+  );
+}
+
 function meshtasticFrequencySlotCount(
   region: MeshtasticRegion,
   presetEnumName: string,
@@ -114,20 +169,13 @@ function meshtasticFrequencySlotCount(
   const profile = getMeshtasticRegionProfile(region.profileId);
   if (!profile) return 0;
   const usePreset = options?.usePreset !== false;
-  let bwKHz: number;
-  if (usePreset) {
-    const params = meshtasticModemPresetParams(presetEnumName, region.wideLora);
-    if (!params) return 0;
-    bwKHz = params.bandwidthKhz;
-  } else {
-    const requested = options.customBandwidthKhz ?? 250;
-    bwKHz =
-      region.freqEndMhz - region.freqStartMhz <
-      profile.spacingMhz + profile.paddingMhz * 2 + requested / 1000
-        ? (meshtasticModemPresetParams(region.defaultPresetEnumName, region.wideLora)
-            ?.bandwidthKhz ?? 250)
-        : requested;
-  }
+  const bwKHz = meshtasticEffectiveBandwidthKhz(
+    region,
+    presetEnumName,
+    usePreset,
+    options?.customBandwidthKhz,
+  );
+  if (bwKHz == null) return 0;
   const slotWidthMhz = profile.spacingMhz + profile.paddingMhz * 2 + bwKHz / 1000;
   if (!(slotWidthMhz > 0)) return 0;
   return Math.round((region.freqEndMhz - region.freqStartMhz + profile.spacingMhz) / slotWidthMhz);
@@ -149,18 +197,23 @@ export function resolveMeshtasticChannelFrequency(opts: {
   /** Frequency override in MHz; when non-zero the firmware ignores the slot. */
   overrideFrequencyMhz?: number;
 }): { frequencyHz: number; slot: number; slotCount: number } | null {
-  const region = getMeshtasticRegionByCode(opts.regionCode);
-  if (!region || region.enumName === 'UNSET') return null;
+  const requestedRegion = getMeshtasticRegionByCode(opts.regionCode);
+  if (!requestedRegion || requestedRegion.enumName === 'UNSET') return null;
+  const usePreset = opts.usePreset !== false;
+  const { region, presetName } = normalizeMeshtasticRegionPreset(
+    requestedRegion,
+    opts.presetEnumName,
+    usePreset,
+  );
+  const slotOptions = { ...opts, usePreset };
   if (opts.overrideFrequencyMhz && opts.overrideFrequencyMhz > 0) {
     return {
       frequencyHz: Math.round(opts.overrideFrequencyMhz * 1_000_000),
       slot: 0,
-      slotCount: meshtasticFrequencySlotCount(region, opts.presetEnumName ?? 'LONG_FAST', opts),
+      slotCount: meshtasticFrequencySlotCount(region, presetName, slotOptions),
     };
   }
-  const presetName = (opts.presetEnumName ?? 'LONG_FAST').toUpperCase();
-  const usePreset = opts.usePreset !== false;
-  const slotCount = meshtasticFrequencySlotCount(region, presetName, opts);
+  const slotCount = meshtasticFrequencySlotCount(region, presetName, slotOptions);
   if (slotCount <= 0) return null;
   const requestedSlot = opts.channelNum ?? 0;
   let slot: number;
@@ -172,17 +225,23 @@ export function resolveMeshtasticChannelFrequency(opts: {
     const presetDisplay = meshtasticPresetDisplayName(presetName);
     slot = (meshtasticHashString(presetDisplay) % slotCount) + 1;
   } else {
-    const primaryName = opts.channelName?.trim()
-      ? opts.channelName.trim()
-      : usePreset
-        ? meshtasticPresetDisplayName(presetName)
-        : 'Custom';
+    const primaryName =
+      opts.channelName !== undefined && opts.channelName !== ''
+        ? opts.channelName
+        : usePreset
+          ? meshtasticPresetDisplayName(presetName)
+          : 'Custom';
     slot = (meshtasticHashString(primaryName) % slotCount) + 1;
   }
   const profile = getMeshtasticRegionProfile(region.profileId);
   if (!profile) return null;
-  const params = meshtasticModemPresetParams(presetName, region.wideLora);
-  const bwKHz = usePreset ? (params?.bandwidthKhz ?? 250) : (opts.customBandwidthKhz ?? 250);
+  const bwKHz = meshtasticEffectiveBandwidthKhz(
+    region,
+    presetName,
+    usePreset,
+    opts.customBandwidthKhz,
+  );
+  if (bwKHz == null) return null;
   const slotWidthMhz = profile.spacingMhz + profile.paddingMhz * 2 + bwKHz / 1000;
   const zeroBasedSlot = slot - 1;
   const freqMhz =

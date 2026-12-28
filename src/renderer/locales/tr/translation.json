@@ -5896,7 +5896,10 @@
       "reticulumStackStopped": "Yerel RNode profilleri keşfetmek için Reticulum yığını başlatın.",
       "reticulumNoInterface": "Etkinleştirilmek yok RNode arayüzü bulundu. Bağlantıda bir RNode Etkinleştirin → Arayüzler ilk.",
       "reticulumInterfaceLabel": "RNode arayüz",
-      "reticulumInterfaceIncomplete": "Bu arayüz tam bir RF enstantane (sıklık, bant genişliği, SF, CR) bildirmiyor."
+      "reticulumInterfaceIncomplete": "Bu arayüz tam bir RF enstantane (sıklık, bant genişliği, SF, CR) bildirmiyor.",
+      "stoppedOnError": "Tarama bir hatadan sonra durdu; orijinal radyo ayarları geri yüklendi.",
+      "hops_one": "{{count}} atlama",
+      "hops_other": "{{count}} atlama"
     }
   },
   "rawPacketLog": {

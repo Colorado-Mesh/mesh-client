@@ -1,17 +1,32 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { AppTranslationKey } from '@/renderer/lib/i18nKeys';
 import { formatScanProfileSummary } from '@/renderer/lib/radioProfileScan/format';
 import type {
   ProfileScanProgress,
   SteppedProfileScanResult,
 } from '@/renderer/lib/radioProfileScan/steppedScan';
+import type { Translate } from '@/renderer/lib/translateTypes';
 import type { RegionalRadioProfile } from '@/shared/regionalProfiles/types';
 
+import { LocalDiscoveryCard } from './LocalDiscoveryCard';
 import { buttonClassName } from './ui/Button';
 import { CHECKBOX_CLASS, SELECT_BOX_SM_CLASS } from './ui/formClasses';
 
 const DWELL_OPTIONS_SECS = [5, 15, 30, 60] as const;
+const TIER_KEYS: Readonly<Record<string, AppTranslationKey>> = {
+  coordinated: 'connectionPanel.reticulumInterfaces.rfProfile.coordinated',
+  community: 'connectionPanel.reticulumInterfaces.rfProfile.community',
+  fallback: 'connectionPanel.reticulumInterfaces.rfProfile.fallback',
+  legacy: 'connectionPanel.reticulumInterfaces.rfProfile.legacy',
+};
+
+function scanTierLabel(t: Translate, tier: string): string {
+  const key = TIER_KEYS[tier];
+  return key ? t(key) : tier;
+}
+
 export const DEFAULT_SCAN_DWELL_SECS = 15;
 
 export interface SteppedProfileScanPanelProps {
@@ -63,11 +78,7 @@ export function SteppedProfileScanPanel({
   const selectedCount = profiles.filter((profile) => selectedIds.has(profile.id)).length;
 
   return (
-    <section
-      data-setting-anchor="radio.localMeshDiscovery"
-      data-testid={testId}
-      className="border-ink-700 bg-ink-900/40 rounded-card space-y-3 border p-4"
-    >
+    <LocalDiscoveryCard testId={testId}>
       <div className="space-y-1">
         <h3 className="text-ink-100 text-sm font-semibold">{title}</h3>
         <p className="text-muted text-xs">{description}</p>
@@ -145,7 +156,7 @@ export function SteppedProfileScanPanel({
                 <span className="font-medium">{profile.label}</span>{' '}
                 <span className="text-muted">{formatScanProfileSummary(profile)}</span>
                 {showTier && profile.tier ? (
-                  <span className="text-muted"> · {profile.tier}</span>
+                  <span className="text-muted"> · {scanTierLabel(t, profile.tier)}</span>
                 ) : null}
               </span>
             </label>
@@ -199,7 +210,9 @@ export function SteppedProfileScanPanel({
           <p className="text-ink-200 text-xs" role="status">
             {scan.result.cancelled
               ? t('radioPanel.localDiscovery.cancelled')
-              : t('radioPanel.localDiscovery.complete')}
+              : scan.result.stoppedOnError
+                ? t('radioPanel.localDiscovery.stoppedOnError')
+                : t('radioPanel.localDiscovery.complete')}
           </p>
           {scan.result.restoreError && (
             <p role="alert" className="text-xs text-red-400">
@@ -227,14 +240,23 @@ export function SteppedProfileScanPanel({
                   <p className="text-muted">{t('radioPanel.localDiscovery.noHits')}</p>
                 ) : (
                   <ul className="mt-1 space-y-0.5">
-                    {hits.map((hit) => (
-                      <li key={hit.id} className="text-ink-300">
-                        {hit.name}
-                        {hit.detail ? ` — ${hit.detail}` : ''}
-                        {hit.snr != null ? ` · SNR ${hit.snr}` : ''}
-                        {hit.rssi != null ? ` · RSSI ${hit.rssi}` : ''}
-                      </li>
-                    ))}
+                    {hits.map((hit) => {
+                      const details = [
+                        hit.hops != null
+                          ? t('radioPanel.localDiscovery.hops', { count: hit.hops })
+                          : null,
+                        hit.model ?? null,
+                        hit.detail ?? null,
+                      ].filter((part): part is string => part != null && part !== '');
+                      return (
+                        <li key={hit.id} className="text-ink-300">
+                          {hit.name}
+                          {details.length > 0 ? ` — ${details.join(' · ')}` : ''}
+                          {hit.snr != null ? ` · SNR ${hit.snr}` : ''}
+                          {hit.rssi != null ? ` · RSSI ${hit.rssi}` : ''}
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </li>
@@ -242,6 +264,6 @@ export function SteppedProfileScanPanel({
           </ul>
         </div>
       )}
-    </section>
+    </LocalDiscoveryCard>
   );
 }

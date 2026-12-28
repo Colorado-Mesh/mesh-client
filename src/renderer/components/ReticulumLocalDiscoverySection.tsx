@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useRegionalProfileSelection } from '@/renderer/hooks/useRegionalProfileSelection';
@@ -6,9 +6,12 @@ import { useReticulumProfileScan } from '@/renderer/hooks/useReticulumProfileSca
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import {
   fetchReticulumScanInterfaces,
+  recoverPendingReticulumScans,
   type ReticulumRnodeScanInterface,
   reticulumScanSnapshotFromInterface,
 } from '@/renderer/lib/radioProfileScan/reticulumScan';
+import { restartReticulumStack } from '@/renderer/lib/reticulum/restartReticulumStack';
+import { invalidateReticulumInterfacesCache } from '@/renderer/lib/reticulum/reticulumSidecarReads';
 import { regionalScanProfilesForProtocol } from '@/shared/regionalProfiles/catalog';
 
 import { DEFAULT_SCAN_DWELL_SECS, SteppedProfileScanPanel } from './SteppedProfileScanPanel';
@@ -32,26 +35,51 @@ export function ReticulumLocalDiscoverySection({
   const [interfacesError, setInterfacesError] = useState<string | null>(null);
   const [selectedInterfaceId, setSelectedInterfaceId] = useState('');
   const [dwellSecs, setDwellSecs] = useState<number>(DEFAULT_SCAN_DWELL_SECS);
-  const scan = useReticulumProfileScan({ proxyGet, proxyPut });
+  const activate = useCallback(async () => {
+    const result = await restartReticulumStack({
+      onRefresh: () => {
+        invalidateReticulumInterfacesCache();
+        return Promise.resolve();
+      },
+      logTag: 'ReticulumProfileScan',
+    });
+    if (!result.ok) throw new Error(result.message);
+    if (!result.restarted) throw new Error('Reticulum stack is not running');
+  }, []);
+  const scan = useReticulumProfileScan({ proxyGet, proxyPut, activate });
 
   useEffect(() => {
-    if (!sidecarRunning) return;
+    if (!sidecarRunning || !sidecarApiReady) return;
     let cancelled = false;
     void (async () => {
+      let recoveryErrors: string[];
+      try {
+        const recovery = await recoverPendingReticulumScans({ proxyGet, proxyPut, activate });
+        recoveryErrors = recovery.errors;
+      } catch (error) {
+        // catch-no-log-ok recovery errors are shown in the panel
+        recoveryErrors = [errLikeToLogString(error)];
+      }
+      if (cancelled) return;
       try {
         const rows = await fetchReticulumScanInterfaces(proxyGet);
         if (cancelled) return;
         setInterfaces(rows);
-        setInterfacesError(null);
+        setInterfacesError(recoveryErrors.length > 0 ? recoveryErrors.join(' ') : null);
       } catch (error) {
         // catch-no-log-ok interface list error is shown in the panel
-        if (!cancelled) setInterfacesError(errLikeToLogString(error));
+        if (cancelled) return;
+        setInterfacesError(
+          recoveryErrors.length > 0
+            ? `${recoveryErrors.join(' ')} ${errLikeToLogString(error)}`
+            : errLikeToLogString(error),
+        );
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [sidecarRunning]);
+  }, [sidecarRunning, sidecarApiReady, activate]);
 
   const rows = interfaces ?? [];
   const activeInterfaceId =
@@ -64,10 +92,14 @@ export function ReticulumLocalDiscoverySection({
   const snapshot = reticulumScanSnapshotFromInterface(selectedInterface);
   const selectedProfiles = selection.selectedProfiles;
   const canStart =
-    sidecarApiReady && snapshot != null && selectedProfiles.length > 0 && !scan.running;
+    sidecarApiReady &&
+    !interfacesError &&
+    snapshot != null &&
+    selectedProfiles.length > 0 &&
+    !scan.running;
 
   const notReadyMessages: string[] = [];
-  if (!sidecarRunning) {
+  if (!sidecarRunning || !sidecarApiReady) {
     notReadyMessages.push(t('radioPanel.localDiscovery.reticulumStackStopped'));
   } else if (interfaces !== null && rows.length === 0 && !interfacesError) {
     notReadyMessages.push(t('radioPanel.localDiscovery.reticulumNoInterface'));

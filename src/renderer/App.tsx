@@ -601,6 +601,7 @@ import { resolveReticulumSelfHeaderLabel } from './lib/reticulum/reticulumSelfNo
 import { skipReticulumStartupAutostartGate } from './lib/reticulum/reticulumStartupAutostartGate';
 import { startReticulumVoiceMemo } from './lib/reticulum/reticulumVoiceMemo';
 import { sendReticulumVoiceMemo } from './lib/reticulum/sendReticulumVoiceMemo';
+import { useReticulumSidecarRunning } from './lib/reticulum/useReticulumSidecarRunning';
 import { logRfReconnectFailure, reconnectRfFromLastConnection } from './lib/rfReconnectHelper';
 import { buildSettingSearchItems, type SettingSearchEntry } from './lib/settingsSearch';
 import { loadSettingSearchEntries } from './lib/settingsSearchEntriesLoader';
@@ -946,6 +947,7 @@ function AppContent() {
   latest_meshcoreRuntimeRef.current = meshcoreRuntime;
   useMeshcoreObserver(meshcoreRuntime);
   const reticulumRuntime = runtimes.reticulum;
+  const reticulumSidecarRunning = useReticulumSidecarRunning();
   const latest_reticulumRuntimeRef = useRef(reticulumRuntime);
   latest_reticulumRuntimeRef.current = reticulumRuntime;
   const meshcomRuntime = runtimes.meshcom;
@@ -9054,11 +9056,10 @@ function AppContent() {
                                 <>
                                   <ReticulumLocalDiscoverySection
                                     sidecarApiReady={
-                                      reticulumConnectionView.state.status !== 'disconnected'
+                                      reticulumSidecarRunning &&
+                                      reticulumConnectionView.state.status !== 'connecting'
                                     }
-                                    sidecarRunning={
-                                      reticulumConnectionView.state.status !== 'disconnected'
-                                    }
+                                    sidecarRunning={reticulumSidecarRunning}
                                   />
                                   <ReticulumNetworkPanel
                                     connecting={
@@ -9103,6 +9104,14 @@ function AppContent() {
                                     }
                                     getNodeName={meshtasticPanelActions.getNodeName}
                                     getMeshcoreNodes={() => latest_meshcoreRuntimeRef.current.nodes}
+                                    meshcoreScanRadio={{
+                                      captureWriteToken:
+                                        meshcorePanelActions.captureMeshcoreRadioWriteToken,
+                                      applyRadioParamsWithToken:
+                                        meshcorePanelActions.setRadioParamsWithToken,
+                                      getCurrentRadioParams:
+                                        meshcorePanelActions.getCurrentMeshcoreRadioParams,
+                                    }}
                                     remoteChannelFailedIndices={effectiveRemoteChannelFailedIndices}
                                     remoteChannelsTailStatus={
                                       isRemoteConfigureTarget

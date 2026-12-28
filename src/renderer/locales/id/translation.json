@@ -5897,7 +5897,10 @@
       "reticulumStackStopped": "Mulai tumpukan Reticulum untuk menemukan profil lokal RNode.",
       "reticulumNoInterface": "Tidak ada antarmuka RNode diaktifkan ditemukan. Aktifkan RNode dalam Kontroni → Antarmuka terlebih dahulu.",
       "reticulumInterfaceLabel": "Antarmuka RNode",
-      "reticulumInterfaceIncomplete": "Antarmuka ini tidak melaporkan snapshot RF lengkap (frekuensi, bandwidth, SF, CR)."
+      "reticulumInterfaceIncomplete": "Antarmuka ini tidak melaporkan snapshot RF lengkap (frekuensi, bandwidth, SF, CR).",
+      "stoppedOnError": "Scan berhenti setelah kesalahan; pengaturan radio asli dipulihkan.",
+      "hops_one": "{{count}} melompat",
+      "hops_other": "{{count}} melompat"
     }
   },
   "rawPacketLog": {

@@ -5892,7 +5892,10 @@
       "reticulumStackStopped": "启动Reticulum堆栈以发现本地的RNode配置文件。",
       "reticulumNoInterface": "找不到启用的RNode接口。先启用 RNode 连接 → 接口。",
       "reticulumInterfaceLabel": "RNode 接口",
-      "reticulumInterfaceIncomplete": "此接口不报告完整的射频快照(频率、带宽、射频、射频、射频)。"
+      "reticulumInterfaceIncomplete": "此接口不报告完整的射频快照(频率、带宽、射频、射频、射频)。",
+      "stoppedOnError": "错误后扫描停止;原始无线电设置得以恢复。",
+      "hops_one": "{{count}}跳",
+      "hops_other": "{{count}}跳"
     }
   },
   "rawPacketLog": {

@@ -1274,6 +1274,7 @@ export const radioSurface: SettingsSearchSurface = {
   entries: radioEntries,
   files: [
     { path: 'src/renderer/components/RadioPanel.tsx', sweepAllKeys: true },
+    { path: 'src/renderer/components/LocalDiscoveryCard.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/LocalMeshDiscoverySection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/SteppedProfileScanPanel.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MeshcoreFloodScopeSection.tsx', sweepAllKeys: true },

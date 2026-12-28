@@ -4,6 +4,9 @@ export interface ProfileScanHit {
   /** Stable protocol-specific identity (MeshCore node id, Reticulum hash, …). */
   id: string;
   name: string;
+  hops?: number;
+  /** Hardware/model label when the protocol reports one (e.g. MeshCore node type). */
+  model?: string;
   detail?: string;
   snr?: number;
   rssi?: number;

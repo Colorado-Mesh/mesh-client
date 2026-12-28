@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { pushAppToast } from '@/renderer/components/Toast';
+import i18n from '@/renderer/lib/i18n';
 import type {
   ProfileScanProgress,
   SteppedProfileScanResult,
@@ -16,6 +18,10 @@ type ProfileScanRunner = (
   signal: AbortSignal,
   onProgress: (progress: ProfileScanProgress) => void,
 ) => Promise<SteppedProfileScanResult>;
+
+// Module-level locks keep scan ownership outside the tab-scoped hook so an unmount
+// during restoration cannot allow a newly mounted panel to start a second scan.
+const activeProfileScans = new Map<string, AbortController>();
 
 const INITIAL_STATE: ProfileScanRunnerState = {
   running: false,
@@ -43,10 +49,11 @@ export function useProfileScanRunner() {
     abortRef.current?.abort();
   }, []);
 
-  const start = useCallback(async (runner: ProfileScanRunner) => {
-    if (abortRef.current) return null;
+  const start = useCallback(async (runner: ProfileScanRunner, ownerKey = 'default') => {
+    if (abortRef.current || activeProfileScans.has(ownerKey)) return null;
     const abort = new AbortController();
     abortRef.current = abort;
+    activeProfileScans.set(ownerKey, abort);
     setState({ running: true, progress: null, result: null, error: null });
     try {
       const result = await runner(abort.signal, (progress) => {
@@ -54,6 +61,13 @@ export function useProfileScanRunner() {
           setState((prev) => (prev.running ? { ...prev, progress } : prev));
         }
       });
+      if (result.restoreError) {
+        pushAppToast(
+          i18n.t('radioPanel.localDiscovery.restoreFailed', { message: result.restoreError }),
+          'error',
+          8000,
+        );
+      }
       if (mountedRef.current) {
         setState({ running: false, progress: null, result, error: null });
       }
@@ -67,6 +81,7 @@ export function useProfileScanRunner() {
       return null;
     } finally {
       if (abortRef.current === abort) abortRef.current = null;
+      if (activeProfileScans.get(ownerKey) === abort) activeProfileScans.delete(ownerKey);
     }
   }, []);
 

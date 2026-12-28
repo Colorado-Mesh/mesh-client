@@ -5899,7 +5899,10 @@
       "reticulumStackStopped": "Iniciar a pilha Reticulum para descobrir perfis RNode locais.",
       "reticulumNoInterface": "Nenhuma interface RNode habilitada foi encontrada. Ative um RNode em Connection → Interfaces primeiro.",
       "reticulumInterfaceLabel": "RNode interface",
-      "reticulumInterfaceIncomplete": "Esta interface não relata um instantâneo de RF completo (frequência, largura de banda, SF, CR)."
+      "reticulumInterfaceIncomplete": "Esta interface não relata um instantâneo de RF completo (frequência, largura de banda, SF, CR).",
+      "stoppedOnError": "A verificação parou após um erro; as configurações de rádio originais foram restauradas.",
+      "hops_one": "{{count}} hop",
+      "hops_other": "{{count}} saltos"
     }
   },
   "rawPacketLog": {

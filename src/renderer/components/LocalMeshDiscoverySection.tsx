@@ -1,18 +1,25 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useMeshcoreProfileScan } from '@/renderer/hooks/useMeshcoreProfileScan';
 import { useRegionalProfileSelection } from '@/renderer/hooks/useRegionalProfileSelection';
-import type { MeshCoreSelfInfo } from '@/renderer/lib/meshcore/meshcoreHookTypes';
+import type {
+  MeshcoreScanRadioBridge,
+  MeshCoreSelfInfo,
+} from '@/renderer/lib/meshcore/meshcoreHookTypes';
 import type { MeshtasticLoraSnapshot } from '@/renderer/lib/meshtastic/meshBeaconJoin';
 import type { HeardMeshBeacon } from '@/renderer/lib/meshtastic/meshtasticModuleEvents';
 import type { ProtocolCapabilities } from '@/renderer/lib/radio/BaseRadioProvider';
 import { formatScanProfileSummary } from '@/renderer/lib/radioProfileScan/format';
-import type { MeshcoreRadioParams } from '@/renderer/lib/radioProfileScan/meshcoreScan';
+import {
+  type MeshcoreRadioParams,
+  recoverPendingMeshcoreScan,
+} from '@/renderer/lib/radioProfileScan/meshcoreScan';
 import type { MeshNode } from '@/renderer/lib/types';
 import { regionalScanProfilesForProtocol } from '@/shared/regionalProfiles/catalog';
 import { meshcomCountryRadioProfiles } from '@/shared/regionalProfiles/meshcom';
 
+import { LocalDiscoveryCard } from './LocalDiscoveryCard';
 import { MeshBeaconHeardList } from './MeshBeaconHeardList';
 import type { MeshBeaconChannelConfig } from './MeshBeaconModuleSection';
 import { DEFAULT_SCAN_DWELL_SECS, SteppedProfileScanPanel } from './SteppedProfileScanPanel';
@@ -35,23 +42,14 @@ export interface LocalMeshDiscoverySectionProps {
     MeshCoreSelfInfo,
     'radioFreq' | 'radioBw' | 'radioSf' | 'radioCr' | 'txPower'
   > | null;
+  identityId?: string | null;
   onApplyMeshcoreRadioParams?: (params: MeshcoreRadioParams) => Promise<void>;
   getMeshcoreNodes?: () => ReadonlyMap<number, MeshNode>;
+  meshcoreScanRadio?: MeshcoreScanRadioBridge;
   /** Meshtastic MeshBeacon discovery. */
   meshtasticBeacon?: MeshtasticBeaconDiscoveryProps;
   /** MeshCom current country code for the catalog note. */
   meshcomCountryCode?: string;
-}
-
-function DiscoveryCard({ children, testId }: { children: React.ReactNode; testId?: string }) {
-  return (
-    <section
-      data-testid={testId}
-      className="border-ink-700 bg-ink-900/40 rounded-card space-y-3 border p-4"
-    >
-      {children}
-    </section>
-  );
 }
 
 function MeshcoreProfileScanPanel({
@@ -59,6 +57,8 @@ function MeshcoreProfileScanPanel({
   selfInfo,
   applyRadioParams,
   getNodes,
+  identityId,
+  scanRadio,
 }: {
   isConnected: boolean;
   selfInfo: Pick<
@@ -67,6 +67,8 @@ function MeshcoreProfileScanPanel({
   > | null;
   applyRadioParams?: (params: MeshcoreRadioParams) => Promise<void>;
   getNodes?: () => ReadonlyMap<number, MeshNode>;
+  identityId?: string | null;
+  scanRadio?: MeshcoreScanRadioBridge;
 }) {
   const { t } = useTranslation();
   const profiles = useMemo(() => regionalScanProfilesForProtocol('meshcore'), []);
@@ -79,17 +81,55 @@ function MeshcoreProfileScanPanel({
     Number.isFinite(selfInfo.radioBw) &&
     Number.isFinite(selfInfo.radioSf) &&
     Number.isFinite(selfInfo.radioCr);
+  const scanKey = `meshcore:${identityId ?? 'local'}`;
+  const scanRadioRef = useRef(scanRadio);
+  useEffect(() => {
+    scanRadioRef.current = scanRadio;
+  }, [scanRadio]);
+  const [recoveryReady, setRecoveryReady] = useState(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const fallbackApply = useCallback(
+    (params: MeshcoreRadioParams) =>
+      applyRadioParams ? applyRadioParams(params) : Promise.resolve(),
+    [applyRadioParams],
+  );
   const scan = useMeshcoreProfileScan({
     selfInfo,
-    applyRadioParams: applyRadioParams ?? (() => Promise.resolve()),
+    applyRadioParams: fallbackApply,
     getNodes: getNodes ?? (() => new Map()),
+    ownerKey: scanKey,
+    recoveryKey: scanKey,
+    captureWriteToken: scanRadio?.captureWriteToken,
+    applyRadioParamsWithToken: scanRadio?.applyRadioParamsWithToken,
+    getCurrentRadioParams: scanRadio?.getCurrentRadioParams,
   });
+  useEffect(() => {
+    if (!isConnected || !paramsReady) return;
+    let cancelled = false;
+    const bridge = scanRadioRef.current;
+    void (async () => {
+      const result = await recoverPendingMeshcoreScan({
+        key: scanKey,
+        getCurrentRadioParams: () => bridge?.getCurrentRadioParams() ?? null,
+        applyRadioParams: fallbackApply,
+        captureWriteToken: bridge?.captureWriteToken,
+        applyRadioParamsWithToken: bridge?.applyRadioParamsWithToken,
+      });
+      if (cancelled) return;
+      setRecoveryError(result.errors.length > 0 ? result.errors.join(' ') : null);
+      setRecoveryReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fallbackApply, isConnected, paramsReady, scanKey]);
   const selectedProfiles = selection.selectedProfiles;
   const notReadyMessages: string[] = [];
   if (!isConnected) notReadyMessages.push(t('radioPanel.localDiscovery.notConnected'));
   else if (canUseRadio && !paramsReady) {
     notReadyMessages.push(t('radioPanel.localDiscovery.paramsPending'));
   }
+  if (recoveryError) notReadyMessages.push(recoveryError);
 
   return (
     <SteppedProfileScanPanel
@@ -105,7 +145,14 @@ function MeshcoreProfileScanPanel({
       dwellSecs={dwellSecs}
       onDwellChange={setDwellSecs}
       notReadyMessages={notReadyMessages}
-      startDisabled={!canUseRadio || !paramsReady || selectedProfiles.length === 0 || scan.running}
+      startDisabled={
+        !canUseRadio ||
+        !paramsReady ||
+        !recoveryReady ||
+        recoveryError != null ||
+        selectedProfiles.length === 0 ||
+        scan.running
+      }
       onStart={() => {
         void scan.start(selectedProfiles, dwellSecs * 1000);
       }}
@@ -117,7 +164,7 @@ function MeshcoreProfileScanPanel({
 function MeshtasticBeaconDiscoveryPanel({ beacon }: { beacon: MeshtasticBeaconDiscoveryProps }) {
   const { t } = useTranslation();
   return (
-    <DiscoveryCard testId="local-mesh-discovery-meshtastic">
+    <LocalDiscoveryCard testId="local-mesh-discovery-meshtastic">
       <div className="space-y-1">
         <h3 className="text-ink-100 text-sm font-semibold">
           {t('radioPanel.localDiscovery.title')}
@@ -134,7 +181,7 @@ function MeshtasticBeaconDiscoveryPanel({ beacon }: { beacon: MeshtasticBeaconDi
         onJoinChannel={beacon.onJoinChannel}
         onApplyLora={beacon.onApplyLora}
       />
-    </DiscoveryCard>
+    </LocalDiscoveryCard>
   );
 }
 
@@ -142,7 +189,7 @@ function MeshcomRegionalCatalogPanel({ currentCode }: { currentCode?: string }) 
   const { t } = useTranslation();
   const profiles = useMemo(() => meshcomCountryRadioProfiles(), []);
   return (
-    <DiscoveryCard testId="local-mesh-discovery-meshcom">
+    <LocalDiscoveryCard testId="local-mesh-discovery-meshcom">
       <div className="space-y-1">
         <h3 className="text-ink-100 text-sm font-semibold">
           {t('radioPanel.localDiscovery.title')}
@@ -165,7 +212,7 @@ function MeshcomRegionalCatalogPanel({ currentCode }: { currentCode?: string }) 
           </li>
         ))}
       </ul>
-    </DiscoveryCard>
+    </LocalDiscoveryCard>
   );
 }
 
@@ -175,6 +222,8 @@ export function LocalMeshDiscoverySection({
   meshcoreSelfInfo,
   onApplyMeshcoreRadioParams,
   getMeshcoreNodes,
+  identityId,
+  meshcoreScanRadio,
   meshtasticBeacon,
   meshcomCountryCode,
 }: LocalMeshDiscoverySectionProps) {
@@ -185,6 +234,8 @@ export function LocalMeshDiscoverySection({
         selfInfo={meshcoreSelfInfo ?? null}
         applyRadioParams={onApplyMeshcoreRadioParams}
         getNodes={getMeshcoreNodes}
+        identityId={identityId}
+        scanRadio={meshcoreScanRadio}
       />
     );
   }

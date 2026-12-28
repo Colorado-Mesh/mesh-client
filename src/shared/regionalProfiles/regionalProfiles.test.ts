@@ -56,6 +56,54 @@ describe('shared regional profile catalog', () => {
         channelName: 'anything',
       }),
     ).toEqual({ frequencyHz: 144_510_000, slot: 26, slotCount: 100 });
+    // Omitted preset resolves to the region default (TINY_FAST for ITU1_2M).
+    expect(
+      resolveMeshtasticChannelFrequency({
+        regionCode: itu1!.code,
+      }),
+    ).toEqual({ frequencyHz: 144_510_000, slot: 26, slotCount: 100 });
+
+    // Supplied channel names are hashed byte-for-byte (UTF-8, whitespace preserved).
+    expect(
+      resolveMeshtasticChannelFrequency({
+        regionCode: us!.code,
+        presetEnumName: 'LONG_FAST',
+        channelName: 'LongFast ',
+      }),
+    ).toEqual({ frequencyHz: 924_875_000, slot: 92, slotCount: 104 });
+    expect(
+      resolveMeshtasticChannelFrequency({
+        regionCode: us!.code,
+        presetEnumName: 'LONG_FAST',
+        channelName: 'é',
+      }),
+    ).toEqual({ frequencyHz: 922_375_000, slot: 82, slotCount: 104 });
+
+    // Custom bandwidth uses the same effective bandwidth for slots and frequency;
+    // an oversized request falls back to the region default preset bandwidth (LongFast 250 kHz).
+    expect(
+      resolveMeshtasticChannelFrequency({
+        regionCode: us!.code,
+        usePreset: false,
+        customBandwidthKhz: 500,
+        channelNum: 1,
+      }),
+    ).toEqual({ frequencyHz: 902_250_000, slot: 1, slotCount: 52 });
+    expect(
+      resolveMeshtasticChannelFrequency({
+        regionCode: us!.code,
+        usePreset: false,
+        customBandwidthKhz: 100_000,
+        channelNum: 1,
+      }),
+    ).toEqual({ frequencyHz: 902_125_000, slot: 1, slotCount: 104 });
+    expect(
+      resolveMeshtasticChannelFrequency({
+        regionCode: us!.code,
+        usePreset: false,
+        channelNum: 1,
+      }),
+    ).toEqual({ frequencyHz: 902_125_000, slot: 1, slotCount: 104 });
   });
 
   it('MeshCore bundled presets match the community API shape and parse safely', () => {

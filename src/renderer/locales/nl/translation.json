@@ -5898,7 +5898,10 @@
       "reticulumStackStopped": "Start de Reticulum stack om lokale RNode-profielen te ontdekken.",
       "reticulumNoInterface": "Geen ingeschakelde RNode interface gevonden. Schakel eerst een RNode in Verbindingsverbinding → Interfaces in.",
       "reticulumInterfaceLabel": "RNode interface",
-      "reticulumInterfaceIncomplete": "Deze interface rapporteert geen volledige RF-momentopname (frequentie, bandbreedte, SF, CR)."
+      "reticulumInterfaceIncomplete": "Deze interface rapporteert geen volledige RF-momentopname (frequentie, bandbreedte, SF, CR).",
+      "stoppedOnError": "Scan gestopt na een fout; originele radio-instellingen werden hersteld.",
+      "hops_one": "{{count}} hop",
+      "hops_other": "{{count}} hop"
     }
   },
   "rawPacketLog": {

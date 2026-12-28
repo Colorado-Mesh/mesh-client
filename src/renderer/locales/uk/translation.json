@@ -5990,7 +5990,12 @@
       "reticulumStackStopped": "Запустіть Reticulum стек, щоб відкрити для себе локальні профілі RNode.",
       "reticulumNoInterface": "Не знайдено включеного інтерфейсу RNode. Увімкніть RNode в Connection → Інтерфейси в першу чергу.",
       "reticulumInterfaceLabel": "RNode інтерфейс",
-      "reticulumInterfaceIncomplete": "Цей інтерфейс не повідомляє про повний знімок RF (частота, пропускна здатність, SF, CR)."
+      "reticulumInterfaceIncomplete": "Цей інтерфейс не повідомляє про повний знімок RF (частота, пропускна здатність, SF, CR).",
+      "stoppedOnError": "Сканували зупинено після помилки; оригінальні параметри радіоприймача були відновлені.",
+      "hops_one": "{{count}} хоп",
+      "hops_other": "{{count}} хопів",
+      "hops_few": "{{count}} хопи",
+      "hops_many": "{{count}} хопів"
     }
   },
   "rawPacketLog": {

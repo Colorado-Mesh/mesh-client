@@ -5898,7 +5898,10 @@
       "reticulumStackStopped": "Starten Sie den Reticulum-Stack, um lokale RNode-Profile zu entdecken.",
       "reticulumNoInterface": "Keine aktivierte RNode Schnittstelle gefunden. Aktiviert zuerst eine RNode in Verbindung → Schnittstellen.",
       "reticulumInterfaceLabel": "RNode Schnittstelle",
-      "reticulumInterfaceIncomplete": "Diese Schnittstelle meldet keinen vollständigen HF-Snapshot (Häufigkeit, Bandbreite, SF, CR)."
+      "reticulumInterfaceIncomplete": "Diese Schnittstelle meldet keinen vollständigen HF-Snapshot (Häufigkeit, Bandbreite, SF, CR).",
+      "stoppedOnError": "Scan wurde nach einem Fehler gestoppt; die ursprünglichen Funkeinstellungen wurden wiederhergestellt.",
+      "hops_one": "{{count}} Hop",
+      "hops_other": "{{count}} Hops"
     }
   },
   "rawPacketLog": {

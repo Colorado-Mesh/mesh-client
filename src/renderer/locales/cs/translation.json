@@ -5946,7 +5946,11 @@
       "reticulumStackStopped": "Spusťte zásobník Reticulum a objevte místní profily RNode.",
       "reticulumNoInterface": "Není nalezeno žádné povolené rozhraní RNode. Povolte RNode v připojení → Rozhraní jako první.",
       "reticulumInterfaceLabel": "RNode rozhraní",
-      "reticulumInterfaceIncomplete": "Toto rozhraní nenahlásí kompletní RF snímek (frekvence, šířka pásma, SF, CR)."
+      "reticulumInterfaceIncomplete": "Toto rozhraní nenahlásí kompletní RF snímek (frekvence, šířka pásma, SF, CR).",
+      "stoppedOnError": "Skenování se po chybě zastavilo; původní nastavení rádia bylo obnoveno.",
+      "hops_one": "{{count}} skok",
+      "hops_other": "{{count}} skoků",
+      "hops_few": "{{count}} skoky"
     }
   },
   "rawPacketLog": {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -39,11 +39,13 @@ const baseScanProps = {
 };
 
 describe('LocalMeshDiscoverySection', () => {
-  it('lists all MeshCore community profiles and starts a selected scan', () => {
+  it('lists all MeshCore community profiles and starts a selected scan', async () => {
     render(<LocalMeshDiscoverySection {...baseScanProps} />);
     expect(screen.getAllByRole('heading', { name: 'Discover local mesh' })).toHaveLength(1);
     expect(screen.getAllByRole('checkbox')).toHaveLength(MESHCORE_PRESETS.length);
-    expect(screen.getByRole('button', { name: 'Discover local mesh' })).toBeEnabled();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Discover local mesh' })).toBeEnabled();
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.getByRole('button', { name: 'Discover local mesh' })).toBeDisabled();

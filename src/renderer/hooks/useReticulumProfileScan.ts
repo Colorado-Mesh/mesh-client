@@ -4,6 +4,7 @@ import {
   createReticulumScanDriver,
   type ReticulumProxyGet,
   type ReticulumProxyPut,
+  type ReticulumScanActivate,
 } from '@/renderer/lib/radioProfileScan/reticulumScan';
 import { runSteppedProfileScan } from '@/renderer/lib/radioProfileScan/steppedScan';
 import type { RegionalRadioProfile } from '@/shared/regionalProfiles/types';
@@ -13,15 +14,20 @@ import { useProfileScanRunner } from './useProfileScanRunner';
 export interface ReticulumProfileScanOptions {
   proxyGet: ReticulumProxyGet;
   proxyPut: ReticulumProxyPut;
+  activate: ReticulumScanActivate;
 }
 
-export function useReticulumProfileScan({ proxyGet, proxyPut }: ReticulumProfileScanOptions) {
+export function useReticulumProfileScan({
+  proxyGet,
+  proxyPut,
+  activate,
+}: ReticulumProfileScanOptions) {
   const { start: runScan, cancel, running, progress, result, error } = useProfileScanRunner();
-  const optsRef = useRef({ proxyGet, proxyPut });
+  const optsRef = useRef({ proxyGet, proxyPut, activate });
 
   useEffect(() => {
-    optsRef.current = { proxyGet, proxyPut };
-  }, [proxyGet, proxyPut]);
+    optsRef.current = { proxyGet, proxyPut, activate };
+  }, [proxyGet, proxyPut, activate]);
 
   const start = useCallback(
     (interfaceId: string, profiles: readonly RegionalRadioProfile[], dwellMs: number) =>
@@ -31,6 +37,7 @@ export function useReticulumProfileScan({ proxyGet, proxyPut }: ReticulumProfile
           interfaceId,
           proxyGet: current.proxyGet,
           proxyPut: current.proxyPut,
+          activate: current.activate,
         });
         return runSteppedProfileScan({
           profiles,
@@ -39,7 +46,7 @@ export function useReticulumProfileScan({ proxyGet, proxyPut }: ReticulumProfile
           signal,
           onProgress,
         });
-      }),
+      }, `reticulum:${interfaceId}`),
     [runScan],
   );
 

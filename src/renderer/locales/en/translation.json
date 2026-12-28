@@ -7211,7 +7211,10 @@
       "reticulumStackStopped": "Start the Reticulum stack to discover local RNode profiles.",
       "reticulumNoInterface": "No enabled RNode interface found. Enable an RNode in Connection → Interfaces first.",
       "reticulumInterfaceLabel": "RNode interface",
-      "reticulumInterfaceIncomplete": "This interface does not report a complete RF snapshot (frequency, bandwidth, SF, CR)."
+      "reticulumInterfaceIncomplete": "This interface does not report a complete RF snapshot (frequency, bandwidth, SF, CR).",
+      "stoppedOnError": "Scan stopped after an error; original radio settings were restored.",
+      "hops_one": "{{count}} hop",
+      "hops_other": "{{count}} hops"
     }
   },
   "connectionTroubleshooter": {

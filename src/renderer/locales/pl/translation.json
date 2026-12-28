@@ -5986,7 +5986,12 @@
       "reticulumStackStopped": "Rozpocznij stos Reticulum, aby odkryć lokalne profile RNode.",
       "reticulumNoInterface": "Nie znaleziono włączonego interfejsu RNode. Włącz RNode w połączeniu → Interfejsy.",
       "reticulumInterfaceLabel": "Interfejs RNode",
-      "reticulumInterfaceIncomplete": "Ten interfejs nie zgłasza pełnej migawki RF (częstotliwości, przepustowości, SF, CR)."
+      "reticulumInterfaceIncomplete": "Ten interfejs nie zgłasza pełnej migawki RF (częstotliwości, przepustowości, SF, CR).",
+      "stoppedOnError": "Skanowanie zatrzymane po błędzie; oryginalne ustawienia radiowe zostały przywrócone.",
+      "hops_one": "{{count}} przeskok",
+      "hops_other": "{{count}} przeskoków",
+      "hops_few": "{{count}} przeskoki",
+      "hops_many": "{{count}} przeskoków"
     }
   },
   "rawPacketLog": {
