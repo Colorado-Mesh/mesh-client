@@ -34,7 +34,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | mgrs                       | MIT                           | ^2.2.0          | 2.2.0             | git://github.com/proj4js/mgrs.git                             |
 | motion                     | MIT                           | ^15.0.3         | 15.0.3            | git+https://github.com/motiondivision/motion.git              |
 | mqtt                       | MIT                           | ^5.18.1         | 5.18.1            | git://github.com/mqttjs/MQTT.js.git                           |
-| node-forge                 | (BSD-3-Clause OR GPL-2.0)     | ^1.4.3          | 1.5.0             | git+https://github.com/digitalbazaar/forge.git                |
+| node-forge                 | (BSD-3-Clause OR GPL-2.0)     | ^1.5.0          | 1.5.0             | git+https://github.com/digitalbazaar/forge.git                |
 | pmtiles                    | BSD-3-Clause                  | ^4.5.0          | 4.5.0             | https://github.com/protomaps/pmtiles                          |
 | qr                         | (MIT OR Apache-2.0)           | ^0.7.2          | 0.7.2             | git+https://github.com/paulmillr/qr.git                       |
 | react-i18next              | MIT                           | ^18.0.5         | 18.0.5            | git+https://github.com/i18next/react-i18next.git              |
