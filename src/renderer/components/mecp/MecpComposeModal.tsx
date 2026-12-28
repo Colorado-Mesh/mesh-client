@@ -157,15 +157,16 @@ export function MecpComposeModal({
   const responseMode = mode === 'response';
 
   const encoded = useMemo(() => {
-    const normalized = freetext
-      .replace(/\uFEFF/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
+    // Collapse every whitespace/line-break form (including U+0085 and U+FEFF)
+    // to one ASCII space instead of deleting it, so tokens never join a code.
+    const normalized = freetext.replace(/[\s\u0085]+/g, ' ').trim();
     return encode(severity, codes, normalized || undefined);
   }, [severity, codes, freetext]);
 
   const byteLen = encoded.byteLength || getByteLength(encoded.message);
   const canSend = codes.length > 0 && encoded.ok && !sending;
+  const encodeError =
+    codes.length > 0 && !encoded.ok && !encoded.overLimit ? t('mecp.compose.encodeFailed') : null;
 
   const clearError = useCallback(() => {
     setError(null);
@@ -407,9 +408,9 @@ export function MecpComposeModal({
           {t('mecp.compose.byteBudget', { used: byteLen, max: MAX_MESSAGE_BYTES })}
         </p>
 
-        {error ? (
+        {error || encodeError ? (
           <p className="mb-3 text-xs text-red-400" role="alert">
-            {error}
+            {error ?? encodeError}
           </p>
         ) : null}
 

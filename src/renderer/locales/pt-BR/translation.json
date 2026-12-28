@@ -8040,7 +8040,8 @@
       "requestTitle": "Solicitação ou relatório do MECP",
       "responseTitle": "Resposta MECP",
       "showAllCodes": "Mostrar todos os códigos MECP",
-      "openRequest": "Solicitação ou relatório com o MECP"
+      "openRequest": "Solicitação ou relatório com o MECP",
+      "encodeFailed": "Não conseguiu codificar esta mensagem do MECP. Verifique os códigos selecionados e o texto livre."
     },
     "rebroadcast": {
       "title": "Retransmissão MECP RF",

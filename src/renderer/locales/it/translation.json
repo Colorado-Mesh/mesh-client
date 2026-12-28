@@ -8041,7 +8041,8 @@
       "requestTitle": "Richiesta o segnalazione MeCP",
       "responseTitle": "Risposta MeCP",
       "showAllCodes": "Mostra tutti i codici MeCP",
-      "openRequest": "Richiedi o segnala con MeCP"
+      "openRequest": "Richiedi o segnala con MeCP",
+      "encodeFailed": "Impossitivo codificare questo messaggio MECP. Controlla i codici selezionati e il testo libero."
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",

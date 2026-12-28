@@ -8162,7 +8162,8 @@
       "requestTitle": "Запит або звіт MECP",
       "responseTitle": "Відповідь MECP",
       "showAllCodes": "Показати всі коди MECP",
-      "openRequest": "Запит або звіт з MECP"
+      "openRequest": "Запит або звіт з MECP",
+      "encodeFailed": "Не вдалося закодувати це повідомлення MECP. Перевірте вибрані коди та безкоштовний текст."
     },
     "rebroadcast": {
       "title": "Повторна передача MECP RF",

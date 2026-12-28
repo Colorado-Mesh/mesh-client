@@ -25,9 +25,10 @@ export { CATEGORIES, CODE_REGEX, MAX_MESSAGE_BYTES } from './types';
 export const MECP_PROTOCOL_VERSION = protocolVersion;
 
 /**
- * Soft ceiling for freetext convention extraction. Protocol wire max is 200 bytes;
- * this allows generous inbound slack without running regex/claim work on multi-MiB
- * hostile LXMF bodies (composer/DB caps do not apply before decode).
+ * Soft ceiling (UTF-16 code units) for freetext convention extraction. Protocol
+ * wire max is 200 bytes; this allows generous inbound slack without running
+ * regex/claim work on multi-MiB hostile LXMF bodies (composer/DB caps do not
+ * apply before decode).
  */
 export const FREETEXT_EXTRACT_MAX_CHARS = 16 * 1024;
 
@@ -226,6 +227,23 @@ export function encode(
     callsign: opts?.callsign,
   });
   if (result.ok) {
+    const decoded = decodeReference(result.text);
+    const expectedCodes = [...codes].sort();
+    const actualCodes = decoded?.codes ?? [];
+    if (
+      actualCodes.length !== expectedCodes.length ||
+      actualCodes.some((code, index) => code !== expectedCodes[index])
+    ) {
+      const error = 'Freetext starts with a code token';
+      return {
+        ok: false,
+        error,
+        message: result.text,
+        byteLength: result.bytes,
+        overLimit: false,
+        warnings: [error],
+      };
+    }
     return {
       ok: true,
       error: null,

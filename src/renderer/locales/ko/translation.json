@@ -8040,7 +8040,8 @@
       "requestTitle": "MECP 요청 또는 보고",
       "responseTitle": "MECP 반응",
       "showAllCodes": "모든 MECP 코드 표시",
-      "openRequest": "MECP에 요청 또는 보고"
+      "openRequest": "MECP에 요청 또는 보고",
+      "encodeFailed": "이 MECP 메시지를 인코딩할 수 없습니다. 선택한 코드와 무료 텍스트를 확인하십시오."
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",

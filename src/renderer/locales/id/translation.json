@@ -8039,7 +8039,8 @@
       "requestTitle": "Permintaan atau laporan MECP",
       "responseTitle": "Tanggapan MECP",
       "showAllCodes": "Tampilkan semua kode MECP",
-      "openRequest": "Minta atau laporkan dengan MECP"
+      "openRequest": "Minta atau laporkan dengan MECP",
+      "encodeFailed": "Tidak bisa menyandikan pesan MECP ini. Periksa kode yang dipilih dan teks gratis."
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",

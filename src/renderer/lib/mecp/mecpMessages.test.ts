@@ -162,4 +162,11 @@ describe('encode / byte limit', () => {
     expect(result.message).toBe('');
     expect(result.error).toMatch(/Pick at least one code/);
   });
+
+  it('refuses freetext that the wire decoder would read as an unselected code', () => {
+    const result = encode(0, ['M01'], 'M07 help');
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/code token/);
+    expect(encode(0, ['M01'], 'help M07').ok).toBe(true);
+  });
 });
