@@ -7,6 +7,7 @@ import { useMap } from 'react-leaflet';
 
 import { getAppSettingsRaw } from '@/renderer/lib/appSettingsStorage';
 import {
+  canonicalMeshcomCountryCode,
   formatMeshcomCountryFrequency,
   getMeshcomCountryByCode,
   MESHCOM_COUNTRY_PROFILES,
@@ -93,8 +94,8 @@ function readStoredMeshcomCountryCode(): string {
     'SitePlanner meshcomCountry',
   );
   return typeof parsed?.meshcomCountryCode === 'string' && parsed.meshcomCountryCode
-    ? parsed.meshcomCountryCode
-    : 'EU';
+    ? canonicalMeshcomCountryCode(parsed.meshcomCountryCode)
+    : 'EU8';
 }
 
 export interface SitePlannerControlsProps {

@@ -192,7 +192,10 @@ import {
   MEGA_MESH_FULL_PEER_REFRESH_MAX_AGE_MS,
   MEGA_MESH_NODE_THRESHOLD,
 } from '@/renderer/lib/sessionMemoryCaps';
-import { registerReticulumSession } from '@/renderer/lib/sessions/reticulumSession';
+import {
+  registerReticulumSession,
+  type ReticulumRestartOptions,
+} from '@/renderer/lib/sessions/reticulumSession';
 import {
   nodeRecordBucketToMeshNodeMap,
   reticulumDbRowToMessageRecord,
@@ -635,14 +638,18 @@ export function useReticulumRuntime(): ProtocolRuntime {
   const unsubEventRef = useRef<(() => void) | null>(null);
   const unsubVoiceAudioRef = useRef<(() => void) | null>(null);
   const connectRef = useRef<((opts?: { reuseIfRunning?: boolean }) => Promise<void>) | null>(null);
-  const restartStackRef = useRef<(() => Promise<void>) | null>(null);
+  const restartStackRef = useRef<((opts?: ReticulumRestartOptions) => Promise<void>) | null>(null);
   /** sendMessage is defined below the event handler; announce auto-resend calls it via ref. */
   const sendMessageRef = useRef<
     ((text: string, to: number | string, replyToHash?: string, pendingId?: string) => void) | null
   >(null);
   const connectInFlightRef = useRef(false);
   const connectInFlightDoneRef = useRef<Promise<void> | null>(null);
-  const restartInFlightRef = useRef<{ promise: Promise<void>; generation: number } | null>(null);
+  const restartInFlightRef = useRef<{
+    promise: Promise<void>;
+    generation: number;
+    suppressAnnounces: boolean;
+  } | null>(null);
   const suppressReconnectRef = useRef(false);
   /** Set on power-suspend when an enabled BLE RNode was configured — wake must not reuseIfRunning. */
   const powerSuspendHadBleRnodeRef = useRef(false);
@@ -2737,132 +2744,157 @@ export function useReticulumRuntime(): ProtocolRuntime {
     syncConnectionStore(INITIAL_STATE);
   }, [setQueueStatus, syncConnectionStore]);
 
-  const restartStackOnce = useCallback(async () => {
-    const generation = resumeGenerationRef.current;
-    if (connectInFlightRef.current) {
-      const pending = connectInFlightDoneRef.current;
-      if (pending) {
-        await pending.catch((e: unknown) => {
-          console.debug(
-            '[useReticulumRuntime] restart waited on failed in-flight connect ' +
-              errLikeToLogString(e),
-          );
-        });
-      }
+  const restartStackOnce = useCallback(
+    async (opts?: ReticulumRestartOptions) => {
+      const generation = resumeGenerationRef.current;
+      const suppressAnnounces = opts?.suppressAnnounces === true;
       if (connectInFlightRef.current) {
-        throw new Error('Reticulum stack operation already in progress');
+        const pending = connectInFlightDoneRef.current;
+        if (pending) {
+          await pending.catch((e: unknown) => {
+            console.debug(
+              '[useReticulumRuntime] restart waited on failed in-flight connect ' +
+                errLikeToLogString(e),
+            );
+          });
+        }
+        if (connectInFlightRef.current) {
+          throw new Error('Reticulum stack operation already in progress');
+        }
       }
-    }
-    if (resumeGenerationRef.current !== generation) return;
-    connectInFlightRef.current = true;
-    recordConnectionTraceEvent('reticulum', {
-      kind: 'stage',
-      stage: 'stack_restart_requested',
-    });
-    console.warn(
-      'mcL1380 [useReticulumRuntime] soft-restarting live RNS (HTTP + LoRa GATT preserved)',
-    );
-    const priorSuppress = suppressReconnectRef.current;
-    suppressReconnectRef.current = true;
-    const flight = (async () => {
-      setState((s) => ({ ...s, status: 'connecting', connectionType: null }));
-      syncConnectionStore({ status: 'connecting', connectionType: null });
-      // Soft restart keeps the sidecar process (and LoRa GATT sessions) alive —
-      // do not stop()/start() which SIGTERM the binary.
-      const soft = (await window.electronAPI.reticulum.proxyPost('/api/v1/stack/restart', {})) as {
-        ok?: boolean;
-        error?: string;
-      };
       if (resumeGenerationRef.current !== generation) return;
-      if (soft?.ok === false) {
-        throw new Error(typeof soft.error === 'string' ? soft.error : 'stack soft restart failed');
-      }
-      beginReticulumBleConnectGrace();
-      const lxmfHash = await refreshIdentityFromSidecar();
-      if (resumeGenerationRef.current !== generation) return;
-      const connectedNodeId = lxmfHash ? reticulumHashToNodeId(lxmfHash) : 0;
-      await refreshContactsFromSidecar();
-      if (resumeGenerationRef.current !== generation) return;
-      await refreshLocalInterfacesFromSidecar();
-      if (resumeGenerationRef.current !== generation) return;
-      await syncDiagnosticsFromSidecar();
-      if (resumeGenerationRef.current !== generation) return;
-      await hydrateRawPackets();
-      if (resumeGenerationRef.current !== generation) return;
-      if (identityId) {
-        await markStaleReticulumOutboundMessages(identityId, RETICULUM_STALE_OUTBOUND_MS);
-        if (resumeGenerationRef.current !== generation) return;
-        markStaleReticulumOutboundInStore(identityId, RETICULUM_STALE_OUTBOUND_MS);
-        await loadMessagesFromDb('merge');
-        if (resumeGenerationRef.current !== generation) return;
-      }
-      await catchUpRecentInboundLxmf({ reason: 'restartStack' });
-      if (resumeGenerationRef.current !== generation) return;
-      setState({ status: 'configured', myNodeNum: connectedNodeId, connectionType: null });
-      syncConnectionStore({
-        status: 'configured',
-        connectionType: null,
-        myNodeNum: connectedNodeId,
-      });
+      connectInFlightRef.current = true;
       recordConnectionTraceEvent('reticulum', {
         kind: 'stage',
-        stage: 'stack_restarted',
+        stage: 'stack_restart_requested',
       });
-      scheduleLocalInterfaceStatusBurst();
-      void reconcileRncpListenerFromSidecar().catch((e: unknown) => {
-        console.debug('[useReticulumRuntime] rncp reconcile ' + errLikeToLogString(e));
-      });
-    })();
-    connectInFlightDoneRef.current = flight;
-    try {
-      await flight;
-    } catch (e) {
-      if (resumeGenerationRef.current !== generation) return;
-      recordConnectionFailure('reticulum', 'stack_restart_failed', errLikeToLogString(e));
-      console.error('mcL1381 [useReticulumRuntime] stack restart failed ' + errLikeToLogString(e));
-      // Soft restart failed with process still up — do not tearDownFromSidecarStop
-      // (that assumes a hard stop). Leave disconnected for a manual Start.
-      setState((s) => ({ ...s, status: 'disconnected', connectionType: null }));
-      syncConnectionStore({ status: 'disconnected', connectionType: null });
-      throw e instanceof Error ? e : new Error(String(e));
-    } finally {
-      // Stop owns the sticky suppress flag; a sleep-only cancellation still permits wake recovery.
-      if (!isReticulumManualStackStopSuppress()) suppressReconnectRef.current = priorSuppress;
-      connectInFlightRef.current = false;
-      connectInFlightDoneRef.current = null;
-    }
-  }, [
-    refreshContactsFromSidecar,
-    refreshIdentityFromSidecar,
-    refreshLocalInterfacesFromSidecar,
-    loadMessagesFromDb,
-    syncConnectionStore,
-    syncDiagnosticsFromSidecar,
-    hydrateRawPackets,
-    catchUpRecentInboundLxmf,
-    identityId,
-    scheduleLocalInterfaceStatusBurst,
-  ]);
+      console.warn(
+        'mcL1380 [useReticulumRuntime] soft-restarting live RNS (HTTP + LoRa GATT preserved)',
+      );
+      const priorSuppress = suppressReconnectRef.current;
+      suppressReconnectRef.current = true;
+      const flight = (async () => {
+        setState((s) => ({ ...s, status: 'connecting', connectionType: null }));
+        syncConnectionStore({ status: 'connecting', connectionType: null });
+        // Soft restart keeps the sidecar process (and LoRa GATT sessions) alive —
+        // do not stop()/start() which SIGTERM the binary.
+        const soft = (
+          suppressAnnounces
+            ? await window.electronAPI.reticulum.proxyPost(
+                '/api/v1/stack/restart?suppress_announces=true',
+                {},
+              )
+            : await window.electronAPI.reticulum.proxyPost('/api/v1/stack/restart', {})
+        ) as {
+          ok?: boolean;
+          error?: string;
+        };
+        if (resumeGenerationRef.current !== generation) return;
+        if (soft?.ok === false) {
+          throw new Error(
+            typeof soft.error === 'string' ? soft.error : 'stack soft restart failed',
+          );
+        }
+        beginReticulumBleConnectGrace();
+        const lxmfHash = await refreshIdentityFromSidecar();
+        if (resumeGenerationRef.current !== generation) return;
+        const connectedNodeId = lxmfHash ? reticulumHashToNodeId(lxmfHash) : 0;
+        await refreshContactsFromSidecar();
+        if (resumeGenerationRef.current !== generation) return;
+        await refreshLocalInterfacesFromSidecar();
+        if (resumeGenerationRef.current !== generation) return;
+        await syncDiagnosticsFromSidecar();
+        if (resumeGenerationRef.current !== generation) return;
+        await hydrateRawPackets();
+        if (resumeGenerationRef.current !== generation) return;
+        if (identityId) {
+          await markStaleReticulumOutboundMessages(identityId, RETICULUM_STALE_OUTBOUND_MS);
+          if (resumeGenerationRef.current !== generation) return;
+          markStaleReticulumOutboundInStore(identityId, RETICULUM_STALE_OUTBOUND_MS);
+          await loadMessagesFromDb('merge');
+          if (resumeGenerationRef.current !== generation) return;
+        }
+        await catchUpRecentInboundLxmf({ reason: 'restartStack' });
+        if (resumeGenerationRef.current !== generation) return;
+        setState({ status: 'configured', myNodeNum: connectedNodeId, connectionType: null });
+        syncConnectionStore({
+          status: 'configured',
+          connectionType: null,
+          myNodeNum: connectedNodeId,
+        });
+        recordConnectionTraceEvent('reticulum', {
+          kind: 'stage',
+          stage: 'stack_restarted',
+        });
+        scheduleLocalInterfaceStatusBurst();
+        void reconcileRncpListenerFromSidecar().catch((e: unknown) => {
+          console.debug('[useReticulumRuntime] rncp reconcile ' + errLikeToLogString(e));
+        });
+      })();
+      connectInFlightDoneRef.current = flight;
+      try {
+        await flight;
+      } catch (e) {
+        if (resumeGenerationRef.current !== generation) return;
+        recordConnectionFailure('reticulum', 'stack_restart_failed', errLikeToLogString(e));
+        console.error(
+          'mcL1381 [useReticulumRuntime] stack restart failed ' + errLikeToLogString(e),
+        );
+        // Soft restart failed with process still up — do not tearDownFromSidecarStop
+        // (that assumes a hard stop). Leave disconnected for a manual Start.
+        setState((s) => ({ ...s, status: 'disconnected', connectionType: null }));
+        syncConnectionStore({ status: 'disconnected', connectionType: null });
+        throw e instanceof Error ? e : new Error(String(e));
+      } finally {
+        // Stop owns the sticky suppress flag; a sleep-only cancellation still permits wake recovery.
+        if (!isReticulumManualStackStopSuppress()) suppressReconnectRef.current = priorSuppress;
+        connectInFlightRef.current = false;
+        connectInFlightDoneRef.current = null;
+      }
+    },
+    [
+      refreshContactsFromSidecar,
+      refreshIdentityFromSidecar,
+      refreshLocalInterfacesFromSidecar,
+      loadMessagesFromDb,
+      syncConnectionStore,
+      syncDiagnosticsFromSidecar,
+      hydrateRawPackets,
+      catchUpRecentInboundLxmf,
+      identityId,
+      scheduleLocalInterfaceStatusBurst,
+    ],
+  );
 
-  const restartStack = useCallback(async (): Promise<void> => {
-    // Overlapping callers (manual Restart, interface edits, TCP auto-recovery) share one
-    // soft restart instead of the later one failing with "already in progress".
-    // A restart from an older resume generation bails out early, so only join a same-generation
-    // one; a newer caller starts its own and waits on the old flight via connectInFlightDoneRef.
-    const generation = resumeGenerationRef.current;
-    const running = restartInFlightRef.current;
-    if (running?.generation === generation) {
-      return running.promise;
-    }
-    const promise = restartStackOnce();
-    const entry = { promise, generation };
-    restartInFlightRef.current = entry;
-    try {
-      await promise;
-    } finally {
-      if (restartInFlightRef.current === entry) restartInFlightRef.current = null;
-    }
-  }, [restartStackOnce]);
+  const restartStack = useCallback(
+    async (opts?: ReticulumRestartOptions): Promise<void> => {
+      // Overlapping callers (manual Restart, interface edits, TCP auto-recovery) share one
+      // soft restart instead of the later one failing with "already in progress".
+      // A restart from an older resume generation bails out early, so only join a same-generation
+      // one; a newer caller starts its own and waits on the old flight via connectInFlightDoneRef.
+      const generation = resumeGenerationRef.current;
+      const suppressAnnounces = opts?.suppressAnnounces === true;
+      const running = restartInFlightRef.current;
+      if (running?.generation === generation) {
+        if (running.suppressAnnounces === suppressAnnounces) {
+          return running.promise;
+        }
+        await running.promise.catch(() => {
+          // The prior caller reports its own failure; continue with the requested policy.
+        });
+        if (resumeGenerationRef.current !== generation) return;
+      }
+      const promise = restartStackOnce({ suppressAnnounces });
+      const entry = { promise, generation, suppressAnnounces };
+      restartInFlightRef.current = entry;
+      try {
+        await promise;
+      } finally {
+        if (restartInFlightRef.current === entry) restartInFlightRef.current = null;
+      }
+    },
+    [restartStackOnce],
+  );
 
   useEffect(() => {
     connectRef.current = connect;

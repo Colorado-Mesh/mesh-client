@@ -108,6 +108,7 @@ export const LOG_TAG_SCOPE: Readonly<Record<string, LogScope>> = Object.freeze({
   '[reticulumSidecarReads]': { protocol: 'reticulum', surface: 'device' },
   '[useReticulumRuntime]': { protocol: 'reticulum', surface: 'device' },
   '[useReticulumSidecarApi]': { protocol: 'reticulum', surface: 'device' },
+  '[useReticulumSidecarRunning]': { protocol: 'reticulum', surface: 'device' },
   '[IdentitySlotsSection]': { protocol: 'reticulum', surface: 'device' },
   '[applyReticulumOutboundDeliveryStatus]': { protocol: 'reticulum', surface: 'app' },
   '[catchUpRecentInboundLxmf]': { protocol: 'reticulum', surface: 'app' },

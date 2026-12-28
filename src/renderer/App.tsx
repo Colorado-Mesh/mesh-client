@@ -238,6 +238,7 @@ import {
 } from './components/ProtocolAutoConnectCoordinator';
 import { ProtocolSwitcher } from './components/ProtocolSwitcher';
 import RemoteAdminErrorNotifier from './components/RemoteAdminErrorNotifier';
+import { ReticulumLocalDiscoverySection } from './components/ReticulumLocalDiscoverySection';
 import { ReticulumPeerDetailErrorBoundary } from './components/ReticulumPeerDetailErrorBoundary';
 import { ReticulumStackAutostartCoordinator } from './components/ReticulumStackAutostartCoordinator';
 import { ReticulumTxBufferingHeaderIndicator } from './components/ReticulumTxBufferingHeaderIndicator';
@@ -600,6 +601,7 @@ import { resolveReticulumSelfHeaderLabel } from './lib/reticulum/reticulumSelfNo
 import { skipReticulumStartupAutostartGate } from './lib/reticulum/reticulumStartupAutostartGate';
 import { startReticulumVoiceMemo } from './lib/reticulum/reticulumVoiceMemo';
 import { sendReticulumVoiceMemo } from './lib/reticulum/sendReticulumVoiceMemo';
+import { useReticulumSidecarRunning } from './lib/reticulum/useReticulumSidecarRunning';
 import { logRfReconnectFailure, reconnectRfFromLastConnection } from './lib/rfReconnectHelper';
 import { buildSettingSearchItems, type SettingSearchEntry } from './lib/settingsSearch';
 import { loadSettingSearchEntries } from './lib/settingsSearchEntriesLoader';
@@ -945,6 +947,7 @@ function AppContent() {
   latest_meshcoreRuntimeRef.current = meshcoreRuntime;
   useMeshcoreObserver(meshcoreRuntime);
   const reticulumRuntime = runtimes.reticulum;
+  const reticulumSidecarRunning = useReticulumSidecarRunning();
   const latest_reticulumRuntimeRef = useRef(reticulumRuntime);
   latest_reticulumRuntimeRef.current = reticulumRuntime;
   const meshcomRuntime = runtimes.meshcom;
@@ -9050,29 +9053,40 @@ function AppContent() {
                           <ErrorBoundary>
                             <Suspense fallback={<PanelSkeleton />}>
                               {capabilities.hasReticulumNetworkPanel ? (
-                                <ReticulumNetworkPanel
-                                  connecting={reticulumConnectionView.state.status === 'connecting'}
-                                  onStartStack={startReticulumStackManual}
-                                  propagationSectionOpenKey={reticulumPropagationNavKey}
-                                  onOpenInterfaces={handleNavigateToReticulumConnection}
-                                  onOpenSetupGuide={() => {
-                                    const target = findFilteredTabIndexForPanel(
-                                      selectByProtocol(tabsByProtocol, 'reticulum'),
-                                      0,
-                                    );
-                                    if (target < 0) return false;
-                                    useReticulumSetupGuideStore.getState().setOpen(true);
-                                    setActiveTab(target);
-                                    return true;
-                                  }}
-                                  onOpenAppGpsSettings={() => {
-                                    const appTabIdx = tabSlotIds.indexOf('App');
-                                    if (appTabIdx >= 0) {
-                                      setAppTabVisited(true);
-                                      setActiveTab(appTabIdx);
+                                <>
+                                  <ReticulumLocalDiscoverySection
+                                    sidecarApiReady={
+                                      reticulumSidecarRunning &&
+                                      reticulumConnectionView.state.status !== 'connecting'
                                     }
-                                  }}
-                                />
+                                    sidecarRunning={reticulumSidecarRunning}
+                                  />
+                                  <ReticulumNetworkPanel
+                                    connecting={
+                                      reticulumConnectionView.state.status === 'connecting'
+                                    }
+                                    onStartStack={startReticulumStackManual}
+                                    propagationSectionOpenKey={reticulumPropagationNavKey}
+                                    onOpenInterfaces={handleNavigateToReticulumConnection}
+                                    onOpenSetupGuide={() => {
+                                      const target = findFilteredTabIndexForPanel(
+                                        selectByProtocol(tabsByProtocol, 'reticulum'),
+                                        0,
+                                      );
+                                      if (target < 0) return false;
+                                      useReticulumSetupGuideStore.getState().setOpen(true);
+                                      setActiveTab(target);
+                                      return true;
+                                    }}
+                                    onOpenAppGpsSettings={() => {
+                                      const appTabIdx = tabSlotIds.indexOf('App');
+                                      if (appTabIdx >= 0) {
+                                        setAppTabVisited(true);
+                                        setActiveTab(appTabIdx);
+                                      }
+                                    }}
+                                  />
+                                </>
                               ) : (
                                 <>
                                   {configureNodeSelector}
@@ -9083,6 +9097,23 @@ function AppContent() {
                                     onSetChannel={meshtasticPanelActions.setDeviceChannel}
                                     onClearChannel={meshtasticPanelActions.clearChannel}
                                     channelConfigs={effectiveChannelConfigs}
+                                    meshBeacons={
+                                      isRemoteConfigureTarget
+                                        ? undefined
+                                        : meshtasticRuntime.meshBeacons
+                                    }
+                                    getNodeName={meshtasticPanelActions.getNodeName}
+                                    getMeshcoreNodes={() => latest_meshcoreRuntimeRef.current.nodes}
+                                    meshcoreScanRadio={{
+                                      captureWriteToken:
+                                        meshcorePanelActions.captureMeshcoreRadioWriteToken,
+                                      isWriteTokenCurrent:
+                                        meshcorePanelActions.isMeshcoreRadioWriteTokenCurrent,
+                                      applyRadioParamsWithToken:
+                                        meshcorePanelActions.setRadioParamsWithToken,
+                                      getCurrentRadioParams:
+                                        meshcorePanelActions.getCurrentMeshcoreRadioParams,
+                                    }}
                                     remoteChannelFailedIndices={effectiveRemoteChannelFailedIndices}
                                     remoteChannelsTailStatus={
                                       isRemoteConfigureTarget

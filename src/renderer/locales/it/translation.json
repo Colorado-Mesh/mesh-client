@@ -1657,7 +1657,8 @@
       "rfProfile": {
         "coordinated": "Coordinamento regionale",
         "fallback": "Ripiego globale",
-        "legacy": "Preimpostazioni legacy"
+        "legacy": "Preimpostazioni legacy",
+        "community": "Impostazioni della community"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",
@@ -5867,7 +5868,42 @@
     "advertFloodScopeInvalidName": "Inserisci un nome di regione valido (ad esempio no-oslo o us-co; max 30 byte, senza spazi).",
     "advertFloodScopeApply": "Applica advert ambito",
     "advertFloodScopeApplySuccess": "Flood advert ambito applicato",
-    "advertFloodScopeApplyFailed": "Flood advert ambito non riuscito: {{message}}"
+    "advertFloodScopeApplyFailed": "Flood advert ambito non riuscito: {{message}}",
+    "localDiscovery": {
+      "title": "Scopri le maglie locali",
+      "descriptionMeshCore": "Rinostare temporaneamente questa radio attraverso i profili selezionati, ascoltare MeshCore adverts su ciascuno, quindi ripristinare le impostazioni originali. Vengono rilevati solo i pacchetti che decodificano sul profilo testato.",
+      "descriptionMeshtastic": "Meshtastic discovery utilizza la funzione firmware MeshBeacon. Partecipa a un canale offerto o applica le impostazioni radio offerte dai beacon ascoltati di seguito.",
+      "descriptionMeshCom": "Le frequenze MeshCom sono fissate dal profilo del paese del firmware. Cambiare uso del paese --settry e riavvia il nodo, quindi i profili regionali MeshCom sono elencati per riferimento invece di stepping automatizzati.",
+      "notConnected": "Collegare una radio per utilizzare la scoperta del profilo a gradino.",
+      "paramsPending": "Aspettando che la radio riferisca le impostazioni attuali della frequenza e del modem.",
+      "selectAll": "Seleziona tutto",
+      "clear": "Chia",
+      "selectedCount": "{{count}} selezionato",
+      "dwellLabel": "Dwell per profilo",
+      "dwellOption": "{{seconds}} s",
+      "dwellNote": "Adverts può essere a molti minuti di distanza; brevi abitazioni possono perdere le reti.",
+      "profilesLabel": "Profili da scansionare",
+      "start": "Scopri le maglie locali",
+      "cancel": "Annulla scansione",
+      "restoring": "Ripristino delle impostazioni radio originali...",
+      "progress": "Scansione {{index}}/{{total}}: {{profile}}",
+      "progressGeneric": "Scansione di profili radio...",
+      "scanFailed": "Scansione non riuscita: {{message}}",
+      "cancelled": "Scansione annullata; le impostazioni radio originali sono state ripristinate.",
+      "complete": "Scansione completa.",
+      "restoreFailed": "Impossito ripristinare le impostazioni radio originali: {{message}}",
+      "profileFailed": "Profilo non riuscito: {{message}}",
+      "noHits": "Nessun pacchetto ascoltato",
+      "meshcomCurrent": "Imposta del paese attuale MeshCom: {{code}}",
+      "descriptionReticulum": "Rinomina temporaneamente il RNode selezionato attraverso i profili community e fallback, ascolta gli annunci su ciascuno, quindi ripristina le impostazioni dell'interfaccia originale.",
+      "reticulumStackStopped": "Avviare lo stack Reticulum per scoprire i profili locali RNode.",
+      "reticulumNoInterface": "Non è trovata alcuna interfaccia RNode abilitata. Abilita prima una connessione RNode in connessione → Interfacce.",
+      "reticulumInterfaceLabel": "RNode interfaccia",
+      "reticulumInterfaceIncomplete": "Questa interfaccia non segnala un snapshot RF completo (frequenza, larghezza di banda, SF, CR).",
+      "stoppedOnError": "La scansione si è fermata dopo un errore; le impostazioni radio originali sono state ripristinate.",
+      "hops_one": "{{count}} hop",
+      "hops_other": "{{count}} hops"
+    }
   },
   "rawPacketLog": {
     "filterPackets": "Filtra i pacchetti",

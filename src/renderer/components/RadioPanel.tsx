@@ -156,11 +156,16 @@ import { DEFAULT_APP_SETTINGS_SHARED } from '../lib/defaultAppSettings';
 import type { OurPosition } from '../lib/gpsSource';
 import { canTransmitLocation } from '../lib/locationTransmit';
 import {
+  canonicalMeshcomCountryCode,
   getMeshcomCountryByCode,
   MESHCOM_COUNTRY_PROFILES,
   meshcomCountryOptionLabel,
 } from '../lib/meshcom/meshcomCountryProfiles';
-import type { MeshCoreContactRaw, MeshCoreSelfInfo } from '../lib/meshcore/meshcoreHookTypes';
+import type {
+  MeshCoreContactRaw,
+  MeshcoreScanRadioBridge,
+  MeshCoreSelfInfo,
+} from '../lib/meshcore/meshcoreHookTypes';
 import type { MeshcoreAutoaddWireState } from '../lib/meshcoreContactAutoAdd';
 import { type MeshcoreDefaultFloodScope } from '../lib/meshcoreDefaultFloodScope';
 import {
@@ -185,12 +190,14 @@ import {
   buildClientMutePositionSuppressValue,
   MESHTASTIC_CLIENT_MUTE_ROLE,
 } from '../lib/meshtastic/meshtasticClientMuteGpsSuppression';
+import type { HeardMeshBeacon } from '../lib/meshtastic/meshtasticModuleEvents';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import type { ProtocolCapabilities } from '../lib/radio/BaseRadioProvider';
-import type { ConfigTargetContext, RemoteConfigChannelsTailStatus } from '../lib/types';
+import type { ConfigTargetContext, MeshNode, RemoteConfigChannelsTailStatus } from '../lib/types';
 import { ConfigApplyNotice } from './ConfigApplyNotice';
 import { ConfirmModal } from './ConfirmModal';
 import { HelpTooltip } from './HelpTooltip';
+import { LocalMeshDiscoverySection } from './LocalMeshDiscoverySection';
 import LockdownSection from './LockdownSection';
 import {
   type MeshcoreAdvertFloodScopeHandle,
@@ -272,6 +279,12 @@ export interface Props {
   }) => Promise<void>;
   onClearChannel: (index: number) => Promise<void>;
   channelConfigs: ChannelConfig[];
+  /** Meshtastic MeshBeacon discovery list (local target only). */
+  meshBeacons?: ReadonlyMap<number, HeardMeshBeacon>;
+  getNodeName?: (nodeNum: number) => string;
+  /** MeshCore discovery scan node snapshot getter. */
+  getMeshcoreNodes?: () => ReadonlyMap<number, MeshNode>;
+  meshcoreScanRadio?: MeshcoreScanRadioBridge;
   isConnected: boolean;
   deviceFixedPosition?: boolean | null;
   ourPosition?: OurPosition | null;
@@ -965,6 +978,10 @@ export default function RadioPanel({
   onSetChannel,
   onClearChannel,
   channelConfigs,
+  meshBeacons,
+  getNodeName,
+  getMeshcoreNodes,
+  meshcoreScanRadio,
   isConnected,
   deviceFixedPosition,
   ourPosition,
@@ -1038,8 +1055,8 @@ export default function RadioPanel({
       'RadioPanel meshcomCountry',
     );
     return typeof parsed?.meshcomCountryCode === 'string' && parsed.meshcomCountryCode
-      ? parsed.meshcomCountryCode
-      : 'EU';
+      ? canonicalMeshcomCountryCode(parsed.meshcomCountryCode)
+      : 'EU8';
   });
   /** Last device-reported owner applied to the form (skip redundant overwrites while editing). */
   const syncedDeviceOwnerRef = useRef<string | null>(null);
@@ -1068,9 +1085,10 @@ export default function RadioPanel({
   }, [capabilities?.hasMeshcomDeviceCommands, deviceOwner]);
 
   useEffect(() => {
-    const code = meshcomDeviceCommands?.settings?.countryCode?.trim();
-    if (!code || !capabilities?.hasMeshcomDeviceCommands) return;
-    if (!getMeshcomCountryByCode(code)) return;
+    const rawCode = meshcomDeviceCommands?.settings?.countryCode?.trim();
+    if (!rawCode || !capabilities?.hasMeshcomDeviceCommands) return;
+    if (!getMeshcomCountryByCode(rawCode)) return;
+    const code = canonicalMeshcomCountryCode(rawCode);
     setMeshcomCountryCode((prev) => (prev === code ? prev : code));
   }, [capabilities?.hasMeshcomDeviceCommands, meshcomDeviceCommands?.settings?.countryCode]);
 
@@ -2101,6 +2119,56 @@ export default function RadioPanel({
         </div>
       )}
 
+      <LocalMeshDiscoverySection
+        capabilities={capabilities}
+        isConnected={isConnected}
+        meshcoreSelfInfo={meshcoreSelfInfo}
+        onApplyMeshcoreRadioParams={onApplyLoraParams}
+        getMeshcoreNodes={getMeshcoreNodes}
+        meshcoreScanRadio={meshcoreScanRadio}
+        identityId={identityId}
+        meshcomCountryCode={meshcomCountryCode}
+        meshtasticBeacon={
+          capabilities?.hasChannelConfig &&
+          meshBeacons &&
+          getNodeName &&
+          configTarget?.mode !== 'remote'
+            ? {
+                beacons: meshBeacons,
+                getNodeName,
+                channelConfigs,
+                loraConfig: meshtasticLoraConfig
+                  ? meshtasticConfigSlice(meshtasticLoraConfig)
+                  : null,
+                canJoin: isConnected,
+                onJoinChannel: async (slot, offer) => {
+                  await onSetChannel({
+                    index: slot,
+                    role: 2,
+                    settings: {
+                      name: offer.name,
+                      psk: offer.psk,
+                      uplinkEnabled: false,
+                      downlinkEnabled: false,
+                      positionPrecision: 0,
+                    },
+                  });
+                  await onCommit();
+                },
+                onApplyLora: async (overrides) => {
+                  await onSetConfig({
+                    payloadVariant: {
+                      case: 'lora',
+                      value: mergeMeshtasticConfigApplyValue(meshtasticLoraConfig, overrides),
+                    },
+                  });
+                  await onCommit();
+                },
+              }
+            : undefined
+        }
+      />
+
       {capabilities?.hasLockdown && onSendLockdownAuth && (
         <LockdownSection isConnected={isConnected} onSendLockdownAuth={onSendLockdownAuth} />
       )}
@@ -2283,17 +2351,14 @@ export default function RadioPanel({
             const applyGen = beginSectionApply('meshcomCountry');
             const stillCurrent = () => applyGen === applyGenerationRef.current;
             try {
-              mergeAppSetting(
-                'meshcomCountryCode',
-                meshcomCountryCode,
-                'RadioPanel meshcomCountry',
-              );
+              const applyCode = canonicalMeshcomCountryCode(meshcomCountryCode);
+              mergeAppSetting('meshcomCountryCode', applyCode, 'RadioPanel meshcomCountry');
               if (meshcomDeviceCommands?.available) {
-                await meshcomDeviceCommands.run(`--setctry ${meshcomCountryCode}`);
+                await meshcomDeviceCommands.run(`--setctry ${applyCode}`);
                 if (!stillCurrent()) return;
                 showSectionStatus(
                   'meshcomCountry',
-                  t('meshcomDeviceCommands.setctrySent', { code: meshcomCountryCode }),
+                  t('meshcomDeviceCommands.setctrySent', { code: applyCode }),
                   'success',
                 );
               } else {

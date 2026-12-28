@@ -1,5 +1,6 @@
 import type { ReticulumSidecarEvent } from '../../shared/reticulum-types';
 import type { OurPosition } from '../lib/gpsSource';
+import type { ReticulumRestartOptions } from '../lib/sessions/reticulumSession';
 import type { ChatMessage, DeviceState, IdentityId, MeshNode, MeshWaypoint } from '../lib/types';
 import type { MessageTransport } from '../stores/messageStore';
 
@@ -89,7 +90,7 @@ export interface ProtocolRuntime {
   /** Reticulum: refresh config audit diagnostic rows from sidecar. */
   syncDiagnostics?: () => Promise<void>;
   /** Reticulum: restart rsReticulum stack after config repair. */
-  restartStack?: () => Promise<void>;
+  restartStack?: (opts?: ReticulumRestartOptions) => Promise<void>;
   getNodes: () => MeshNode[];
   getFullNodeLabel: (nodeId: number) => string;
   getPickerStyleNodeLabel: (nodeId: number) => string;

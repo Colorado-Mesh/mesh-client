@@ -1657,7 +1657,8 @@
       "rfProfile": {
         "coordinated": "区域协调",
         "fallback": "全局后备",
-        "legacy": "旧版预设"
+        "legacy": "旧版预设",
+        "community": "社区设置"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",
@@ -5861,7 +5862,41 @@
     "advertFloodScopeInvalidName": "输入一个有效的区域名称(例如 no-oslo 或 us-co;最大30字节,无空格)。",
     "advertFloodScopeApply": "应用 advert 范围",
     "advertFloodScopeApplySuccess": "应用 Flood advert 范围",
-    "advertFloodScopeApplyFailed": "Flood advert 作用域失败:{{message}}"
+    "advertFloodScopeApplyFailed": "Flood advert 作用域失败:{{message}}",
+    "localDiscovery": {
+      "title": "发现本地网状网",
+      "descriptionMeshCore": "通过所选配置文件暂时重新调和此收音机,在每个配置文件上收听MeshCore,然后恢复原始设置。仅检测出在测试配置文件上解码的数据包。",
+      "descriptionMeshtastic": "Meshtastic 发现使用固件 MeshBeacon 功能。加入提供的频道,或从下方的听信会处申请提供的广播设置。",
+      "descriptionMeshCom": "MeshCom 频率由固件国家配置文件固定。更改国家使用 --settry 并重启节点,因此 MeshCom 区域配置文件将列在参考目录中,而非自动引导。",
+      "notConnected": "连接收音机以使用阶梯型材发现。",
+      "paramsPending": "等待无线电报告其当前频率和调制解调器设置。",
+      "selectAll": "选择全部",
+      "clear": "清晰",
+      "selectedCount": "选中的{{count}}",
+      "dwellLabel": "每个配置文件",
+      "dwellOption": "{{seconds}}",
+      "dwellNote": "Adverts 可能相隔多分钟;短暂的停留可能会错过网络。",
+      "profilesLabel": "需要扫描的配置文件",
+      "start": "发现本地网状网",
+      "cancel": "取消扫描",
+      "restoring": "恢复原始广播设置......",
+      "progressGeneric": "扫描无线电配置文件......",
+      "scanFailed": "扫描失败:{{message}}",
+      "cancelled": "扫描已取消;原始广播设置已恢复。",
+      "complete": "扫描完整。",
+      "restoreFailed": "无法恢复原始无线电设置:{{message}}",
+      "profileFailed": "个人资料失败:{{message}}",
+      "noHits": "没有收到包裹",
+      "meshcomCurrent": "当前 MeshCom 国家设置:{{code}}",
+      "descriptionReticulum": "通过社区和后备配置文件暂时重新调整所选的RNode,在每个配置文件上收听“宣布,然后恢复原始界面设置”。",
+      "reticulumStackStopped": "启动Reticulum堆栈以发现本地的RNode配置文件。",
+      "reticulumNoInterface": "找不到启用的RNode接口。先启用 RNode 连接 → 接口。",
+      "reticulumInterfaceLabel": "RNode 接口",
+      "reticulumInterfaceIncomplete": "此接口不报告完整的射频快照(频率、带宽、射频、射频、射频)。",
+      "stoppedOnError": "错误后扫描停止;原始无线电设置得以恢复。",
+      "hops_one": "{{count}}跳",
+      "hops_other": "{{count}}跳"
+    }
   },
   "rawPacketLog": {
     "filterPackets": "过滤数据包",

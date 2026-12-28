@@ -163,6 +163,23 @@ describe('useReticulumRuntime soft restart cancellation', () => {
     unmount();
   });
 
+  it('passes suppress_announces for scan-mode restarts', async () => {
+    const { result, unmount } = renderHook(() => useReticulumRuntime());
+    let restart!: Promise<void>;
+    act(() => {
+      restart = result.current.restartStack!({ suppressAnnounces: true });
+    });
+    await act(async () => {
+      await restart;
+    });
+    expect(window.electronAPI.reticulum.proxyPost).toHaveBeenCalledWith(
+      '/api/v1/stack/restart?suppress_announces=true',
+      {},
+    );
+    expect(result.current.state.status).toBe('configured');
+    unmount();
+  });
+
   it('starts a new-generation restart after the old flight and keeps it joinable', async () => {
     const oldFlight = deferHydration();
     const newFlight = deferHydration();

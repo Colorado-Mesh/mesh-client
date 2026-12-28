@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use base64::Engine;
@@ -77,6 +78,8 @@ pub struct NomadServerHandle {
     content_source: Mutex<Option<ContentSourceSelection>>,
     /// Opt-in CGI for `+x` pages (applied at next `NomadNode::spawn`).
     allow_executable_pages: Mutex<bool>,
+    /// Scan-mode restarts suppress startup/periodic destination announces.
+    suppress_announces: AtomicBool,
     last_error: Mutex<Option<String>>,
     watcher_status: Mutex<String>,
     watcher: Mutex<Option<WatcherState>>,
@@ -109,6 +112,7 @@ impl NomadServerHandle {
             inner: Mutex::new(None),
             content_source: Mutex::new(None),
             allow_executable_pages: Mutex::new(false),
+            suppress_announces: AtomicBool::new(false),
             last_error: Mutex::new(None),
             watcher_status: Mutex::new("ok".into()),
             watcher: Mutex::new(None),
@@ -136,7 +140,11 @@ impl NomadServerHandle {
         *self.allow_executable_pages.lock().await = allow;
     }
 
-    fn node_config(display_name: String, allow_executable_pages: bool) -> NomadNodeConfig {
+    pub fn set_suppress_announces(&self, suppress: bool) {
+        self.suppress_announces.store(suppress, Ordering::SeqCst);
+    }
+
+    fn node_config(&self, display_name: String, allow_executable_pages: bool) -> NomadNodeConfig {
         // When CGI is on, inherit host PATH so `#!/usr/bin/env …` / Homebrew works
         // (NomadNet parity). When off, `None` keeps nomad-core's sanitized PATH.
         let script_path = if allow_executable_pages {
@@ -144,10 +152,15 @@ impl NomadServerHandle {
         } else {
             None
         };
+        let suppress_announces = self.suppress_announces.load(Ordering::SeqCst);
         NomadNodeConfig {
             display_name,
-            announce_interval: Some(Duration::from_secs(DEFAULT_ANNOUNCE_INTERVAL_SECS)),
-            announce_at_start: true,
+            announce_interval: if suppress_announces {
+                None
+            } else {
+                Some(Duration::from_secs(DEFAULT_ANNOUNCE_INTERVAL_SECS))
+            },
+            announce_at_start: !suppress_announces,
             allow_executable_pages,
             script_path,
             // Match nomad-core `CGI_TIMEOUT` (not re-exported from the crate root).
@@ -376,7 +389,7 @@ impl NomadServerHandle {
             transport_tx,
             identity,
             store,
-            Self::node_config(display_name.clone(), allow_executable_pages),
+            self.node_config(display_name.clone(), allow_executable_pages),
         )
         .await
         .map_err(|e| {
@@ -1329,5 +1342,13 @@ mod tests {
         assert!(status.is_none());
         assert!(!handle.is_running().await);
         assert_eq!(handle.read_page("index.mu").await.expect("read B"), "> B");
+    }
+    #[test]
+    fn suppressed_announces_disable_nomad_startup_and_periodic_announces() {
+        let handle = NomadServerHandle::new();
+        handle.set_suppress_announces(true);
+        let config = handle.node_config("Test".into(), false);
+        assert!(!config.announce_at_start);
+        assert!(config.announce_interval.is_none());
     }
 }

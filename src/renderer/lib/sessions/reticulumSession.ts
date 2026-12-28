@@ -1,6 +1,11 @@
 import type { MessageTransport } from '@/renderer/stores/messageStore';
 import type { ReticulumSidecarEvent } from '@/shared/reticulum-types';
 
+export interface ReticulumRestartOptions {
+  /** Suppress startup/periodic outbound announces (stepped profile scan). */
+  suppressAnnounces?: boolean;
+}
+
 /** Sidecar session lifecycle API registered by the Reticulum runtime mount. */
 export interface ReticulumSessionApi {
   connect: () => Promise<void>;
@@ -13,7 +18,7 @@ export interface ReticulumSessionApi {
   sendReaction?: (glyph: string, replyId: number, channel: number) => Promise<void>;
   handleSidecarEvent?: (event: ReticulumSidecarEvent) => void;
   resolveOutboundVia?: (destinationHash: string) => MessageTransport;
-  restartStack?: () => Promise<void>;
+  restartStack?: (opts?: ReticulumRestartOptions) => Promise<void>;
 }
 
 let activeSession: ReticulumSessionApi | null = null;

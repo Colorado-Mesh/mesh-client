@@ -177,6 +177,7 @@ nav:
           - MeshCore Rooms: development/meshcore-rooms.md
           - MeshCore companion CLI: development/meshcore-companion-cli.md
           - MeshCom: development/meshcom.md
+          - Local mesh discovery: development/local-mesh-discovery.md
           - Hobbyist gaps pack: development/hobbyist-gaps.md
           - Site / coverage planner: development/site-planner.md
           - Wardrive sessions: development/wardrive.md
