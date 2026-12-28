@@ -1658,7 +1658,8 @@
       "rfProfile": {
         "coordinated": "Regional coordinado",
         "fallback": "Repliegue global",
-        "legacy": "Ajustes preestablecidos heredados"
+        "legacy": "Ajustes preestablecidos heredados",
+        "community": "Configuración de la comunidad"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",

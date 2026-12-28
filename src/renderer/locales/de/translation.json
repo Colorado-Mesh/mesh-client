@@ -1656,7 +1656,8 @@
       "rfProfile": {
         "coordinated": "Regional koordiniert",
         "fallback": "Globaler Rückfall",
-        "legacy": "Legacy-Voreinstellungen"
+        "legacy": "Legacy-Voreinstellungen",
+        "community": "Community-Einstellungen"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",

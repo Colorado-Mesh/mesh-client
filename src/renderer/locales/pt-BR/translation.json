@@ -1658,7 +1658,8 @@
       "rfProfile": {
         "coordinated": "Regional coordenado",
         "fallback": "Reserva global",
-        "legacy": "Predefinições legadas"
+        "legacy": "Predefinições legadas",
+        "community": "Configurações da comunidade"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",

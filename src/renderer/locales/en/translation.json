@@ -2111,6 +2111,7 @@
       },
       "rfProfile": {
         "coordinated": "Coordinated regional",
+        "community": "Community settings",
         "fallback": "Global fallback",
         "legacy": "Legacy presets"
       },

@@ -1657,7 +1657,8 @@
       "rfProfile": {
         "coordinated": "区域协调",
         "fallback": "全局后备",
-        "legacy": "旧版预设"
+        "legacy": "旧版预设",
+        "community": "社区设置"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",

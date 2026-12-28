@@ -2183,6 +2183,7 @@ export type AppTranslationKey =
   | 'connectionPanel.reticulumInterfaces.rfCodingRate'
   | 'connectionPanel.reticulumInterfaces.rfEirpCapHint'
   | 'connectionPanel.reticulumInterfaces.rfFrequencyMhz'
+  | 'connectionPanel.reticulumInterfaces.rfProfile.community'
   | 'connectionPanel.reticulumInterfaces.rfProfile.coordinated'
   | 'connectionPanel.reticulumInterfaces.rfProfile.fallback'
   | 'connectionPanel.reticulumInterfaces.rfProfile.legacy'

@@ -1705,7 +1705,8 @@
       "rfProfile": {
         "coordinated": "Скоординированная региональная",
         "fallback": "Глобальный резервный вариант",
-        "legacy": "Устаревшие пресеты"
+        "legacy": "Устаревшие пресеты",
+        "community": "Общинные настройки"
       },
       "seedAddressesPlaceholder": "АА:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",

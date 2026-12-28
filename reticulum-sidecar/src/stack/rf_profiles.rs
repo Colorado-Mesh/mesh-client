@@ -1,4 +1,5 @@
-//! Worldwide coordinated + fallback RNode RF profiles (parity with src/shared/reticulumRnodeRfProfiles.json).
+//! Worldwide coordinated, community, and fallback RNode RF profiles
+//! (parity with src/shared/regionalProfiles/reticulumRnodeProfiles.json).
 
 use serde::Deserialize;
 
@@ -30,7 +31,8 @@ struct RfProfilesFile {
 }
 
 fn load_profiles() -> Vec<RfProfile> {
-    const JSON: &str = include_str!("../../../src/shared/reticulumRnodeRfProfiles.json");
+    const JSON: &str =
+        include_str!("../../../src/shared/regionalProfiles/reticulumRnodeProfiles.json");
     serde_json::from_str::<RfProfilesFile>(JSON)
         .map(|f| f.profiles)
         .unwrap_or_default()
@@ -97,6 +99,7 @@ pub fn known_preset_ids() -> Vec<String> {
 pub fn presets_wire_json() -> serde_json::Value {
     let profiles = load_profiles();
     let mut coordinated = Vec::new();
+    let mut community = Vec::new();
     let mut fallback = Vec::new();
     let mut legacy = Vec::new();
     for p in profiles {
@@ -114,15 +117,18 @@ pub fn presets_wire_json() -> serde_json::Value {
         });
         match p.tier.as_str() {
             "coordinated" => coordinated.push(entry),
+            "community" => community.push(entry),
             "fallback" => fallback.push(entry),
             _ => legacy.push(entry),
         }
     }
     let mut all = coordinated.clone();
+    all.extend(community.clone());
     all.extend(fallback.clone());
     all.extend(legacy.clone());
     serde_json::json!({
         "coordinated": coordinated,
+        "community": community,
         "fallback": fallback,
         "legacy": legacy,
         "presets": all,

@@ -1657,7 +1657,8 @@
       "rfProfile": {
         "coordinated": "地域連携",
         "fallback": "グローバルフォールバック",
-        "legacy": "レガシープリセット"
+        "legacy": "レガシープリセット",
+        "community": "コミュニティ設定"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",

@@ -1658,7 +1658,8 @@
       "rfProfile": {
         "coordinated": "Koordineli bölgesel",
         "fallback": "Küresel geri dönüş",
-        "legacy": "Eski ön ayarlar"
+        "legacy": "Eski ön ayarlar",
+        "community": "Topluluk ayarları"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",

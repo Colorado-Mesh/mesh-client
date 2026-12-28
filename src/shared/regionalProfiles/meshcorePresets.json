@@ -1,0 +1,268 @@
+{
+  "source": {
+    "url": "https://api.meshcore.nz/api/v1/config",
+    "documentation": "https://github.com/meshcore-dev/MeshCore/blob/main/docs/radio_presets.md",
+    "retrievedAt": "2026-12-28",
+    "license": "MIT (MeshCore firmware); preset data provided by the MeshCore community"
+  },
+  "profiles": [
+    {
+      "id": "meshcore_australia",
+      "title": "Australia",
+      "description": "915.800MHz / SF10 / BW250 / CR5",
+      "frequencyMhz": 915.8,
+      "spreadingFactor": 10,
+      "bandwidthKhz": 250,
+      "codingRate": 5,
+      "pathHashSize": 2
+    },
+    {
+      "id": "meshcore_australia-narrow",
+      "title": "Australia (Narrow)",
+      "description": "916.575MHz / SF7 / BW62.5 / CR7",
+      "frequencyMhz": 916.575,
+      "spreadingFactor": 7,
+      "bandwidthKhz": 62.5,
+      "codingRate": 7,
+      "pathHashSize": 2
+    },
+    {
+      "id": "meshcore_australia-mid",
+      "title": "Australia (Mid)",
+      "description": "915.075MHz / SF9 / BW125 / CR5",
+      "frequencyMhz": 915.075,
+      "spreadingFactor": 9,
+      "bandwidthKhz": 125,
+      "codingRate": 5,
+      "pathHashSize": 2
+    },
+    {
+      "id": "meshcore_australia-sa-wa",
+      "title": "Australia: SA, WA",
+      "description": "923.125MHz / SF8 / BW62.5 / CR8",
+      "frequencyMhz": 923.125,
+      "spreadingFactor": 8,
+      "bandwidthKhz": 62.5,
+      "codingRate": 8,
+      "pathHashSize": 2
+    },
+    {
+      "id": "meshcore_australia-qld",
+      "title": "Australia: QLD",
+      "description": "923.125MHz / SF8 / BW62.5 / CR5",
+      "frequencyMhz": 923.125,
+      "spreadingFactor": 8,
+      "bandwidthKhz": 62.5,
+      "codingRate": 5,
+      "pathHashSize": 2
+    },
+    {
+      "id": "meshcore_brazil",
+      "title": "Brazil",
+      "description": "923.125MHz / SF8 / BW62.5 / CR8",
+      "frequencyMhz": 923.125,
+      "spreadingFactor": 8,
+      "bandwidthKhz": 62.5,
+      "codingRate": 8
+    },
+    {
+      "id": "meshcore_canada",
+      "title": "Canada",
+      "description": "910.525MHz / SF7 / BW62.5 / CR5 / 3B",
+      "frequencyMhz": 910.525,
+      "spreadingFactor": 7,
+      "bandwidthKhz": 62.5,
+      "codingRate": 5,
+      "pathHashSize": 3
+    },
+    {
+      "id": "meshcore_costa-rica",
+      "title": "Costa Rica",
+      "description": "910.525MHz / SF11 / BW125 / CR5",
+      "frequencyMhz": 910.525,
+      "spreadingFactor": 11,
+      "bandwidthKhz": 125,
+      "codingRate": 5
+    },
+    {
+      "id": "meshcore_eu-uk-narrow",
+      "title": "EU/UK (Narrow)",
+      "description": "869.618MHz / SF8 / BW62.5 / CR8",
+      "frequencyMhz": 869.618,
+      "spreadingFactor": 8,
+      "bandwidthKhz": 62.5,
+      "codingRate": 8
+    },
+    {
+      "id": "meshcore_eu-uk-deprecated",
+      "title": "EU/UK (Deprecated)",
+      "description": "869.525MHz / SF11 / BW250 / CR5",
+      "frequencyMhz": 869.525,
+      "spreadingFactor": 11,
+      "bandwidthKhz": 250,
+      "codingRate": 5
+    },
+    {
+      "id": "meshcore_czech-republic-narrow",
+      "title": "Czech Republic (Narrow)",
+      "description": "869.432MHz / SF7 / BW62.5 / CR5 / 2B",
+      "frequencyMhz": 869.432,
+      "spreadingFactor": 7,
+      "bandwidthKhz": 62.5,
+      "codingRate": 5,
+      "pathHashSize": 2
+    },
+    {
+      "id": "meshcore_eu-433mhz-long-range",
+      "title": "EU 433MHz (Long Range)",
+      "description": "433.650MHz / SF11 / BW250 / CR5",
+      "frequencyMhz": 433.65,
+      "spreadingFactor": 11,
+      "bandwidthKhz": 250,
+      "codingRate": 5
+    },
+    {
+      "id": "meshcore_eu-433mhz-narrow",
+      "title": "EU 433MHz (Narrow)",
+      "description": "433.650MHz / SF8 / BW62.5 / CR8",
+      "frequencyMhz": 433.65,
+      "spreadingFactor": 8,
+      "bandwidthKhz": 62.5,
+      "codingRate": 8
+    },
+    {
+      "id": "meshcore_hungary",
+      "title": "Hungary",
+      "description": "869.618MHz / SF7 / BW62.5 / CR5 / 2B",
+      "frequencyMhz": 869.618,
+      "spreadingFactor": 7,
+      "bandwidthKhz": 62.5,
+      "codingRate": 5,
+      "pathHashSize": 2
+    },
+    {
+      "id": "meshcore_netherlands",
+      "title": "Netherlands",
+      "description": "869.618MHz / SF7 / BW62.5 / CR5",
+      "frequencyMhz": 869.618,
+      "spreadingFactor": 7,
+      "bandwidthKhz": 62.5,
+      "codingRate": 5
+    },
+    {
+      "id": "meshcore_netherlands-limburg",
+      "title": "Netherlands (Limburg)",
+      "description": "869.618MHz / SF8 / BW62.5 / CR8 / 2B",
+      "frequencyMhz": 869.618,
+      "spreadingFactor": 8,
+      "bandwidthKhz": 62.5,
+      "codingRate": 8,
+      "pathHashSize": 2
+    },
+    {
+      "id": "meshcore_new-zealand-narrow",
+      "title": "New Zealand (Narrow)",
+      "description": "917.375MHz / SF7 / BW62.5 / CR5 / 2B",
+      "frequencyMhz": 917.375,
+      "spreadingFactor": 7,
+      "bandwidthKhz": 62.5,
+      "codingRate": 5,
+      "pathHashSize": 2
+    },
+    {
+      "id": "meshcore_new-zealand-gisborne",
+      "title": "New Zealand (Gisborne)",
+      "description": "917.375MHz / SF11 / BW250 / CR5 / 1B",
+      "frequencyMhz": 917.375,
+      "spreadingFactor": 11,
+      "bandwidthKhz": 250,
+      "codingRate": 5,
+      "pathHashSize": 1
+    },
+    {
+      "id": "meshcore_portugal-433",
+      "title": "Portugal 433",
+      "description": "433.375MHz / SF9 / BW62.5 / CR6 / 2B",
+      "frequencyMhz": 433.375,
+      "spreadingFactor": 9,
+      "bandwidthKhz": 62.5,
+      "codingRate": 6,
+      "pathHashSize": 2
+    },
+    {
+      "id": "meshcore_portugal-868",
+      "title": "Portugal 868",
+      "description": "869.618MHz / SF7 / BW62.5 / CR6 / 2B",
+      "frequencyMhz": 869.618,
+      "spreadingFactor": 7,
+      "bandwidthKhz": 62.5,
+      "codingRate": 6,
+      "pathHashSize": 2
+    },
+    {
+      "id": "meshcore_slovakia",
+      "title": "Slovakia",
+      "description": "869.618MHz / SF7 / BW62.5 / CR5 / 2B",
+      "frequencyMhz": 869.618,
+      "spreadingFactor": 7,
+      "bandwidthKhz": 62.5,
+      "codingRate": 5,
+      "pathHashSize": 2
+    },
+    {
+      "id": "meshcore_switzerland",
+      "title": "Switzerland",
+      "description": "869.618MHz / SF8 / BW62.5 / CR8",
+      "frequencyMhz": 869.618,
+      "spreadingFactor": 8,
+      "bandwidthKhz": 62.5,
+      "codingRate": 8
+    },
+    {
+      "id": "meshcore_thailand",
+      "title": "Thailand",
+      "description": "921MHz / SF7 / BW62.5 / CR5",
+      "frequencyMhz": 921,
+      "spreadingFactor": 7,
+      "bandwidthKhz": 62.5,
+      "codingRate": 5
+    },
+    {
+      "id": "meshcore_usa",
+      "title": "USA",
+      "description": "910.525MHz / SF7 / BW62.5 / CR5",
+      "frequencyMhz": 910.525,
+      "spreadingFactor": 7,
+      "bandwidthKhz": 62.5,
+      "codingRate": 5
+    },
+    {
+      "id": "meshcore_usa-southern-california",
+      "title": "USA - Southern California",
+      "description": "927.875MHz / SF7 / BW62.5 / CR5 / 3B",
+      "frequencyMhz": 927.875,
+      "spreadingFactor": 7,
+      "bandwidthKhz": 62.5,
+      "codingRate": 5,
+      "pathHashSize": 3
+    },
+    {
+      "id": "meshcore_vietnam-narrow",
+      "title": "Vietnam (Narrow)",
+      "description": "920.250MHz / SF8 / BW62.5 / CR5",
+      "frequencyMhz": 920.25,
+      "spreadingFactor": 8,
+      "bandwidthKhz": 62.5,
+      "codingRate": 5
+    },
+    {
+      "id": "meshcore_vietnam-deprecated",
+      "title": "Vietnam (Deprecated)",
+      "description": "920.250MHz / SF11 / BW250 / CR5",
+      "frequencyMhz": 920.25,
+      "spreadingFactor": 11,
+      "bandwidthKhz": 250,
+      "codingRate": 5
+    }
+  ]
+}

@@ -1657,7 +1657,8 @@
       "rfProfile": {
         "coordinated": "Coordination régionale",
         "fallback": "Repli global",
-        "legacy": "Préréglages hérités"
+        "legacy": "Préréglages hérités",
+        "community": "Cadres communautaires"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:JJ:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",

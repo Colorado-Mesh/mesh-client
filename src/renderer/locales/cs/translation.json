@@ -1685,7 +1685,8 @@
       "rfProfile": {
         "coordinated": "Koordinované regionální",
         "fallback": "Globální záložní",
-        "legacy": "Starší předvolby"
+        "legacy": "Starší předvolby",
+        "community": "Nastavení komunity"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",

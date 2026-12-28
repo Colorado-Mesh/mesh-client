@@ -156,6 +156,7 @@ import { DEFAULT_APP_SETTINGS_SHARED } from '../lib/defaultAppSettings';
 import type { OurPosition } from '../lib/gpsSource';
 import { canTransmitLocation } from '../lib/locationTransmit';
 import {
+  canonicalMeshcomCountryCode,
   getMeshcomCountryByCode,
   MESHCOM_COUNTRY_PROFILES,
   meshcomCountryOptionLabel,
@@ -1038,8 +1039,8 @@ export default function RadioPanel({
       'RadioPanel meshcomCountry',
     );
     return typeof parsed?.meshcomCountryCode === 'string' && parsed.meshcomCountryCode
-      ? parsed.meshcomCountryCode
-      : 'EU';
+      ? canonicalMeshcomCountryCode(parsed.meshcomCountryCode)
+      : 'EU8';
   });
   /** Last device-reported owner applied to the form (skip redundant overwrites while editing). */
   const syncedDeviceOwnerRef = useRef<string | null>(null);
@@ -1068,9 +1069,10 @@ export default function RadioPanel({
   }, [capabilities?.hasMeshcomDeviceCommands, deviceOwner]);
 
   useEffect(() => {
-    const code = meshcomDeviceCommands?.settings?.countryCode?.trim();
-    if (!code || !capabilities?.hasMeshcomDeviceCommands) return;
-    if (!getMeshcomCountryByCode(code)) return;
+    const rawCode = meshcomDeviceCommands?.settings?.countryCode?.trim();
+    if (!rawCode || !capabilities?.hasMeshcomDeviceCommands) return;
+    if (!getMeshcomCountryByCode(rawCode)) return;
+    const code = canonicalMeshcomCountryCode(rawCode);
     setMeshcomCountryCode((prev) => (prev === code ? prev : code));
   }, [capabilities?.hasMeshcomDeviceCommands, meshcomDeviceCommands?.settings?.countryCode]);
 
@@ -2283,17 +2285,14 @@ export default function RadioPanel({
             const applyGen = beginSectionApply('meshcomCountry');
             const stillCurrent = () => applyGen === applyGenerationRef.current;
             try {
-              mergeAppSetting(
-                'meshcomCountryCode',
-                meshcomCountryCode,
-                'RadioPanel meshcomCountry',
-              );
+              const applyCode = canonicalMeshcomCountryCode(meshcomCountryCode);
+              mergeAppSetting('meshcomCountryCode', applyCode, 'RadioPanel meshcomCountry');
               if (meshcomDeviceCommands?.available) {
-                await meshcomDeviceCommands.run(`--setctry ${meshcomCountryCode}`);
+                await meshcomDeviceCommands.run(`--setctry ${applyCode}`);
                 if (!stillCurrent()) return;
                 showSectionStatus(
                   'meshcomCountry',
-                  t('meshcomDeviceCommands.setctrySent', { code: meshcomCountryCode }),
+                  t('meshcomDeviceCommands.setctrySent', { code: applyCode }),
                   'success',
                 );
               } else {

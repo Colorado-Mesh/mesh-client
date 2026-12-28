@@ -168,6 +168,7 @@ interface ReticulumRnodePreset {
 interface ReticulumRnodePresetGroups {
   flat: ReticulumRnodePreset[];
   coordinated: ReticulumRnodePreset[];
+  community: ReticulumRnodePreset[];
   fallback: ReticulumRnodePreset[];
   legacy: ReticulumRnodePreset[];
 }
@@ -176,14 +177,16 @@ function parseRnodePresetWire(body: unknown): ReticulumRnodePresetGroups {
   const wire = body as {
     presets?: ReticulumRnodePreset[];
     coordinated?: ReticulumRnodePreset[];
+    community?: ReticulumRnodePreset[];
     fallback?: ReticulumRnodePreset[];
     legacy?: ReticulumRnodePreset[];
   };
   const coordinated = wire.coordinated ?? [];
+  const community = wire.community ?? [];
   const fallback = wire.fallback ?? [];
   const legacy = wire.legacy ?? [];
-  const flat = wire.presets ?? [...coordinated, ...fallback, ...legacy];
-  return { flat, coordinated, fallback, legacy };
+  const flat = wire.presets ?? [...coordinated, ...community, ...fallback, ...legacy];
+  return { flat, coordinated, community, fallback, legacy };
 }
 
 const RETICULUM_TCP_CLIENT_DEFAULT_PORT = 4242;
@@ -254,6 +257,7 @@ export function ReticulumInterfacesPanel({
   const [presets, setPresets] = useState<ReticulumRnodePresetGroups>({
     flat: [],
     coordinated: [],
+    community: [],
     fallback: [],
     legacy: [],
   });
@@ -1714,6 +1718,13 @@ function RnodePresetSelect({
         <>
           <optgroup label={t('connectionPanel.reticulumInterfaces.rfProfile.coordinated')}>
             {presets.coordinated.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label={t('connectionPanel.reticulumInterfaces.rfProfile.community')}>
+            {presets.community.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}
               </option>

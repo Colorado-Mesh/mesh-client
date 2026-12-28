@@ -1659,7 +1659,8 @@
       "rfProfile": {
         "coordinated": "Daerah yang terkoordinasi",
         "fallback": "kemunduran global",
-        "legacy": "Preset lama"
+        "legacy": "Preset lama",
+        "community": "Pengaturan komunitas"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",

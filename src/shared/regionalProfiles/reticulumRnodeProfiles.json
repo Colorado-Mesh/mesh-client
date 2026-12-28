@@ -1,4 +1,15 @@
 {
+  "source": {
+    "community": {
+      "repository": "https://github.com/markqvist/Reticulum.wiki",
+      "path": "Popular-RNode-Settings.md",
+      "commit": "0b8f38aa33ede9e3e902f1883b0f344e4ab50a8a",
+      "url": "https://github.com/markqvist/Reticulum/wiki/Popular-RNode-Settings",
+      "retrievedAt": "2026-12-28",
+      "note": "Community settings; check local regulations and RMAP for newer listings."
+    },
+    "regulatory": "Locally curated regulatory fallbacks and EIRP caps are retained alongside community entries."
+  },
   "profiles": [
     {
       "id": "rnode_us",
@@ -71,11 +82,11 @@
       "tier": "coordinated",
       "label": "Norway",
       "region": "no",
-      "frequency": 869431000,
+      "frequency": 869431250,
       "bandwidth": 62500,
       "spreading_factor": 7,
       "coding_rate": 5,
-      "notes": "Oslo/Nittedal narrowband"
+      "notes": "Oslo/Nittedal narrowband (Reticulum wiki 869.43125 MHz)"
     },
     {
       "id": "rnode_es",
@@ -152,34 +163,34 @@
       "bandwidth": 125000,
       "spreading_factor": 8,
       "coding_rate": 5,
-      "notes": "Region 2 ISM 902\u2013928 MHz (FCC 47 CFR Part 15 / ISED RSS-247 / Anatel Resolution 680). Prefer a national coordinated preset when available."
+      "notes": "Region 2 ISM 902–928 MHz (FCC 47 CFR Part 15 / ISED RSS-247 / Anatel Resolution 680). Prefer a national coordinated preset when available."
     },
     {
       "id": "rnode_in",
       "tier": "fallback",
-      "label": "India 865\u2013867 MHz",
+      "label": "India 865–867 MHz",
       "region": "in",
       "frequency": 865200000,
       "bandwidth": 125000,
       "spreading_factor": 8,
       "coding_rate": 5,
-      "notes": "India SRD / LoRaWAN IN865 (WPC / TRAI 865\u2013867 MHz). Confirm local allocation before TX."
+      "notes": "India SRD / LoRaWAN IN865 (WPC / TRAI 865–867 MHz). Confirm local allocation before TX."
     },
     {
       "id": "rnode_jp",
       "tier": "fallback",
-      "label": "Japan 920.5\u2013923.5 MHz",
+      "label": "Japan 920.5–923.5 MHz",
       "region": "jp",
       "frequency": 922100000,
       "bandwidth": 125000,
       "spreading_factor": 8,
       "coding_rate": 5,
-      "notes": "ARIB STD-T108 / Japan 920 MHz band (920.5\u2013923.5 MHz). Confirm duty-cycle and channel plan before TX."
+      "notes": "ARIB STD-T108 / Japan 920 MHz band (920.5–923.5 MHz). Confirm duty-cycle and channel plan before TX."
     },
     {
       "id": "rnode_kr",
       "tier": "fallback",
-      "label": "South Korea 920\u2013923 MHz",
+      "label": "South Korea 920–923 MHz",
       "region": "kr",
       "frequency": 922100000,
       "bandwidth": 125000,
@@ -187,18 +198,18 @@
       "coding_rate": 5,
       "max_eirp_dbm": 14,
       "assumed_antenna_gain_dbi": 3,
-      "notes": "Korea 920\u2013923 MHz SRD (MSIT / KCC LoRaWAN KR920). Default conducted TX 11 dBm (~25 mW EIRP at 3 dBi assumed; lower TX if antenna gain is higher). Confirm local channel plan before TX."
+      "notes": "Korea 920–923 MHz SRD (MSIT / KCC LoRaWAN KR920). Default conducted TX 11 dBm (~25 mW EIRP at 3 dBi assumed; lower TX if antenna gain is higher). Confirm local channel plan before TX."
     },
     {
       "id": "rnode_nz",
       "tier": "fallback",
-      "label": "New Zealand 915\u2013928 MHz",
+      "label": "New Zealand 915–928 MHz",
       "region": "nz",
       "frequency": 916800000,
       "bandwidth": 125000,
       "spreading_factor": 8,
       "coding_rate": 5,
-      "notes": "RSM General User Radio Licence (GURL) 915\u2013928 MHz. Prefer custom frequency when coordinating with local hubs."
+      "notes": "RSM General User Radio Licence (GURL) 915–928 MHz. Prefer custom frequency when coordinating with local hubs."
     },
     {
       "id": "rnode_2g4_fallback",
@@ -245,6 +256,149 @@
       "spreading_factor": 8,
       "coding_rate": 5,
       "notes": "Ad-hoc generic; prefer a coordinated or fallback profile"
+    },
+    {
+      "id": "rnode_au_sydney",
+      "tier": "community",
+      "label": "Australia (Sydney)",
+      "region": "au",
+      "frequency": 925875000,
+      "bandwidth": 250000,
+      "spreading_factor": 11,
+      "coding_rate": 5,
+      "notes": "Sydney VK2DIO T-Beam"
+    },
+    {
+      "id": "rnode_cn_shanghai",
+      "tier": "community",
+      "label": "China (Shanghai)",
+      "region": "cn",
+      "frequency": 471500000,
+      "bandwidth": 125000,
+      "spreading_factor": 10,
+      "coding_rate": 5,
+      "notes": "Shanghai SH-LoRa-Gateway"
+    },
+    {
+      "id": "rnode_cn_chengdu",
+      "tier": "community",
+      "label": "China (Chengdu)",
+      "region": "cn",
+      "frequency": 473900000,
+      "bandwidth": 125000,
+      "spreading_factor": 11,
+      "coding_rate": 5,
+      "notes": "Chengdu CD-LoRa-Node"
+    },
+    {
+      "id": "rnode_de_darmstadt",
+      "tier": "community",
+      "label": "Germany (Darmstadt)",
+      "region": "de",
+      "frequency": 869400000,
+      "bandwidth": 250000,
+      "spreading_factor": 7,
+      "coding_rate": 5,
+      "notes": "CCC Darmstadt"
+    },
+    {
+      "id": "rnode_it_salerno",
+      "tier": "community",
+      "label": "Italy (Salerno)",
+      "region": "it",
+      "frequency": 869525000,
+      "bandwidth": 250000,
+      "spreading_factor": 8,
+      "coding_rate": 5,
+      "notes": "F LoRa Node, Salerno"
+    },
+    {
+      "id": "rnode_it_brescia_treviso",
+      "tier": "community",
+      "label": "Italy (Brescia / Treviso)",
+      "region": "it",
+      "frequency": 867200000,
+      "bandwidth": 125000,
+      "spreading_factor": 7,
+      "coding_rate": 5,
+      "notes": "N0SIGNAL Brescia; Arg0net RRP Treviso"
+    },
+    {
+      "id": "rnode_it_genova",
+      "tier": "community",
+      "label": "Italy (Genova)",
+      "region": "it",
+      "frequency": 433600000,
+      "bandwidth": 125000,
+      "spreading_factor": 12,
+      "coding_rate": 5,
+      "notes": "XZ Group LoRa, Genova"
+    },
+    {
+      "id": "rnode_nl_rotterdam_be_duffel",
+      "tier": "community",
+      "label": "Netherlands / Belgium (Rotterdam / Duffel)",
+      "region": "nl",
+      "frequency": 867200000,
+      "bandwidth": 125000,
+      "spreading_factor": 8,
+      "coding_rate": 5,
+      "notes": "Rotterdam Nesselande (Undique); Duffel (SiSCD-Node)"
+    },
+    {
+      "id": "rnode_be_brugge",
+      "tier": "community",
+      "label": "Belgium (Brugge)",
+      "region": "be",
+      "frequency": 869400000,
+      "bandwidth": 125000,
+      "spreading_factor": 8,
+      "coding_rate": 5,
+      "notes": "RNS Brugge Gateway"
+    },
+    {
+      "id": "rnode_se_gothenburg",
+      "tier": "community",
+      "label": "Sweden (Gothenburg / Borås / Älvsered)",
+      "region": "se",
+      "frequency": 869525000,
+      "bandwidth": 250000,
+      "spreading_factor": 10,
+      "coding_rate": 5,
+      "notes": "Gothenburg, Borås and Älvsered community settings"
+    },
+    {
+      "id": "rnode_se_gothenburg_433",
+      "tier": "community",
+      "label": "Sweden (Gothenburg / Borås / Älvsered, 433 MHz)",
+      "region": "se",
+      "frequency": 433575000,
+      "bandwidth": 125000,
+      "spreading_factor": 8,
+      "coding_rate": 5,
+      "notes": "Swedish 433 MHz community setting"
+    },
+    {
+      "id": "rnode_se_morbylanga",
+      "tier": "community",
+      "label": "Sweden (Mörbylånga / Bredinge)",
+      "region": "se",
+      "frequency": 866000000,
+      "bandwidth": 125000,
+      "spreading_factor": 8,
+      "coding_rate": 5,
+      "notes": "Mörbylånga/Bredinge community setting"
+    },
+    {
+      "id": "rnode_ch_bern",
+      "tier": "community",
+      "label": "Switzerland (Bern)",
+      "region": "ch",
+      "frequency": 868000000,
+      "bandwidth": 250000,
+      "spreading_factor": 8,
+      "coding_rate": 5,
+      "notes": "Swisslibertarians Bern"
     }
   ]
 }

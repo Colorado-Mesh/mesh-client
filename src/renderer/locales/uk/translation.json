@@ -1705,7 +1705,8 @@
       "rfProfile": {
         "coordinated": "Узгоджена обл",
         "fallback": "Глобальний запасний варіант",
-        "legacy": "Застарілі пресети"
+        "legacy": "Застарілі пресети",
+        "community": "Налаштування спільноти"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",

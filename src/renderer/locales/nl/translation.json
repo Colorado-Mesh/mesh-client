@@ -1657,7 +1657,8 @@
       "rfProfile": {
         "coordinated": "Regionaal gecoördineerd",
         "fallback": "Mondiale terugval",
-        "legacy": "Verouderde voorinstellingen"
+        "legacy": "Verouderde voorinstellingen",
+        "community": "Gemeenschapsinstellingen"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",

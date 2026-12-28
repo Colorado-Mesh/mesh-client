@@ -1658,7 +1658,8 @@
       "rfProfile": {
         "coordinated": "지역별 조정",
         "fallback": "전역 폴백",
-        "legacy": "레거시 사전 설정"
+        "legacy": "레거시 사전 설정",
+        "community": "커뮤니티 설정"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",
