@@ -186,12 +186,14 @@ import {
   buildClientMutePositionSuppressValue,
   MESHTASTIC_CLIENT_MUTE_ROLE,
 } from '../lib/meshtastic/meshtasticClientMuteGpsSuppression';
+import type { HeardMeshBeacon } from '../lib/meshtastic/meshtasticModuleEvents';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import type { ProtocolCapabilities } from '../lib/radio/BaseRadioProvider';
-import type { ConfigTargetContext, RemoteConfigChannelsTailStatus } from '../lib/types';
+import type { ConfigTargetContext, MeshNode, RemoteConfigChannelsTailStatus } from '../lib/types';
 import { ConfigApplyNotice } from './ConfigApplyNotice';
 import { ConfirmModal } from './ConfirmModal';
 import { HelpTooltip } from './HelpTooltip';
+import { LocalMeshDiscoverySection } from './LocalMeshDiscoverySection';
 import LockdownSection from './LockdownSection';
 import {
   type MeshcoreAdvertFloodScopeHandle,
@@ -273,6 +275,11 @@ export interface Props {
   }) => Promise<void>;
   onClearChannel: (index: number) => Promise<void>;
   channelConfigs: ChannelConfig[];
+  /** Meshtastic MeshBeacon discovery list (local target only). */
+  meshBeacons?: ReadonlyMap<number, HeardMeshBeacon>;
+  getNodeName?: (nodeNum: number) => string;
+  /** MeshCore discovery scan node snapshot getter. */
+  getMeshcoreNodes?: () => ReadonlyMap<number, MeshNode>;
   isConnected: boolean;
   deviceFixedPosition?: boolean | null;
   ourPosition?: OurPosition | null;
@@ -966,6 +973,9 @@ export default function RadioPanel({
   onSetChannel,
   onClearChannel,
   channelConfigs,
+  meshBeacons,
+  getNodeName,
+  getMeshcoreNodes,
   isConnected,
   deviceFixedPosition,
   ourPosition,
@@ -2102,6 +2112,51 @@ export default function RadioPanel({
           </button>
         </div>
       )}
+
+      <LocalMeshDiscoverySection
+        capabilities={capabilities}
+        isConnected={isConnected}
+        meshcoreSelfInfo={meshcoreSelfInfo}
+        onApplyMeshcoreRadioParams={onApplyLoraParams}
+        getMeshcoreNodes={getMeshcoreNodes}
+        meshcomCountryCode={meshcomCountryCode}
+        meshtasticBeacon={
+          capabilities?.hasChannelConfig && meshBeacons && getNodeName && !configTarget
+            ? {
+                beacons: meshBeacons,
+                getNodeName,
+                channelConfigs,
+                loraConfig: meshtasticLoraConfig
+                  ? meshtasticConfigSlice(meshtasticLoraConfig)
+                  : null,
+                canJoin: isConnected,
+                onJoinChannel: async (slot, offer) => {
+                  await onSetChannel({
+                    index: slot,
+                    role: 2,
+                    settings: {
+                      name: offer.name,
+                      psk: offer.psk,
+                      uplinkEnabled: false,
+                      downlinkEnabled: false,
+                      positionPrecision: 0,
+                    },
+                  });
+                  await onCommit();
+                },
+                onApplyLora: async (overrides) => {
+                  await onSetConfig({
+                    payloadVariant: {
+                      case: 'lora',
+                      value: mergeMeshtasticConfigApplyValue(meshtasticLoraConfig, overrides),
+                    },
+                  });
+                  await onCommit();
+                },
+              }
+            : undefined
+        }
+      />
 
       {capabilities?.hasLockdown && onSendLockdownAuth && (
         <LockdownSection isConnected={isConnected} onSendLockdownAuth={onSendLockdownAuth} />

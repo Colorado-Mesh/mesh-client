@@ -9083,6 +9083,13 @@ function AppContent() {
                                     onSetChannel={meshtasticPanelActions.setDeviceChannel}
                                     onClearChannel={meshtasticPanelActions.clearChannel}
                                     channelConfigs={effectiveChannelConfigs}
+                                    meshBeacons={
+                                      isRemoteConfigureTarget
+                                        ? undefined
+                                        : meshtasticRuntime.meshBeacons
+                                    }
+                                    getNodeName={meshtasticPanelActions.getNodeName}
+                                    getMeshcoreNodes={() => latest_meshcoreRuntimeRef.current.nodes}
                                     remoteChannelFailedIndices={effectiveRemoteChannelFailedIndices}
                                     remoteChannelsTailStatus={
                                       isRemoteConfigureTarget

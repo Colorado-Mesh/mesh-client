@@ -41,6 +41,13 @@ const COMPANION_CLI = 'meshcoreCompanionCli.summary';
 
 const radioEntries: readonly SettingSearchEntry[] = [
   {
+    id: 'radio.localMeshDiscovery',
+    slot: 'Radio',
+    labelKey: 'radioPanel.localDiscovery.title',
+    keywords: ['discover', 'scan', 'local mesh', 'frequency', 'profiles', 'meshcore', 'rnode'],
+    visible: () => true,
+  },
+  {
     id: 'radio.config.importJson',
     slot: 'Radio',
     labelKey: 'radioPanel.importConfigJson',
@@ -1267,6 +1274,8 @@ export const radioSurface: SettingsSearchSurface = {
   entries: radioEntries,
   files: [
     { path: 'src/renderer/components/RadioPanel.tsx', sweepAllKeys: true },
+    { path: 'src/renderer/components/LocalMeshDiscoverySection.tsx', sweepAllKeys: true },
+    { path: 'src/renderer/components/SteppedProfileScanPanel.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MeshcoreFloodScopeSection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MeshcoreAdvertFloodScopeSection.tsx', sweepAllKeys: true },
     { path: 'src/renderer/components/MeshcoreContactSettingsSection.tsx', sweepAllKeys: true },
@@ -1277,6 +1286,8 @@ export const radioSurface: SettingsSearchSurface = {
     { path: 'src/renderer/components/LockdownSection.tsx', sweepAllKeys: true },
   ],
   exempt: {
+    'radioPanel.localDiscovery.*':
+      'local mesh discovery guidance, progress and result text; the Discover local mesh control is indexed',
     'meshtasticExtraConfig.applyInvalid': 'validation status text, not a control',
     'radioPanel.*Desc': 'help text under a control; the control is indexed',
     'radioPanel.*Description': 'help text under a control; the control is indexed',

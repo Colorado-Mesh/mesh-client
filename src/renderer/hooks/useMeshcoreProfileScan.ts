@@ -1,0 +1,52 @@
+import { useCallback, useEffect, useRef } from 'react';
+
+import type { MeshCoreSelfInfo } from '@/renderer/lib/meshcore/meshcoreHookTypes';
+import {
+  createMeshcoreScanDriver,
+  type MeshcoreRadioParams,
+} from '@/renderer/lib/radioProfileScan/meshcoreScan';
+import { runSteppedProfileScan } from '@/renderer/lib/radioProfileScan/steppedScan';
+import type { MeshNode } from '@/renderer/lib/types';
+import type { RegionalRadioProfile } from '@/shared/regionalProfiles/types';
+
+import { useProfileScanRunner } from './useProfileScanRunner';
+
+export interface MeshcoreProfileScanOptions {
+  selfInfo: Pick<
+    MeshCoreSelfInfo,
+    'radioFreq' | 'radioBw' | 'radioSf' | 'radioCr' | 'txPower'
+  > | null;
+  applyRadioParams: (params: MeshcoreRadioParams) => Promise<void>;
+  getNodes: () => ReadonlyMap<number, MeshNode>;
+}
+
+export function useMeshcoreProfileScan(opts: MeshcoreProfileScanOptions) {
+  const { start: runScan, cancel, running, progress, result, error } = useProfileScanRunner();
+  const optsRef = useRef(opts);
+
+  useEffect(() => {
+    optsRef.current = opts;
+  }, [opts]);
+
+  const start = useCallback(
+    (profiles: readonly RegionalRadioProfile[], dwellMs: number) =>
+      runScan((signal, onProgress) => {
+        const current = optsRef.current;
+        const driver = createMeshcoreScanDriver({
+          selfInfo: current.selfInfo,
+          applyRadioParams: current.applyRadioParams,
+          getNodes: current.getNodes,
+        });
+        return runSteppedProfileScan({
+          profiles,
+          dwellMs,
+          driver,
+          signal,
+          onProgress,
+        });
+      }),
+    [runScan],
+  );
+
+  return { running, progress, result, error, start, cancel };
+}
