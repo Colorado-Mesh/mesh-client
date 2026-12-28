@@ -38,13 +38,14 @@ export function ReticulumLocalDiscoverySection({
   const [interfacesError, setInterfacesError] = useState<string | null>(null);
   const [selectedInterfaceId, setSelectedInterfaceId] = useState('');
   const [dwellSecs, setDwellSecs] = useState<number>(DEFAULT_SCAN_DWELL_SECS);
-  const activate = useCallback(async () => {
+  const activate = useCallback(async (opts?: { suppressAnnounces?: boolean }) => {
     const result = await restartReticulumStack({
       onRefresh: () => {
         invalidateReticulumInterfacesCache();
         return Promise.resolve();
       },
       logTag: 'ReticulumProfileScan',
+      suppressAnnounces: opts?.suppressAnnounces,
     });
     if (!result.ok) throw new Error(result.message);
     if (!result.restarted) throw new Error('Reticulum stack is not running');

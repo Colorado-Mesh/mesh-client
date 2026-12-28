@@ -511,11 +511,11 @@ impl StackHandle {
     #[cfg(feature = "rns-stack")]
     pub async fn attach_live(self: &Arc<Self>) -> Result<(), String> {
         let _attach_guard = self.attach_live_lock.lock().await;
-        self.attach_live_locked().await
+        self.attach_live_locked(false).await
     }
 
     #[cfg(feature = "rns-stack")]
-    async fn attach_live_locked(self: &Arc<Self>) -> Result<(), String> {
+    async fn attach_live_locked(self: &Arc<Self>, suppress_announces: bool) -> Result<(), String> {
         if self.live_opt().is_some() {
             return Ok(());
         }
@@ -528,6 +528,7 @@ impl StackHandle {
             self.inbound_lxmf.clone(),
             self.inner.clone(),
             Arc::clone(&self.rrc_hub_store_lock),
+            suppress_announces,
         ))
         .await
         {
@@ -558,7 +559,11 @@ impl StackHandle {
                     }
                 };
                 if let Some(persisted) = persisted {
-                    if hub_handle.is_running().await && !persisted.config.enabled {
+                    if suppress_announces {
+                        if persisted.config.enabled {
+                            tracing::info!("[rrc-hub] startup suppressed during scan-mode restart");
+                        }
+                    } else if hub_handle.is_running().await && !persisted.config.enabled {
                         if let Err(error) = hub_handle.stop().await {
                             tracing::warn!(%error, "RRC hub disable reconcile failed");
                         }
@@ -599,7 +604,11 @@ impl StackHandle {
                     }
                 }
                 drop(rrc_hub_op);
-                self.rngit_host_auto_restore().await;
+                if suppress_announces {
+                    tracing::info!("[rngit] host autostart suppressed during scan-mode restart");
+                } else {
+                    self.rngit_host_auto_restore().await;
+                }
                 if self.live_opt().is_some() {
                     // Peers.db restoration and local PN serving both wait for the messagestore
                     // scan, so peers never sync against an empty store and restored handled
@@ -765,8 +774,11 @@ impl StackHandle {
 
     /// Attach live RNS after soft-detach, retrying when Auto data-port bind is still busy.
     #[cfg(feature = "rns-stack")]
-    async fn soft_restart_attach_live_with_auto_bind_retry(self: &Arc<Self>) -> Result<(), String> {
-        match self.attach_live_locked().await {
+    async fn soft_restart_attach_live_with_auto_bind_retry(
+        self: &Arc<Self>,
+        suppress_announces: bool,
+    ) -> Result<(), String> {
+        match self.attach_live_locked(suppress_announces).await {
             Ok(()) => {}
             Err(error) if auto_bind_busy::is_auto_data_bind_busy_error(&error) => {
                 tracing::warn!(
@@ -774,7 +786,7 @@ impl StackHandle {
                     "soft_restart: Auto data bind busy after settle; retrying once"
                 );
                 tokio::time::sleep(auto_bind_busy::SOFT_RESTART_SETTLE).await;
-                self.attach_live_locked().await?;
+                self.attach_live_locked(suppress_announces).await?;
             }
             Err(error) => return Err(error),
         }
@@ -785,7 +797,7 @@ impl StackHandle {
             );
             self.detach_live_locked().await?;
             tokio::time::sleep(auto_bind_busy::SOFT_RESTART_SETTLE).await;
-            self.attach_live_locked().await?;
+            self.attach_live_locked(suppress_announces).await?;
             if let Some(failure) = self.live_auto_bind_busy_failure_message() {
                 return Err(format!("RNS init failed: interface error: {failure}"));
             }
@@ -796,8 +808,22 @@ impl StackHandle {
     /// Soft-restart live RNS: detach + re-attach while keeping HTTP and LoRa GATT.
     #[cfg(feature = "rns-stack")]
     pub async fn soft_restart(self: &Arc<Self>) -> Result<(), String> {
+        self.soft_restart_with_suppressed_announces(false).await
+    }
+
+    /// Soft-restart live RNS with optional suppression of startup/periodic outbound
+    /// announces. Used by stepped profile scans so each scanned frequency stays
+    /// passive until the original profile is restored.
+    #[cfg(feature = "rns-stack")]
+    pub async fn soft_restart_with_suppressed_announces(
+        self: &Arc<Self>,
+        suppress_announces: bool,
+    ) -> Result<(), String> {
         let _attach_guard = self.attach_live_lock.lock().await;
-        tracing::info!("soft_restart: reloading live RNS without killing GATT");
+        tracing::info!(
+            suppress_announces,
+            "soft_restart: reloading live RNS without killing GATT"
+        );
         self.detach_live_locked().await?;
         // Refresh interface rows from on-disk config so re-attach picks up edits.
         {
@@ -812,7 +838,8 @@ impl StackHandle {
         // Windows (and some Unix stacks) can briefly hold Auto's exclusive UDP data
         // port after Teardown drops the sockets; settle before re-bind.
         tokio::time::sleep(auto_bind_busy::SOFT_RESTART_SETTLE).await;
-        self.soft_restart_attach_live_with_auto_bind_retry().await?;
+        self.soft_restart_attach_live_with_auto_bind_retry(suppress_announces)
+            .await?;
         self.emit_event(
             "stack_restarted",
             serde_json::json!({ "ok": true, "soft": true }),
@@ -823,6 +850,14 @@ impl StackHandle {
 
     #[cfg(not(feature = "rns-stack"))]
     pub async fn soft_restart(self: &Arc<Self>) -> Result<(), String> {
+        self.attach_live().await
+    }
+
+    #[cfg(not(feature = "rns-stack"))]
+    pub async fn soft_restart_with_suppressed_announces(
+        self: &Arc<Self>,
+        _suppress_announces: bool,
+    ) -> Result<(), String> {
         self.attach_live().await
     }
 
@@ -4363,8 +4398,15 @@ impl StackHandle {
         Ok(removed)
     }
 
-    pub async fn request_stack_restart(self: &Arc<Self>) -> Result<(), String> {
-        self.soft_restart().await
+    pub async fn request_stack_restart_with_options(
+        self: &Arc<Self>,
+        suppress_announces: bool,
+    ) -> Result<(), String> {
+        if suppress_announces {
+            self.soft_restart_with_suppressed_announces(true).await
+        } else {
+            self.soft_restart().await
+        }
     }
 
     /// Graceful RNS shutdown (BLE RNode detach) before the process is SIGTERM'd.

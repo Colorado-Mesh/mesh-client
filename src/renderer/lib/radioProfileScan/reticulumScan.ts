@@ -41,7 +41,7 @@ interface ReticulumAppliedRf {
 
 export type ReticulumProxyGet = (apiPath: string) => Promise<unknown>;
 export type ReticulumProxyPut = (apiPath: string, body: unknown) => Promise<unknown>;
-export type ReticulumScanActivate = () => Promise<void>;
+export type ReticulumScanActivate = (opts?: { suppressAnnounces?: boolean }) => Promise<void>;
 
 export function normalizeReticulumInterfaceType(type: string): string {
   return type
@@ -328,7 +328,7 @@ export function createReticulumScanDriver(
       assertReticulumProxyOk(putResult, 'Could not apply Reticulum scan profile');
       lastApplied = nextRf;
       saveProfileScanRecovery(key, snapshot, nextRf);
-      await opts.activate();
+      await opts.activate({ suppressAnnounces: true });
       await assertReticulumCurrentRf(nextRf, 'refusing to continue with a different profile.');
       const peersBody = await opts.proxyGet('/api/v1/peers');
       baseline = parsePeerBaseline(peersBody, snapshot.interfaceName);

@@ -43,6 +43,13 @@ describe('restartReticulumStack', () => {
     expect(result).toEqual({ ok: true, restarted: true });
     expect(onRefresh).toHaveBeenCalledOnce();
   });
+
+  it('passes suppressAnnounces through for scan-mode restarts', async () => {
+    restartStack.mockResolvedValueOnce(undefined);
+    const result = await restartReticulumStack({ onRefresh, suppressAnnounces: true });
+    expect(result).toEqual({ ok: true, restarted: true });
+    expect(restartStack).toHaveBeenCalledWith({ suppressAnnounces: true });
+  });
 });
 
 describe('isReticulumAutoDataBindBusyError', () => {

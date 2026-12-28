@@ -14,6 +14,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use bytes::Bytes;
@@ -202,6 +203,8 @@ pub struct RncpTransferManager {
     event_tx: broadcast::Sender<String>,
     /// rnsd config dir — used to read `announce_interval_sec` for listen announces.
     config_dir: PathBuf,
+    /// Scan-mode restarts suppress startup/periodic listen announces.
+    suppress_announces: AtomicBool,
     active: Mutex<HashMap<String, ActiveTransfer>>,
     pending_offers: Arc<Mutex<HashMap<String, PendingOffer>>>,
     listener: Mutex<Option<ListenerState>>,
@@ -222,6 +225,7 @@ impl RncpTransferManager {
             identity,
             event_tx,
             config_dir,
+            suppress_announces: AtomicBool::new(false),
             active: Mutex::new(HashMap::new()),
             pending_offers: Arc::new(Mutex::new(HashMap::new())),
             listener: Mutex::new(None),
@@ -229,6 +233,10 @@ impl RncpTransferManager {
             listener_error: Mutex::new(None),
             policy: Mutex::new(PolicyState::default()),
         }
+    }
+
+    pub fn set_suppress_announces(&self, suppress: bool) {
+        self.suppress_announces.store(suppress, Ordering::SeqCst);
     }
 
     /// Reads `local_path` and drives an `rncp_send_file` task, returning the
@@ -699,18 +707,23 @@ impl RncpTransferManager {
             events_rx,
         );
 
-        let announce_task = spawn_listen_announcer(
-            self.transport_tx.clone(),
-            self.identity.clone(),
-            dest_hash_bytes,
-            self.config_dir.clone(),
-        );
+        let announce_task = if self.suppress_announces.load(Ordering::SeqCst) {
+            tracing::info!("[rncp] listen announce loop suppressed for scan-mode restart");
+            None
+        } else {
+            Some(spawn_listen_announcer(
+                self.transport_tx.clone(),
+                self.identity.clone(),
+                dest_hash_bytes,
+                self.config_dir.clone(),
+            ))
+        };
 
         *self.listener.lock().await = Some(ListenerState {
             handle: Some(handle),
             destination_hash: destination_hash.clone(),
             events_task,
-            announce_task: Some(announce_task),
+            announce_task,
             staging: Arc::clone(&staging),
             _path_capability: capability,
         });
@@ -2007,6 +2020,50 @@ loglevel = 4
         }
         assert_eq!(count_outbound(&mut transport_rx), 1, "periodic announce");
 
+        manager.stop_listener().await;
+    }
+    #[tokio::test(start_paused = true)]
+    async fn suppressed_listener_does_not_send_startup_or_periodic_announces() {
+        configure_unstamped_announces();
+        let dir = tempfile::tempdir().expect("tempdir");
+        write_announce_interval_config(dir.path(), 5);
+        let (transport_tx, mut transport_rx) = mpsc::channel::<TransportMessage>(32);
+        let (event_tx, _event_rx) = broadcast::channel::<String>(8);
+        let manager = RncpTransferManager::spawn(
+            transport_tx,
+            Identity::new(),
+            event_tx,
+            dir.path().to_path_buf(),
+        );
+        manager.set_suppress_announces(true);
+        manager
+            .configure_policy("ask", vec![], vec![])
+            .await
+            .expect("policy");
+        manager
+            .start_listener(
+                dir.path().join("inbox"),
+                dir.path().join("inbox"),
+                false,
+                None,
+                false,
+                None,
+            )
+            .await
+            .expect("listener start");
+
+        for _ in 0..8 {
+            tokio::task::yield_now().await;
+        }
+        tokio::time::advance(RNCP_LISTEN_ANNOUNCE_SETTLE + Duration::from_millis(1)).await;
+        for _ in 0..16 {
+            tokio::task::yield_now().await;
+        }
+        tokio::time::advance(Duration::from_secs(5) + Duration::from_millis(1)).await;
+        for _ in 0..16 {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(count_outbound(&mut transport_rx), 0);
         manager.stop_listener().await;
     }
 }

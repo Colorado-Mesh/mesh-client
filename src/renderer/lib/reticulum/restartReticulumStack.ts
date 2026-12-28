@@ -36,13 +36,14 @@ export async function restartReticulumStack(opts: {
   onBeginBleConnectGrace?: () => void;
   onRefresh: () => Promise<unknown>;
   logTag?: string;
+  suppressAnnounces?: boolean;
 }): Promise<RestartReticulumStackResult> {
   const session = tryGetReticulumSession();
   if (!session?.restartStack) {
     return { ok: true, restarted: false, unavailable: true };
   }
   try {
-    await session.restartStack();
+    await session.restartStack(opts.suppressAnnounces ? { suppressAnnounces: true } : undefined);
     opts.onBeginBleConnectGrace?.();
     await opts.onRefresh();
     return { ok: true, restarted: true };

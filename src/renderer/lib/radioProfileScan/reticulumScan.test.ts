@@ -177,6 +177,7 @@ describe('Reticulum scan driver', () => {
       },
     });
     expect(activate).toHaveBeenCalledTimes(1);
+    expect(activate).toHaveBeenNthCalledWith(1, { suppressAnnounces: true });
     expect(await driver.collectHits(expect.objectContaining({ id: 'rnode_us' }), 0)).toEqual([
       { id: 'aa11', name: 'Alpha', hops: 1 },
       { id: 'bb22', name: 'Beta', hops: 2 },
@@ -198,6 +199,7 @@ describe('Reticulum scan driver', () => {
       },
     });
     expect(activate).toHaveBeenCalledTimes(2);
+    expect(activate.mock.calls[1]).toEqual([]);
     expect(listProfileScanRecoveries('reticulum:')).toEqual([]);
   });
 
