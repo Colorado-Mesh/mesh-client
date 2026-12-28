@@ -35,7 +35,7 @@ SQLite tables `meshcom_messages` / `meshcom_contacts` with IPC `db:*Meshcom*`. H
 
 ## Licensed amateur radio notice
 
-MeshCom operates on region-selected ham LoRa frequencies (`--setctry` / Country Setting — worldwide profiles in `meshcomCountryProfiles.ts`). First enable in App → Protocols requires an i18n acknowledgment (`meshcom.licenseNotice*`); Connection panel shows a persistent hint. Distinct from Meshtastic’s licensed-ham frequency unlock toggle.
+MeshCom operates on region-selected ham LoRa frequencies (`--setctry` / Country Setting — worldwide profiles generated into `src/shared/regionalProfiles/meshcomCountries.json` and re-exported by `meshcomCountryProfiles.ts`). The table carries firmware CR 4/6, preamble 8, canonical `EU` → `EU8`, and `MAN`/`none` semantics. First enable in App → Protocols requires an i18n acknowledgment (`meshcom.licenseNotice*`); Connection panel shows a persistent hint. Distinct from Meshtastic’s licensed-ham frequency unlock toggle.
 
 ## App → Protocols (hide / stop)
 
@@ -78,7 +78,7 @@ Radio → **Device Configuration** renders first-class sections (Display, Positi
 Each catalog row carries a `channel` in [`meshcomCommands.ts`](../../src/renderer/lib/meshcom/meshcomCommands.ts): **`app`** means the command can be sent from Serial **and** the BLE companion (`0xA0`); the Device Configuration UI labels these as App+Serial. **`serial`** is reserved for USB-console-only entries (none in the current ICSSW catalog). `meshcomCommandWire.ts` stays in the hot App path; load the full catalog only from the lazy Radio panel.
 
 - **Read on connect**: after Serial/BLE attach, `refreshMeshcomDeviceSettings` loads the node’s current values — Serial via `--info` text parse + `--wx` weather dump, BLE via `{HELLO}` companion JSON (`TYP` I/SN/SW/G/SA/W/… then `CONFFIN`) with `--info` / `--wx` fallback. Firmware waits ~3s after HELLO before draining the config burst, so the BLE `CONFFIN` wait is 15s. Snapshot prefills Device User / Country and Radio command rows (`meshcomDeviceSettings.ts`) and seeds Telemetry.
-- **Country Apply** (above Device Configuration) saves `meshcomCountryCode` and, on Serial/BLE, sends `--setctry <code>` (reboots after ~15s on the node).
+- **Country Apply** (above Device Configuration) saves the canonical `meshcomCountryCode` (`EU` migrates to `EU8`) and, on Serial/BLE, sends `--setctry <code>` (reboots after ~15s on the node). The Discover local mesh panel lists MeshCom regional profiles for reference without automated stepping because of that reboot.
 - **Auto `--settime`**: app setting `meshcomAutoSettime` (default off). When enabled, after each Serial/BLE connect the runtime sends `--settime yyyy.mm.dd hh:mm:ss` in host UTC.
 - Meshtastic Device Role / Position / Power / WiFi / Display / Bluetooth shells stay off for MeshCom so the Radio tab is not an empty config heading.
 
