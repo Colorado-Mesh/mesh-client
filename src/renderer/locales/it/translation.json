@@ -11665,30 +11665,216 @@
     "exitBody": "La tua posizione desktop ha lasciato la geofence {{name}}."
   },
   "quantlinks": {
-    "title": "Accesso a Quantlinks",
-    "subtitle": "Accoppia una domanda di terze parti con sovvenzioni disposite. Le chiavi e la decrittografia rimangono nella sidecar dei quantlink.",
-    "chooseNode": "Selezionare la cartella di stato del nodo quantilins",
-    "pairingWaiting": "In attesa dell'approvazione del proprietario in quantilink",
-    "compareSas": "Confermare che questa stringa autenticante corrisponda alla superficie del proprietario dei quantilink.",
-    "disable": "Disabilitare",
-    "enable": "Abilita",
-    "mailbox": "cassetta postale",
-    "listObjects": "Elenchi gli oggetti",
-    "sealedSize": "Dimensioni sigillate: {{size}} bytes",
-    "save": "Scarica e salva",
-    "saved": "Salvato in {{path}}",
+    "refresh": "Rinfresci",
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "loading": "Caricamento in carica...",
+    "access": {
+      "title": "Accesso",
+      "preset": "Livello di accesso",
+      "mailboxHint": "Cassone postale (lasciare vuoto per tutti)",
+      "giveToOwner": "Dai queste opzioni al proprietario del nodo:",
+      "copy": "Coppia le opzioni proprietarie",
+      "pairLocal": "Abbina con un nodo su questo computer",
+      "pairRemote": "Accoppia con un nodo remoto",
+      "remoteHint": "Per un nodo remoto, scegliere il file di invito dal suo proprietario.",
+      "waiting": "Aspettando l'approvazione del proprietario",
+      "compare": "Approvare solo se il proprietario vede questo stesso codice.",
+      "again": "Coppia di nuovo",
+      "granted": "Accesso concesso",
+      "expires": "Scade {{date}}",
+      "online": "Connesso",
+      "offline": "Non collegato",
+      "local": "Nodo su questo computer",
+      "remote": "Nodo remoto a {{address}}",
+      "revoked": "Il proprietario ha revocato questo accesso (revoca {{epoch}}). Trasferimenti e riproduzione si sono fermati. Coppia di nuovo per ottenere un nuovo accesso.",
+      "expired": "Questo accesso è scaduto. Coppia di nuovo per continuare.",
+      "request": "Chiedi al proprietario questo accesso",
+      "requestHint": "Il titolare deve approvare la richiesta."
+    },
+    "rules": {
+      "everywhere": "Tutti",
+      "entry": "{{capability}} su {{scope}}"
+    },
+    "presets": {
+      "observe": "Solo Vista",
+      "receive": "Ricevere solo",
+      "messaging": "Invia e ricevi",
+      "manage": "Gestire e messaggio"
+    },
+    "identity": {
+      "title": "Identità personale",
+      "intro": "Iscrivere questo computer nella tua identità personale per ricevere file crittografati end-to-end.",
+      "device": "Nome dispositivo",
+      "create": "Creare richiesta di iscrizione",
+      "save": "Salvare la richiesta in un file",
+      "copy": "Copia richiesta di iscrizione",
+      "steps": "Dai la richiesta al dispositivo che detiene la tua identità ed esegui il tuo dispositivo-iscriviti lì.",
+      "fingerprint": "Impronte digitali da confrontare",
+      "target": "Case mail o identità",
+      "check": "Verifica iscrizione",
+      "import": "Importa file di directory",
+      "enrolled": "Iscritto come {{device}}",
+      "removed": "Questo dispositivo è stato rimosso dall'identità. Non può aprire nuovi file.",
+      "forget": "Dimentica l'identità",
+      "submitted": "Inviato al proprietario del nodo per l'approvazione.",
+      "notPublished": "Salvato qui. Il proprietario deve ancora pubblicare questa directory sul nodo."
+    },
+    "directory": {
+      "identity": "Identità {{id}}",
+      "version": "Versione di directory {{version}}",
+      "devices": "Dispositivi: {{devices}}",
+      "host": "Ospitato da nodo {{node}}",
+      "stale": "Questa directory è scaduto.",
+      "noDevices": "Nessun dispositivo può aprire i file per questa identità.",
+      "nodeDevices": "Nodi che possono anche aprire questi file: {{devices}}"
+    },
     "resources": {
-      "interface": "Interfacce",
-      "radio": "Radio",
-      "node": "Nodo"
+      "title": "Nodo",
+      "path": "Percorsi",
+      "empty": "Nulla è configurato.",
+      "enable": "Attivare",
+      "disable": "Spegni",
+      "edit": "Cambia un'impostazione",
+      "field": "Impostazione",
+      "value": "Nuovo valore",
+      "apply": "Applica il cambiamento",
+      "applied": "Cambia applicata."
+    },
+    "approvals": {
+      "title": "Approvazioni del proprietario",
+      "waiting": "Questo ha bisogno dell'approvazione del proprietario. Non cambia nulla finché non lo firmano.",
+      "adopt": "Utilizzare l'accesso approvato",
+      "cancelRequest": "Ritirare richiesta"
+    },
+    "kinds": {
+      "change": "Impostazione di cambiamento",
+      "enrollment": "Iscrizione dispositivo",
+      "grant": "Nuovo accesso",
+      "invitation": "Invito"
+    },
+    "stages": {
+      "pending": "Aspettando il proprietario",
+      "applied": "Approvato",
+      "denied": "Neggiato",
+      "cancelled": "Ritirato",
+      "expired": "Scade",
+      "failed": "Fallito"
+    },
+    "protection": {
+      "personal": "End-to-end criptato. Solo i dispositivi iscritti possono aprire questo.",
+      "service": "Criptato solo sul nodo. Il nodo e il suo operatore possono leggere questo."
+    },
+    "files": {
+      "title": "File",
+      "list": "Mostra i file",
+      "empty": "Nessun file in questa cassetta postale.",
+      "received": "Ricevuto {{date}}, {{size}}",
+      "details": "Dettagli",
+      "sender": "Da {{id}}",
+      "save": "Salva",
+      "open": "Preview"
+    },
+    "send": {
+      "title": "Inviare un file",
+      "to": "Cassette posta ordinaria o identità",
+      "lookUp": "Cerca il destinatario",
+      "via": "Verrà consegnato tramite nodo {{node}}",
+      "choose": "Scegli il file e invia",
+      "service": "Invia invece a un servizio",
+      "serviceHint": "Scegli il file della chiave pubblica del servizio, quindi il file da inviare."
+    },
+    "transfers": {
+      "title": "Trasferimenti",
+      "upload": "Invio {{name}}",
+      "download": "Scaricare {{name}}",
+      "progress": "{{done}} di {{total}}",
+      "resumed": "Riprendere da {{size}}",
+      "savedTo": "Salvato in {{path}}",
+      "pause": "Pausa",
+      "resume": "Riprendere",
+      "remove": "Rimuovere",
+      "check": "Verifica la consegna"
+    },
+    "states": {
+      "queued": "Coda",
+      "running": "In corso",
+      "paused": "Pausa",
+      "failed": "Fallito",
+      "done": "Fatto"
+    },
+    "delivery": {
+      "queued": "Aspettando il tuo nodo",
+      "sending": "Sulla sua strada",
+      "delivered": "Consegnato",
+      "unknown": "Stato di consegna sconosciuto",
+      "refused": "Il nodo di ricezione sta rifiutando questo file ({{reason}})."
+    },
+    "media": {
+      "play": "Gioca",
+      "pause": "Riprotago di pausa",
+      "position": "Posizione di riproduzione",
+      "fetched": "Caricato {{fetched}} di {{total}}",
+      "streamed": "Stream solo le parti che si gioca.",
+      "buffered": "Questo formato si carica per intero prima che si apra.",
+      "unsupported": "Nessuna anteprima per questo file. Salvarlo per aprirlo."
+    },
+    "path": {
+      "title": "Collegamenti e percorsi",
+      "check": "Controlla la strada",
+      "to": "Nodo della rete (opzionale)",
+      "service": "Nome del servizio",
+      "none": "Nessun servizio condiviso su questo nodo.",
+      "rtt": "{{ms}} ms andata e ritorno",
+      "unknownHops": "Alcuni salti su questo percorso sono sconosciuti.",
+      "incomplete": "Solo una parte di questo percorso poteva essere osservata.",
+      "unusable": "Questo percorso non è utilizzabile in questo momento.",
+      "protected": "Il traffico è crittografato end-to-end.",
+      "idle": "Il servizio non funziona.",
+      "relays": "Relè: {{relays}}",
+      "hops": "Passaggi del percorso: {{hops}}"
+    },
+    "scopes": {
+      "local": "Su questo computer",
+      "remote": "Diretta a un nodo remoto",
+      "relayed": "Trasseggiato"
+    },
+    "legs": {
+      "application-data": "App a nodo",
+      "headless-relay": "Attraverso un nodo di trasmissione",
+      "mesh": "Attraverso la maglia"
+    },
+    "carriers": {
+      "ipc": "Connessione locale",
+      "quic": "Connessione di rete crittografata",
+      "mesh-link": "Collegare a rete diretta",
+      "mesh-route": "Percorso multi-hop mesh",
+      "unknown": "Connessione sconosciuta"
+    },
+    "fast": {
+      "absent": "Nessun percorso veloce",
+      "direct": "Percorso diretto veloce",
+      "relayed": "Traslocato percorso veloce"
     },
     "errors": {
-      "status": "Impossito leggere lo stato dei quantlink.",
-      "pairing": "Accoppiare non è riuscito o è stato negato.",
-      "resources": "Non potevo leggere le risorse dei quantlink.",
-      "change": "Il cambiamento dei quantlink è stato respinto.",
-      "objects": "Impossito elencare gli oggetti quantili.",
-      "download": "Impossibio scaricare e verificare l'oggetto."
+      "missing": "Il componente quantilink non è installato in questa build.",
+      "offline": "Il nodo non è raggiungibile. Controlla che sia in esecuzione e riprova.",
+      "stopped": "Il componente quantilini si ferma. Provaci di nuovo.",
+      "busy": "Troppe richieste in una volta. Riproviamo in un attimo.",
+      "denied": "Il tuo accesso non lo consente.",
+      "revoked": "Il proprietario ti revocò l'accesso.",
+      "expired": "Questo è scaduto.",
+      "authentication": "La verifica non è riuscita. Questo potrebbe non essere pensato per questo dispositivo, o è stato alterato.",
+      "invalid": "Tale richiesta non era valida o l'articolo non è stato trovato.",
+      "conflict": "Questo nel frattempo è cambiato. Rinfrescate e riprovate.",
+      "approval-required": "Il proprietario deve approvare questo.",
+      "unsupported": "Questo nodo non lo supporta. Il proprietario potrebbe aver bisogno di aggiornarlo o abilitarlo.",
+      "unavailable": "Quel servizio non è disponibile in questo momento.",
+      "storage": "Impossito non leggere o scrivere un file locale.",
+      "too-large": "Quel file è troppo grande.",
+      "bad-file": "Quel file non è il file quantlinks previsto.",
+      "not-enrolled": "Questo dispositivo non è ancora iscritto a quell'identità.",
+      "internal": "Qualcosa è andato male. Provaci di nuovo."
     }
   }
 }

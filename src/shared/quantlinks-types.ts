@@ -3,28 +3,67 @@
 /** Quantlinks integration wire types. Keys and grants never enter this DTO layer. */
 
 export type QuantlinksProtectionMode = 'personal-endpoint' | 'service-terminated';
+export const QUANTLINKS_PRESETS = ['observe', 'receive', 'messaging', 'manage'] as const;
+export type QuantlinksPreset = (typeof QUANTLINKS_PRESETS)[number];
+export const QUANTLINKS_RESOURCE_KINDS = ['node', 'interface', 'radio', 'path'] as const;
+export type QuantlinksResourceKind = (typeof QUANTLINKS_RESOURCE_KINDS)[number];
+export type QuantlinksStage = 'pending' | 'applied' | 'denied' | 'cancelled' | 'expired' | 'failed';
 
-export interface QuantlinksStatus {
-  configured: boolean;
-  /** Public ML-KEM device key encoded as provider bytes for owner enrollment. */
-  deviceKey?: number[];
+/** Largest media range one call may return; matches the sidecar. */
+export const QUANTLINKS_MAX_RANGE = 2 * 1024 * 1024;
+
+export interface QuantlinksRule {
+  capability: string;
+  resources: { kind: string; id: string | null }[];
 }
 
-export interface QuantlinksPairingInfo {
+export interface QuantlinksGrant {
+  id: string;
+  node: string;
+  /** Remote socket address, or null for a node on this computer. */
+  remote: string | null;
+  expiresAt: number;
+  expired: boolean;
+  revoked: boolean;
+  epoch: number;
+  rules: QuantlinksRule[];
+  mailbox: string | null;
+}
+
+export interface QuantlinksDirectory {
+  identity: string;
+  version: number;
+  expiresAt: number;
+  stale: boolean;
+  node: string | null;
+  mailbox: string | null;
+  devices: string[];
+  nodeDevices: string[];
+}
+
+export interface QuantlinksIdentity {
+  deviceId: string | null;
+  fingerprint: string | null;
+  enrolled: boolean;
+  mailbox: string | null;
+  directory: QuantlinksDirectory | null;
+}
+
+export interface QuantlinksStatus {
+  application: string;
+  grant: QuantlinksGrant | null;
+  identity: QuantlinksIdentity;
+}
+
+export interface QuantlinksPairing {
   id: string;
   label: string;
-  /** Six-digit authenticating string the owner compares on the quantlinks node. */
+  /** Authenticating string the owner compares on the quantlinks node. */
   sas: string;
   expiresAt: number;
 }
 
-export interface QuantlinksPairingPollResult {
-  approved: boolean;
-  id?: string;
-  grantId?: string;
-}
-
-export interface QuantlinksResourceSnapshot {
+export interface QuantlinksResource {
   id: string;
   kind: string;
   revision: number;
@@ -32,50 +71,174 @@ export interface QuantlinksResourceSnapshot {
   observed: Record<string, unknown>;
 }
 
-export interface QuantlinksObjectSummary {
-  id: number[];
-  recipient: {
-    mode: QuantlinksProtectionMode;
-    mailbox: string;
-  };
-  sealed_size: number;
-  created_at: number;
-  expires_at: number;
+export interface QuantlinksOperation {
+  id: string;
+  operation: string;
+  resource: string | null;
+  digest?: string | null;
+  expiresAt: number;
+  stage: QuantlinksStage;
 }
 
-export interface QuantlinksRemoteInvitation {
-  id: number[];
-  server: number[];
-  endpoint: string;
-  secret: number[];
-  service?: number[];
-  tls_fingerprint?: number[];
-  certificate_der?: number[];
-  issued_at: number;
-  expires_at: number;
-  signature: number[];
+export interface QuantlinksSubmitted {
+  applied: boolean;
+  operation?: QuantlinksOperation;
 }
 
-export function isQuantlinksProtectionMode(value: unknown): value is QuantlinksProtectionMode {
-  return value === 'personal-endpoint' || value === 'service-terminated';
+export interface QuantlinksObject {
+  id: string;
+  mailbox: string;
+  mode: QuantlinksProtectionMode;
+  size: number;
+  createdAt: number;
+  expiresAt: number;
 }
 
-/** Human-readable protection statement; never implies node blindness for service mode. */
-export function quantlinksProtectionLabel(mode: QuantlinksProtectionMode): string {
-  return mode === 'personal-endpoint'
-    ? 'Protected end to end: this device decrypts personal content.'
-    : 'Protected to the node: the quantlinks node can read this content.';
+export interface QuantlinksObjectInfo {
+  filename: string;
+  mediaType: string;
+  length: number;
+  mode: QuantlinksProtectionMode;
+  sender: string;
 }
 
-export function isQuantlinksRemoteInvitation(value: unknown): value is QuantlinksRemoteInvitation {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.endpoint === 'string' &&
-    candidate.endpoint.length > 0 &&
-    candidate.endpoint.length <= 512 &&
-    typeof candidate.issued_at === 'number' &&
-    typeof candidate.expires_at === 'number' &&
-    Array.isArray(candidate.secret)
-  );
+export interface QuantlinksTransfer {
+  id: string;
+  direction: 'download' | 'upload';
+  state: 'queued' | 'running' | 'paused' | 'failed' | 'done';
+  objectId: string;
+  mailbox: string;
+  mode: QuantlinksProtectionMode;
+  filename: string | null;
+  mediaType: string | null;
+  done: number;
+  total: number;
+  resumedFrom: number;
+  destination: string | null;
+  node: string | null;
+  directoryVersion: number | null;
+  error: string | null;
+}
+
+export interface QuantlinksDelivery {
+  state: 'queued' | 'sending' | 'delivered' | 'unknown';
+  sent: number;
+  attempts: number;
+  refusal: string | null;
+}
+
+export interface QuantlinksEndpoint {
+  serviceId: string;
+  kind: string;
+  hosted: boolean;
+  active: number;
+}
+
+export interface QuantlinksPath {
+  scope: 'local' | 'remote' | 'relayed';
+  protection: 'end-to-end';
+  legs: {
+    kind: 'application-data' | 'headless-relay' | 'mesh';
+    transport: 'ipc' | 'quic' | 'mesh-link' | 'mesh-route' | 'unknown';
+    from: string;
+    to: string;
+    rtt_ms?: number | null;
+    route?: { next_hop: string; hops: number } | null;
+  }[];
+  relays: string[];
+  unknown_hops: boolean;
+  complete: boolean;
+  usable: boolean;
+  rtt_ms?: number | null;
+  fast_path: 'not-applicable' | 'absent' | 'direct' | 'relayed';
+}
+
+export interface QuantlinksCall<P, R> {
+  params: P;
+  result: R;
+}
+export type QuantlinksEmpty = Record<string, never>;
+export interface QuantlinksRef {
+  id: string;
+}
+export interface QuantlinksObjectRef {
+  objectId: string;
+  mailbox: string;
+}
+export interface QuantlinksPresetChoice {
+  preset: QuantlinksPreset;
+  mailbox?: string;
+}
+
+/** Every call the renderer may make. File paths are chosen in main-owned dialogs. */
+export interface QuantlinksCalls {
+  status: QuantlinksCall<QuantlinksEmpty, QuantlinksStatus>;
+  connect: QuantlinksCall<
+    QuantlinksEmpty,
+    { online: boolean; error: string | null; status: QuantlinksStatus }
+  >;
+  preset: QuantlinksCall<QuantlinksPresetChoice, { rules: QuantlinksRule[]; arguments: string[] }>;
+  pairLocal: QuantlinksCall<QuantlinksEmpty, QuantlinksPairing>;
+  pairRemote: QuantlinksCall<QuantlinksEmpty, QuantlinksPairing>;
+  pairPoll: QuantlinksCall<QuantlinksEmpty, { approved: boolean; status: QuantlinksStatus | null }>;
+  pairCancel: QuantlinksCall<QuantlinksEmpty, QuantlinksEmpty>;
+  listResources: QuantlinksCall<
+    { kind: QuantlinksResourceKind },
+    { resources: QuantlinksResource[] }
+  >;
+  applyChange: QuantlinksCall<
+    { resource: string; revision: number; set: Record<string, string | number | boolean> },
+    QuantlinksSubmitted & { resource?: QuantlinksResource }
+  >;
+  operations: QuantlinksCall<QuantlinksEmpty, { operations: QuantlinksOperation[] }>;
+  cancelOperation: QuantlinksCall<QuantlinksRef, QuantlinksOperation>;
+  requestPreset: QuantlinksCall<QuantlinksPresetChoice, QuantlinksOperation>;
+  adoptGrant: QuantlinksCall<QuantlinksRef, QuantlinksStatus>;
+  enrollRequest: QuantlinksCall<
+    { deviceId: string; save?: boolean },
+    { request: string; identity: QuantlinksIdentity }
+  >;
+  enrollCheck: QuantlinksCall<{ target: string }, QuantlinksIdentity>;
+  enrollImport: QuantlinksCall<
+    QuantlinksEmpty,
+    QuantlinksSubmitted & { identity: QuantlinksIdentity; published?: boolean; error?: string }
+  >;
+  forgetIdentity: QuantlinksCall<QuantlinksEmpty, QuantlinksIdentity>;
+  listObjects: QuantlinksCall<{ mailbox: string }, { objects: QuantlinksObject[] }>;
+  inspect: QuantlinksCall<QuantlinksObjectRef, QuantlinksObjectInfo>;
+  download: QuantlinksCall<QuantlinksObjectRef, QuantlinksTransfer>;
+  resolve: QuantlinksCall<{ target: string }, QuantlinksDirectory & { destination: string | null }>;
+  send: QuantlinksCall<{ target: string; identity: string }, QuantlinksTransfer>;
+  sendToService: QuantlinksCall<{ node?: string }, QuantlinksTransfer>;
+  delivery: QuantlinksCall<{ node: string; objectId: string }, QuantlinksDelivery>;
+  transfers: QuantlinksCall<QuantlinksEmpty, { transfers: QuantlinksTransfer[] }>;
+  pauseTransfer: QuantlinksCall<QuantlinksRef, QuantlinksEmpty>;
+  resumeTransfer: QuantlinksCall<QuantlinksRef, QuantlinksTransfer>;
+  discardTransfer: QuantlinksCall<QuantlinksRef, QuantlinksEmpty>;
+  endpoints: QuantlinksCall<QuantlinksEmpty, { endpoints: QuantlinksEndpoint[] }>;
+  probePath: QuantlinksCall<{ service: string; node?: string }, QuantlinksPath>;
+  mediaOpen: QuantlinksCall<QuantlinksObjectRef, QuantlinksObjectInfo & { handle: number }>;
+  mediaRead: QuantlinksCall<
+    { handle: number; offset: number; length: number },
+    { offset: number; bytes: Uint8Array; fetched: number }
+  >;
+  mediaClose: QuantlinksCall<{ handle: number }, QuantlinksEmpty>;
+}
+
+export type QuantlinksMethod = keyof QuantlinksCalls;
+
+/** `dismissed` means the user closed a file dialog. */
+export type QuantlinksResult<T> = { ok: true; value: T } | { ok: false; code: string };
+
+export type QuantlinksEvent =
+  | { event: 'transfer'; data: QuantlinksTransfer }
+  | { event: 'revoked'; data: { epoch: number } }
+  | { event: 'stopped'; data: QuantlinksEmpty };
+
+export interface QuantlinksApi {
+  call: <M extends QuantlinksMethod>(
+    method: M,
+    params: QuantlinksCalls[M]['params'],
+  ) => Promise<QuantlinksResult<QuantlinksCalls[M]['result']>>;
+  onEvent: (listener: (event: QuantlinksEvent) => void) => () => void;
 }

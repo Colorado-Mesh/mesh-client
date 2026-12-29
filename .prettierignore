@@ -10,6 +10,7 @@ node_modules
 
 # Repo-local Ratspeak overlay workspace (cloned upstream repos; gitignored)
 .rsstack
+.quantlinks
 
 # Logs & temp
 *.log

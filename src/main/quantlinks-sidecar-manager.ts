@@ -1,174 +1,230 @@
 // SPDX-FileCopyrightText: 2026 mesh-client contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-import { createInterface } from 'node:readline';
 
-const MAX_REPLY_LINE_BYTES = 1024 * 1024;
-const REQUEST_TIMEOUT_MS = 30_000;
+import { joinUnderRoot } from '../shared/pathUnderRoot';
+import type { QuantlinksEvent, QuantlinksResult } from '../shared/quantlinks-types';
+import { MS_PER_MINUTE, MS_PER_SECOND } from '../shared/timeConstants';
+import { logCaughtDebug } from './caughtDebugLog';
+
+/** Room for one base64 media range. */
+const MAX_REPLY_LINE_BYTES = 6 * 1024 * 1024;
+/** Covers connecting over QUIC and sealing a full-size object. */
+const REQUEST_TIMEOUT_MS = 2 * MS_PER_MINUTE;
+const MAX_PENDING = 64;
+const INHERITED_ENV = [
+  'PATH',
+  'SYSTEMROOT',
+  'HOME',
+  'USERPROFILE',
+  'USERDOMAIN',
+  'USERNAME',
+  'TMPDIR',
+  'TEMP',
+];
 
 interface PendingRequest {
-  resolve: (value: unknown) => void;
-  reject: (error: Error) => void;
+  settle: (result: QuantlinksResult<unknown>) => void;
   timer: NodeJS.Timeout;
 }
 
-export interface SidecarReply {
-  id: number;
-  ok: boolean;
-  result?: unknown;
-  error?: string;
-}
+export type SidecarMessage =
+  | { kind: 'reply'; id: number; result: QuantlinksResult<unknown> }
+  | { kind: 'event'; event: QuantlinksEvent };
 
-/** Parses exactly one bounded response line; malformed replies are rejected. */
-export function parseQuantlinksReply(line: string): SidecarReply {
+/** Parses exactly one bounded line; malformed lines are rejected. */
+export function parseQuantlinksLine(line: string): SidecarMessage {
   if (line.length === 0 || Buffer.byteLength(line, 'utf8') > MAX_REPLY_LINE_BYTES) {
-    throw new Error('quantlinks sidecar reply exceeds the size limit');
+    throw new Error('quantlinks sidecar line exceeds the size limit');
   }
   const parsed: unknown = JSON.parse(line);
-  if (typeof parsed !== 'object' || parsed === null) {
-    throw new Error('quantlinks sidecar reply is not an object');
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('quantlinks sidecar line is not an object');
   }
   const value = parsed as Record<string, unknown>;
+  if (value.event !== undefined) {
+    if (
+      (value.event !== 'transfer' && value.event !== 'revoked') ||
+      typeof value.data !== 'object' ||
+      value.data === null
+    ) {
+      throw new Error('unknown quantlinks sidecar event');
+    }
+    return { kind: 'event', event: { event: value.event, data: value.data } as QuantlinksEvent };
+  }
   if (typeof value.id !== 'number' || !Number.isInteger(value.id) || value.id < 0) {
     throw new Error('quantlinks sidecar reply has no valid id');
   }
   if (typeof value.ok !== 'boolean') {
     throw new Error('quantlinks sidecar reply has no status');
   }
-  if (value.ok && value.error !== undefined) {
-    throw new Error('quantlinks sidecar reply mixes success and error');
+  if (value.ok) {
+    if (value.error !== undefined) {
+      throw new Error('quantlinks sidecar reply mixes success and error');
+    }
+    return { kind: 'reply', id: value.id, result: { ok: true, value: value.result } };
   }
-  return {
-    id: value.id,
-    ok: value.ok,
-    result: value.result,
-    error: typeof value.error === 'string' ? value.error : undefined,
-  };
+  logCaughtDebug('quantlinks', value.error);
+  const code = typeof value.code === 'string' ? value.code : 'internal';
+  return { kind: 'reply', id: value.id, result: { ok: false, code } };
 }
 
-export function resolveQuantlinksSidecarPath(): string {
-  const override = process.env.MESH_CLIENT_QUANTLINKS_SIDECAR;
-  if (override && existsSync(override)) return override;
-  const executable =
-    process.platform === 'win32' ? 'mesh-client-quantlinks.exe' : 'mesh-client-quantlinks';
-  const packaged = join(process.resourcesPath, 'quantlinks-sidecar', executable);
-  if (existsSync(packaged)) return packaged;
-  return join(process.cwd(), 'quantlinks-sidecar', 'target', 'debug', executable);
+export interface SidecarLocation {
+  packaged: boolean;
+  resourcesPath: string;
+  appPath: string;
+  platform: NodeJS.Platform;
+  override?: string | undefined;
+}
+
+/** Candidate locations, most trusted first. Packaged builds accept only their own copy. */
+export function quantlinksSidecarCandidates(where: SidecarLocation): string[] {
+  // OS-specific: Windows executables carry the .exe suffix.
+  const name = where.platform === 'win32' ? 'mesh-client-quantlinks.exe' : 'mesh-client-quantlinks';
+  const bundled = joinUnderRoot(where.resourcesPath, 'quantlinks-sidecar', name);
+  if (where.packaged) return [bundled];
+  const target = joinUnderRoot(where.appPath, 'quantlinks-sidecar', 'target');
+  return [
+    ...(where.override ? [where.override] : []),
+    joinUnderRoot(where.appPath, 'resources', 'quantlinks-sidecar', name),
+    joinUnderRoot(target, 'debug', name),
+    joinUnderRoot(target, 'release', name),
+  ];
 }
 
 /** Owns the quantlinks sidecar process and its private JSON-line channel. */
-export class QuantlinksSidecarManager extends EventEmitter {
+export class QuantlinksSidecarManager {
   private child: ChildProcessWithoutNullStreams | null = null;
   private nextId = 1;
   private readonly pending = new Map<number, PendingRequest>();
-  private stateDir: string | null = null;
 
-  async ensureStarted(stateDir: string): Promise<void> {
-    if (this.child && !this.child.killed && this.stateDir === stateDir) return;
-    await this.stop();
-    const executable = resolveQuantlinksSidecarPath();
-    if (!existsSync(executable)) {
-      throw new Error('quantlinks sidecar binary is not installed');
+  constructor(
+    private readonly locate: () => string[],
+    private readonly notify: (event: QuantlinksEvent) => void,
+  ) {}
+
+  /** Starts the sidecar unless it runs. Returns false when it is not installed. */
+  start(stateDir: string): boolean {
+    if (this.child) return true;
+    const executable = this.locate().find((candidate) => existsSync(candidate));
+    if (!executable) return false;
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env)) {
+      if (value !== undefined && INHERITED_ENV.includes(key.toUpperCase())) env[key] = value;
     }
     const child = spawn(executable, ['--state-dir', stateDir], {
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
       shell: false,
-      env: {
-        PATH: process.env.PATH ?? '',
-        SYSTEMROOT: process.env.SYSTEMROOT ?? '',
-        HOME: process.env.HOME ?? '',
-        USERPROFILE: process.env.USERPROFILE ?? '',
-      },
+      env,
     });
     this.child = child;
-    this.stateDir = stateDir;
-    const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
-    lines.on('line', (line) => {
-      this.handleLine(line);
+    let partial: Buffer[] = [];
+    let size = 0;
+    child.stdout.on('data', (chunk: Buffer) => {
+      let rest = chunk;
+      while (this.child === child) {
+        const end = rest.indexOf(10);
+        const piece = end < 0 ? rest : rest.subarray(0, end);
+        size += piece.length;
+        if (size > MAX_REPLY_LINE_BYTES) {
+          logCaughtDebug('quantlinks', 'oversized sidecar output');
+          this.lost(child);
+          return;
+        }
+        partial.push(piece);
+        if (end < 0) return;
+        const line = Buffer.concat(partial).toString('utf8');
+        partial = [];
+        size = 0;
+        rest = rest.subarray(end + 1);
+        this.handleLine(child, line);
+      }
+    });
+    child.stderr.on('data', (chunk: Buffer) => {
+      logCaughtDebug('quantlinks', chunk.toString('utf8').trim());
+    });
+    child.stdin.on('error', (err) => {
+      logCaughtDebug('quantlinks', err);
+    });
+    child.once('error', (err) => {
+      logCaughtDebug('quantlinks', err, 'failed to start');
+      this.lost(child);
     });
     child.once('exit', () => {
-      if (this.child === child) {
-        this.child = null;
-        this.stateDir = null;
-      }
-      this.rejectPending('quantlinks sidecar exited');
+      this.lost(child);
     });
-    child.once('error', () => {
-      this.rejectPending('quantlinks sidecar failed to start');
-    });
+    return true;
   }
 
-  async call<T>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+  call(method: string, params: Record<string, unknown> = {}): Promise<QuantlinksResult<unknown>> {
     const child = this.child;
-    if (!child || child.killed) throw new Error('quantlinks sidecar is not running');
+    if (!child) return Promise.resolve({ ok: false, code: 'stopped' });
+    if (this.pending.size >= MAX_PENDING) return Promise.resolve({ ok: false, code: 'busy' });
     const id = this.nextId++;
-    const line = `${JSON.stringify({ id, method, params })}\n`;
-    return new Promise<T>((resolve, reject) => {
+    return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error('quantlinks sidecar request timed out'));
+        resolve({ ok: false, code: 'offline' });
       }, REQUEST_TIMEOUT_MS);
-      this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer });
-      child.stdin.write(line, (error) => {
-        if (!error) return;
-        const entry = this.pending.get(id);
-        if (!entry) return;
-        clearTimeout(entry.timer);
-        this.pending.delete(id);
-        reject(new Error('quantlinks sidecar request could not be sent'));
-      });
+      this.pending.set(id, { settle: resolve, timer });
+      child.stdin.write(`${JSON.stringify({ id, method, params })}\n`);
     });
   }
 
+  /** Ends the sidecar. Unfinished transfers stay on disk and come back paused. */
   async stop(): Promise<void> {
     const child = this.child;
     this.child = null;
-    this.stateDir = null;
-    this.rejectPending('quantlinks sidecar stopped');
-    if (!child) return;
-    child.kill();
+    this.settleAll();
+    if (child?.exitCode !== null || child.signalCode !== null) return;
     await new Promise<void>((resolve) => {
-      if (child.exitCode !== null || child.killed) {
+      const timer = setTimeout(() => {
+        child.kill('SIGKILL');
         resolve();
-        return;
-      }
-      const timer = setTimeout(resolve, 1000);
+      }, MS_PER_SECOND);
       child.once('exit', () => {
         clearTimeout(timer);
         resolve();
       });
+      child.stdin.end();
     });
   }
 
-  private handleLine(line: string): void {
-    let reply: SidecarReply;
-    try {
-      reply = parseQuantlinksReply(line);
-    } catch {
-      // catch-no-log-ok malformed sidecar output is surfaced as a protocol-error event
-      this.emit('protocol-error');
-      return;
-    }
-    const entry = this.pending.get(reply.id);
-    if (!entry) return;
-    clearTimeout(entry.timer);
-    this.pending.delete(reply.id);
-    if (reply.ok) {
-      entry.resolve(reply.result);
-    } else {
-      entry.reject(new Error(reply.error ?? 'quantlinks sidecar request failed'));
-    }
+  private lost(child: ChildProcessWithoutNullStreams): void {
+    if (this.child !== child) return;
+    this.child = null;
+    child.kill();
+    this.settleAll();
+    this.notify({ event: 'stopped', data: {} });
   }
 
-  private rejectPending(message: string): void {
-    for (const [id, entry] of this.pending) {
-      clearTimeout(entry.timer);
-      this.pending.delete(id);
-      entry.reject(new Error(message));
+  private handleLine(child: ChildProcessWithoutNullStreams, line: string): void {
+    let message: SidecarMessage;
+    try {
+      message = parseQuantlinksLine(line);
+    } catch (err) {
+      logCaughtDebug('quantlinks', err);
+      this.lost(child);
+      return;
     }
+    if (message.kind === 'event') {
+      this.notify(message.event);
+      return;
+    }
+    const entry = this.pending.get(message.id);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    this.pending.delete(message.id);
+    entry.settle(message.result);
+  }
+
+  private settleAll(): void {
+    for (const entry of this.pending.values()) {
+      clearTimeout(entry.timer);
+      entry.settle({ ok: false, code: 'stopped' });
+    }
+    this.pending.clear();
   }
 }

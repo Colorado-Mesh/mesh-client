@@ -1,29 +1,221 @@
 {
   "quantlinks": {
     "title": "Quantlinks access",
-    "subtitle": "Pair a third-party application with scoped grants. Keys and decryption stay in the quantlinks sidecar.",
-    "chooseNode": "Select quantlinks node state folder",
-    "pairingWaiting": "Waiting for owner approval in quantlinks",
-    "compareSas": "Confirm this authenticating string matches the quantlinks owner surface.",
-    "disable": "Disable",
-    "enable": "Enable",
+    "subtitle": "Connect to a quantlinks node with only the access its owner grants. Keys stay on this computer.",
+    "refresh": "Refresh",
+    "cancel": "Cancel",
+    "close": "Close",
+    "loading": "Loading…",
     "mailbox": "Mailbox",
-    "listObjects": "List objects",
-    "sealedSize": "Sealed size: {{size}} bytes",
-    "save": "Download and save",
-    "saved": "Saved to {{path}}",
+    "access": {
+      "title": "Access",
+      "preset": "Access level",
+      "mailboxHint": "Mailbox (leave empty for all)",
+      "giveToOwner": "Give these options to the node owner:",
+      "copy": "Copy owner options",
+      "pairLocal": "Pair with a node on this computer",
+      "pairRemote": "Pair with a remote node",
+      "remoteHint": "For a remote node, choose the invitation file from its owner.",
+      "waiting": "Waiting for owner approval",
+      "compare": "Approve only if the owner sees this same code.",
+      "again": "Pair again",
+      "granted": "Granted access",
+      "expires": "Expires {{date}}",
+      "online": "Connected",
+      "offline": "Not connected",
+      "local": "Node on this computer",
+      "remote": "Remote node at {{address}}",
+      "revoked": "The owner revoked this access (revocation {{epoch}}). Transfers and playback have stopped. Pair again to get new access.",
+      "expired": "This access has expired. Pair again to continue.",
+      "request": "Ask owner for this access",
+      "requestHint": "The owner must approve the request."
+    },
+    "rules": {
+      "everywhere": "All",
+      "entry": "{{capability}} on {{scope}}"
+    },
+    "presets": {
+      "observe": "View only",
+      "receive": "Receive only",
+      "messaging": "Send and receive",
+      "manage": "Manage and message"
+    },
+    "identity": {
+      "title": "Personal identity",
+      "intro": "Enroll this computer in your personal identity to receive end-to-end encrypted files.",
+      "device": "Device name",
+      "create": "Create enrollment request",
+      "save": "Save request to a file",
+      "copy": "Copy enrollment request",
+      "steps": "Give the request to the device that holds your identity and run device-enroll there.",
+      "fingerprint": "Fingerprint to compare",
+      "target": "Mailbox or identity",
+      "check": "Check enrollment",
+      "import": "Import directory file",
+      "enrolled": "Enrolled as {{device}}",
+      "removed": "This device was removed from the identity. It cannot open new files.",
+      "forget": "Forget identity",
+      "submitted": "Sent to the node owner for approval.",
+      "notPublished": "Saved here. The owner still needs to publish this directory on the node."
+    },
+    "directory": {
+      "identity": "Identity {{id}}",
+      "version": "Directory version {{version}}",
+      "devices": "Devices: {{devices}}",
+      "host": "Hosted by node {{node}}",
+      "stale": "This directory has expired.",
+      "noDevices": "No device can open files for this identity.",
+      "nodeDevices": "Nodes that can also open these files: {{devices}}"
+    },
     "resources": {
+      "title": "Node",
+      "node": "Overview",
       "interface": "Interfaces",
-      "radio": "Radios",
-      "node": "Node"
+      "radio": "Radio",
+      "path": "Routes",
+      "empty": "Nothing is configured.",
+      "enable": "Turn on",
+      "disable": "Turn off",
+      "edit": "Change a setting",
+      "field": "Setting",
+      "value": "New value",
+      "apply": "Apply change",
+      "applied": "Change applied."
+    },
+    "approvals": {
+      "title": "Owner approvals",
+      "waiting": "This needs the owner's approval. Nothing changes until they sign it.",
+      "adopt": "Use approved access",
+      "cancelRequest": "Withdraw request"
+    },
+    "kinds": {
+      "change": "Setting change",
+      "enrollment": "Device enrollment",
+      "grant": "New access",
+      "invitation": "Invitation"
+    },
+    "stages": {
+      "pending": "Waiting for owner",
+      "applied": "Approved",
+      "denied": "Denied",
+      "cancelled": "Withdrawn",
+      "expired": "Expired",
+      "failed": "Failed"
+    },
+    "protection": {
+      "personal": "End-to-end encrypted. Only enrolled devices can open this.",
+      "service": "Encrypted to the node only. The node and its operator can read this."
+    },
+    "files": {
+      "title": "Files",
+      "list": "Show files",
+      "empty": "No files in this mailbox.",
+      "received": "Received {{date}}, {{size}}",
+      "details": "Details",
+      "sender": "From {{id}}",
+      "save": "Save",
+      "open": "Preview"
+    },
+    "send": {
+      "title": "Send a file",
+      "to": "Recipient mailbox or identity",
+      "lookUp": "Look up recipient",
+      "via": "Will be delivered through node {{node}}",
+      "choose": "Choose file and send",
+      "service": "Send to a service instead",
+      "serviceHint": "Choose the service's public key file, then the file to send."
+    },
+    "transfers": {
+      "title": "Transfers",
+      "upload": "Sending {{name}}",
+      "download": "Downloading {{name}}",
+      "progress": "{{done}} of {{total}}",
+      "resumed": "Resumed from {{size}}",
+      "savedTo": "Saved to {{path}}",
+      "pause": "Pause",
+      "resume": "Resume",
+      "remove": "Remove",
+      "check": "Check delivery"
+    },
+    "states": {
+      "queued": "Queued",
+      "running": "In progress",
+      "paused": "Paused",
+      "failed": "Failed",
+      "done": "Done"
+    },
+    "delivery": {
+      "queued": "Waiting on your node",
+      "sending": "On its way",
+      "delivered": "Delivered",
+      "unknown": "Delivery status unknown",
+      "refused": "The receiving node is refusing this file ({{reason}})."
+    },
+    "media": {
+      "play": "Play",
+      "pause": "Pause playback",
+      "position": "Playback position",
+      "fetched": "Loaded {{fetched}} of {{total}}",
+      "streamed": "Streams only the parts you play.",
+      "buffered": "This format loads in full before it opens.",
+      "unsupported": "No preview for this file. Save it to open it."
+    },
+    "path": {
+      "title": "Connections and paths",
+      "check": "Check path",
+      "to": "Mesh node (optional)",
+      "service": "Service name",
+      "none": "No shared services on this node.",
+      "rtt": "{{ms}} ms round trip",
+      "hops": "Route hops: {{hops}}",
+      "unknownHops": "Some hops on this path are unknown.",
+      "incomplete": "Only part of this path could be observed.",
+      "unusable": "This path is not usable right now.",
+      "protected": "Traffic is end-to-end encrypted.",
+      "idle": "The service is not running.",
+      "relays": "Relays: {{relays}}"
+    },
+    "scopes": {
+      "local": "On this computer",
+      "remote": "Direct to a remote node",
+      "relayed": "Relayed"
+    },
+    "legs": {
+      "application-data": "App to node",
+      "headless-relay": "Through a relaying node",
+      "mesh": "Across the mesh"
+    },
+    "carriers": {
+      "ipc": "Local connection",
+      "quic": "Encrypted network connection",
+      "mesh-link": "Direct mesh link",
+      "mesh-route": "Multi-hop mesh route",
+      "unknown": "Unknown connection"
+    },
+    "fast": {
+      "absent": "No fast path",
+      "direct": "Direct fast path",
+      "relayed": "Relayed fast path"
     },
     "errors": {
-      "status": "Could not read quantlinks status.",
-      "pairing": "Pairing failed or was denied.",
-      "resources": "Could not read quantlinks resources.",
-      "change": "The quantlinks change was rejected.",
-      "objects": "Could not list quantlinks objects.",
-      "download": "Could not download and verify the object."
+      "missing": "The quantlinks component is not installed in this build.",
+      "offline": "The node is not reachable. Check that it is running and try again.",
+      "stopped": "The quantlinks component stopped. Try again.",
+      "busy": "Too many requests at once. Try again in a moment.",
+      "denied": "Your access does not allow this.",
+      "revoked": "The owner revoked your access.",
+      "expired": "This has expired.",
+      "authentication": "Verification failed. This may not be meant for this device, or it was altered.",
+      "invalid": "That request was not valid or the item was not found.",
+      "conflict": "This changed in the meantime. Refresh and try again.",
+      "approval-required": "The owner must approve this.",
+      "unsupported": "This node does not support that. The owner may need to update or enable it.",
+      "unavailable": "That service is not available right now.",
+      "storage": "Could not read or write a local file.",
+      "too-large": "That file is too large.",
+      "bad-file": "That file is not the expected quantlinks file.",
+      "not-enrolled": "This device is not enrolled in that identity yet.",
+      "internal": "Something went wrong. Try again."
     }
   },
   "notificationPolicy": {

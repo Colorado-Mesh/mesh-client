@@ -602,3 +602,12 @@ export const MQTT_LINK_STATS_POLL_MS = 5 * MS_PER_SECOND;
 
 /** Connected this long with zero inbound publishes → show the "no messages yet" hint. */
 export const MQTT_LINK_STATS_ADVISORY_MS = 2 * MS_PER_MINUTE;
+
+/** Pairing approval poll while the comparison code is shown. */
+export const QUANTLINKS_PAIRING_POLL_MS = 2 * MS_PER_SECOND;
+
+/** How often pending owner approvals are checked. */
+export const QUANTLINKS_APPROVAL_POLL_MS = 10 * MS_PER_SECOND;
+
+/** Playback position refresh in the quantlinks media preview. */
+export const QUANTLINKS_POSITION_TICK_MS = 250;

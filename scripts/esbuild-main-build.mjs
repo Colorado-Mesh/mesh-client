@@ -252,6 +252,7 @@ export async function buildMainProcess(opts = {}) {
     platform: 'node',
     format: 'cjs',
     outfile: path.join(path.dirname(outfile), 'quantlinks-handlers.js'),
+    external: ['electron'],
     minify,
     logLevel: 'info',
   });

@@ -230,6 +230,12 @@ describe('esbuild-main-build', () => {
       // electron must stay external — bundling the npm launcher breaks wardrive IPC load.
       expect(wardriveBytes.toString('utf8')).not.toContain('Downloading Electron');
       expect(wardriveBytes.toString('utf8')).not.toContain('install.js');
+      const quantlinksSource = fs.readFileSync(
+        path.join(tempDir, 'quantlinks-handlers.js'),
+        'utf8',
+      );
+      expect(quantlinksSource).toContain('quantlinks:call');
+      expect(quantlinksSource).not.toContain('install.js');
       const wardriveFallbackBytes = fs.readFileSync(
         path.join(tempDir, 'wardrive-handlers-fallback.js'),
       );

@@ -11657,30 +11657,216 @@
     "exitBody": "Ihre Desktop-Position verließ den {{name}}-Geofence."
   },
   "quantlinks": {
-    "title": "Quantlinks Zugriff",
-    "subtitle": "Verbinden Sie eine Anwendung eines Drittanbieters mit Gewährungshilfen. Schlüssel und Entschlüsselung bleiben im Quantlinks-Seitenwagen.",
-    "chooseNode": "Wählen Sie Quantlinks-Knotenstatusordner",
-    "pairingWaiting": "Warten auf die Genehmigung des Eigentümers in quantlinks",
-    "compareSas": "Bestätigen Sie, dass diese Authentifizierungszeichenfolge mit der Quantlinks-Besitzeroberfläche übereinstimmt.",
-    "disable": "Deaktivierbar",
-    "enable": "Aktiver",
-    "mailbox": "Mailbox",
-    "listObjects": "Objekte listen",
-    "sealedSize": "Versiegelte Größe: {{size}} Bytes",
-    "save": "Herunterladen und speichern",
-    "saved": "Gespeichert in {{path}}",
+    "refresh": "Auffrischen",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "loading": "Laden...",
+    "access": {
+      "title": "Zugang",
+      "preset": "Zugriffsebene",
+      "mailboxHint": "Postfach (führt für alle leer)",
+      "giveToOwner": "Geben Sie diese Optionen dem Knotenbesitzer:",
+      "copy": "Eigentümeroptionen kopieren",
+      "pairLocal": "Koppeln mit einem Knoten auf diesem Computer",
+      "pairRemote": "Kombinieren Sie mit einem entfernten Knoten",
+      "remoteHint": "Wählen Sie für einen entfernten Knoten die Einladungsdatei von seinem Besitzer aus.",
+      "waiting": "Warten auf die Genehmigung des Eigentümers",
+      "compare": "Nur genehmigen, wenn der Eigentümer denselben Code sieht.",
+      "again": "Wieder paar",
+      "granted": "Zugegebener Zugang",
+      "expires": "Versenkt {{date}}",
+      "online": "Verbunden",
+      "offline": "Nicht verbunden",
+      "local": "Knoten auf diesem Computer",
+      "remote": "Remote-Knoten unter {{address}}",
+      "revoked": "Der Eigentümer hat diesen Zugriff widerrufen (Widerruf {{epoch}}). Transfers und Wiedergabe haben aufgehört. Koppeln Sie wieder, um einen neuen Zugang zu erhalten.",
+      "expired": "Dieser Zugang ist abgelaufen. Wieder zu paaren, um weiterzumachen.",
+      "request": "Fragen Sie den Eigentümer nach diesem Zugang",
+      "requestHint": "Der Eigentümer muss den Antrag genehmigen."
+    },
+    "rules": {
+      "everywhere": "Alle",
+      "entry": "{{capability}} auf {{scope}}"
+    },
+    "presets": {
+      "observe": "Nur ansehen",
+      "receive": "Nur empfangen",
+      "messaging": "Senden und Empfangen",
+      "manage": "Verwalten und Nachricht"
+    },
+    "identity": {
+      "title": "Persönliche Identität",
+      "intro": "Registrieren Sie diesen Computer in Ihrer persönlichen Identität, um Ende-zu-Ende verschlüsselte Dateien zu erhalten.",
+      "device": "Gerätename",
+      "create": "Registrierungsanfrage erstellen",
+      "save": "Anfrage in einer Datei speichern",
+      "copy": "Copy-Registrierungsanfrage",
+      "steps": "Geben Sie die Anfrage an das Gerät, das Ihre Identität enthält, und führen Sie dort die Geräteregistrung aus.",
+      "fingerprint": "Fingerabdruck zu vergleichen",
+      "target": "Postfach oder Identität",
+      "check": "Einschreibung prüfen",
+      "import": "Verzeichnisdatei importieren",
+      "enrolled": "Eingeschrieben als {{device}}",
+      "removed": "Dieses Gerät wurde aus der Identität entfernt. Neue Dateien können nicht geöffnet werden.",
+      "forget": "Identität vergessen",
+      "submitted": "Zur Genehmigung an den Knotenbesitzer senden.",
+      "notPublished": "Hier gerettet. Der Eigentümer muss dieses Verzeichnis noch auf dem Knoten veröffentlichen."
+    },
+    "directory": {
+      "identity": "Identität {{id}}",
+      "version": "Verzeichnisversion {{version}}",
+      "devices": "Geräte: {{devices}}",
+      "host": "Veranstaltet von node {{node}}",
+      "stale": "Dieses Verzeichnis ist abgelaufen.",
+      "noDevices": "Kein Gerät kann Dateien für diese Identität öffnen.",
+      "nodeDevices": "Knoten, die diese Dateien auch öffnen können: {{devices}}"
+    },
     "resources": {
-      "interface": "Schnittstellen",
-      "radio": "Radios",
-      "node": "Knoten"
+      "title": "Knoten",
+      "path": "Routen",
+      "empty": "Nichts ist konfiguriert.",
+      "enable": "Schalten Sie ein",
+      "disable": "Ausschalten",
+      "edit": "Ändern einer Einstellung",
+      "field": "Einstellung",
+      "value": "Neuer Wert",
+      "apply": "Wechsel anwenden",
+      "applied": "Änderung angewendet."
+    },
+    "approvals": {
+      "title": "Genehmigungen Der Eigentümer",
+      "waiting": "Das braucht die Zustimmung des Eigentümers. Nichts ändert sich, bis sie es unterschreiben.",
+      "adopt": "Zugelassenen Zugriff nutzen",
+      "cancelRequest": "Auszahlung von Anfrage"
+    },
+    "kinds": {
+      "change": "Änderung einstellen",
+      "enrollment": "Geräteregistrierung",
+      "grant": "Neuer Zugang",
+      "invitation": "Einladung"
+    },
+    "stages": {
+      "pending": "Warten auf den Besitzer",
+      "applied": "Genehmigt",
+      "denied": "Verleugnet",
+      "cancelled": "Zurückgezogen",
+      "expired": "Abgelaufen",
+      "failed": "gescheitert"
+    },
+    "protection": {
+      "personal": "Ende-zu-Ende verschlüsselt. Nur registrierte Geräte können dies öffnen.",
+      "service": "Verschlüsselt nur auf den Knoten. Der Knoten und sein Operator können dies lesen."
+    },
+    "files": {
+      "title": "Dateien",
+      "list": "Dateien anzeigen",
+      "empty": "Keine Dateien in diesem Postfach.",
+      "received": "Empfangen {{date}}, {{size}}",
+      "details": "Details",
+      "sender": "Von {{id}}",
+      "save": "Speichern",
+      "open": "Vorschau"
+    },
+    "send": {
+      "title": "Senden Sie eine Datei",
+      "to": "Empfängerpostfach oder Identität",
+      "lookUp": "Nachschauempfänger",
+      "via": "Wird über Knoten {{node}} geliefert",
+      "choose": "Datei auswählen und senden",
+      "service": "Senden Sie stattdessen an einen Dienst",
+      "serviceHint": "Wählen Sie die öffentliche Schlüsseldatei des Dienstes aus, dann die Datei, die gesendet werden soll."
+    },
+    "transfers": {
+      "title": "Transfers",
+      "upload": "Senden von {{name}}",
+      "download": "Herunterladen {{name}}",
+      "progress": "{{done}} von {{total}}",
+      "resumed": "Wieder aufgenommen von {{size}}",
+      "savedTo": "Gespeichert in {{path}}",
+      "pause": "Pause",
+      "resume": "Lebenslauf",
+      "remove": "Entfernen",
+      "check": "Lieferung prüfen"
+    },
+    "states": {
+      "queued": "Warteschlange",
+      "running": "In Arbeit",
+      "paused": "Unterhalten",
+      "failed": "gescheitert",
+      "done": "Fertig"
+    },
+    "delivery": {
+      "queued": "Warten auf Ihren Knoten",
+      "sending": "Auf dem Weg",
+      "delivered": "Lieferung",
+      "unknown": "Lieferstatus unbekannt",
+      "refused": "Der empfangende Knoten verweigert diese Datei ({{reason}})."
+    },
+    "media": {
+      "play": "Spiel",
+      "pause": "Wiedergabe anhalten",
+      "position": "Playback-Position",
+      "fetched": "Geladen {{fetched}} von {{total}}",
+      "streamed": "Streamt nur die Teile, die du spielst.",
+      "buffered": "Dieses Format wird vollständig geladen, bevor es geöffnet wird.",
+      "unsupported": "Keine Vorschau für diese Datei. Speichern Sie es, um es zu öffnen."
+    },
+    "path": {
+      "title": "Verbindungen und Pfade",
+      "check": "Prüfpfad",
+      "to": "Mesh-Knoten (optional)",
+      "service": "Dienstname",
+      "none": "Keine Shared Services auf diesem Knoten.",
+      "rtt": "{{ms}} ms Rundreise",
+      "unknownHops": "Einige Hops auf diesem Weg sind unbekannt.",
+      "incomplete": "Nur ein Teil dieses Weges konnte beobachtet werden.",
+      "unusable": "Dieser Weg ist im Moment nicht nutzbar.",
+      "protected": "Der Traffic ist Ende-zu-Ende verschlüsselt.",
+      "idle": "Der Service läuft nicht.",
+      "relays": "Relais: {{relays}}",
+      "hops": "Stationen der Route: {{hops}}"
+    },
+    "scopes": {
+      "local": "Auf diesem Computer",
+      "remote": "Direkt zu einem entfernten Knoten",
+      "relayed": "Relayed"
+    },
+    "legs": {
+      "application-data": "App zum Knoten",
+      "headless-relay": "Durch einen weiterleitenden Knoten",
+      "mesh": "Über das Netz"
+    },
+    "carriers": {
+      "ipc": "Lokalanschluss",
+      "quic": "Verschlüsselte Netzwerkverbindung",
+      "mesh-link": "Direkt Mesh-Link",
+      "mesh-route": "Multi-Hop-Mesh-Route",
+      "unknown": "Unbekannte Verbindung"
+    },
+    "fast": {
+      "absent": "Kein schneller Weg",
+      "direct": "Direkter schneller Weg",
+      "relayed": "Schneller Weg verlaufen"
     },
     "errors": {
-      "status": "Sie konnten nicht quentlinks Status lesen.",
-      "pairing": "Paarung fehlgeschlagen oder abgelehnt.",
-      "resources": "Quantlinks-Ressourcen konnten nicht gelesen wesen.",
-      "change": "Die Quantlinks-Veränderung wurde abgelehnt.",
-      "objects": "Quantlinks-Objekte konnten nicht auflisten.",
-      "download": "Das Objekt konnte nicht heruntergeladen und überprüft."
+      "missing": "Die Quantlinks-Komponente ist in diesem Build nicht installiert.",
+      "offline": "Der Knoten ist nicht erreichbar. Überprüfen Sie, ob es läuft und versuchen Sie es erneut.",
+      "stopped": "Die Quantlinks-Komponente blieb stehen. Versuchen Sie es noch einmal.",
+      "busy": "Zu viele Anfragen auf einmal. Versuchen Sie es gleich wieder.",
+      "denied": "Ihr Zugang erlaubt dies nicht.",
+      "revoked": "Der Eigentümer hat Ihnen den Zugang entzogen.",
+      "expired": "Das ist abgelaufen.",
+      "authentication": "Die Verifizierung ist fehlgeschlagen. Dies ist möglicherweise nicht für dieses Gerät gedacht oder wurde geändert.",
+      "invalid": "Diese Anfrage war nicht gültig oder der Artikel wurde nicht gefunden.",
+      "conflict": "Das änderte sich in der Zwischenzeit. Aktualisieren und erneut versuchen.",
+      "approval-required": "Der Eigentümer muss dies genehmigen.",
+      "unsupported": "Dieser Knoten unterstützt das nicht. Der Eigentümer muss es möglicherweise aktualisieren oder aktivieren.",
+      "unavailable": "Dieser Service ist derzeit nicht verfügbar.",
+      "storage": "Eine lokale Datei konnte nicht gelesen oder geschrieben nicht.",
+      "too-large": "Diese Datei ist zu groß.",
+      "bad-file": "Diese Datei ist nicht die erwartete Quantlinks-Datei.",
+      "not-enrolled": "Dieses Gerät ist noch nicht in diese Identität aufgenommen.",
+      "internal": "Irgendetwas ist schief gelaufen. Versuchen Sie es noch einmal."
     }
   }
 }

@@ -187,6 +187,13 @@ export default defineConfig({
               priority: 24,
             },
             {
+              // The bundled English catalog has no imports. Kept inside the MeshCore runtime
+              // shell, every new string pushed that chunk toward the 1200 kB limit.
+              name: 'default-locale',
+              test: /[\\/]locales[\\/]en[\\/]translation\.json$/,
+              priority: 24,
+            },
+            {
               // The MeshCore runtime shell alone is the largest single renderer module; keeping
               // it in its own chunk keeps every protocol chunk under the 1200 kB advisory limit.
               name: 'protocol-runtimes-config',

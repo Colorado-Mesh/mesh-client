@@ -11772,30 +11772,216 @@
     "exitBody": "Vaše pozice na ploše opustila geofence {{name}}."
   },
   "quantlinks": {
-    "title": "Přístup k vantlinkům",
-    "subtitle": "Spárovat žádost třetí strany s granty s rozsahem. Klíče a dešifrování zůstávají v postranním vozíku quantlinks.",
-    "chooseNode": "Vyberte složku stavu uzlu quantlinks",
-    "pairingWaiting": "Čekání na schválení majitele v kvantových odkazech",
-    "compareSas": "Potvrďte, že tento ověřovací řetězec odpovídá povrchu vlastníka kvantových odkazů.",
-    "disable": "Zakárnou",
-    "enable": "Povol",
-    "mailbox": "Poštovní schrán",
-    "listObjects": "Seznam objektů",
-    "sealedSize": "Velikost těsnění: {{size}} samoty",
-    "save": "Stáhněte a uložte",
-    "saved": "Uložení na {{path}}",
+    "refresh": "Osvěžte",
+    "cancel": "Zruš",
+    "close": "Zavřít",
+    "loading": "Načítání...",
+    "access": {
+      "title": "Přístup",
+      "preset": "Přístupové úrovně",
+      "mailboxHint": "Poštovní schránka (nechte prázdnou pro všechny)",
+      "giveToOwner": "Dejte tyto možnosti vlastníkovi uzlu:",
+      "copy": "Možnosti kopírování vlastníka",
+      "pairLocal": "Spárovat s uzlem na tomto počítači",
+      "pairRemote": "Spárovat s dálkovým uzlem",
+      "remoteHint": "Pro vzdálený uzel vyberte soubor pozvánky od jeho vlastníka.",
+      "waiting": "Čekání na schválení majitele",
+      "compare": "Schvalte pouze v případě, že vlastník uvidí stejný kód.",
+      "again": "Znovu se pár",
+      "granted": "Udělovaný přístup",
+      "expires": "Vyprší {{date}}",
+      "online": "Připojené",
+      "offline": "Není připojen",
+      "local": "Uzel na tomto počítači",
+      "remote": "Vzdále se vzdálený uzel na {{address}}",
+      "revoked": "Vlastník tento přístup zrušil (odvolání {{epoch}}). Přestupy a přehrávání se zastavily. Opět se dvojit, abyste získali nový přístup.",
+      "expired": "Tento přístup vypršel. Opět se pár, aby pokračoval.",
+      "request": "Požádejte majitele o tento přístup",
+      "requestHint": "Majitel musí žádost schválit."
+    },
+    "rules": {
+      "everywhere": "Vše",
+      "entry": "{{capability}} na {{scope}}"
+    },
+    "presets": {
+      "observe": "Zobrazit pouze",
+      "receive": "Přijímat pouze",
+      "messaging": "Odeslat a přijmout",
+      "manage": "Správa a zpráva"
+    },
+    "identity": {
+      "title": "Osobní identita",
+      "intro": "Zaregistrujte tento počítač do své osobní identity a získejte end-to-end šifrované soubory.",
+      "device": "Název zařízení",
+      "create": "Vytvořit žádost o zápis",
+      "save": "Uložit požadavek do souboru",
+      "copy": "Žádost o zápis z Kopírovat",
+      "steps": "Požádejte do zařízení, které drží vaši identitu, a spusťte tam zařízení-zaregistrujte se tam.",
+      "fingerprint": "Otisk prstu k porovnání",
+      "target": "Poštovní schránka nebo identita",
+      "check": "Zkontrolujte zápis",
+      "import": "Importovat soubor adresáře",
+      "enrolled": "Zapsáno jako {{device}}",
+      "removed": "Toto zařízení bylo odstraněno z identity. Nelze otevřít nové soubory.",
+      "forget": "Zapomeňte na identitu",
+      "submitted": "Zasístění vlastníkovi uzlu ke schválení.",
+      "notPublished": "Zachráněno zde. Majitel musí tento adresář ještě zveřejnit na uzlu."
+    },
+    "directory": {
+      "identity": "Identita {{id}}",
+      "version": "Adresář verze {{version}}",
+      "devices": "Přístroje: {{devices}}",
+      "host": "Modertuje node {{node}}",
+      "stale": "Tento adresář vypršel.",
+      "noDevices": "Žádné zařízení nemůže otevřít soubory pro tuto identitu.",
+      "nodeDevices": "Uzliče, které mohou také otevřít tyto soubory: {{devices}}"
+    },
     "resources": {
-      "interface": "Rozhraní",
-      "radio": "Rádia",
-      "node": "Uzem"
+      "title": "Uzem",
+      "path": "Trasy",
+      "empty": "Nic není nakonfigurováno.",
+      "enable": "Zapněte",
+      "disable": "Vypněte",
+      "edit": "Změna nastavení",
+      "field": "Nastavení",
+      "value": "Nová hodnota",
+      "apply": "Aplik používat změnu",
+      "applied": "Změna uplatněna."
+    },
+    "approvals": {
+      "title": "Schválení vlastníků",
+      "waiting": "To potřebuje souhlas majitele. Nic se nezmění, dokud to nepodepíšou.",
+      "adopt": "Použijte schváleno přístup",
+      "cancelRequest": "Stáhnout požadavek"
+    },
+    "kinds": {
+      "change": "Nastavení změny",
+      "enrollment": "Zápis zařízení",
+      "grant": "Nový přístup",
+      "invitation": "Pozvánka"
+    },
+    "stages": {
+      "pending": "Čekání na majitele",
+      "applied": "Schváleno",
+      "denied": "Odmítl",
+      "cancelled": "Odstoupení",
+      "expired": "Vyprší",
+      "failed": "Neúspěšné"
+    },
+    "protection": {
+      "personal": "End-to-end zašifrovaný. To mohou otevřít pouze zapsané přístroje.",
+      "service": "Šifrováno pouze do uzlu. Uzel a jeho provozovatel si to může přečíst."
+    },
+    "files": {
+      "title": "Soubory",
+      "list": "Zobrazit soubory",
+      "empty": "Žádné soubory v této poštovní schránce.",
+      "received": "Přijato {{date}}, {{size}}",
+      "details": "Podrobnosti",
+      "sender": "Od {{id}}",
+      "save": "Uložit",
+      "open": "Náhled"
+    },
+    "send": {
+      "title": "Poslat soubor",
+      "to": "Pošta příjemce nebo identita",
+      "lookUp": "Podívejte se na příjemce",
+      "via": "Bude doručena prostřednictvím uzlu {{node}}",
+      "choose": "Vyberte soubor a odeslat",
+      "service": "Místo toho pošlete do služby",
+      "serviceHint": "Vyberte soubor veřejného klíče služby a poté soubor, který máte odeslat."
+    },
+    "transfers": {
+      "title": "Převody",
+      "upload": "Odesílání {{name}}",
+      "download": "Stahování {{name}}",
+      "progress": "{{done}} z {{total}}",
+      "resumed": "Obnoveno z {{size}}",
+      "savedTo": "Uložení na {{path}}",
+      "pause": "Pauza",
+      "resume": "Obnovit",
+      "remove": "Odstranit",
+      "check": "Zkontrolujte doručení"
+    },
+    "states": {
+      "queued": "Fronta",
+      "running": "V průběhu",
+      "paused": "Zastavený",
+      "failed": "Neúspěšné",
+      "done": "Hotovo"
+    },
+    "delivery": {
+      "queued": "Čekání na tvůj uzel",
+      "sending": "Na cestě",
+      "delivered": "Doručováno",
+      "unknown": "Stav doručení neznámý",
+      "refused": "Příjezdní uzel tento soubor odmítá ({{reason}})."
+    },
+    "media": {
+      "play": "Hrát",
+      "pause": "Pozastavit přehrávání",
+      "position": "Pozice přehrávání",
+      "fetched": "Načteno {{fetched}} {{total}}",
+      "streamed": "Streamuje pouze části, které hrajete.",
+      "buffered": "Tento formát se načítá v plném rozsahu před jeho otevřením.",
+      "unsupported": "Žádný náhled tohoto souboru. Uložte ho, abyste ho otevřeli."
+    },
+    "path": {
+      "title": "Spojení a cesty",
+      "check": "Zkontrolujte cestu",
+      "to": "Síťový uzel (volitelné)",
+      "service": "Název služby",
+      "none": "Žádné sdílené služby na tomto uzlu.",
+      "rtt": "{{ms}} ms okruh",
+      "incomplete": "Mohla být pozorována pouze část této cesty.",
+      "unusable": "Tato cesta není nyní využitelná.",
+      "protected": "Provoz je end-to-end šifrován.",
+      "idle": "Služba není spuštěna.",
+      "relays": "Relé: {{relays}}",
+      "hops": "Skoky trasy: {{hops}}",
+      "unknownHops": "Některé skoky na této cestě nejsou známy."
+    },
+    "scopes": {
+      "local": "Na tomto počítači",
+      "remote": "Přímo k dálkovému uzlu",
+      "relayed": "Překláděno"
+    },
+    "legs": {
+      "application-data": "Aplikace k uzlu",
+      "headless-relay": "Prostřednictvím přenášejícího uzlu",
+      "mesh": "Přes síť"
+    },
+    "carriers": {
+      "ipc": "Lokální připojení",
+      "quic": "Šifrované síťové připojení",
+      "mesh-link": "Přímý odkaz na síťovinou",
+      "mesh-route": "Multi-hop síťová trasa",
+      "unknown": "Neznámé spojení"
+    },
+    "fast": {
+      "absent": "Žádná rychlá cesta",
+      "direct": "Přímá rychlá cesta",
+      "relayed": "Překláděná rychlá cesta"
     },
     "errors": {
-      "status": "Nelze přečíst stav kvantových odkazů.",
-      "pairing": "Párování selhalo nebo bylo zamítnuto.",
-      "resources": "Nelze číst prostředky kvantových odkazů.",
-      "change": "Změna kvantových odkazů byla zamítnuta.",
-      "objects": "Nelze vypsat objekty kvantových odkazů.",
-      "download": "Nelze stáhnout a ověřit objekt."
+      "missing": "V tomto sestavení není nainstalována komponenta quantlinks.",
+      "offline": "Uzel není dosažitelný. Zkontrolujte, zda běží, a zkuste to znovu.",
+      "stopped": "Kontrůžky kvantových odkazů se zastavily. Zkus to znovu.",
+      "busy": "Příliš mnoho žádostí najednou. Zkuste to znovu za chvíli.",
+      "denied": "Váš přístup to neumožňuje.",
+      "revoked": "Majitel vám zrušil přístup.",
+      "expired": "Tohle vypršelo.",
+      "authentication": "Ověření selhalo. To nemusí být určeno pro toto zařízení, nebo bylo změněno.",
+      "invalid": "Tato žádost nebyla platná nebo položka nebyla nalezena.",
+      "conflict": "To se mezitím změnilo. Osvěžte a zkuste to znovu.",
+      "approval-required": "Majitel to musí schválit.",
+      "unsupported": "Tento uzel to nepodporuje. Vlastník může potřebovat aktualizovat nebo povolit.",
+      "unavailable": "Tato služba není nyní k dispozici.",
+      "storage": "Nelze přečíst nebo napsat místní soubor.",
+      "too-large": "Ten soubor je příliš velký.",
+      "bad-file": "Tento soubor není očekávaným souborem quantlinks.",
+      "not-enrolled": "Toto zařízení ještě není zapsáno v této identitě.",
+      "internal": "Něco se pokazilo. Zkus to znovu."
     }
   }
 }

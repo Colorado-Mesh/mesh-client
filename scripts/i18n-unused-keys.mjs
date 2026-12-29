@@ -13,6 +13,16 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 /** Keep in sync with DYNAMIC_T_PREFIXES in check-i18n.mjs */
 export const DYNAMIC_T_PREFIXES = [
+  { prefix: 'quantlinks.presets.', leafKeys: true },
+  { prefix: 'quantlinks.kinds.', leafKeys: true },
+  { prefix: 'quantlinks.stages.', leafKeys: true },
+  { prefix: 'quantlinks.states.', leafKeys: true },
+  { prefix: 'quantlinks.delivery.', leafKeys: true },
+  { prefix: 'quantlinks.scopes.', leafKeys: true },
+  { prefix: 'quantlinks.legs.', leafKeys: true },
+  { prefix: 'quantlinks.carriers.', leafKeys: true },
+  { prefix: 'quantlinks.fast.', leafKeys: true },
+  { prefix: 'quantlinks.errors.', leafKeys: true },
   { prefix: 'internetWeather.conditions.', leafKeys: true },
   { prefix: 'mapPanel.vectorOverlays.errors.', leafKeys: true },
   { prefix: 'aiSummary.error.', leafKeys: true },

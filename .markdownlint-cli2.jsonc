@@ -2,6 +2,7 @@
   "ignores": [
     "node_modules/**",
     ".rsstack/**",
+    ".quantlinks/**",
     "reticulum-sidecar/vendor/**",
     ".cursor/**",
     ".hermes/**",

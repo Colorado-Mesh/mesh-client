@@ -248,7 +248,7 @@ describe('always-on bundle workflow', () => {
             path.join(fixture, 'src/main/ipc/quantlinks-handlers.ts'),
             [
               'export function registerQuantlinksIpcHandlers() {',
-              `  return 'quantlinks ${quantlinksPad}';`,
+              `  return 'quantlinks:call ${quantlinksPad}';`,
               '}',
               'export async function stopQuantlinksSidecarManager() {}',
               '',

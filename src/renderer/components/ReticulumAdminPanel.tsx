@@ -16,6 +16,7 @@ import { RETICULUM_ADMIN_DOCS_URL } from '@/shared/docsSite';
 
 import { ConfirmModal } from './ConfirmModal';
 import { RNodeFlasherSection } from './flasher/RNodeFlasherSection';
+import { QuantlinksSection } from './QuantlinksPanel';
 import { useToast } from './Toast';
 import { buttonClassName } from './ui/Button';
 import { DocsSiteLink } from './ui/DocsSiteLink';
@@ -186,6 +187,8 @@ export function ReticulumAdminPanel({ connecting, onStartStack }: ReticulumAdmin
           }}
         />
       ) : null}
+
+      <QuantlinksSection />
     </div>
   );
 }

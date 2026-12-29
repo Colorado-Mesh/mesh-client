@@ -21,6 +21,7 @@ export default tseslint.config(
       '**/.build/**',
       'native/**',
       'reticulum-sidecar/target/**',
+      '.quantlinks/**',
       'src/renderer/lib/nomad/vendor/**',
       'src/main/translation/vendor/*.js',
       'eslint.config.mjs',
