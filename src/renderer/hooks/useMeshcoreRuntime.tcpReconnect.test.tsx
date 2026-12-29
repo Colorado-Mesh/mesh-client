@@ -21,61 +21,76 @@ const SELF_PUBKEY = new Uint8Array(32).fill(0x5a);
 
 const rpc = vi.hoisted(() => ({
   getChannels: (): Promise<unknown> => Promise.resolve([]),
+  getContacts: (): Promise<unknown> => Promise.resolve([]),
+  syncDeviceTime: (): Promise<unknown> => Promise.resolve(),
+  syncNextMessage: (): Promise<unknown> => Promise.resolve(null),
+  /** The radio stops answering `getSelfInfo`, which is also what the idle-link probe asks. */
+  silent: false,
 }));
 
 vi.mock('@liamcottle/meshcore.js', () => {
   class MockEvents {
+    private handlers = new Map<string | number, Set<(...args: unknown[]) => void>>();
+
     on(event: string | number, cb: (...args: unknown[]) => void) {
-      touch(event);
-      touch(cb);
+      const set = this.handlers.get(event) ?? new Set();
+      this.handlers.set(event, set.add(cb));
     }
     off(event: string | number, cb: (...args: unknown[]) => void) {
-      touch(event);
-      touch(cb);
+      this.handlers.get(event)?.delete(cb);
     }
     once(event: string | number, cb: (...args: unknown[]) => void) {
-      touch(event);
-      touch(cb);
+      const onceCb = (...args: unknown[]) => {
+        this.off(event, onceCb);
+        cb(...args);
+      };
+      this.on(event, onceCb);
     }
     emit(event: string | number, ...args: unknown[]) {
-      touch(event);
-      touch(args);
+      for (const cb of [...(this.handlers.get(event) ?? [])]) cb(...args);
     }
     async close() {
       await Promise.resolve();
     }
   }
 
-  class MockSerialConnection extends MockEvents {
+  class MockConnection extends MockEvents {
     async onConnected() {
       await Promise.resolve();
     }
     onDisconnected() {
-      touch(this);
+      this.emit('disconnected');
     }
     onDataReceived(bytes: Uint8Array) {
       touch(bytes);
     }
-    getSelfInfo = vi.fn().mockResolvedValue({
-      publicKey: new Uint8Array(32).fill(0x5a),
-      name: 'TCP test radio',
-      type: 1,
-      txPower: 20,
-      maxTxPower: 22,
-      advLat: 0,
-      advLon: 0,
-      radioFreq: 910525,
-      radioBw: 62500,
-      radioSf: 7,
-      radioCr: 5,
-    });
-    getContacts = vi.fn().mockResolvedValue([]);
+    getSelfInfo = () =>
+      rpc.silent
+        ? Promise.reject(new Error('getSelfInfo timed out'))
+        : Promise.resolve({
+            publicKey: new Uint8Array(32).fill(0x5a),
+            name: 'TCP test radio',
+            type: 1,
+            txPower: 20,
+            maxTxPower: 22,
+            advLat: 0,
+            advLon: 0,
+            radioFreq: 910525,
+            radioBw: 62500,
+            radioSf: 7,
+            radioCr: 5,
+          });
+    getContacts = () => rpc.getContacts();
     getChannels = () => rpc.getChannels();
-    syncDeviceTime = vi.fn().mockResolvedValue(undefined);
-    syncNextMessage = vi.fn().mockResolvedValue(null);
+    syncDeviceTime = () => rpc.syncDeviceTime();
+    syncNextMessage = () => rpc.syncNextMessage();
     getWaitingMessages = vi.fn().mockResolvedValue([]);
     getBatteryVoltage = vi.fn().mockResolvedValue({ batteryMilliVolts: 4200 });
     sendFloodAdvert = vi.fn().mockResolvedValue(undefined);
+    sendCommandSendChannelTxtMsg = async () => {
+      await Promise.resolve();
+      this.emit(0); // ResponseCodes.Ok
+    };
     // No indexed channel reads: the init falls back to getChannels() above.
     sendToRadioFrame = vi
       .fn()
@@ -84,9 +99,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
 
   return {
     CayenneLpp: { parse: vi.fn().mockReturnValue([]) },
-    Connection: MockEvents,
-    SerialConnection: MockSerialConnection,
-    WebSerialConnection: MockSerialConnection,
+    Connection: MockConnection,
+    SerialConnection: MockConnection,
+    WebSerialConnection: MockConnection,
   };
 });
 
@@ -102,6 +117,7 @@ class TcpRadio {
   opens = 0;
   private up = false;
   private listeners = new Set<() => void>();
+  private wsListeners = new Set<() => void>();
 
   install(): void {
     const tcp = window.electronAPI.meshcore.tcp;
@@ -125,6 +141,24 @@ class TcpRadio {
         this.listeners.delete(cb);
       };
     });
+    // A WebSocket companion (`ws://`) has its own bridge, with its own close event.
+    const { ws } = window.electronAPI.meshcore;
+    vi.mocked(ws.connect).mockImplementation(() => {
+      this.opens += 1;
+      return Promise.resolve();
+    });
+    vi.mocked(ws.disconnect).mockResolvedValue(undefined);
+    vi.mocked(ws.onData).mockReturnValue(() => {});
+    vi.mocked(ws.onDisconnected).mockImplementation((cb) => {
+      this.wsListeners.add(cb);
+      return () => {
+        this.wsListeners.delete(cb);
+      };
+    });
+  }
+
+  closeWebSocket(): void {
+    for (const cb of [...this.wsListeners]) cb();
   }
 
   /** The radio closes its side of a live link. */
@@ -148,6 +182,10 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
     resetMeshcoreRuntimeElectronMocks();
     setMeshcoreTcpOpenHopDeadAccepted(false);
     rpc.getChannels = () => Promise.resolve(PUBLIC_CHANNEL);
+    rpc.getContacts = () => Promise.resolve([]);
+    rpc.syncDeviceTime = () => Promise.resolve();
+    rpc.syncNextMessage = () => Promise.resolve(null);
+    rpc.silent = false;
     radio = new TcpRadio();
     radio.install();
     spies = [
@@ -276,4 +314,168 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
       expect(radio.opens).toBe(opens);
     },
   );
+
+  /** Connect to a radio whose contact list never finishes. */
+  async function connectWithStalledContacts(address = '10.0.0.7:5000') {
+    const rendered = renderHook(() => useMeshcoreRuntime());
+    unmount = rendered.unmount;
+    let settled = false;
+    const settle = () => {
+      settled = true;
+    };
+    await act(async () => {
+      void rendered.result.current.connect('tcp', address).then(settle, settle);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await runFor(120, () => settled);
+    expect({ settled, status: rendered.result.current.state.status, opens: radio.opens }).toEqual({
+      settled: true,
+      status: 'configured',
+      opens: 1,
+    });
+    return rendered.result;
+  }
+
+  // The built-in Observer reports nothing for as long as the link counts as closed.
+  describe('when the contact list stalls', () => {
+    beforeEach(() => {
+      rpc.getContacts = () => new Promise(() => {});
+    });
+
+    it('keeps counting the link as open while the socket is', async () => {
+      const result = await connectWithStalledContacts();
+
+      expect(result.current.isRadioLinkClosed()).toBe(false);
+    });
+
+    it.each([0, 1, 3])(
+      'keeps counting the link as open after a reconnect with %i failed tries',
+      async (refused) => {
+        rpc.getContacts = () => Promise.resolve([]);
+        const result = await connectRadio();
+        rpc.getContacts = () => new Promise(() => {});
+
+        const opens = radio.opens + refused + 1;
+        await loseRadioFor(refused);
+        await runFor(
+          120,
+          () => radio.opens === opens && result.current.state.status === 'configured',
+        );
+        // Past the contact list timeouts, so the setup has ended.
+        await runFor(90, () => false);
+
+        expect({ opens: radio.opens, status: result.current.state.status }).toEqual({
+          opens,
+          status: 'configured',
+        });
+        expect(result.current.isRadioLinkClosed()).toBe(false);
+        expect(isMeshcoreTcpOpenHopDeadAccepted()).toBe(false);
+      },
+    );
+
+    it('reconnects when the socket closes later', async () => {
+      const result = await connectWithStalledContacts();
+
+      await dropLink();
+      await runFor(120, () => radio.opens > 1 && result.current.state.status === 'configured');
+
+      expect({ opens: radio.opens, status: result.current.state.status }).toEqual({
+        opens: 2,
+        status: 'configured',
+      });
+    });
+
+    it('still finishes connecting when the radio answers nothing more', async () => {
+      const neverAnswers = () => new Promise(() => {});
+      rpc.getChannels = neverAnswers;
+      rpc.syncDeviceTime = neverAnswers;
+      rpc.syncNextMessage = neverAnswers;
+
+      const result = await connectWithStalledContacts();
+
+      expect(result.current.isRadioLinkClosed()).toBe(false);
+    });
+
+    /** The radio closed the link itself. The app keeps the session, and the idle-link probe is off. */
+    async function expectClosedAndLeftAlone(result: {
+      current: ReturnType<typeof useMeshcoreRuntime>;
+    }) {
+      rpc.silent = true;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5 * 60_000);
+      });
+      expect(result.current.isRadioLinkClosed()).toBe(true);
+      expect({ opens: radio.opens, status: result.current.state.status }).toEqual({
+        opens: 1,
+        status: 'configured',
+      });
+    }
+
+    it('counts a TCP link as closed if the radio closed it during the contact list', async () => {
+      rpc.getContacts = () => {
+        radio.close();
+        return new Promise(() => {});
+      };
+
+      await expectClosedAndLeftAlone(await connectWithStalledContacts());
+    });
+
+    describe('on a WebSocket link', () => {
+      const ADDRESS = 'ws://10.0.0.7:8765';
+
+      it('counts it as closed if the radio closed it before the setup', async () => {
+        vi.mocked(meshcoreProtocol.discoverSelf).mockImplementation(() => {
+          radio.closeWebSocket();
+          return Promise.resolve({ publicKey: SELF_PUBKEY });
+        });
+
+        await expectClosedAndLeftAlone(await connectWithStalledContacts(ADDRESS));
+      });
+
+      it('counts it as closed if the radio closed it during the contact list', async () => {
+        rpc.getContacts = () => {
+          radio.closeWebSocket();
+          return new Promise(() => {});
+        };
+
+        await expectClosedAndLeftAlone(await connectWithStalledContacts(ADDRESS));
+      });
+
+      it('counts it as closed if the radio closes it after the setup', async () => {
+        const result = await connectWithStalledContacts(ADDRESS);
+        expect(result.current.isRadioLinkClosed()).toBe(false);
+
+        act(() => {
+          radio.closeWebSocket();
+        });
+
+        await expectClosedAndLeftAlone(result);
+      });
+    });
+  });
+
+  it('counts an OpenHop link as closed again once a send has reopened it', async () => {
+    rpc.getContacts = () => {
+      radio.close();
+      return new Promise(() => {});
+    };
+    const result = await connectWithStalledContacts();
+    expect(result.current.isRadioLinkClosed()).toBe(true);
+
+    // The app reopens the socket for the send, then closes it itself, which main never reports.
+    let send = 'pending';
+    await act(async () => {
+      void result.current.sendMessage('hello', 0).then(
+        () => (send = 'sent'),
+        () => (send = 'failed'),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await runFor(30, () => send !== 'pending');
+    await runFor(5, () => false);
+
+    expect(send).toBe('sent');
+    expect(radio.opens).toBe(2);
+    expect(result.current.isRadioLinkClosed()).toBe(true);
+  });
 });
