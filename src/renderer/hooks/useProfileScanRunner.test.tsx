@@ -88,15 +88,16 @@ describe('useProfileScanRunner', () => {
     expect(aborted).toBe(true);
   });
 
-  it('ignores stale progress and completion after an owner-key reset', () => {
+  it('ignores stale progress and completion after an owner-key reset', async () => {
     const { result, rerender } = renderHook(
       ({ resetKey }: { resetKey: string }) => useProfileScanRunner({ resetKey, active: true }),
       { initialProps: { resetKey: 'meshcore:a' } },
     );
     let resolveFirst!: (result: SteppedProfileScanResult) => void;
     let reportProgress!: (progress: { phase: 'listening'; index: number; total: number }) => void;
+    let firstPromise: Promise<SteppedProfileScanResult | null> | undefined;
     act(() => {
-      void result.current.start((_signal, onProgress) => {
+      firstPromise = result.current.start((_signal, onProgress) => {
         reportProgress = onProgress;
         return new Promise((resolve) => {
           resolveFirst = resolve;
@@ -110,8 +111,9 @@ describe('useProfileScanRunner', () => {
       reportProgress({ phase: 'listening', index: 1, total: 2 });
     });
     expect(result.current.progress).toBeNull();
-    act(() => {
+    await act(async () => {
       resolveFirst(emptyResult());
+      await firstPromise;
     });
     expect(result.current.result).toBeNull();
     expect(result.current.error).toBeNull();
