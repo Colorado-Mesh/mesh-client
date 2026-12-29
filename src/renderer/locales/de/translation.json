@@ -5872,15 +5872,15 @@
       "title": "Lokale Mesh entdecken",
       "descriptionMeshCore": "Drehen Sie dieses Radio vorübergehend durch die ausgewählten Profile, hören Sie auf MeshCore adverts auf jedem und stellen Sie die ursprünglichen Einstellungen wieder her. Es werden nur Pakete erkannt, die auf dem getesteten Profil dekodieren.",
       "descriptionMeshtastic": "Meshtastic Discovery verwendet die Firmware MeshBeacon-Funktion. Treten Sie einem angebotenen Kanal bei oder wenden Sie die angebotenen Radioeinstellungen von den untenstehenden Hörbaken an.",
-      "descriptionMeshCom": "MeshCom-Frempen werden durch das Firmware-Länderprofil behoben. Das Ändern des Landes verwendet --settry und startet den Knoten neu, so dass MeshCom-Regionalprofile als Referenz anstelle von automatisiertem Schrittweisen aufgeführt werden.",
+      "descriptionMeshCom": "MeshCom-Frempen werden durch das Firmware-Länderprofil behoben. Das Ändern des Landes verwendet --setctry und startet den Knoten neu, so dass MeshCom-Regionalprofile als Referenz anstelle von automatisiertem Schrittweisen aufgeführt werden.",
       "notConnected": "Schließen Sie ein Radio an, um die stufenförmige Profilerkennung zu verwenden.",
       "paramsPending": "Warten, bis das Radio seine aktuellen Frequenz- und Modemeinstellungen meldet.",
       "selectAll": "Wählen Sie alle",
-      "clear": "Klar",
+      "clear": "Leeren",
       "selectedCount": "{{count}} ausgewählt",
-      "dwellLabel": "Wohne pro Profil",
+      "dwellLabel": "Verweildauer pro Profil",
       "dwellOption": "{{seconds}} s",
-      "dwellNote": "Adverts kann viele Minuten voneinander entfernt sein; kurze Verweilen können Netzwerke vermissen.",
+      "dwellNote": "Adverts können viele Minuten auseinanderliegen; eine kurze Verweildauer kann Netze verpassen.",
       "profilesLabel": "Profile zum Scannen",
       "start": "Lokale Mesh entdecken",
       "cancel": "Scan abbrechen",
@@ -5901,7 +5901,12 @@
       "reticulumInterfaceIncomplete": "Diese Schnittstelle meldet keinen vollständigen HF-Snapshot (Häufigkeit, Bandbreite, SF, CR).",
       "stoppedOnError": "Scan wurde nach einem Fehler gestoppt; die ursprünglichen Funkeinstellungen wurden wiederhergestellt.",
       "hops_one": "{{count}} Hop",
-      "hops_other": "{{count}} Hops"
+      "hops_other": "{{count}} Hops",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "Die Wiederherstellung des ausstehenden Scans wurde übersprungen, weil sich die Funkeinstellungen geändert haben.",
+      "recoverySkippedNamed": "Die Wiederherstellung des ausstehenden Scans für {{name}} wurde übersprungen, weil sich die Schnittstelleneinstellungen geändert haben.",
+      "recoveryFailed": "Ausstehende Scan-Einstellungen konnten nicht wiederhergestellt werden: {{message}}"
     }
   },
   "rawPacketLog": {

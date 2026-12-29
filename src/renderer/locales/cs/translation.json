@@ -5920,15 +5920,15 @@
       "title": "Objevte místní síťovinou",
       "descriptionMeshCore": "Dočasně přelaďte toto rádio prostřednictvím vybraných profilů, poslouchejte pro MeshCore adverts na každém a poté obnovte původní nastavení. Jsou detekovány pouze pakety, které dekódují na testovaném profilu.",
       "descriptionMeshtastic": "Meshtastic discovery používá funkci firmwaru MeshBeacon. Připojte se k nabízenému kanálu nebo aprezitujte nabízené nastavení rádia z níže uvedených slyšených majáků.",
-      "descriptionMeshCom": "Frekvence MeshCom jsou fixovány profilem země firmwaru. Změna použití země --sectry a restartuje uzel, takže regionální profily MeshCom jsou uvedeny pro referenci namísto automatizovaného krokování.",
+      "descriptionMeshCom": "Frekvence MeshCom jsou fixovány profilem země firmwaru. Změna použití země --setctry a restartuje uzel, takže regionální profily MeshCom jsou uvedeny pro referenci namísto automatizovaného krokování.",
       "notConnected": "Připojte rádio k použití stupňovitého zjišťování profilu.",
       "paramsPending": "Čekání na rádio, které nahlásí jeho aktuální nastavení frekvence a modemu.",
       "selectAll": "Vyberte všechny",
-      "clear": "Jas",
+      "clear": "Vymazat",
       "selectedCount": "{{count}} vybráno",
-      "dwellLabel": "Obydlu, podle profilu",
+      "dwellLabel": "Doba poslechu na profil",
       "dwellOption": "{{seconds}} s",
-      "dwellNote": "Adverts může být od sebe mnoho minut; krátké přebývání může postrádat sítě.",
+      "dwellNote": "Adverts mohou být od sebe mnoho minut; krátká doba poslechu může sítě minout.",
       "profilesLabel": "Profily ke skenování",
       "start": "Objevte místní síťovinou",
       "cancel": "Zrušit skenování",
@@ -5950,7 +5950,12 @@
       "stoppedOnError": "Skenování se po chybě zastavilo; původní nastavení rádia bylo obnoveno.",
       "hops_one": "{{count}} skok",
       "hops_other": "{{count}} skoků",
-      "hops_few": "{{count}} skoky"
+      "hops_few": "{{count}} skoky",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "Obnova čekajícího skenu byla přeskočena, protože se změnilo nastavení rádia.",
+      "recoverySkippedNamed": "Obnova čekajícího skenu pro {{name}} byla přeskočena, protože se změnilo nastavení rozhraní.",
+      "recoveryFailed": "Nepodařilo se obnovit čekající nastavení skenu: {{message}}"
     }
   },
   "rawPacketLog": {

@@ -33,6 +33,7 @@ import {
   MESH_PROFILE_HISTORY_IDENTITY_EVENT,
   type MeshProfileHistoryIdentityDetail,
 } from '@/renderer/lib/meshProfiles/meshProfileSwitchTeardown';
+import { clearMeshcoreScanRecoveryAfterOperatorWrite } from '@/renderer/lib/radioProfileScan/meshcoreScan';
 import { BLE_ADAPTER_LEASE_RELEASED_EVENT } from '@/renderer/lib/reticulum/reticulumBleAdapterLease';
 import { getReticulumBleBondDesyncActive } from '@/renderer/lib/reticulum/reticulumBleBondDesync';
 import { MAX_MESH_ENTITY_CAP, trimMapToMaxSizeKeeping } from '@/renderer/lib/sessionMemoryCaps';
@@ -7355,6 +7356,7 @@ export function useMeshcoreRuntime() {
           throw new Error('Not connected to radio');
         }
         await setRadioParamsWithToken(token, p);
+        clearMeshcoreScanRecoveryAfterOperatorWrite(meshcoreIdentityIdRef.current);
       });
     },
     [captureMeshcoreRadioWriteToken, setRadioParamsWithToken],

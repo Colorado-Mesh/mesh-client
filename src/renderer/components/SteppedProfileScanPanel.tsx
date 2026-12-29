@@ -252,8 +252,12 @@ export function SteppedProfileScanPanel({
                         <li key={hit.id} className="text-ink-300">
                           {hit.name}
                           {details.length > 0 ? ` — ${details.join(' · ')}` : ''}
-                          {hit.snr != null ? ` · SNR ${hit.snr}` : ''}
-                          {hit.rssi != null ? ` · RSSI ${hit.rssi}` : ''}
+                          {hit.snr != null
+                            ? ` · ${t('radioPanel.localDiscovery.snr', { value: hit.snr })}`
+                            : ''}
+                          {hit.rssi != null
+                            ? ` · ${t('radioPanel.localDiscovery.rssi', { value: hit.rssi })}`
+                            : ''}
                         </li>
                       );
                     })}

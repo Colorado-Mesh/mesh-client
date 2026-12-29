@@ -60,4 +60,62 @@ describe('useProfileScanRunner', () => {
     expect(afterLock).toEqual(emptyResult());
     expect(secondRunner).toHaveBeenCalledTimes(1);
   });
+
+  it('clears results when the owner key changes and aborts when scanning becomes inactive', async () => {
+    const { result, rerender } = renderHook(
+      ({ resetKey, active }: { resetKey: string; active: boolean }) =>
+        useProfileScanRunner({ resetKey, active }),
+      { initialProps: { resetKey: 'meshcore:a', active: true } },
+    );
+    await act(async () => {
+      await result.current.start(vi.fn().mockResolvedValue(emptyResult()), 'meshcore:a');
+    });
+    expect(result.current.result).toEqual(emptyResult());
+
+    rerender({ resetKey: 'meshcore:b', active: true });
+    expect(result.current.result).toBeNull();
+
+    let aborted = false;
+    act(() => {
+      void result.current.start((signal) => {
+        signal.addEventListener('abort', () => {
+          aborted = true;
+        });
+        return new Promise(() => undefined);
+      }, 'meshcore:b');
+    });
+    rerender({ resetKey: 'meshcore:b', active: false });
+    expect(aborted).toBe(true);
+  });
+
+  it('ignores stale progress and completion after an owner-key reset', async () => {
+    const { result, rerender } = renderHook(
+      ({ resetKey }: { resetKey: string }) => useProfileScanRunner({ resetKey, active: true }),
+      { initialProps: { resetKey: 'meshcore:a' } },
+    );
+    let resolveFirst!: (result: SteppedProfileScanResult) => void;
+    let reportProgress!: (progress: { phase: 'listening'; index: number; total: number }) => void;
+    let firstPromise: Promise<SteppedProfileScanResult | null> | undefined;
+    act(() => {
+      firstPromise = result.current.start((_signal, onProgress) => {
+        reportProgress = onProgress;
+        return new Promise((resolve) => {
+          resolveFirst = resolve;
+        });
+      }, 'meshcore:a');
+    });
+    rerender({ resetKey: 'meshcore:b' });
+    expect(result.current.result).toBeNull();
+    expect(result.current.running).toBe(false);
+    act(() => {
+      reportProgress({ phase: 'listening', index: 1, total: 2 });
+    });
+    expect(result.current.progress).toBeNull();
+    await act(async () => {
+      resolveFirst(emptyResult());
+      await firstPromise;
+    });
+    expect(result.current.result).toBeNull();
+    expect(result.current.error).toBeNull();
+  });
 });

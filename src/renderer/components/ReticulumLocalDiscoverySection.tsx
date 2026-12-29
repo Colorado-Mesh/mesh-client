@@ -36,6 +36,8 @@ export function ReticulumLocalDiscoverySection({
   const selection = useRegionalProfileSelection(profiles);
   const [interfaces, setInterfaces] = useState<ReticulumRnodeScanInterface[] | null>(null);
   const [interfacesError, setInterfacesError] = useState<string | null>(null);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  const [recoverySkipped, setRecoverySkipped] = useState<string[]>([]);
   const [selectedInterfaceId, setSelectedInterfaceId] = useState('');
   const [dwellSecs, setDwellSecs] = useState<number>(DEFAULT_SCAN_DWELL_SECS);
   const activate = useCallback(async (opts?: { suppressAnnounces?: boolean }) => {
@@ -50,7 +52,13 @@ export function ReticulumLocalDiscoverySection({
     if (!result.ok) throw new Error(result.message);
     if (!result.restarted) throw new Error('Reticulum stack is not running');
   }, []);
-  const scan = useReticulumProfileScan({ proxyGet, proxyPut, activate });
+  const scan = useReticulumProfileScan({
+    proxyGet,
+    proxyPut,
+    activate,
+    resetKey: selectedInterfaceId,
+    scanActive: sidecarRunning,
+  });
 
   useEffect(() => {
     if (!sidecarRunning || !sidecarApiReady) return;
@@ -58,9 +66,11 @@ export function ReticulumLocalDiscoverySection({
     let cancelled = false;
     void (async () => {
       let recoveryErrors: string[];
+      let skipped: string[] = [];
       try {
         const recovery = await recoverPendingReticulumScans({ proxyGet, proxyPut, activate });
         recoveryErrors = recovery.errors;
+        skipped = recovery.skipped;
       } catch (error) {
         // catch-no-log-ok recovery errors are shown in the panel
         recoveryErrors = [errLikeToLogString(error)];
@@ -70,15 +80,14 @@ export function ReticulumLocalDiscoverySection({
         const rows = await fetchReticulumScanInterfaces(proxyGet);
         if (cancelled) return;
         setInterfaces(rows);
-        setInterfacesError(recoveryErrors.length > 0 ? recoveryErrors.join(' ') : null);
+        setRecoverySkipped(skipped);
+        setRecoveryError(recoveryErrors.length > 0 ? recoveryErrors.join(' ') : null);
+        setInterfacesError(null);
       } catch (error) {
         // catch-no-log-ok interface list error is shown in the panel
         if (cancelled) return;
-        setInterfacesError(
-          recoveryErrors.length > 0
-            ? `${recoveryErrors.join(' ')} ${errLikeToLogString(error)}`
-            : errLikeToLogString(error),
-        );
+        setRecoveryError(recoveryErrors.length > 0 ? recoveryErrors.join(' ') : null);
+        setInterfacesError(errLikeToLogString(error));
       }
     })();
     return () => {
@@ -99,6 +108,7 @@ export function ReticulumLocalDiscoverySection({
   const canStart =
     sidecarApiReady &&
     !interfacesError &&
+    !recoveryError &&
     snapshot != null &&
     selectedProfiles.length > 0 &&
     !scan.running;
@@ -112,9 +122,19 @@ export function ReticulumLocalDiscoverySection({
   if (selectedInterface && !snapshot) {
     notReadyMessages.push(t('radioPanel.localDiscovery.reticulumInterfaceIncomplete'));
   }
+  if (recoverySkipped.length > 0) {
+    notReadyMessages.push(
+      t('radioPanel.localDiscovery.recoverySkippedNamed', { name: recoverySkipped.join(', ') }),
+    );
+  }
 
   const extraHeader = (
     <>
+      {recoveryError && (
+        <p role="alert" className="text-xs text-red-400">
+          {t('radioPanel.localDiscovery.recoveryFailed', { message: recoveryError })}
+        </p>
+      )}
       {interfacesError && (
         <p role="alert" className="text-xs text-red-400">
           {t('radioPanel.localDiscovery.scanFailed', { message: interfacesError })}

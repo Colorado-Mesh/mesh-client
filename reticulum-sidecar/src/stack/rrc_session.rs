@@ -40,9 +40,14 @@ const CLIENT_NAME: &str = "mesh-client";
 const CLIENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 const WELCOME_TIMEOUT: Duration = Duration::from_secs(20);
-/// Total budget for one user-initiated initial connect (including failover
-/// retries), leaving margin under the main-process HTTP proxy timeout.
-const INITIAL_CONNECT_DEADLINE: Duration = Duration::from_secs(120);
+/// Total budget for one user-initiated initial connect (including path
+/// preflight and failover retries), leaving margin under the main-process
+/// HTTP proxy timeout.
+pub(crate) const INITIAL_CONNECT_DEADLINE: Duration = Duration::from_secs(120);
+
+pub(crate) fn initial_connect_deadline_from(start: tokio::time::Instant) -> tokio::time::Instant {
+    start + INITIAL_CONNECT_DEADLINE
+}
 const RECONNECT_BASE_MS: u64 = 2_000;
 const RECONNECT_MAX_MS: u64 = 30_000;
 /// Soft cap on simultaneous hub sessions. Reconnecting an already-tracked hub
@@ -235,6 +240,7 @@ enum SessionCommand {
         hops: u8,
         nickname: String,
         local_pubkey: Option<[u8; 64]>,
+        deadline: Option<tokio::time::Instant>,
         reply: oneshot::Sender<Result<(), String>>,
     },
     Disconnect {
@@ -350,8 +356,9 @@ impl RrcSessionManager {
         dest_hash_hex: String,
         hops: u8,
         nickname: String,
+        deadline: Option<tokio::time::Instant>,
     ) -> Result<(), String> {
-        self.connect_with_pubkey(dest_hash, dest_hash_hex, hops, nickname, None)
+        self.connect_with_pubkey(dest_hash, dest_hash_hex, hops, nickname, None, deadline)
             .await
     }
 
@@ -363,8 +370,15 @@ impl RrcSessionManager {
         local_pubkey: [u8; 64],
         nickname: String,
     ) -> Result<(), String> {
-        self.connect_with_pubkey(dest_hash, dest_hash_hex, 0, nickname, Some(local_pubkey))
-            .await
+        self.connect_with_pubkey(
+            dest_hash,
+            dest_hash_hex,
+            0,
+            nickname,
+            Some(local_pubkey),
+            None,
+        )
+        .await
     }
 
     async fn connect_with_pubkey(
@@ -374,6 +388,7 @@ impl RrcSessionManager {
         hops: u8,
         nickname: String,
         local_pubkey: Option<[u8; 64]>,
+        deadline: Option<tokio::time::Instant>,
     ) -> Result<(), String> {
         let hex_key = dest_hash_hex.trim().to_lowercase();
         let handle = {
@@ -410,6 +425,7 @@ impl RrcSessionManager {
                 hops,
                 nickname,
                 local_pubkey,
+                deadline,
                 reply,
             })
             .await
@@ -820,6 +836,7 @@ async fn session_loop(
                         hops,
                         nickname,
                         local_pubkey,
+                        deadline,
                         reply,
                     } => {
                         cancel_connect_job(&mut connect_job);
@@ -847,9 +864,11 @@ async fn session_loop(
                                 "status": "connecting",
                             }),
                         );
-                        let deadline = local_pubkey
-                            .is_none()
-                            .then(|| tokio::time::Instant::now() + INITIAL_CONNECT_DEADLINE);
+                        let deadline = deadline.or_else(|| {
+                            local_pubkey
+                                .is_none()
+                                .then(|| initial_connect_deadline_from(tokio::time::Instant::now()))
+                        });
                         connect_job = Some(spawn_connect_job(
                             transport_tx.clone(),
                             identity.clone(),
@@ -2819,7 +2838,7 @@ mod tests {
         let (event_tx, _event_rx) = broadcast::channel::<String>(16);
         let manager = RrcSessionManager::spawn(transport_tx, Identity::new(), event_tx);
         let err = manager
-            .connect(dest, dest_hex, 2, "tester".into())
+            .connect(dest, dest_hex, 2, "tester".into(), None)
             .await
             .expect_err("mock transport never sends link proof");
         assert_eq!(err, "timed out waiting for link proof");

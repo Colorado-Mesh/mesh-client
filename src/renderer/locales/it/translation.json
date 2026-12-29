@@ -5873,15 +5873,15 @@
       "title": "Scopri le maglie locali",
       "descriptionMeshCore": "Rinostare temporaneamente questa radio attraverso i profili selezionati, ascoltare MeshCore adverts su ciascuno, quindi ripristinare le impostazioni originali. Vengono rilevati solo i pacchetti che decodificano sul profilo testato.",
       "descriptionMeshtastic": "Meshtastic discovery utilizza la funzione firmware MeshBeacon. Partecipa a un canale offerto o applica le impostazioni radio offerte dai beacon ascoltati di seguito.",
-      "descriptionMeshCom": "Le frequenze MeshCom sono fissate dal profilo del paese del firmware. Cambiare uso del paese --settry e riavvia il nodo, quindi i profili regionali MeshCom sono elencati per riferimento invece di stepping automatizzati.",
+      "descriptionMeshCom": "Le frequenze MeshCom sono fissate dal profilo del paese del firmware. Cambiare uso del paese --setctry e riavvia il nodo, quindi i profili regionali MeshCom sono elencati per riferimento invece di stepping automatizzati.",
       "notConnected": "Collegare una radio per utilizzare la scoperta del profilo a gradino.",
       "paramsPending": "Aspettando che la radio riferisca le impostazioni attuali della frequenza e del modem.",
       "selectAll": "Seleziona tutto",
-      "clear": "Chia",
+      "clear": "Cancella",
       "selectedCount": "{{count}} selezionato",
-      "dwellLabel": "Dwell per profilo",
+      "dwellLabel": "Tempo di ascolto per profilo",
       "dwellOption": "{{seconds}} s",
-      "dwellNote": "Adverts può essere a molti minuti di distanza; brevi abitazioni possono perdere le reti.",
+      "dwellNote": "Gli Adverts possono distare molti minuti; un tempo di ascolto breve può perdere reti.",
       "profilesLabel": "Profili da scansionare",
       "start": "Scopri le maglie locali",
       "cancel": "Annulla scansione",
@@ -5902,7 +5902,12 @@
       "reticulumInterfaceIncomplete": "Questa interfaccia non segnala un snapshot RF completo (frequenza, larghezza di banda, SF, CR).",
       "stoppedOnError": "La scansione si è fermata dopo un errore; le impostazioni radio originali sono state ripristinate.",
       "hops_one": "{{count}} hop",
-      "hops_other": "{{count}} hops"
+      "hops_other": "{{count}} hops",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "Il ripristino della scansione in sospeso è stato saltato perché le impostazioni radio sono cambiate.",
+      "recoverySkippedNamed": "Il ripristino della scansione in sospeso per {{name}} è stato saltato perché le impostazioni dell'interfaccia sono cambiate.",
+      "recoveryFailed": "Impossibile ripristinare le impostazioni di scansione in sospeso: {{message}}"
     }
   },
   "rawPacketLog": {

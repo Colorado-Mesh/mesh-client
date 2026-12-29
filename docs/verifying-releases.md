@@ -3,9 +3,12 @@
 Official builds are published on [GitHub Releases](https://github.com/Colorado-Mesh/mesh-client/releases).
 This page explains what each verification layer proves and how to check it before installing.
 
-The examples use release `v6.18.0`; substitute the version you downloaded. Verification requires the
-[GitHub CLI](https://cli.github.com/) (`gh`) for build provenance. It does not require Node.js or
-the project source unless you want to verify the signed update manifest manually.
+The examples use release `v6.18.0` for signatures that release already published; substitute the
+version you downloaded. Electron installer attestations (`mesh-client-electron-attestation.sigstore.json`)
+start with the first release built after the `attest-release-assets` workflow landed, which is after
+`v6.18.0`. Use a placeholder tag such as `vX.Y.Z` for those Electron attestation commands.
+Verification requires the [GitHub CLI](https://cli.github.com/) (`gh`) for build provenance. It does
+not require Node.js or the project source unless you want to verify the signed update manifest manually.
 
 ## What is signed
 
@@ -49,17 +52,19 @@ it. macOS trusted timestamp/notarization details may differ by release, but the 
 
 ## Windows and Linux Electron packages
 
-The release workflow attests the exact smoke-tested installers and publishes the attestation
-bundle as `mesh-client-electron-attestation.sigstore.json`. Resolve the source commit for the
-tag at verification time and pass it as `--source-digest`; this rejects evidence from an earlier
-build if the same version tag was recut:
+Electron build provenance starts with the first release built after the `attest-release-assets`
+workflow landed (post-`v6.18.0`). `v6.18.0` does not publish
+`mesh-client-electron-attestation.sigstore.json`. For a release that includes that bundle, the
+workflow attests the exact smoke-tested installers. Resolve the source commit for the tag at
+verification time and pass it as `--source-digest`; this rejects evidence from an earlier build if
+the same version tag was recut:
 
 ```bash
-TAG=v6.18.0
+TAG=vX.Y.Z
 REPO=Colorado-Mesh/mesh-client
 SOURCE_DIGEST=$(gh api "repos/$REPO/commits/$TAG" --jq .sha)
 
-gh attestation verify Mesh-client-Setup-6.18.0.exe \
+gh attestation verify Mesh-client-Setup-X.Y.Z.exe \
   --repo "$REPO" \
   --signer-workflow Colorado-Mesh/mesh-client/.github/workflows/release.yaml \
   --source-ref "refs/tags/$TAG" \
@@ -67,12 +72,12 @@ gh attestation verify Mesh-client-Setup-6.18.0.exe \
   --deny-self-hosted-runners
 ```
 
-Use the same command for `Mesh-client-Setup-6.18.0-arm64.exe`, the macOS `.dmg` / `-mac.zip`, or
+Use the same command for `Mesh-client-Setup-X.Y.Z-arm64.exe`, the macOS `.dmg` / `-mac.zip`, or
 the Linux `.AppImage`, `.deb`, and `.rpm` packages. To verify against the attached bundle file
 instead of fetching it from GitHub:
 
 ```bash
-gh attestation verify Mesh-client-6.18.0.AppImage \
+gh attestation verify Mesh-client-X.Y.Z.AppImage \
   --repo "$REPO" \
   --bundle mesh-client-electron-attestation.sigstore.json \
   --signer-workflow Colorado-Mesh/mesh-client/.github/workflows/release.yaml \

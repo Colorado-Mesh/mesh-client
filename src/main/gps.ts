@@ -126,9 +126,7 @@ export async function getGpsFix(): Promise<GpsFixResult> {
 
   try {
     const fix = await getIpFix();
-    console.debug(
-      `[gps] ip fix: ${sanitizeLogMessage(String(fix.lat))}, ${sanitizeLogMessage(String(fix.lon))}`,
-    );
+    console.debug('[gps] ip fix: acquired');
     return fix;
   } catch (e) {
     // sanitizeForConsoleEcho uses CodeQL's built-in newline-replace barrier (js/log-injection).

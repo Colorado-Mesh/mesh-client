@@ -34,10 +34,21 @@ export interface MeshcoreProfileScanOptions {
     MeshCoreSelfInfo,
     'radioFreq' | 'radioBw' | 'radioSf' | 'radioCr' | 'txPower'
   > | null;
+  scanActive?: boolean;
 }
 
 export function useMeshcoreProfileScan(opts: MeshcoreProfileScanOptions) {
-  const { start: runScan, cancel, running, progress, result, error } = useProfileScanRunner();
+  const {
+    start: runScan,
+    cancel,
+    running,
+    progress,
+    result,
+    error,
+  } = useProfileScanRunner({
+    resetKey: opts.ownerKey,
+    active: opts.scanActive,
+  });
   const optsRef = useRef(opts);
 
   useEffect(() => {

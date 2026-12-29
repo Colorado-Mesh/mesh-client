@@ -5871,15 +5871,15 @@
       "title": "Descubre la malla local",
       "descriptionMeshCore": "Reafinar temporalmente esta radio a través de los perfiles seleccionados, escuchar MeshCore adverts en cada uno, luego restaurar la configuración original. Solo se detectan paquetes que decodifican en el perfil probado.",
       "descriptionMeshtastic": "Meshtastic discovery utiliza la función de firmware MeshBeacon. Únase a un canal ofrecido o aplique la configuración de radio ofrecida desde las balizas escuchadas a continuación.",
-      "descriptionMeshCom": "Las frecuencias MeshCom se fijan por el perfil del país de firmware. Cambiar el uso del país: la setctry y el reinicio del nodo, por lo que los perfiles regionales de MeshCom se enumeran como referencia en lugar de pasos automatizados.",
+      "descriptionMeshCom": "Las frecuencias MeshCom se fijan por el perfil del país de firmware. Cambiar el uso del país: --setctry y el reinicio del nodo, por lo que los perfiles regionales de MeshCom se enumeran como referencia en lugar de pasos automatizados.",
       "notConnected": "Conecta una radio para usar el descubrimiento de perfiles escalonados.",
       "paramsPending": "Esperando a que la radio informe de su frecuencia actual y la configuración del modem.",
       "selectAll": "Seleccione todos",
-      "clear": "Claro",
+      "clear": "Borrar",
       "selectedCount": "{{count}} seleccionado",
-      "dwellLabel": "Dwell por perfil",
+      "dwellLabel": "Tiempo de escucha por perfil",
       "dwellOption": "{{seconds}} s",
-      "dwellNote": "Adverts puede estar a muchos minutos de distancia; las viviendas cortas pueden faltar a las redes.",
+      "dwellNote": "Los Adverts pueden estar separados por muchos minutos; un tiempo de escucha corto puede perder redes.",
       "profilesLabel": "Perfiles para escanear",
       "start": "Descubre la malla local",
       "cancel": "Cancel la exploración",
@@ -5900,7 +5900,12 @@
       "reticulumInterfaceIncomplete": "Esta interfaz no reporta una instantánea completa de RF (frecuencia, ancho de banda, SF, CR).",
       "stoppedOnError": "Se detuvo el escaneo después de un error; se restauraron los ajustes de radio originales.",
       "hops_one": "{{count}} hop",
-      "hops_other": "{{count}} saltos"
+      "hops_other": "{{count}} saltos",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "Se omitió la recuperación del escaneo pendiente porque cambió la configuración de la radio.",
+      "recoverySkippedNamed": "Se omitió la recuperación del escaneo pendiente de {{name}} porque cambió la configuración de la interfaz.",
+      "recoveryFailed": "No se pudieron restaurar los ajustes pendientes del escaneo: {{message}}"
     }
   },
   "rawPacketLog": {

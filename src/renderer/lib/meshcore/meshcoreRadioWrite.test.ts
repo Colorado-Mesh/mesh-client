@@ -112,4 +112,27 @@ describe('MeshCore radio writes', () => {
     ).rejects.toThrow('refusing to overwrite newer settings');
     expect(conn.setRadioParams).not.toHaveBeenCalled();
   });
+
+  it('treats firmware kHz self-info as matching Hz expected scan params', async () => {
+    const conn = {
+      setRadioParams: vi.fn().mockResolvedValue(undefined),
+      setTxPower: vi.fn().mockResolvedValue(undefined),
+    } as unknown as MeshCoreConnection;
+    const bindings = makeBindings();
+    bindings.connRef.current = conn;
+    bindings.selfInfoRef.current = {
+      ...bindings.selfInfoRef.current,
+      radioFreq: 910_525,
+      radioBw: 250,
+    };
+    const token = createMeshcoreRadioWriteToken(conn, 3);
+    if (!token) throw new Error('token missing');
+    await applyMeshcoreRadioParamsWithToken(
+      token,
+      { freq: 869_525_000, bw: 62_500, sf: 7, cr: 5, txPower: 17 },
+      bindings,
+      { freq: 910_525_000, bw: 250_000, sf: 10, cr: 5, txPower: 17 },
+    );
+    expect(conn.setRadioParams).toHaveBeenCalledWith(869_525, 62_500, 7, 5);
+  });
 });

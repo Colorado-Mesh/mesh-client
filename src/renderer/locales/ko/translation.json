@@ -5872,7 +5872,7 @@
       "title": "로컬 메쉬 발견",
       "descriptionMeshCore": "선택한 프로필을 통해 일시적으로이 라디오를 재조정하고 각각에서 MeshCore adverts를 듣고 원래 설정을 복원하십시오. 테스트된 프로파일에서 디코딩하는 패킷만 감지됩니다.",
       "descriptionMeshtastic": "Meshtastic 검색은 펌웨어 MeshBeacon 기능을 사용합니다. 제공되는 채널에 가입하거나 아래의 들은 비콘에서 제공되는 라디오 설정을 적용하십시오.",
-      "descriptionMeshCom": "MeshCom 주파수는 펌웨어 국가 프로파일에 의해 고정됩니다. 변경 국가는 --scttry를 사용하고 노드를 재부팅하므로 MeshCom 지역 프로필은 자동 스테핑 대신 참조용으로 나열됩니다.",
+      "descriptionMeshCom": "MeshCom 주파수는 펌웨어 국가 프로파일에 의해 고정됩니다. 변경 국가는 --setctry를 사용하고 노드를 재부팅하므로 MeshCom 지역 프로필은 자동 스테핑 대신 참조용으로 나열됩니다.",
       "notConnected": "라디오를 연결하여 한 단계 프로파일 검색을 사용합니다.",
       "paramsPending": "라디오가 현재 주파수 및 모뎀 설정을보고 할 때까지 기다립니다.",
       "selectAll": "모두 선택",
@@ -5901,7 +5901,12 @@
       "reticulumInterfaceIncomplete": "이 인터페이스는 완전한 RF 스냅샷(주파수, 대역폭, SF, CR)을 보고하지 않습니다.",
       "stoppedOnError": "스캔은 오류 후 중지; 원래 라디오 설정이 복원되었습니다.",
       "hops_one": "{{count}} 홉",
-      "hops_other": "{{count}} 홉"
+      "hops_other": "{{count}} 홉",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "무선 설정이 변경되어 대기 중인 스캔 복구를 건너뛰었습니다.",
+      "recoverySkippedNamed": "인터페이스 설정이 변경되어 {{name}}의 대기 중인 스캔 복구를 건너뛰었습니다.",
+      "recoveryFailed": "대기 중인 스캔 설정을 복원하지 못했습니다: {{message}}"
     }
   },
   "rawPacketLog": {
