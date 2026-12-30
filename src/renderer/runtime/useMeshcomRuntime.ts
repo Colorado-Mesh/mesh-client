@@ -1280,6 +1280,10 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           // the peripheral is "not found - scan first" instead of burning the attempt budget.
           const bleResult: { opened?: Awaited<ReturnType<typeof openTransport>> } = {};
           await reconnectBleWithScan('meshcom', storedBleId, async (resolvedId) => {
+            // Main has one Bluetooth session: opening now would end a radio picked during the scan.
+            if (rfOpenGenerationRef.current !== generation || !attemptActive()) {
+              throw new DOMException('MeshCom reconnect superseded during scan', 'AbortError');
+            }
             bleResult.opened = await openTransport(resolvedId ?? storedBleId);
           });
           if (!bleResult.opened) throw new Error('MeshCom BLE reconnect produced no transport');

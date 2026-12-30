@@ -661,4 +661,59 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       });
     });
   });
+
+  describe('while an auto-reconnect still searches for its Bluetooth radio', () => {
+    let scanEnds: (() => void) | undefined;
+
+    beforeEach(() => {
+      scanEnds = undefined;
+      spies.push(
+        vi.spyOn(window.electronAPI, 'startGattScanning').mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              scanEnds = () => {
+                resolve({ ok: true });
+              };
+            }),
+        ),
+      );
+    });
+
+    const newer = [
+      { type: 'ble', peer: 'bb:bb' },
+      { type: 'ble', peer: 'aa:aa' },
+      { type: 'tcp', peer: '10.0.0.8' },
+      { type: 'udp', peer: '10.0.0.8' },
+    ] as const;
+
+    it.each(takeovers.flatMap((takeover) => newer.map((radio) => ({ ...takeover, ...radio }))))(
+      'keeps a newer $type radio at $peer picked $how',
+      async ({ before, type, peer }) => {
+        await connectTo('ble', 'aa:aa', 1);
+        loseLink('ble');
+        await runUntil(() => scanEnds !== undefined);
+        await before();
+        const second = await pick(type, peer);
+        (await openNumber(2, peer)).succeed();
+        await runUntil(() => second() !== 'pending');
+
+        scanEnds?.();
+        await advance(10_000);
+
+        expect(opens.map((o) => o.peer)).toEqual(['aa:aa', peer]);
+        await expectOnlyLink(second, { [type]: peer });
+      },
+    );
+
+    it('still opens the radio when nothing replaced it', async () => {
+      await connectTo('ble', 'aa:aa', 1);
+      loseLink('ble');
+      await runUntil(() => scanEnds !== undefined);
+
+      scanEnds?.();
+      (await openNumber(2, 'aa:aa')).succeed();
+
+      await expectOnlyLink(() => 'done', { ble: 'aa:aa' });
+    });
+  });
 });
