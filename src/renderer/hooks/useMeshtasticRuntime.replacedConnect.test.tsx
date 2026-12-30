@@ -12,10 +12,12 @@ import * as connection from '../lib/connection';
 import { connectionDriver } from '../lib/drivers/ConnectionDriver';
 import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
+import { BLE_ADAPTER_LEASE_RELEASED_EVENT } from '../lib/reticulum/reticulumBleAdapterLease';
 import { setReticulumBleBondDesyncActive } from '../lib/reticulum/reticulumBleBondDesync';
 import { TransportHttpIpc } from '../lib/transportHttpIpc';
 import { TransportSidecarGatt } from '../lib/transportSidecarGatt';
 import { TransportTcpIpc } from '../lib/transportTcpIpc';
+import { resetWindowsBleReconnectSkipState } from '../lib/windowsBlePairing';
 import { useMeshtasticRuntime } from '../runtime/useMeshtasticRuntime';
 import { useProtocolConnect, useProtocolDisconnect } from './useProtocolConnection';
 
@@ -763,6 +765,40 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
 
       expect(app.current.runtime.state.status).toBe('disconnected');
     });
+  });
+
+  // OS-specific: only Windows checks the pairing before an auto-reconnect.
+  it('on Windows, a Bluetooth connect that fails after a sleep does not block a later retry', async () => {
+    const api = window.electronAPI;
+    const pairState = vi
+      .spyOn(api, 'gattPairState')
+      .mockResolvedValue({ ok: false, code: 'connect_timeout', error: 'timeout' });
+    spies.push(vi.spyOn(api, 'getPlatform').mockReturnValue('win32'), pairState);
+    const first = await pick('ble', 'aa:aa');
+    const pending = await openNumber(1, 'aa:aa');
+    act(() => {
+      app.current.runtime.onPowerSuspend?.();
+    });
+    await advance(1_000);
+    act(() => {
+      app.current.runtime.onPowerResume?.();
+    });
+    pending.fail();
+    await runUntil(() => first() !== 'pending' && pairState.mock.calls.length > 0);
+    await advance(1_000);
+    // The wake reconnect stopped, because it could not read the pairing.
+    expect(app.current.runtime.state.status).toBe('disconnected');
+    expect(opens).toHaveLength(1);
+
+    // Reticulum gives the Bluetooth adapter back, and the pairing can be read again.
+    pairState.mockResolvedValue({ ok: true, paired: true });
+    act(() => {
+      window.dispatchEvent(new Event(BLE_ADAPTER_LEASE_RELEASED_EVENT));
+    });
+
+    const retried = (await openNumber(2, 'aa:aa')).succeed();
+    await expectOnlyLink(() => 'connected', retried, { ble: 'aa:aa' });
+    resetWindowsBleReconnectSkipState();
   });
 
   describe('a connect that fails while its radio is still being closed', () => {

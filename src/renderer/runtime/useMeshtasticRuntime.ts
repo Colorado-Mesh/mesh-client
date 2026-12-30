@@ -3183,7 +3183,11 @@ export function useMeshtasticRuntime() {
     handleConnectionLostRef.current();
     // That reconnect owns the session now: a connect still pending from before the sleep must not
     // end it when it fails.
-    if (isReconnectingRef.current) newestConnectGenerationRef.current = null;
+    if (isReconnectingRef.current) {
+      newestConnectGenerationRef.current = null;
+      // Nor can that connect clear its Bluetooth flag any more. The reconnect sets it when it opens.
+      bleConnectInProgressRef.current = false;
+    }
   }, []);
 
   useEffect(() => {
