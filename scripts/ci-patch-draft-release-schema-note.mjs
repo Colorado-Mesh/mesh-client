@@ -1,21 +1,12 @@
 #!/usr/bin/env node
 /**
- * Prepend schema-compare markdown to an existing draft GitHub release body.
+ * Prepend the download guide and schema line to an existing draft GitHub release body.
  *
  * Markdown is rebuilt from trusted schema job outputs (env), not read from a
  * downloaded artifact — avoids CodeQL `js/file-access-to-http` (file → GitHub API).
  */
 import { pathToFileURL } from 'node:url';
-import {
-  formatSchemaCompareMarkdown,
-  isSchemaBumped,
-  trustedReleaseTag,
-  trustedSchemaVersion,
-} from './ci-schema-release-compare.mjs';
-import {
-  formatMacosInstallReleaseMarkdown,
-  mergeMacosInstallNoteIntoReleaseBody,
-} from './macos-install-notice.mjs';
+import { trustedReleaseTag, trustedSchemaVersion } from './ci-schema-release-compare.mjs';
 import {
   authToken,
   ensureGithubDraftRelease,
@@ -26,19 +17,28 @@ import {
   resolveTargetCommitish,
 } from './github-release-api.mjs';
 
-const SCHEMA_MARKER = '<!-- mesh-client-schema-compare -->';
+import {
+  formatReleaseDownloadsMarkdown,
+  formatReleaseSchemaLine,
+} from './release-downloads-note.mjs';
+
+const GUIDE_MARKER = '<!-- mesh-client-release-guide -->';
+/** Current guide block plus the separate blocks it replaced. */
+const MANAGED_BLOCKS = [
+  /<!-- mesh-client-release-guide -->[\s\S]*?<!-- mesh-client-release-guide -->\r?\n?/g,
+  /<!-- mesh-client-schema-compare -->[\s\S]*?<!-- mesh-client-schema-compare -->\r?\n?/g,
+  /<!-- mesh-client-macos-install -->[\s\S]*?<!-- mesh-client-macos-install -->\r?\n?/g,
+];
 
 /**
  * @param {string} existingBody
- * @param {string} schemaMarkdown
+ * @param {string} guideMarkdown
  */
-export function mergeSchemaNoteIntoReleaseBody(existingBody, schemaMarkdown) {
-  const note = `${SCHEMA_MARKER}\n${schemaMarkdown.trim()}\n${SCHEMA_MARKER}`;
-  const without = existingBody.replace(
-    new RegExp(`${SCHEMA_MARKER}[\\s\\S]*?${SCHEMA_MARKER}\\n?`, 'g'),
-    '',
-  );
-  const rest = without.trim();
+export function mergeReleaseGuideIntoReleaseBody(existingBody, guideMarkdown) {
+  const note = `${GUIDE_MARKER}\n${guideMarkdown.trim()}\n${GUIDE_MARKER}`;
+  let rest = existingBody;
+  for (const block of MANAGED_BLOCKS) rest = rest.replace(block, '');
+  rest = rest.trim();
   return rest ? `${note}\n\n${rest}\n` : `${note}\n`;
 }
 
@@ -56,7 +56,7 @@ export function requireDraftReleaseForSchemaPatch(releases, tag) {
 }
 
 /**
- * Rebuild release-mode schema markdown from compare-job outputs (env).
+ * Build the one-line schema note from compare-job outputs (env).
  * @param {NodeJS.ProcessEnv} [env]
  */
 export function schemaMarkdownFromCompareOutputs(env = process.env) {
@@ -69,13 +69,7 @@ export function schemaMarkdownFromCompareOutputs(env = process.env) {
   const prevTagRaw = env.MESH_CLIENT_SCHEMA_PREV_TAG;
   const prevTag =
     typeof prevTagRaw === 'string' && prevTagRaw !== '' ? trustedReleaseTag(prevTagRaw) : null;
-  return formatSchemaCompareMarkdown({
-    mode: 'release',
-    currSchema,
-    prevSchema,
-    prevTag,
-    schemaBumped: isSchemaBumped(currSchema, prevSchema),
-  });
+  return formatReleaseSchemaLine({ currSchema, prevSchema, prevTag });
 }
 
 /**
@@ -132,10 +126,9 @@ export async function patchDraftReleaseSchemaNote(opts) {
         : requireDraftReleaseForSchemaPatch(await listReleases(opts.tag, opts.token), opts.tag);
   }
 
-  const withSchema = mergeSchemaNoteIntoReleaseBody(draft.body ?? '', opts.markdown);
-  const body = mergeMacosInstallNoteIntoReleaseBody(
-    withSchema,
-    formatMacosInstallReleaseMarkdown(),
+  const body = mergeReleaseGuideIntoReleaseBody(
+    draft.body ?? '',
+    `${formatReleaseDownloadsMarkdown(opts.tag)}\n\n${opts.markdown.trim()}`,
   );
   await patch(draft.id, opts.token, { body });
   console.debug(`[ci-patch-draft-release-schema-note] Updated draft body for ${opts.tag}`);

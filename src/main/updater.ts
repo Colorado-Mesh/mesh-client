@@ -1,3 +1,6 @@
+import { statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import { app, ipcMain, net, shell } from 'electron';
 import type { AppUpdater } from 'electron-updater';
@@ -96,6 +99,9 @@ export function getCheckNowFromMenu(): (() => void) | null {
 
 const REPO = 'Colorado-Mesh/mesh-client';
 const RELEASES_URL = `https://github.com/${REPO}/releases`;
+
+/** Written by NSIS beside the app. Must match WIN_NSIS_UNINSTALLER in scripts/win-zip-payload.mjs. */
+const WIN_NSIS_UNINSTALLER = 'Uninstall Mesh-client.exe';
 
 /** `app_settings` key backing the App → Updates "download automatically" toggle. */
 export const AUTO_UPDATE_DOWNLOAD_SETTING_KEY = 'autoUpdateDownloadEnabled';
@@ -339,8 +345,32 @@ function beginCheckOrOffline(send: SendFn, notifyOnSettled: boolean): boolean {
 }
 
 /**
- * GitHub Releases API check — used in dev, and as a fallback when packaged but
- * electron-updater is missing or failed to load (so IPC handlers still register).
+ * True for a packaged Windows copy extracted from the no-install zip. electron-updater
+ * would run the NSIS installer there and create a second, installed copy.
+ * Only a missing uninstaller counts; any other error keeps auto-update on.
+ */
+function isWindowsZipCopy(): boolean {
+  // OS-specific: only the Windows NSIS installer leaves an uninstaller beside the app.
+  if (process.platform !== 'win32') return false;
+  try {
+    statSync(join(dirname(process.execPath), WIN_NSIS_UNINSTALLER));
+    return false;
+  } catch (e: unknown) {
+    if ((e as NodeJS.ErrnoException | null)?.code === 'ENOENT') {
+      console.debug('[updater] Windows zip copy detected; updates open the release page');
+      return true;
+    }
+    console.debug(
+      '[updater] uninstaller check failed; keeping auto-update:',
+      sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+    );
+    return false;
+  }
+}
+
+/**
+ * GitHub Releases API check — used in dev, for Windows zip copies, and as a fallback when
+ * packaged but electron-updater is missing or failed to load (so IPC handlers still register).
  */
 function registerGithubReleaseApiHandlers(send: SendFn, uiReportsPackaged: boolean): void {
   const doCheck = async () => {
@@ -727,7 +757,7 @@ export function initUpdater(winOrGetter: BrowserWindow | (() => BrowserWindow | 
     win.webContents.send(channel, payload);
   };
 
-  if (app.isPackaged) {
+  if (app.isPackaged && !isWindowsZipCopy()) {
     const ok = registerElectronUpdaterHandlers(send);
     if (!ok) {
       console.warn('mcL0318 [updater] falling back to GitHub Releases API (packaged build)');

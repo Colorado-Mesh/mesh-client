@@ -87,6 +87,7 @@ describe('release provenance preparation', () => {
     const artifacts = [
       writeArtifact(root, 'Mesh-client-Setup-1.2.3.exe'),
       writeArtifact(root, 'Mesh-client-1.2.3-arm64.dmg'),
+      writeArtifact(root, 'Mesh-client-1.2.3-win-x64.zip'),
     ];
     const smokeDir = writeSmokeDigests(root, artifacts);
     const outputDir = path.join(root, 'out');

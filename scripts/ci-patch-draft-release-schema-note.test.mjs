@@ -1,26 +1,40 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  mergeSchemaNoteIntoReleaseBody,
+  mergeReleaseGuideIntoReleaseBody,
   patchDraftReleaseSchemaNote,
   requireDraftReleaseForSchemaPatch,
   schemaMarkdownFromCompareOutputs,
 } from './ci-patch-draft-release-schema-note.mjs';
 
-describe('mergeSchemaNoteIntoReleaseBody', () => {
-  it('prepends schema markdown to an empty body', () => {
-    const out = mergeSchemaNoteIntoReleaseBody('', '# Schema\n\nbumped\n');
-    expect(out).toContain('<!-- mesh-client-schema-compare -->');
-    expect(out).toContain('# Schema');
-    expect(out).toContain('bumped');
+const MARKER = '<!-- mesh-client-release-guide -->';
+
+describe('mergeReleaseGuideIntoReleaseBody', () => {
+  it('writes the guide into an empty body', () => {
+    expect(mergeReleaseGuideIntoReleaseBody('', 'guide\n')).toBe(`${MARKER}\nguide\n${MARKER}\n`);
   });
 
-  it('replaces a previous schema block and keeps the rest', () => {
-    const existing =
-      '<!-- mesh-client-schema-compare -->\nold\n<!-- mesh-client-schema-compare -->\n\nDraft release for v1.0.0.\n';
-    const out = mergeSchemaNoteIntoReleaseBody(existing, 'new note');
-    expect(out).toContain('new note');
-    expect(out).not.toContain('old');
-    expect(out).toContain('Draft release for v1.0.0.');
+  it('replaces the guide on rerun and keeps hand-written notes', () => {
+    const first = mergeReleaseGuideIntoReleaseBody('## Notes\n\nold-style text', 'first guide');
+    const second = mergeReleaseGuideIntoReleaseBody(first, 'second guide');
+    expect(second).toBe(`${MARKER}\nsecond guide\n${MARKER}\n\n## Notes\n\nold-style text\n`);
+  });
+
+  it('removes the legacy schema and macOS blocks', () => {
+    const legacy = [
+      '<!-- mesh-client-schema-compare -->',
+      '# Release build',
+      '<!-- mesh-client-schema-compare -->',
+      '',
+      '## Notes',
+      '',
+      '<!-- mesh-client-macos-install -->',
+      '### macOS install',
+      '<!-- mesh-client-macos-install -->',
+      '',
+    ].join('\r\n');
+    expect(mergeReleaseGuideIntoReleaseBody(legacy, 'guide')).toBe(
+      `${MARKER}\nguide\n${MARKER}\n\n## Notes\n`,
+    );
   });
 });
 
@@ -49,10 +63,17 @@ describe('schemaMarkdownFromCompareOutputs', () => {
       MESH_CLIENT_SCHEMA_PREV: '48',
       MESH_CLIENT_SCHEMA_PREV_TAG: 'v5.26.0',
     });
-    expect(md).toContain('Release build — database schema check');
-    expect(md).toContain('49');
-    expect(md).toContain('v5.26.0');
-    expect(md).toContain('48 → 49');
+    expect(md).toContain('Database upgrade (48 → 49)');
+    expect(
+      schemaMarkdownFromCompareOutputs({
+        MESH_CLIENT_SCHEMA_CURR: '49',
+        MESH_CLIENT_SCHEMA_PREV: '49',
+        MESH_CLIENT_SCHEMA_PREV_TAG: 'v5.26.0',
+      }),
+    ).toContain('unchanged since v5.26.0');
+    expect(schemaMarkdownFromCompareOutputs({ MESH_CLIENT_SCHEMA_CURR: '49' })).toContain(
+      "Couldn't compare",
+    );
   });
 
   it('rejects unsafe tags', () => {
@@ -113,10 +134,11 @@ describe('patchDraftReleaseSchemaNote', () => {
     expect(listReleases).not.toHaveBeenCalled();
     expect(patch).toHaveBeenCalledTimes(1);
     expect(patch.mock.calls[0][0]).toBe(2);
-    expect(patch.mock.calls[0][2].body).toContain('# Schema bumped');
-    expect(patch.mock.calls[0][2].body).toContain('Draft release for v1.0.0.');
-    expect(patch.mock.calls[0][2].body).toContain('### macOS install');
-    expect(patch.mock.calls[0][2].body).toContain('7-Zip');
+    const { body } = patch.mock.calls[0][2];
+    expect(body.startsWith(`${MARKER}\n### Downloads\n`)).toBe(true);
+    expect(body).toContain('/releases/download/v1.0.0/Mesh-client-Setup-1.0.0.exe');
+    expect(body).toContain('7-Zip');
+    expect(body.endsWith(`# Schema bumped\n${MARKER}\n\nDraft release for v1.0.0.\n`)).toBe(true);
   });
 
   it('rejects RELEASE_ID when the release is published', async () => {

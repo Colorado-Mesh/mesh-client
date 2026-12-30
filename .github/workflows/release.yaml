@@ -419,6 +419,7 @@ jobs:
           name: mesh-client-windows-meta-${{ github.sha }}
           path: |
             release/latest.yml
+            release/*-win-*.zip
           if-no-files-found: error
           retention-days: 30
 
@@ -438,7 +439,7 @@ jobs:
             echo
             echo "- **x64 Setup:** [${X64_NAME}](${X64_URL})"
             echo "- **arm64 Setup (WoA):** [${ARM64_NAME}](${ARM64_URL})"
-            echo "- **latest.yml:** [mesh-client-windows-meta](${META_URL})"
+            echo "- **latest.yml + no-install zips:** [mesh-client-windows-meta](${META_URL})"
             echo
             echo 'Prefer the links above. gh run download cannot extract archive:false artifacts (see docs/ci-cd.md).'
           } >> "${GITHUB_STEP_SUMMARY}"
@@ -515,12 +516,14 @@ jobs:
             smoke_run: >-
               node scripts/assert-update-yml-artifacts.mjs --require latest.yml
               && node scripts/test-win-nsis-install.mjs --arch x64 --launch
+              && node scripts/test-win-zip-launch.mjs --arch x64
           - os: windows-11-vs2026-arm
             label: arm64 NSIS install (WoA)
             artifact_mode: windows-split
             smoke_run: >-
               node scripts/assert-update-yml-artifacts.mjs --require latest.yml
               && node scripts/test-win-nsis-install.mjs --arch arm64 --probe-7z --launch
+              && node scripts/test-win-zip-launch.mjs --arch arm64
     steps:
       - name: Checkout code
         # actions/checkout v6.1.0
@@ -675,6 +678,7 @@ jobs:
             --pattern '*.dmg' \
             --pattern '*-mac.zip' \
             --pattern '*-linux-*.zip' \
+            --pattern '*-win-*.zip' \
             --pattern '*.AppImage' \
             --pattern '*.deb' \
             --pattern '*.rpm'

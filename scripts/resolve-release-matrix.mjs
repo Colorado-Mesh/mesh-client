@@ -26,7 +26,7 @@ const ROWS = [
     os: 'windows-latest',
     platform_key: 'win',
     build_script: 'pnpm run dist:win',
-    upload_globs: 'release/*.exe release/*.blockmap release/latest.yml',
+    upload_globs: 'release/*.exe release/*-win-*.zip release/*.blockmap release/latest.yml',
     sidecar_platform: 'win32',
   },
 ];

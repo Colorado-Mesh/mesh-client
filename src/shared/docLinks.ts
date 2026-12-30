@@ -39,6 +39,7 @@ const ROOT_MARKDOWN = ['README.md', 'AGENTS.md', 'ARCHITECTURE.md', 'CONTRIBUTIN
 /** Non-markdown release artifacts that link to the docs (macOS install notice, release notes). */
 const EXTRA_SCAN_FILES = [
   'scripts/macos-install-notice.mjs',
+  'scripts/release-downloads-note.mjs',
   'scripts/release.sh',
   'resources/macos/IMPORTANT-macOS-install.txt',
 ] as const;

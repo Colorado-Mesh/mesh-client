@@ -171,6 +171,35 @@ describe('Windows packaging (contract)', () => {
     expect(setupNamesScript).toContain('^-run\\d+-arm64$');
   });
 
+  it('builds, renames, and verifies no-install Windows zips without touching latest.yml', () => {
+    const read = (...parts: string[]) => readFileSync(join(REPO_ROOT, ...parts), 'utf-8');
+    const yml = read('electron-builder.yml');
+    const winBlock = yml.slice(yml.indexOf('\nwin:'), yml.indexOf('\nnsis:'));
+    expect(winBlock).toMatch(/- target: nsis\s+arch:\s+- x64\s+- arm64/);
+    expect(winBlock).toMatch(/- target: zip\s+arch:\s+- x64\s+- arm64/);
+    expect(yml).not.toMatch(/^\s*artifactName:/m);
+
+    const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> };
+    for (const scriptName of ['dist:win', 'dist:win:publish'] as const) {
+      const script = scripts[scriptName];
+      const renameIdx = script.indexOf('node scripts/rename-win-zip-artifacts.mjs');
+      expect(renameIdx, scriptName).toBeGreaterThan(script.indexOf('electron-builder --win'));
+      expect(renameIdx, scriptName).toBeLessThan(script.indexOf('verify-win-packaging.mjs'));
+    }
+
+    const verifyScript = read('scripts', 'verify-win-packaging.mjs');
+    expect(verifyScript).toContain('extractAndVerifyWinZip');
+    expect(verifyScript).toContain("[...verifiedUploadNames, ...zips, 'latest.yml']");
+    expect(verifyScript).toContain(
+      'const verifiedUploadNames = [installers.x64, installers.arm64, ...blockmaps];',
+    );
+    expect(verifyScript).toContain('allowedBasenames: verifiedUploadNames,');
+    expect(read('scripts', 'test-win-nsis-install.mjs')).toContain(
+      'existsSync(joinUnderRoot(instDir, WIN_NSIS_UNINSTALLER))',
+    );
+    expect(read('scripts', 'resolve-release-matrix.mjs')).toContain('release/*-win-*.zip');
+  });
+
   it('pins electron-builder to 26.15.4 or newer', () => {
     const packageJson = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf-8')) as {
       devDependencies?: Record<string, string>;

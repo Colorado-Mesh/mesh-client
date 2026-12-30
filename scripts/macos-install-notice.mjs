@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Canonical macOS install notice for DMG, GitHub Releases, and release-body text.
+ * Canonical macOS install notice for the DMG and the GitHub Releases companion asset.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,44 +23,11 @@ export const MACOS_DMG_NOTICE_NAME = 'IMPORTANT-Read-Me.txt';
 /** GitHub Releases companion asset (sorts near macOS ZIP downloads). */
 export const MACOS_RELEASE_ASSET_NAME = '00-READ-ME-BEFORE-EXTRACTING-macOS-ZIP.txt';
 
-const MACOS_INSTALL_NOTE_MARKER = '<!-- mesh-client-macos-install -->';
-
-const TROUBLESHOOTING_ANCHOR =
-  'https://colorado-mesh.github.io/mesh-client/troubleshooting/#macos-library-not-loaded-squirrelframework-after-zip-extract';
-
 /**
  * @returns {string}
  */
 export function readMacosInstallNoticeText() {
   return fs.readFileSync(MACOS_INSTALL_NOTICE_SOURCE, 'utf8');
-}
-
-/**
- * Markdown blurb for GitHub Release draft bodies and release.sh copy-paste.
- * @returns {string}
- */
-export function formatMacosInstallReleaseMarkdown() {
-  return (
-    '### macOS install\n\n' +
-    '- Requires **macOS 13 Ventura** or later (Electron 44).\n' +
-    '- **Recommended:** open the **`.dmg`** and drag **Mesh-client** to **Applications**.\n' +
-    '- If you use the **`.zip`**: extract with **[Keka](https://www.keka.io/en/)** or `ditto -xk` — **do not use 7-Zip** (or Finder Archive Utility); they break framework symlinks and can crash at launch with `Library not loaded: Squirrel.framework`.\n' +
-    `- See [troubleshooting](${TROUBLESHOOTING_ANCHOR}) if the app will not open after a ZIP extract.`
-  );
-}
-
-/**
- * @param {string} existingBody
- * @param {string} markdown
- */
-export function mergeMacosInstallNoteIntoReleaseBody(existingBody, markdown) {
-  const note = `${MACOS_INSTALL_NOTE_MARKER}\n${markdown.trim()}\n${MACOS_INSTALL_NOTE_MARKER}`;
-  const without = existingBody.replace(
-    new RegExp(`${MACOS_INSTALL_NOTE_MARKER}[\\s\\S]*?${MACOS_INSTALL_NOTE_MARKER}\\n?`, 'g'),
-    '',
-  );
-  const rest = without.trim();
-  return rest ? `${note}\n\n${rest}\n` : `${note}\n`;
 }
 
 /**

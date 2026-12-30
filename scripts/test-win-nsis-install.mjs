@@ -47,6 +47,7 @@ import {
   tailText,
 } from './packaged-launch-smoke.mjs';
 import { findWinSetupInstaller } from './win-setup-installer-names.mjs';
+import { WIN_NSIS_UNINSTALLER } from './win-zip-payload.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
@@ -321,6 +322,11 @@ async function main(arch, probe7z, launch) {
     }
 
     assertExe(`installed ${APP_EXE}`, exePath);
+    // src/main/updater.ts treats a missing uninstaller as a zip copy and disables auto-update.
+    if (!existsSync(joinUnderRoot(instDir, WIN_NSIS_UNINSTALLER))) {
+      dumpDir('install dir (uninstaller missing)', instDir);
+      fail(`${WIN_NSIS_UNINSTALLER} missing after silent install (log: ${logPath})`);
+    }
     assertBundledReticulumSidecarInBundle({
       label: `installed ${arch} Reticulum sidecar`,
       platform: 'win32',
