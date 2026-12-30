@@ -15,7 +15,9 @@ import { connectionDriver } from '../lib/drivers/ConnectionDriver';
 import { saveLastConnection } from '../lib/lastConnectionStorage';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
 import type { MeshComDeviceHandle } from '../lib/protocols/MeshComProtocol';
+import { ensureMeshcomProtocolLoaded } from '../lib/protocols/meshcomProtocolLoader';
 import { getMeshcomSession } from '../lib/sessions/meshcomSession';
+import { useIdentityStore } from '../stores/identityStore';
 import { useMeshcomRuntime } from './useMeshcomRuntime';
 
 type LinkKind = 'tcp' | 'udp' | 'ble';
@@ -83,6 +85,9 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
   /** Where each write went: the kind of link and the peer it had at that time. */
   let writes: string[];
   let lost: Record<LinkKind, Set<() => void>>;
+  /** What a NET Console radio answers to `--info`. Null when it stays silent. */
+  let infoReply: string | null;
+  let tcpData: Set<(bytes: Uint8Array) => void>;
   let spies: MockInstance[];
   let driverConnect: MockInstance<typeof connectionDriver.connect>;
   let app: { current: ReturnType<typeof useMeshcomRuntime> };
@@ -135,6 +140,9 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     // Loaded on first use. That takes real time, which the fake clock does not wait for.
     await import('../lib/meshcom/meshcomDeviceCommands');
     await import('../lib/meshcom/refreshMeshcomDeviceSettings');
+    await import('../lib/meshcom/meshcomOperatorCallsign');
+    await import('../hooks/openMeshComTransport');
+    await ensureMeshcomProtocolLoaded();
   });
 
   beforeEach(() => {
@@ -142,13 +150,28 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     opens = [];
     writes = [];
     lost = { tcp: new Set(), udp: new Set(), ble: new Set() };
+    infoReply = null;
+    tcpData = new Set();
     const api = window.electronAPI;
     const { tcp, udp } = api.meshcom;
     spies = [
       vi.spyOn(console, 'error').mockImplementation(() => {}),
       vi.spyOn(console, 'warn').mockImplementation(() => {}),
       vi.spyOn(tcp, 'connect').mockImplementation((host) => open('tcp', host)),
-      vi.spyOn(tcp, 'write').mockImplementation(() => write('tcp')),
+      vi.spyOn(tcp, 'write').mockImplementation((bytes) => {
+        const command = new TextDecoder().decode(new Uint8Array(bytes));
+        if (infoReply !== null && links.tcp !== null && command.includes('--info')) {
+          const reply = new TextEncoder().encode(`...Call: <${infoReply}> ...ID 00AABBCC\r\n`);
+          setTimeout(() => {
+            for (const cb of [...tcpData]) cb(reply);
+          }, 5);
+        }
+        return write('tcp');
+      }),
+      vi.spyOn(tcp, 'onData').mockImplementation((cb) => {
+        tcpData.add(cb);
+        return () => tcpData.delete(cb);
+      }),
       vi.spyOn(tcp, 'onDisconnected').mockImplementation(listen('tcp')),
       vi.spyOn(tcp, 'disconnect').mockImplementation(() => {
         links.tcp = null;
@@ -194,6 +217,10 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     await advance(10_000);
     unmount();
     vi.useRealTimers();
+    // A leaked link stays in the app-wide driver, where the next test would find it.
+    for (const id of Object.keys(useIdentityStore.getState().identities)) {
+      await connectionDriver.removeIdentity(id);
+    }
     Reflect.deleteProperty(navigator, 'serial');
     driverConnect.mockRestore();
     for (const spy of spies) spy.mockRestore();
@@ -247,19 +274,28 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     { how: 'directly', before: () => Promise.resolve() },
   ];
 
+  /** The user picks a radio and it connects. `nth` is which open that is. */
+  async function connectTo(type: Exclude<ConnectType, 'serial'>, peer: string, nth: number) {
+    const settled = await pick(type, peer);
+    (await openNumber(nth, peer)).succeed();
+    await runUntil(() => settled() !== 'pending');
+    expect(app.current.state.status).toBe('configured');
+  }
+
+  function loseLink(kind: LinkKind): void {
+    links[kind] = null;
+    act(() => {
+      for (const cb of [...lost[kind]]) cb();
+    });
+  }
+
   /** The radio at `peer` is in use, loses its link, and the app starts to open it again. */
   async function reconnectOpening(
     type: Exclude<ConnectType, 'serial' | 'ble'>,
     peer: string,
   ): Promise<(typeof opens)[number]> {
-    const first = await pick(type, peer);
-    (await openNumber(1, peer)).succeed();
-    await runUntil(() => first() !== 'pending');
-    expect(app.current.state.status).toBe('configured');
-    links[LINK_OF[type]] = null;
-    act(() => {
-      for (const cb of [...lost[LINK_OF[type]]]) cb();
-    });
+    await connectTo(type, peer, 1);
+    loseLink(LINK_OF[type]);
     return openNumber(2, peer);
   }
 
@@ -408,6 +444,58 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     );
   });
 
+  describe.each(['in use', 'lost'] as const)('with an older tcp radio %s', (older) => {
+    it.each(['udp', 'ble'] as const)(
+      'closes a %s link that opens after a wake, before the reconnect',
+      async (type) => {
+        await connectTo('tcp', '10.0.0.6', 1);
+        await pick(type, '10.0.0.7');
+        const pending = await openNumber(2, '10.0.0.7');
+        if (older === 'lost') links.tcp = null;
+        act(() => {
+          app.current.onPowerResume?.();
+        });
+        pending.succeed();
+        await advance(500);
+        await cancel();
+        await advance(20_000);
+
+        expect({ links, status: app.current.state.status }).toEqual({
+          links: { tcp: null, udp: null, ble: null },
+          status: 'disconnected',
+        });
+      },
+    );
+  });
+
+  describe('the settings of a NET Console radio', () => {
+    const shown = () => app.current.deviceCommands.settings?.callsign;
+
+    it('are read again when the user returns to it from another radio', async () => {
+      infoReply = 'N0CALL-1';
+      await connectTo('netconsole', '10.0.0.7', 1);
+      await runUntil(() => shown() === 'N0CALL-1');
+      infoReply = 'N0CALL-2';
+      await connectTo('netconsole', '10.0.0.8', 2);
+      await runUntil(() => shown() === 'N0CALL-2');
+      infoReply = 'N0CALL-3';
+      await connectTo('netconsole', '10.0.0.7', 3);
+
+      await runUntil(() => shown() === 'N0CALL-3');
+    });
+
+    it('are read again when the user picks it right after its link dropped', async () => {
+      infoReply = 'N0CALL-1';
+      await connectTo('netconsole', '10.0.0.7', 1);
+      await runUntil(() => shown() === 'N0CALL-1');
+      loseLink('tcp');
+      infoReply = 'N0CALL-2';
+      await connectTo('netconsole', '10.0.0.7', 2);
+
+      await runUntil(() => shown() === 'N0CALL-2');
+    });
+  });
+
   describe.each(takeovers)('an auto-reconnect replaced $how', ({ before }) => {
     it.each([...sameKind, ...otherKind])(
       'that opens $oldType late keeps only the newer $newType radio',
@@ -485,6 +573,46 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
 
       expect({ connect: second(), a: portA.isOpen }).toEqual({ connect: 'done', a: true });
     });
+
+    describe.each(['the user', 'the app'] as const)(
+      'a port that dropped, and that %s opens again',
+      (who) => {
+        it.each(['tcp', 'serial'] as const)(
+          'is closed when it opens after a newer %s connect',
+          async (newType) => {
+            saveLastConnection('meshcom', { type: 'serial', serialPortId: 'port-a' });
+            const first = await pick('serial', '');
+            await runUntil(() => first() !== 'pending');
+            expect({ first: first(), a: portA.isOpen }).toEqual({ first: 'done', a: true });
+            portA.hold = true;
+            act(() => {
+              portA.dispatchEvent(new Event('disconnect'));
+            });
+            if (who === 'the user') await pick('serial', '');
+            await runUntil(() => portA.opening);
+
+            saveLastConnection('meshcom', { type: 'serial', serialPortId: 'port-b' });
+            const second = await pick(newType, newType === 'tcp' ? '10.0.0.8' : '');
+            portA.succeed();
+            if (newType === 'tcp') (await openNumber(1, '10.0.0.8')).succeed();
+            await runUntil(() => second() !== 'pending');
+            await advance(5_000);
+
+            expect({
+              connect: second(),
+              a: portA.isOpen,
+              b: portB.isOpen,
+              tcp: links.tcp,
+            }).toEqual({
+              connect: 'done',
+              a: false,
+              b: newType === 'serial',
+              tcp: newType === 'tcp' ? '10.0.0.8' : null,
+            });
+          },
+        );
+      },
+    );
 
     describe.each(takeovers)('a serial auto-reconnect replaced $how', ({ before }) => {
       /** Port A is unplugged at first. The wake reconnect then finds it, and is opening it. */

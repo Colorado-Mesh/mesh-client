@@ -62,7 +62,7 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     expect(body).not.toBe('');
     expect(body).toContain('allowPortPicker: false');
     expect(body).toMatch(
-      /consumeProtocolSerialAutoConnectOpenGuard\('meshcom'\)[\s\S]*?opened = await openMeshComTransport\([\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?releaseMeshcomOpen\(opened\.transportId, 'serial'/,
+      /consumeProtocolSerialAutoConnectOpenGuard\('meshcom'\)[\s\S]*?opened = await openMeshComTransport\([\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?releaseMeshcomOpen\(opened\.transportId\)/,
     );
     expect(body).toContain('isMeshcomSerialNeedsReselectError');
     expect(body).toContain('markSerialNeedsReselectExhausted');
@@ -87,7 +87,7 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     expect(body).toContain('refreshSettingsRef');
     // `--settime` must wait for settings refresh so boot console noise is not racing it.
     expect(body).toMatch(
-      /await refreshSettingsRef\.current\([\s\S]*?await maybeAutoSettime\(type\)/,
+      /await refreshSettingsRef\.current\(\)[\s\S]*?await maybeAutoSettime\(type\)/,
     );
     // Superseded attach (new open gen / identity) must not run settime after a late refresh.
     expect(body).toContain('attachGen');
@@ -144,7 +144,7 @@ describe('useMeshcomRuntime BLE reconnect latch (regression)', () => {
       connect.indexOf('await prepareRfConnect'),
     );
     expect(connect).toMatch(/openGen !== rfOpenGenerationRef\.current/);
-    expect(connect).toContain('releaseMeshcomOpen(opened.transportId, type');
+    expect(connect).toContain('releaseMeshcomOpen(opened.transportId)');
     expect(connect).not.toMatch(
       /openGen !== rfOpenGenerationRef\.current\) \{\s*await connectionDriver\.disconnect\(opened/,
     );
