@@ -18,8 +18,13 @@ export interface MeshcomDeviceCommandsActions {
   run(command: string): Promise<{ command: string }>;
   /** Send `--settime` with the host's current UTC clock. */
   settimeNow(): Promise<{ command: string }>;
-  /** Read current node settings (`--info` / BLE HELLO) into {@link settings}. */
-  refreshSettings(): Promise<MeshcomDeviceSettingsSnapshot | null>;
+  /**
+   * Read current node settings (`--info` / BLE HELLO) into {@link settings}. Pass the radio's
+   * handle right after it opened: a replaced link can still be the identity's first one then.
+   */
+  refreshSettings(
+    openedHandle?: MeshComDeviceHandle | null,
+  ): Promise<MeshcomDeviceSettingsSnapshot | null>;
 }
 
 /** Transports that carry the MeshCom console / APP command channel. */
@@ -127,77 +132,82 @@ export function useMeshcomDeviceCommands(
     return run(buildMeshcomSettimeCommand());
   }, [run]);
 
-  const refreshSettings = useCallback(async (): Promise<MeshcomDeviceSettingsSnapshot | null> => {
-    const refreshIdentityId = resolveIdentityId();
-    const handle = connectionDriver.getHandle(refreshIdentityId) as MeshComDeviceHandle | null;
-    if (!handle || meshcomDeviceCommandTransport(handle.transport) == null) {
-      setSettingsByConnection({
-        key: connectionSettingsKey(refreshIdentityId, handle?.transport ?? null),
-        handle: null,
-        snap: null,
-      });
-      return null;
-    }
-    // Link already lost / reconnecting: a settings read would only fail; the reconnect re-reads.
-    if (!isMeshcomLinkUsable(refreshIdentityId)) {
-      console.debug('[useMeshcomDeviceCommands] settings refresh skipped — link not connected');
-      return null;
-    }
-    const startedTransport = handle.transport;
-    const startedKey = connectionSettingsKey(refreshIdentityId, startedTransport);
-    const startedGeneration = settingsGenerationRef.current;
-    try {
-      const { refreshMeshcomDeviceSettings } =
-        await import('../../lib/meshcom/refreshMeshcomDeviceSettings');
-      const snap = await refreshMeshcomDeviceSettings(handle, refreshIdentityId);
-      const currentIdentity = resolveIdentityId();
-      const current = connectionDriver.getHandle(currentIdentity) as MeshComDeviceHandle | null;
-      // Do not commit if the user switched radios / transports while the refresh ran.
-      if (
-        currentIdentity !== refreshIdentityId ||
-        !current ||
-        current !== handle ||
-        current.transport !== startedTransport
-      ) {
-        if (!current || meshcomDeviceCommandTransport(current.transport) == null) {
-          setSettingsByConnection({
-            key: connectionSettingsKey(currentIdentity, current?.transport ?? null),
-            handle: null,
-            snap: null,
-          });
-        }
+  const refreshSettings = useCallback(
+    async (openedHandle?: MeshComDeviceHandle | null) => {
+      const refreshIdentityId = resolveIdentityId();
+      const handle =
+        openedHandle ??
+        (connectionDriver.getHandle(refreshIdentityId) as MeshComDeviceHandle | null);
+      if (!handle || meshcomDeviceCommandTransport(handle.transport) == null) {
+        setSettingsByConnection({
+          key: connectionSettingsKey(refreshIdentityId, handle?.transport ?? null),
+          handle: null,
+          snap: null,
+        });
         return null;
       }
-      // A successful device command ran while this read was in flight — keep the
-      // published listen list / UI until a refresh that started after that command.
-      if (settingsGenerationRef.current !== startedGeneration) {
-        console.debug(
-          '[useMeshcomDeviceCommands] settings refresh discarded — superseded by device command',
-        );
-        return null;
-      }
-      setSettingsByConnection({ key: startedKey, handle, snap });
-      onSettings?.(snap);
-      console.debug(
-        '[useMeshcomDeviceCommands] settings refreshed call=' +
-          sanitizeLogMessage(snap.callsign || '(none)'),
-      );
-      return snap;
-    } catch (e) {
+      // Link already lost / reconnecting: a settings read would only fail; the reconnect re-reads.
       if (!isMeshcomLinkUsable(refreshIdentityId)) {
-        // The link dropped while the read was in flight; reconnect handles recovery.
+        console.debug('[useMeshcomDeviceCommands] settings refresh skipped — link not connected');
+        return null;
+      }
+      const startedTransport = handle.transport;
+      const startedKey = connectionSettingsKey(refreshIdentityId, startedTransport);
+      const startedGeneration = settingsGenerationRef.current;
+      try {
+        const { refreshMeshcomDeviceSettings } =
+          await import('../../lib/meshcom/refreshMeshcomDeviceSettings');
+        const snap = await refreshMeshcomDeviceSettings(handle, refreshIdentityId);
+        const currentIdentity = resolveIdentityId();
+        const current = connectionDriver.getHandle(currentIdentity) as MeshComDeviceHandle | null;
+        // Do not commit if the user switched radios / transports while the refresh ran.
+        if (
+          currentIdentity !== refreshIdentityId ||
+          !current ||
+          current !== handle ||
+          current.transport !== startedTransport
+        ) {
+          if (!current || meshcomDeviceCommandTransport(current.transport) == null) {
+            setSettingsByConnection({
+              key: connectionSettingsKey(currentIdentity, current?.transport ?? null),
+              handle: null,
+              snap: null,
+            });
+          }
+          return null;
+        }
+        // A successful device command ran while this read was in flight — keep the
+        // published listen list / UI until a refresh that started after that command.
+        if (settingsGenerationRef.current !== startedGeneration) {
+          console.debug(
+            '[useMeshcomDeviceCommands] settings refresh discarded — superseded by device command',
+          );
+          return null;
+        }
+        setSettingsByConnection({ key: startedKey, handle, snap });
+        onSettings?.(snap);
         console.debug(
-          '[useMeshcomDeviceCommands] settings refresh aborted by link loss ' +
-            errLikeToLogString(e),
+          '[useMeshcomDeviceCommands] settings refreshed call=' +
+            sanitizeLogMessage(snap.callsign || '(none)'),
+        );
+        return snap;
+      } catch (e) {
+        if (!isMeshcomLinkUsable(refreshIdentityId)) {
+          // The link dropped while the read was in flight; reconnect handles recovery.
+          console.debug(
+            '[useMeshcomDeviceCommands] settings refresh aborted by link loss ' +
+              errLikeToLogString(e),
+          );
+          return null;
+        }
+        console.warn(
+          'mcL0700 [useMeshcomDeviceCommands] settings refresh failed ' + errLikeToLogString(e),
         );
         return null;
       }
-      console.warn(
-        'mcL0700 [useMeshcomDeviceCommands] settings refresh failed ' + errLikeToLogString(e),
-      );
-      return null;
-    }
-  }, [onSettings, resolveIdentityId]);
+    },
+    [onSettings, resolveIdentityId],
+  );
 
   return useMemo(
     () => ({

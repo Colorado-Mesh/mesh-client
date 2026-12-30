@@ -57,6 +57,7 @@ import {
   applyMeshcomSelfCallsign,
   meshcomCallsignFromDeviceHandle,
 } from '../lib/meshcom/meshcomSelfCallsign';
+import { openedMeshcomSerialPort, releaseMeshcomOpen } from '../lib/meshcom/meshcomSupersededOpen';
 import { consumeMqttUserDisconnect } from '../lib/mqttDisconnectIntent';
 import { lastHeardToUnixSeconds } from '../lib/nodeStatus';
 import { getOfflineIdentityIdForProtocol } from '../lib/offlineProtocolIdentities';
@@ -194,10 +195,6 @@ function resolveHost(httpAddress?: string): string {
   return trimmed && trimmed.length > 0 ? trimmed : '127.0.0.1';
 }
 
-function openedMeshcomSerialPort(handle: unknown): SerialPort | null {
-  return (handle as MeshComDeviceHandle | null)?.connection.getSerialPort?.() ?? null;
-}
-
 /** Persist the opened Web Serial port as MeshCom last-connection; return its id for reconnect. */
 function persistOpenedMeshcomSerialPort(
   handle: unknown,
@@ -284,6 +281,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const serialNeedsReselectRef = useRef(false);
   /** Bumped to invalidate in-flight opens so a failed open cannot tear down a newer session. */
   const rfOpenGenerationRef = useRef(0);
+  /** The kind of link the newest connect or reconnect asked for; null after a disconnect. */
+  const wantedRfTypeRef = useRef<MeshcomRfTransportType | null>(null);
   const rfReconnectRef = useRef(
     createRfReconnectController({ logTag: 'useMeshcomRuntime', protocol: 'meshcom' }),
   );
@@ -456,6 +455,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const prepareRfConnect = useCallback(
     async (type: MeshcomRfTransportType, opts?: { preserveReconnectState?: boolean }) => {
       explicitDisconnectRef.current = false;
+      wantedRfTypeRef.current = type;
       if (!opts?.preserveReconnectState) {
         rfReconnectRef.current.cancel();
         reconnectAttemptRef.current = 0;
@@ -499,6 +499,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       const driverId = driverIdentityIdRef.current;
       driverIdentityIdRef.current = null;
       connectionParamsRef.current = null;
+      wantedRfTypeRef.current = null;
       lastRfTransportIdRef.current = null;
       if (opts?.disconnectDriver !== false && driverId) {
         await connectionDriver.disconnect(driverId).catch((e: unknown) => {
@@ -784,13 +785,14 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   );
 
   const attachRfSession = useCallback(
-    async (driverIdentityId: string, type: MeshcomRfTransportType) => {
+    async (driverIdentityId: string, type: MeshcomRfTransportType, openedHandle?: unknown) => {
       driverIdentityIdRef.current = driverIdentityId;
       identityIdRef.current = driverIdentityId;
       // Network transports (EXTUDP/KISS) never read firmware settings; seed the applied callsign
       // so self is known before the first send (own bubbles right, own echoes filtered).
       const storedOperatorCall = loadMeshcomOperatorCallsign(driverIdentityId);
-      const sessionHandle = connectionDriver.getHandle(driverIdentityId);
+      // The identity's first slot can still be a replaced open that has not been released yet.
+      const sessionHandle = openedHandle ?? connectionDriver.getHandle(driverIdentityId);
       const handleCall = meshcomCallsignFromDeviceHandle(sessionHandle).callsign;
       const effectiveCall = handleCall || storedOperatorCall;
       if (effectiveCall) {
@@ -851,7 +853,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         const attachGen = rfOpenGenerationRef.current;
         void (async () => {
           try {
-            const snap = await refreshSettingsRef.current();
+            const snap = await refreshSettingsRef.current(
+              sessionHandle as MeshComDeviceHandle | null,
+            );
             if (
               rfOpenGenerationRef.current === attachGen &&
               driverIdentityIdRef.current === attachIdentityId &&
@@ -960,11 +964,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           portSignature: meshcomSerialPortId,
         });
         if (openGen !== rfOpenGenerationRef.current) {
-          await connectionDriver.disconnectTransport(opened.transportId).catch((e: unknown) => {
-            console.debug(
-              '[useMeshcomRuntime] superseded connect disconnect ' + errLikeToLogString(e),
-            );
-          });
+          await releaseMeshcomOpen(opened.transportId, type, wantedRfTypeRef.current);
           return;
         }
         // Persist the port actually opened (chooser / reconnect) as MeshCom last
@@ -982,16 +982,11 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         lastOpenedSerialPortRef.current =
           type === 'serial' ? openedMeshcomSerialPort(opened.handle) : null;
         lastRfTransportIdRef.current = opened.transportId;
-        await attachRfSession(opened.driverIdentityId, type);
+        await attachRfSession(opened.driverIdentityId, type, opened.handle);
       } catch (err) {
         if (openGen !== rfOpenGenerationRef.current) {
-          if (opened?.transportId) {
-            await connectionDriver.disconnectTransport(opened.transportId).catch((e: unknown) => {
-              console.debug(
-                '[useMeshcomRuntime] superseded connect failure disconnect ' +
-                  errLikeToLogString(e),
-              );
-            });
+          if (opened) {
+            await releaseMeshcomOpen(opened.transportId, type, wantedRfTypeRef.current);
           }
           throw err;
         }
@@ -1041,11 +1036,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             explicitDisconnectRef.current ||
             isProtocolSerialAutoConnectOpenRejected(serialOpenGuard)
           ) {
-            await connectionDriver.disconnectTransport(opened.transportId).catch((e: unknown) => {
-              console.debug(
-                '[useMeshcomRuntime] serial auto-connect aborted ' + errLikeToLogString(e),
-              );
-            });
+            await releaseMeshcomOpen(opened.transportId, 'serial', wantedRfTypeRef.current);
             return;
           }
           connectionParamsRef.current = {
@@ -1054,16 +1045,11 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           };
           lastOpenedSerialPortRef.current = openedMeshcomSerialPort(opened.handle);
           lastRfTransportIdRef.current = opened.transportId;
-          await attachRfSession(opened.driverIdentityId, 'serial');
+          await attachRfSession(opened.driverIdentityId, 'serial', opened.handle);
         } catch (err) {
           if (openGen !== rfOpenGenerationRef.current) {
-            if (opened?.transportId) {
-              await connectionDriver.disconnectTransport(opened.transportId).catch((e: unknown) => {
-                console.debug(
-                  '[useMeshcomRuntime] superseded serial auto-connect disconnect ' +
-                    errLikeToLogString(e),
-                );
-              });
+            if (opened) {
+              await releaseMeshcomOpen(opened.transportId, 'serial', wantedRfTypeRef.current);
             }
             throw err;
           }
@@ -1297,16 +1283,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         }
         openedTransportId = opened.transportId;
         if (rfOpenGenerationRef.current !== generation || !attemptActive()) {
-          // Shared TCP/BLE sessions must not be destroyed under a newer retry's slot.
-          await connectionDriver
-            .retireOpenTransport(opened.transportId, {
-              sharedSession: params.rfType !== 'serial',
-            })
-            .catch((e: unknown) => {
-              console.debug(
-                '[useMeshcomRuntime] superseded reconnect open retire ' + errLikeToLogString(e),
-              );
-            });
+          await releaseMeshcomOpen(opened.transportId, params.rfType, wantedRfTypeRef.current);
           throw new Error('MeshCom reconnect superseded after open');
         }
         if (params.rfType === 'serial') {
@@ -1317,7 +1294,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           lastOpenedSerialPortRef.current = openedMeshcomSerialPort(opened.handle);
         }
         lastRfTransportIdRef.current = opened.transportId;
-        await attachRfSession(opened.driverIdentityId, params.rfType);
+        await attachRfSession(opened.driverIdentityId, params.rfType, opened.handle);
         if (rfOpenGenerationRef.current !== generation || !attemptActive()) {
           await lateTransport.cleanup(opened.driverIdentityId);
           throw new Error('MeshCom reconnect superseded during attach');
