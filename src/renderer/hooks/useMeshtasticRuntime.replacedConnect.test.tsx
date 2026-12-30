@@ -154,9 +154,15 @@ describe('useMeshtasticRuntime when a connect is replaced', () => {
     unmount();
   });
 
-  it('leaves a Bluetooth loss during the newer connect to that connect', async () => {
+  it.each([
+    ['a direct connect', (app: App) => app.current.runtime.connect('ble', undefined, 'aa:aa')],
+    [
+      'an automatic connect',
+      (app: App) => app.current.runtime.connectAutomatic('ble', undefined, undefined, 'aa:aa'),
+    ],
+  ])('leaves a Bluetooth loss to the connect that replaced %s', async (_name, connectFirst) => {
     const { result: app, unmount } = mount();
-    await start(() => app.current.runtime.connect('ble', undefined, 'aa:aa'));
+    await start(() => connectFirst(app));
     const unreachable = await openStarted('aa:aa');
     const second = await start(() => app.current.runtime.connect('ble', undefined, 'bb:bb'));
 
