@@ -1,6 +1,26 @@
 import type { MeshcoreTraceEntrySize } from '../../../shared/meshcorePathHash';
 import type { MeshCoreSelfInfoEnriched, MeshCoreSelfInfoWire } from '../meshcoreTelemetryPrivacy';
 
+/** Opaque token binding a scan/profile write to the exact radio connection it was captured on. */
+export interface MeshcoreRadioWriteToken {
+  readonly connection: unknown;
+  readonly setupGeneration: number;
+}
+
+export interface MeshcoreScanRadioBridge {
+  captureWriteToken: () => MeshcoreRadioWriteToken | null;
+  isWriteTokenCurrent: (token: MeshcoreRadioWriteToken) => boolean;
+  applyRadioParamsWithToken: (
+    token: MeshcoreRadioWriteToken,
+    params: { freq: number; bw: number; sf: number; cr: number; txPower: number },
+    expected?: { freq: number; bw: number; sf: number; cr: number; txPower: number },
+  ) => Promise<void>;
+  getCurrentRadioParams: () => Pick<
+    MeshCoreSelfInfo,
+    'radioFreq' | 'radioBw' | 'radioSf' | 'radioCr' | 'txPower'
+  > | null;
+}
+
 /** Self info from the radio (normalized after `enrichMeshCoreSelfInfo`). */
 export type MeshCoreSelfInfo = MeshCoreSelfInfoEnriched;
 

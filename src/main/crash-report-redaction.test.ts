@@ -62,6 +62,41 @@ describe('redactSensitiveForReport credentials', () => {
     expect(redactSensitiveForReport(input)).toBe(input);
   });
 
+  it('redacts URL passwords that contain @ using the last authority delimiter', () => {
+    expect(redactSensitiveForReport('mqtts://alice:p@ssw0rd@broker.example:8883')).toBe(
+      'mqtts://<redacted>@broker.example:8883',
+    );
+  });
+
+  it('redacts GPS coordinate pairs and IP literals without mangling versions', () => {
+    expect(redactSensitiveForReport('[gps] ip fix: 39.739236, -104.990251')).toBe(
+      '[gps] ip fix: <redacted>',
+    );
+    expect(redactSensitiveForReport('seen at 39.739236, -104.990251')).toBe(
+      'seen at <redacted-coords>',
+    );
+    expect(
+      redactSensitiveForReport(
+        '[Connection] transport=tcp stack=meshcore host=192.168.1.20 port=4403 app=6.18.0',
+      ),
+    ).toBe('[Connection] transport=tcp stack=meshcore host=<redacted-ip> port=4403 app=6.18.0');
+    expect(redactSensitiveForReport('peer [2001:db8::1]')).toBe('peer [<redacted-ip>]');
+    expect(redactSensitiveForReport('release 6.18.0')).toBe('release 6.18.0');
+  });
+
+  it('redacts long hostile bracket and digit inputs without quadratic scanning', () => {
+    const started = performance.now();
+    const brackets = '['.repeat(8192);
+    const digits = '9'.repeat(8192);
+    expect(redactSensitiveForReport(brackets)).toBe(brackets);
+    expect(redactSensitiveForReport(digits)).not.toContain('39.739236');
+    expect(redactSensitiveForReport('peer [2001:db8::1]')).toBe('peer [<redacted-ip>]');
+    expect(redactSensitiveForReport('seen at 39.739236, -104.990251')).toBe(
+      'seen at <redacted-coords>',
+    );
+    expect(performance.now() - started).toBeLessThan(200);
+  });
+
   it('is stable when applied twice', () => {
     const once = redactSensitiveForReport(
       'Authorization: Basic dXNl {"token":"a b"} password=x Bearer y /Users/al/z',

@@ -1702,7 +1702,8 @@
       "rfProfile": {
         "coordinated": "Skoordynowane regionalnie",
         "fallback": "Globalny powrót",
-        "legacy": "Starsze ustawienia wstępne"
+        "legacy": "Starsze ustawienia wstępne",
+        "community": "Ustawienia społeczności"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",
@@ -5954,7 +5955,49 @@
     "advertFloodScopeInvalidName": "Wprowadź ważną nazwę regionu (na przykład no-oslo lub us-co; max 30 bytów, bez spacji).",
     "advertFloodScopeApply": "Apply advert zakres",
     "advertFloodScopeApplySuccess": "Flood advert zastosowany zakres",
-    "advertFloodScopeApplyFailed": "Flood advert zakres nie powiódł się: {{message}}"
+    "advertFloodScopeApplyFailed": "Flood advert zakres nie powiódł się: {{message}}",
+    "localDiscovery": {
+      "title": "Odkryj lokalną siatkę",
+      "descriptionMeshCore": "Tymczasowo dostroić to radio za pośrednictwem wybranych profili, nasłuchiwać MeshCore adverts na każdym, a następnie przywrócić oryginalne ustawienia. Wykrywane są tylko pakiety, które dekodują testowany profil.",
+      "descriptionMeshtastic": "Odkrycie Meshtastic wykorzystuje funkcję oprogramowania układowego MeshBeacon. Dołącz do oferowanego kanału lub złóż oferowane ustawienia radiowe ze słyszanych latat poniżej.",
+      "descriptionMeshCom": "Częstotliwości MeshCom są mocowane przez profil kraju oprogramowania układowego. Zmiana użycia kraju --setctry i restartuje węzeł, więc profile regionalne MeshCom są wymienione w celu odniesienia zamiast automatycznego kroku.",
+      "notConnected": "Podłącz radio, aby użyć stopniowego odkrywania profilu.",
+      "paramsPending": "Czekanie, aż radio zgłosi jego aktualną częstotliwość i ustawienia modemu.",
+      "selectAll": "Wybierz wszystkie",
+      "clear": "Wyczyść",
+      "selectedCount": "{{count}} wybrane",
+      "dwellLabel": "Czas nasłuchu na profil",
+      "dwellOption": "{{seconds}} s",
+      "dwellNote": "Adverts mogą być oddalone o wiele minut; krótki czas nasłuchu może pominąć sieci.",
+      "profilesLabel": "Profile do skanowania",
+      "start": "Odkryj lokalną siatkę",
+      "cancel": "Anulować skanowanie",
+      "restoring": "Przywrócenie oryginalnych ustawień radiowych...",
+      "progress": "Skanowanie {{index}}/{{total}}: {{profile}}",
+      "progressGeneric": "Skanowanie profili radiowych...",
+      "scanFailed": "Skanowanie nie powiodło się: {{message}}",
+      "cancelled": "Skanowanie anulowane; oryginalne ustawienia radiowe zostały przywrócone.",
+      "complete": "Skanowanie kompletne.",
+      "restoreFailed": "Nie można przywrócić oryginalnych ustawień radiowych: {{message}}",
+      "profileFailed": "Profil nie powiodło się: {{message}}",
+      "noHits": "Nie słychać żadnych paczek",
+      "meshcomCurrent": "Aktualne ustawienie kraju MeshCom: {{code}}",
+      "descriptionReticulum": "Tymczasowo dostroić wybrane RNode przez społeczność i profile odwrotu, słuchać ogłoszeń na każdym z nich, a następnie przywrócić oryginalne ustawienia interfejsu.",
+      "reticulumStackStopped": "Rozpocznij stos Reticulum, aby odkryć lokalne profile RNode.",
+      "reticulumNoInterface": "Nie znaleziono włączonego interfejsu RNode. Włącz RNode w połączeniu → Interfejsy.",
+      "reticulumInterfaceLabel": "Interfejs RNode",
+      "reticulumInterfaceIncomplete": "Ten interfejs nie zgłasza pełnej migawki RF (częstotliwości, przepustowości, SF, CR).",
+      "stoppedOnError": "Skanowanie zatrzymane po błędzie; oryginalne ustawienia radiowe zostały przywrócone.",
+      "hops_one": "{{count}} przeskok",
+      "hops_other": "{{count}} przeskoków",
+      "hops_few": "{{count}} przeskoki",
+      "hops_many": "{{count}} przeskoków",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "Pominięto przywracanie oczekującego skanowania, ponieważ zmieniły się ustawienia radia.",
+      "recoverySkippedNamed": "Pominięto przywracanie oczekującego skanowania dla {{name}}, ponieważ zmieniły się ustawienia interfejsu.",
+      "recoveryFailed": "Nie można przywrócić oczekujących ustawień skanowania: {{message}}"
+    }
   },
   "rawPacketLog": {
     "filterPackets": "Filtruj pakiety",
@@ -8120,7 +8163,8 @@
       "requestTitle": "Żądanie lub raport MECP",
       "responseTitle": "Odpowiedź MECP",
       "showAllCodes": "Pokaż wszystkie kody MECP",
-      "openRequest": "Wniosek lub raport z MECP"
+      "openRequest": "Wniosek lub raport z MECP",
+      "encodeFailed": "Nie można zakodować tej wiadomości MECP. Sprawdź wybrane kody i darmowy tekst."
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",

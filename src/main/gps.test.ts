@@ -87,8 +87,12 @@ describe('getGpsFix', () => {
 
   it('returns GpsFix with lat/lon when IP geolocation succeeds', async () => {
     setupHttpsSuccess(JSON.stringify({ success: true, latitude: 37.77, longitude: -122.41 }));
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
     const result = await getGpsFix();
     expect(result).toMatchObject({ lat: 37.77, lon: -122.41, source: 'ip' });
+    expect(debug).toHaveBeenCalledWith('[gps] ip fix: acquired');
+    expect(debug.mock.calls.flat().join(' ')).not.toContain('37.77');
+    expect(debug.mock.calls.flat().join(' ')).not.toContain('-122.41');
   });
 
   it('returns GpsFixError when IP geolocation returns success:false', async () => {

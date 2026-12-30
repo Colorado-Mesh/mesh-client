@@ -47,7 +47,7 @@ function loaderKeysFromSource(src: string): string[] {
   return keys;
 }
 
-/** MECP 1.6.0 pack metadata keys (beyond categories/codes) from mecp-org/MECP. */
+/** MECP pack metadata keys (beyond categories/codes) from mecp-org/MECP. */
 const PACK_META_KEYS = [
   'deprecations',
   'flag_emoji',
@@ -116,7 +116,7 @@ describe('MECP language pack contract', () => {
     expect(loaderKeys).not.toContain('en');
   });
 
-  it('ships codes, categories, and MECP 1.6.0 pack metadata', async () => {
+  it('ships codes, categories, and MECP pack metadata', async () => {
     const files = readdirSync(LANG_DIR)
       .filter((name) => name.endsWith('.json'))
       .sort();

@@ -3853,7 +3853,7 @@ mod tests {
         let take_at = live
             .find("propagation.take_pending_post_peer_get()")
             .expect("post-peer get take");
-        let take_gate = &live[take_at..take_at.saturating_add(760).min(live.len())];
+        let take_gate = &live[take_at..take_at.saturating_add(1200).min(live.len())];
         assert!(
             take_gate.contains("has_inflight_propagation_link_deposit")
                 && take_gate.contains("queue_post_peer_get(peer_hash)"),

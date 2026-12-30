@@ -1658,7 +1658,8 @@
       "rfProfile": {
         "coordinated": "Koordineli bölgesel",
         "fallback": "Küresel geri dönüş",
-        "legacy": "Eski ön ayarlar"
+        "legacy": "Eski ön ayarlar",
+        "community": "Topluluk ayarları"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",
@@ -5866,7 +5867,47 @@
     "advertFloodScopeInvalidName": "Geçerli bir bölge adını girin (örneğin no-oslo veya us-co; maksimum 30 bayt, boşluk yok).",
     "advertFloodScopeApply": "Uygulayın advert kapsam",
     "advertFloodScopeApplySuccess": "Flood advert kapsam geçerlidir",
-    "advertFloodScopeApplyFailed": "Flood advert kapsamı başarısız: {{message}}"
+    "advertFloodScopeApplyFailed": "Flood advert kapsamı başarısız: {{message}}",
+    "localDiscovery": {
+      "title": "Yerel mesh'i keşfedin",
+      "descriptionMeshCore": "Bu radyoya seçilen profiller aracılığıyla geçici olarak yeniden ayarın, her birinde MeshCore tuşlarını dinleyin, ardından orijinal ayarları geri yükleyin. Sadece test edilen profilde çözeni olan paketler tespit edilir.",
+      "descriptionMeshtastic": "Meshtastic keşfi, firmware MeshBeacon özelliğini kullanır. Teklifli bir kanala katılın veya aşağıdaki duyulun işaretlerinden sunulan radyo ayarlarını uygulayın.",
+      "descriptionMeshCom": "MeshCom frekansları firmware ülke profili tarafından sabitlenmiştir. Değişen ülke düğümleri kullanır --setctry ve yeniden başlatır, bu nedenle MeshCom bölgesel profilleri otomatik adım yerine referans için listelenmiştir.",
+      "notConnected": "Adımlı profil keşfi kullanmak için bir radyo bağlayın.",
+      "paramsPending": "Radyonın mevcut frekans ve modem ayarlarını bildirmesini bekliyorum.",
+      "selectAll": "Hepsini seçin",
+      "clear": "Temizle",
+      "selectedCount": "{{count}} Seçilen",
+      "dwellLabel": "Profil başına dinleme süresi",
+      "dwellOption": "{{seconds}} s",
+      "dwellNote": "Adverts birkaç dakika arayla gelebilir; kısa dinleme süresi ağları kaçırabilir.",
+      "profilesLabel": "Taramak için profiller",
+      "start": "Yerel mesh'i keşfedin",
+      "cancel": "Tarama iptal",
+      "restoring": "Orijinal radyo ayarlarını restore etmek...",
+      "progressGeneric": "Radyo profillerini taramak...",
+      "scanFailed": "Tarama başarısız: {{message}}",
+      "cancelled": "Tarama iptal edildi; orijinal radyo ayarları geri yüklendi.",
+      "complete": "Tarama tamam.",
+      "restoreFailed": "Orijinal radyo ayarlarını geri yüklemedi: {{message}}",
+      "profileFailed": "Profil başarısız: {{message}}",
+      "noHits": "Paketleri duyulmadı",
+      "meshcomCurrent": "Mevcut MeshCom ülke ayarı: {{code}}",
+      "reticulumStackStopped": "Yerel RNode profilleri keşfetmek için Reticulum yığını başlatın.",
+      "reticulumNoInterface": "Etkinleştirilmek yok RNode arayüzü bulundu. Bağlantıda bir RNode Etkinleştirin → Arayüzler ilk.",
+      "reticulumInterfaceLabel": "RNode arayüz",
+      "reticulumInterfaceIncomplete": "Bu arayüz tam bir RF enstantane (sıklık, bant genişliği, SF, CR) bildirmiyor.",
+      "stoppedOnError": "Tarama bir hatadan sonra durdu; orijinal radyo ayarları geri yüklendi.",
+      "hops_one": "{{count}} atlama",
+      "hops_other": "{{count}} atlama",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "Radyo ayarları değiştiği için bekleyen tarama kurtarma atlandı.",
+      "recoverySkippedNamed": "Arayüz ayarları değiştiği için {{name}} bekleyen tarama kurtarma atlandı.",
+      "recoveryFailed": "Bekleyen tarama ayarları geri yüklenemedi: {{message}}",
+      "progress": "Taranıyor {{index}}/{{total}}: {{profile}}",
+      "descriptionReticulum": "Seçilen RNode'u topluluk ve yedek profiller üzerinden geçici olarak yeniden ayarlayın, her birinde duyuruları dinleyin, ardından özgün arayüz ayarlarını geri yükleyin."
+    }
   },
   "rawPacketLog": {
     "filterPackets": "Paketleri filtrele",
@@ -8004,7 +8045,8 @@
       "requestTitle": "MECP talebi veya raporu",
       "responseTitle": "MECP yanıtı",
       "showAllCodes": "Tüm MECP kodlarını göster",
-      "openRequest": "MECP ile talepte bulunun veya rapor verin"
+      "openRequest": "MECP ile talepte bulunun veya rapor verin",
+      "encodeFailed": "Bu MECP mesajlarını kod akamadı. Seçilen kodları ve ücretsiz metni kontrol edin."
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",

@@ -1658,7 +1658,8 @@
       "rfProfile": {
         "coordinated": "Regional coordenado",
         "fallback": "Reserva global",
-        "legacy": "Predefinições legadas"
+        "legacy": "Predefinições legadas",
+        "community": "Configurações da comunidade"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",
@@ -5867,7 +5868,47 @@
     "advertFloodScopeInvalidName": "Insira um nome de região válido (por exemplo, no-oslo ou us-co; max 30 bytes, sem espaços).",
     "advertFloodScopeApply": "Aplicação advert escopo",
     "advertFloodScopeApplySuccess": "Flood advert escopo aplicado",
-    "advertFloodScopeApplyFailed": "O escopo Flood advert falhou: {{message}}"
+    "advertFloodScopeApplyFailed": "O escopo Flood advert falhou: {{message}}",
+    "localDiscovery": {
+      "title": "Descubra a malha local",
+      "descriptionMeshCore": "Retome temporariamente este rádio através dos perfis selecionados, ouça MeshCore adverts em cada um, em seguida, restaure as configurações originais. Apenas pacotes que decodificam no perfil testado são detectados.",
+      "descriptionMeshtastic": "Meshtastic descoberta usa o firmware MeshBeacon recurso. Junte-se a um canal oferecido ou aplique configurações de rádio oferecidas a partir dos beacons ouvidos abaixo.",
+      "descriptionMeshCom": "As frequências MeshCom são corrigidas pelo perfil do país do firmware. A mudança de país usa --setctry e reinicia o nó, de modo que os perfis regionais MeshCom são listados para referência em vez de passo automatizado.",
+      "notConnected": "Conecte um rádio para usar a descoberta de perfil escalonadia.",
+      "paramsPending": "À espera que o rádio relate suas configurações de frequência e modem atuais.",
+      "selectAll": "Selecione todos",
+      "clear": "Limpar",
+      "selectedCount": "{{count}} selecionado",
+      "dwellLabel": "Tempo de escuta por perfil",
+      "dwellOption": "{{seconds}} s",
+      "dwellNote": "Adverts podem estar a muitos minutos de distância; um tempo de escuta curto pode perder redes.",
+      "profilesLabel": "Perfis para digitalizar",
+      "start": "Descubra a malha local",
+      "cancel": "Cancelar o scan",
+      "restoring": "Restaurando as configurações de rádio originais...",
+      "progress": "Digitalização {{index}}/{{total}}: {{profile}}",
+      "progressGeneric": "Digitalização de perfis de rádio...",
+      "scanFailed": "A verificação falhou: {{message}}",
+      "cancelled": "Vardia cancelada; configurações de rádio originais foram restauradas.",
+      "complete": "Digitalizar completo.",
+      "restoreFailed": "Não foi possível restaurar as configurações de rádio originais: {{message}}",
+      "profileFailed": "Perfil falhou: {{message}}",
+      "noHits": "Nenhum pacote ouvido",
+      "meshcomCurrent": "Configurar o país atual do MeshCom: {{code}}",
+      "descriptionReticulum": "Reajuste temporariamente o RNode selecionado através da comunidade e perfis de fallback, ouça para anunciar em cada um e, em seguida, restaure as configurações de interface originais.",
+      "reticulumStackStopped": "Iniciar a pilha Reticulum para descobrir perfis RNode locais.",
+      "reticulumNoInterface": "Nenhuma interface RNode habilitada foi encontrada. Ative um RNode em Connection → Interfaces primeiro.",
+      "reticulumInterfaceLabel": "RNode interface",
+      "reticulumInterfaceIncomplete": "Esta interface não relata um instantâneo de RF completo (frequência, largura de banda, SF, CR).",
+      "stoppedOnError": "A verificação parou após um erro; as configurações de rádio originais foram restauradas.",
+      "hops_one": "{{count}} hop",
+      "hops_other": "{{count}} saltos",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "A recuperação da varredura pendente foi ignorada porque as configurações do rádio mudaram.",
+      "recoverySkippedNamed": "A recuperação da varredura pendente de {{name}} foi ignorada porque as configurações da interface mudaram.",
+      "recoveryFailed": "Não foi possível restaurar as configurações pendentes da varredura: {{message}}"
+    }
   },
   "rawPacketLog": {
     "filterPackets": "Filtrar pacotes",
@@ -8004,7 +8045,8 @@
       "requestTitle": "Solicitação ou relatório do MECP",
       "responseTitle": "Resposta MECP",
       "showAllCodes": "Mostrar todos os códigos MECP",
-      "openRequest": "Solicitação ou relatório com o MECP"
+      "openRequest": "Solicitação ou relatório com o MECP",
+      "encodeFailed": "Não conseguiu codificar esta mensagem do MECP. Verifique os códigos selecionados e o texto livre."
     },
     "rebroadcast": {
       "title": "Retransmissão MECP RF",

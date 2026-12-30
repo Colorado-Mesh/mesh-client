@@ -182,7 +182,7 @@ export const DEFAULT_APP_SETTINGS_SHARED = {
   /** One-time MeshCom amateur-radio license acknowledgment (App → Protocols). */
   meshcomLicenseAcknowledged: false,
   /** Preferred MeshCom `--setctry` country code (Radio panel). */
-  meshcomCountryCode: 'EU' as string,
+  meshcomCountryCode: 'EU8' as string,
   /**
    * When true, send `--settime` (host UTC) automatically after Serial/BLE MeshCom connect.
    */

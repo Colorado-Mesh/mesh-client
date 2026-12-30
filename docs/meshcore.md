@@ -103,7 +103,7 @@ The Device section includes a dedicated **Terminal** tab for MeshCore (when comp
 
 **Rep Check:** the Repeaters toolbar opens a bounded batch dialog (up to 20 repeaters, one explicit trace each, sequential, Stop ends after the current trace).
 
-**From the WADAMESH apps catalog:** MECP (mesh-client is at 1.6.0), contact cards, weather posts, reactions, and repeater tools already have desktop equivalents. The **Compress** app is a manual base64/SMAZ text tool, not an automatic companion message flag; mesh-client does not silently compress or guess-decode chat from it. Active **Discover** relies on firmware-side mesh APIs that are not exposed by stock companion commands, so it stays in the device app/console. Games, media, ebooks, device-sensor tools, and the Lua Store are intentionally not ported.
+**From the WADAMESH apps catalog:** MECP (mesh-client is at 1.6.1), contact cards, weather posts, reactions, and repeater tools already have desktop equivalents. The **Compress** app is a manual base64/SMAZ text tool, not an automatic companion message flag; mesh-client does not silently compress or guess-decode chat from it. Active **Discover** relies on firmware-side mesh APIs that are not exposed by stock companion commands, so it stays in the device app/console. Games, media, ebooks, device-sensor tools, and the Lua Store are intentionally not ported.
 
 ## Repeaters
 

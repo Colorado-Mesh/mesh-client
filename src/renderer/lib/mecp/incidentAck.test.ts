@@ -44,7 +44,7 @@ function incident(partial: Partial<EmergencyIncident> = {}): EmergencyIncident {
 describe('composeIncidentAck', () => {
   it('composes a general R01 ACK echoing codes for non-beacon incidents', () => {
     const text = composeIncidentAck(incident({ codes: ['M01', 'T04'] }));
-    expect(text).toMatch(/^MECP\/0\/R01 M01 T04/);
+    expect(text).toMatch(/^MECP\/0\/M01 R01 T04/);
     expect(text).not.toContain('B02');
   });
 
@@ -65,7 +65,7 @@ describe('composeIncidentAck', () => {
     const text = composeIncidentAck(
       incident({ codes: ['B01', 'M01'], beaconActive: true, beaconAcked: true }),
     );
-    expect(text).toMatch(/^MECP\/0\/R01/);
+    expect(text).toMatch(/^MECP\/0\/B01 M01 R01/);
   });
 });
 

@@ -1,15 +1,9 @@
-// Adapted from https://github.com/mecp-org/mecp-app (GPLv3). Freetext conventions
-// follow MECP 1.6.0 from https://github.com/mecp-org/MECP. Do not edit without attribution.
-
 /**
- * MECP Engine — Type Definitions
- * Mesh Emergency Communication Protocol
+ * App-facing MECP types and UI metadata.
  *
- * Pure type definitions. No runtime code.
+ * The wire codec lives in `@mecp/mecp` (https://github.com/mecp-org/MECP);
+ * `engine/index.ts` adapts its decode/encode results to these types.
  */
-
-/** Canonical protocol version clients claim adherence to. */
-export const MECP_PROTOCOL_VERSION = '1.6.0';
 
 /** Severity levels: 0=MAYDAY, 1=URGENT, 2=SAFETY, 3=ROUTINE */
 export type Severity = 0 | 1 | 2 | 3;
@@ -50,7 +44,7 @@ export interface ParsedMessage {
     /** Private Use (§U) app designator when a U## code is present */
     appDesignator: string | null;
   };
-  /** Parse warnings (e.g., invalid severity, unknown codes) */
+  /** Parse warnings (e.g., invalid severity, unknown codes); kept for callers/tests */
   warnings: string[];
   /** Original raw input string */
   raw: string;
@@ -58,13 +52,17 @@ export interface ParsedMessage {
 
 /** Result of encoding an MECP message */
 export interface EncodeResult {
-  /** The encoded MECP string */
+  /** Whether the message conforms and fits within the byte limit */
+  ok: boolean;
+  /** Encoder error when ok is false */
+  error: string | null;
+  /** The encoded MECP string (empty when no message could be composed) */
   message: string;
   /** Total byte length (UTF-8) */
   byteLength: number;
-  /** Whether the message exceeds 200 bytes */
+  /** Whether the message exceeds the 200-byte limit */
   overLimit: boolean;
-  /** Warnings (e.g., message too long) */
+  /** Warnings (kept for callers/tests) */
   warnings: string[];
 }
 
@@ -96,14 +94,8 @@ export interface LanguageFile {
 /** Maximum MECP message size in bytes (UTF-8) */
 export const MAX_MESSAGE_BYTES = 200;
 
-/** MECP message prefix */
-export const MECP_PREFIX = 'MECP/';
-
 /** Code regex: one uppercase letter followed by two digits */
 export const CODE_REGEX = /^[A-Z]\d{2}$/;
-
-/** Valid severity values */
-export const VALID_SEVERITIES: Severity[] = [0, 1, 2, 3];
 
 /** Category configuration with icons */
 export const CATEGORIES: Record<CategoryLetter, { icon: string; order: number }> = {

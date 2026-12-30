@@ -1657,7 +1657,8 @@
       "rfProfile": {
         "coordinated": "Coordination régionale",
         "fallback": "Repli global",
-        "legacy": "Préréglages hérités"
+        "legacy": "Préréglages hérités",
+        "community": "Cadres communautaires"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:JJ:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",
@@ -5866,7 +5867,47 @@
     "advertFloodScopeInvalidName": "Entrez un nom de région valide (par exemple no-oslo ou us-co; max 30 octets, pas d'espaces).",
     "advertFloodScopeApply": "Applique la portée advert",
     "advertFloodScopeApplySuccess": "Flood advert portée appliquée",
-    "advertFloodScopeApplyFailed": "Flood advert champ s'esca passe: {{message}}"
+    "advertFloodScopeApplyFailed": "Flood advert champ s'esca passe: {{message}}",
+    "localDiscovery": {
+      "title": "Découvrez les mailles locales",
+      "descriptionMeshCore": "Rétunez temporairement cette radio à travers les profils sélectionnés, écoutez MeshCore adverts sur chacun, puis restaurez les paramètres d'origine. Seuls les paquets qui décodent sur le profil testé sont détectés.",
+      "descriptionMeshtastic": "Meshtastic découverte utilise la fonction firmware MeshBeacon. Rejoignez une chaîne offerte ou applique les paramètres radio offerts à partir des balises entendues ci-dessous.",
+      "descriptionMeshCom": "Les fréquences MeshCom sont fixées par le profil de pays du firmware. Changer de pays utilise --setctry et reboote le nœud, de sorte que les profils régionaux de MeshCom sont répertoriés pour référence au lieu d'un pas automatisé.",
+      "notConnected": "Connectez une radio pour utiliser la découverte de profils stestus.",
+      "paramsPending": "J'attends que la radio signale ses paramètres actuels de fréquence et de modem.",
+      "selectAll": "Sélectionner tout",
+      "clear": "Effacer",
+      "selectedCount": "{{count}} sélectionné",
+      "dwellLabel": "Durée d'écoute par profil",
+      "dwellOption": "{{seconds}} s",
+      "dwellNote": "Les Adverts peuvent être espacés de plusieurs minutes ; une courte durée d'écoute peut manquer des réseaux.",
+      "profilesLabel": "Profils à scanner",
+      "start": "Découvrez les mailles locales",
+      "cancel": "Annuler scanner",
+      "restoring": "Restauration des paramètres radio originaux...",
+      "progress": "Numériser {{index}}/{{total}}: {{profile}}",
+      "progressGeneric": "Scanner des profils radio...",
+      "scanFailed": "Scan échoue: {{message}}",
+      "cancelled": "Scan annulé; les réglages radio originaux ont été restaurés.",
+      "complete": "Scan complet.",
+      "restoreFailed": "Impossible de restaurer les paramètres radio originaux: {{message}}",
+      "profileFailed": "Le profil échoue: {{message}}",
+      "noHits": "Aucun paquet entendu",
+      "meshcomCurrent": "Pays actuel de MeshCom: {{code}}",
+      "descriptionReticulum": "Rétanisez temporairement le RNode sélectionné à travers la communauté et les profils de repli, écoutez les annonces sur chacun, puis restaurez les paramètres d'interface d'origine.",
+      "reticulumStackStopped": "Démarrez la pile Reticulum pour découvrir les profils locaux RNode.",
+      "reticulumNoInterface": "Aucune interface RNode activée n'a été trouvée. Activer un RNode dans Connection → Interfaces d'abord.",
+      "reticulumInterfaceLabel": "RNode interface",
+      "reticulumInterfaceIncomplete": "Cette interface ne signale pas un instantané RF complet (fréquence, bande passante, SF, CR).",
+      "stoppedOnError": "Scan arrêté après une erreur; les paramètres radio d'origine ont été restaurés.",
+      "hops_one": "{{count}} hop",
+      "hops_other": "{{count}} sauts",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "La récupération du scan en attente a été ignorée, car les paramètres radio ont changé.",
+      "recoverySkippedNamed": "La récupération du scan en attente pour {{name}} a été ignorée, car les paramètres d'interface ont changé.",
+      "recoveryFailed": "Impossible de restaurer les paramètres de scan en attente : {{message}}"
+    }
   },
   "rawPacketLog": {
     "filterPackets": "Filtrer les paquets",
@@ -8004,7 +8045,8 @@
       "requestTitle": "Demande ou rapport MECP",
       "responseTitle": "Réponse du MECP",
       "showAllCodes": "Afficher tous les codes MECP",
-      "openRequest": "Demander ou signaler au MECP"
+      "openRequest": "Demander ou signaler au MECP",
+      "encodeFailed": "Impossible d'encoder ce message MECP. Vérifiez les codes sélectionnés et le texte libre."
     },
     "rebroadcast": {
       "title": "Rediffusion MECP RF",

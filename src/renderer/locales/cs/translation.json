@@ -1685,7 +1685,8 @@
       "rfProfile": {
         "coordinated": "Koordinované regionální",
         "fallback": "Globální záložní",
-        "legacy": "Starší předvolby"
+        "legacy": "Starší předvolby",
+        "community": "Nastavení komunity"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",
@@ -5914,7 +5915,48 @@
     "advertFloodScopeInvalidName": "Zadejte platný název oblasti (například no-oslo nebo us-co; max 30 bajtů, žádné mezery).",
     "advertFloodScopeApply": "Použít rozsah advert",
     "advertFloodScopeApplySuccess": "Flood advert rozsah použit",
-    "advertFloodScopeApplyFailed": "Rozsah Flood advert selhal: {{message}}"
+    "advertFloodScopeApplyFailed": "Rozsah Flood advert selhal: {{message}}",
+    "localDiscovery": {
+      "title": "Objevte místní síťovinou",
+      "descriptionMeshCore": "Dočasně přelaďte toto rádio prostřednictvím vybraných profilů, poslouchejte pro MeshCore adverts na každém a poté obnovte původní nastavení. Jsou detekovány pouze pakety, které dekódují na testovaném profilu.",
+      "descriptionMeshtastic": "Meshtastic discovery používá funkci firmwaru MeshBeacon. Připojte se k nabízenému kanálu nebo aprezitujte nabízené nastavení rádia z níže uvedených slyšených majáků.",
+      "descriptionMeshCom": "Frekvence MeshCom jsou fixovány profilem země firmwaru. Změna použití země --setctry a restartuje uzel, takže regionální profily MeshCom jsou uvedeny pro referenci namísto automatizovaného krokování.",
+      "notConnected": "Připojte rádio k použití stupňovitého zjišťování profilu.",
+      "paramsPending": "Čekání na rádio, které nahlásí jeho aktuální nastavení frekvence a modemu.",
+      "selectAll": "Vyberte všechny",
+      "clear": "Vymazat",
+      "selectedCount": "{{count}} vybráno",
+      "dwellLabel": "Doba poslechu na profil",
+      "dwellOption": "{{seconds}} s",
+      "dwellNote": "Adverts mohou být od sebe mnoho minut; krátká doba poslechu může sítě minout.",
+      "profilesLabel": "Profily ke skenování",
+      "start": "Objevte místní síťovinou",
+      "cancel": "Zrušit skenování",
+      "restoring": "Obnovení původního nastavení rádia...",
+      "progress": "Skenování {{index}}/{{total}}: {{profile}}",
+      "progressGeneric": "Skenování rádiových profilů...",
+      "scanFailed": "Skenováním se nezdařilo: {{message}}",
+      "cancelled": "Skenováno zrušeno; původní nastavení rádia bylo obnoveno.",
+      "complete": "Ske, skenu kompletní.",
+      "restoreFailed": "Nelze obnovit původní nastavení rádia: {{message}}",
+      "profileFailed": "Profil se nezdařil: {{message}}",
+      "noHits": "Žádné balíčky slyšet",
+      "meshcomCurrent": "Aktuální nastavení země MeshCom: {{code}}",
+      "descriptionReticulum": "Dočasně přelaďte vybrané RNode prostřednictvím komunitních a záložních profilů, poslouchejte oznámení na každém a poté obnovte původní nastavení rozhraní.",
+      "reticulumStackStopped": "Spusťte zásobník Reticulum a objevte místní profily RNode.",
+      "reticulumNoInterface": "Není nalezeno žádné povolené rozhraní RNode. Povolte RNode v připojení → Rozhraní jako první.",
+      "reticulumInterfaceLabel": "RNode rozhraní",
+      "reticulumInterfaceIncomplete": "Toto rozhraní nenahlásí kompletní RF snímek (frekvence, šířka pásma, SF, CR).",
+      "stoppedOnError": "Skenování se po chybě zastavilo; původní nastavení rádia bylo obnoveno.",
+      "hops_one": "{{count}} skok",
+      "hops_other": "{{count}} skoků",
+      "hops_few": "{{count}} skoky",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "Obnova čekajícího skenu byla přeskočena, protože se změnilo nastavení rádia.",
+      "recoverySkippedNamed": "Obnova čekajícího skenu pro {{name}} byla přeskočena, protože se změnilo nastavení rozhraní.",
+      "recoveryFailed": "Nepodařilo se obnovit čekající nastavení skenu: {{message}}"
+    }
   },
   "rawPacketLog": {
     "filterPackets": "Filtrační balíčky",
@@ -8071,7 +8113,8 @@
       "requestTitle": "Požadavek nebo zpráva MECP",
       "responseTitle": "Odpověď MECP",
       "showAllCodes": "Zobrazit všechny kódy MECP",
-      "openRequest": "Žádost nebo hlášení s MECP"
+      "openRequest": "Žádost nebo hlášení s MECP",
+      "encodeFailed": "Nemohu zakódovat tuto zprávu MECP. Zkontrolujte vybrané kódy a text zdarma."
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",

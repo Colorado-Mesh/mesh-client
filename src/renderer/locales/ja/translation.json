@@ -1657,7 +1657,8 @@
       "rfProfile": {
         "coordinated": "地域連携",
         "fallback": "グローバルフォールバック",
-        "legacy": "レガシープリセット"
+        "legacy": "レガシープリセット",
+        "community": "コミュニティ設定"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",
@@ -4560,7 +4561,7 @@
     "firmware": "ファームウェア",
     "rssi": "RSSI",
     "altitude": "高度",
-    "uv": "UBインデックス"
+    "uv": "UVインデックス"
   },
   "nodeListPanel": {
     "contactsRefreshed": "連絡先が更新されました。",
@@ -5864,7 +5865,47 @@
     "advertFloodScopeInvalidName": "有効なリージョン名を入力してください (例: no-oslo または us-co、最大 30 バイト、スペースなし)。",
     "advertFloodScopeApply": "advert スコープを適用し advert",
     "advertFloodScopeApplySuccess": "Flood advert スコープが適用され",
-    "advertFloodScopeApplyFailed": "Flood advert スコープが失敗: {{message}}"
+    "advertFloodScopeApplyFailed": "Flood advert スコープが失敗: {{message}}",
+    "localDiscovery": {
+      "title": "ローカルメッシュを発見",
+      "descriptionMeshCore": "選択したプロファイルからこのラジオを一時的に再調整し、それぞれの上にMeshCore advertsを再生してから、元の設定を復元してください。テストされたプロファイルでデコードされたパケットのみが検出されます。",
+      "descriptionMeshtastic": "Meshtastic ディスカバリは、ファームウェア MeshBeacon 機能を使用します。提供されているチャンネルに参加するか、以下のヒアンドビーコンから提供されているラジオ設定を適用してください。",
+      "descriptionMeshCom": "MeshComの周波数はファームウェアの国別プロファイルによって固定されます。変化する国では、ノードを --setctry と再起動するため、MeshCom の地域プロファイルは自動ステップではなく参照用にリストされます。",
+      "notConnected": "ラジオを接続して、時を踏 なプロファイル検出に使用してください。",
+      "paramsPending": "ラジオが現在の周波数およびモデム設定を報告するのを待っています。",
+      "selectAll": "すべての選択",
+      "clear": "クリア",
+      "selectedCount": "{{count}} 選択",
+      "dwellLabel": "プロファイルあたりのDwell",
+      "dwellOption": "{{seconds}} s",
+      "dwellNote": "Adverts は数分間隔になることがあります。短期の住人はネットワークを見逃しがる可能性があります。",
+      "profilesLabel": "スキャンできるプロファイル",
+      "start": "ローカルメッシュを発見",
+      "cancel": "スキャンをキャンセル",
+      "restoring": "オリジナルのラジオ設定を復元...",
+      "progress": "スキャン {{index}}/{{total}}: {{profile}}",
+      "progressGeneric": "無線プロファイルをスキャン...",
+      "scanFailed": "スキャン失敗:{{message}}",
+      "cancelled": "スキャンがキャンセルされ、元のラジオ設定が復元されました。",
+      "complete": "を完了スキャン。",
+      "restoreFailed": "元のラジオ設定を復元できなかった:{{message}}",
+      "profileFailed": "プロフィールが失敗:{{message}}",
+      "noHits": "パケットが聞こえなかった",
+      "meshcomCurrent": "現在のMeshComの国環境設定:{{code}}",
+      "descriptionReticulum": "コミュニティとフォールバックプロファイルを通じて、選択したRNodeを一時的に再調整し、それぞれでアナウンスを聴き、元のインターフェース設定を復元してください。",
+      "reticulumStackStopped": "Reticulum スタックを起動して、ローカルの RNode プロファイルを見つけましょう。",
+      "reticulumNoInterface": "有効なRNodeインターフェースは見つかりなかった。接続 → インターフェースで RNode を最初に有効にしてください。",
+      "reticulumInterfaceLabel": "RNode インターフェース",
+      "reticulumInterfaceIncomplete": "このインターフェースは、完全なRFスナップショット(周波数、帯域幅、SF、CR)を報告しません。",
+      "stoppedOnError": "エラーがエラーの後にスキャンが停止し、元のラジオ設定が復元されました。",
+      "hops_one": "{{count}}ホップ",
+      "hops_other": "{{count}}ホップ",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "無線設定が変更されたため、保留中のスキャン復元をスキップしました。",
+      "recoverySkippedNamed": "インターフェース設定が変更されたため、{{name}} の保留中スキャン復元をスキップしました。",
+      "recoveryFailed": "保留中のスキャン設定を復元できませんでした: {{message}}"
+    }
   },
   "rawPacketLog": {
     "filterPackets": "パケットをフィルタリングする",
@@ -7128,8 +7169,8 @@
     "seriesAdcChannel": "ADC ch{{channel}}",
     "seriesOneWireChannel": "1-wire ch{{channel}}",
     "chartAriaLux": "Light chart: latest {{lux}} lx, {{count}} points",
-    "sectionUv": "UBインデックス",
-    "seriesUv": "UBインデックス"
+    "sectionUv": "UVインデックス",
+    "seriesUv": "UVインデックス"
   },
   "toasts": {
     "firmwareAvailable": "利用可能なファームウェアアップデート: v{{version}}",
@@ -8001,7 +8042,8 @@
       "requestTitle": "MECPの要求または報告",
       "responseTitle": "MECP応答",
       "showAllCodes": "すべてのMECPコードを表示",
-      "openRequest": "MECPにリクエストまたは報告する"
+      "openRequest": "MECPにリクエストまたは報告する",
+      "encodeFailed": "このMECPメッセージをエンコードできなかった。選択したコードとフリーテキストを確認してください。"
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",
@@ -8296,8 +8338,8 @@
     "valueWind": "{{value}} m/s",
     "layerHint": "それらを報告するノードに、環境センサーの読み取り値をマップバッジとして表示してください",
     "metricSelectHint": "どの環境の読み取りをセンサーバッジに示すのに",
-    "sparklineUv24h": "UB指数(24時間)",
-    "metricUv": "UBインデックス",
+    "sparklineUv24h": "UV指数(24時間)",
+    "metricUv": "UVインデックス",
     "valueUv": "UV {{value}}"
   },
   "takContacts": {

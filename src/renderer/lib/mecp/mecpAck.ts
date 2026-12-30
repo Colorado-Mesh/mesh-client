@@ -1,7 +1,8 @@
 /**
  * Compose MECP acknowledgements and correlate inbound ACKs with open incidents.
  *
- * - General ACK: `MECP/<sev>/R01 <echoed codes> [freetext] ~CALLSIGN` (R01 = Acknowledged).
+ * - General ACK: `MECP/<sev>/<codes> [~CALLSIGN] [freetext]` with R01 (Acknowledged) plus echoed codes
+ *   in canonical §6.6 order (the reference encoder sorts codes).
  * - Beacon ACK:  `MECP/<sev>/B02 [freetext]` (reduce beacon transmission rate).
  * - Beacon cancel: `MECP/<sev>/B03 [freetext]` (sender is OK).
  */
@@ -20,7 +21,7 @@ const ACK_MARKER_CODES: ReadonlySet<string> = new Set([
   MECP_BEACON_CANCEL_CODE,
 ]);
 
-/** MECP 1.6.0 callsign: `~([A-Z0-9]+(?:/[A-Z0-9]+)*)`, max 12 characters. */
+/** MECP callsign: `~([A-Z0-9]+(?:/[A-Z0-9]+)*)`, max 12 characters. */
 const CALLSIGN_MAX_LEN = 12;
 const CALLSIGN_SEGMENT_RE = /^[A-Za-z0-9]+$/;
 
@@ -69,30 +70,33 @@ function truncateToBytes(text: string, maxBytes: number): string {
 
 /**
  * Encode keeping the result within MAX_MESSAGE_BYTES: freetext is truncated first
- * (the `~CALLSIGN` suffix is preserved), then trailing echoed codes are dropped.
+ * (the structured callsign is preserved), then trailing echoed codes are dropped.
  */
 function composeWithinLimit(
   severity: Severity,
   requiredCodes: string[],
   optionalCodes: string[],
   freetext: string,
-  suffix: string,
+  callsign?: string,
 ): string {
   const codes = [...requiredCodes, ...optionalCodes];
-  const buildFreetext = (body: string): string => [body, suffix].filter(Boolean).join(' ');
+  const options = callsign ? { callsign } : undefined;
 
-  const minimal = encode(severity, codes, suffix);
-  if (!minimal.overLimit) {
+  const minimal = encode(severity, codes, undefined, options);
+  if (minimal.ok) {
     const budget = MAX_MESSAGE_BYTES - minimal.byteLength - 1;
     const body = truncateToBytes(freetext.trim().replace(/\s+/g, ' '), budget);
-    return encode(severity, codes, buildFreetext(body)).message;
+    if (!body) return minimal.message;
+    const full = encode(severity, codes, body, options);
+    return full.ok ? full.message : minimal.message;
   }
 
   const kept = [...optionalCodes];
-  while (kept.length > 0 && encode(severity, [...requiredCodes, ...kept], suffix).overLimit) {
+  while (kept.length > 0 && !encode(severity, [...requiredCodes, ...kept], undefined, options).ok) {
     kept.pop();
   }
-  return encode(severity, [...requiredCodes, ...kept], suffix).message;
+  const last = encode(severity, [...requiredCodes, ...kept], undefined, options);
+  return last.message || minimal.message;
 }
 
 export function composeGeneralAck(
@@ -107,7 +111,7 @@ export function composeGeneralAck(
     [MECP_ACK_CODE],
     echoed,
     opts?.freetext ?? '',
-    callsign ? `~${callsign}` : '',
+    callsign || undefined,
   );
 }
 
@@ -125,12 +129,11 @@ export function composeBeaconAck(
     [MECP_BEACON_ACK_CODE, ...drillMarkers],
     [],
     opts?.freetext ?? '',
-    '',
   );
 }
 
 export function composeBeaconCancel(severity: Severity, opts?: { freetext?: string }): string {
-  return composeWithinLimit(severity, [MECP_BEACON_CANCEL_CODE], [], opts?.freetext ?? '', '');
+  return composeWithinLimit(severity, [MECP_BEACON_CANCEL_CODE], [], opts?.freetext ?? '');
 }
 
 /**

@@ -1713,6 +1713,21 @@ pub fn update_interface_in_config(
     let mut row = interface_block_to_row(&parsed.interfaces[idx])
         .ok_or_else(|| format!("interface not found or unsupported: {id}"))?;
 
+    if let Some(expected) = patch.expected_rf {
+        let current_txpower = row.txpower.unwrap_or(7);
+        if row.frequency != Some(expected.frequency)
+            || row.bandwidth != Some(expected.bandwidth)
+            || row.spreading_factor != Some(expected.spreading_factor)
+            || row.coding_rate != Some(expected.coding_rate)
+            || current_txpower != expected.txpower
+        {
+            return Err(
+                "interface settings changed during the scan; refusing to overwrite newer settings"
+                    .into(),
+            );
+        }
+    }
+
     let preset_before = row.preset.clone();
 
     if let Some(v) = &patch.name {
@@ -1881,6 +1896,15 @@ pub fn move_interface_block_to_index(
     Ok(true)
 }
 
+#[derive(Debug, Clone, Copy, serde::Deserialize)]
+pub struct ExpectedRf {
+    pub frequency: u64,
+    pub bandwidth: u32,
+    pub spreading_factor: u8,
+    pub coding_rate: u8,
+    pub txpower: i32,
+}
+
 #[derive(Debug, Clone, Default, serde::Deserialize)]
 pub struct UpdateInterfacePatch {
     pub name: Option<String>,
@@ -1929,6 +1953,10 @@ pub struct UpdateInterfacePatch {
     /// When `None` (omitted), existing `extra_config` is kept.
     #[serde(default)]
     pub extra_config: Option<HashMap<String, String>>,
+    /// Compare-and-set guard for RF scan writes: reject if the on-disk RF fields
+    /// no longer match the values the scanner read.
+    #[serde(default)]
+    pub expected_rf: Option<ExpectedRf>,
 }
 
 /// Expand `preset` into concrete radio fields on disk when INI rows are incomplete.
@@ -2347,6 +2375,14 @@ fn strip_comment(line: &str) -> &str {
     line
 }
 
+fn serialize_ini_value(value: &str) -> String {
+    if value.contains('#') {
+        format!("\"{value}\"")
+    } else {
+        value.to_string()
+    }
+}
+
 fn serialize_config(parsed: &ParsedConfig) -> String {
     let mut out = String::new();
     out.push_str("# mesh-client-reticulum sidecar config\n\n");
@@ -2362,7 +2398,7 @@ fn serialize_config(parsed: &ParsedConfig) -> String {
         let _ = writeln!(out, "[[{}]]", iface.name);
         for key in &iface.order {
             if let Some(value) = iface.values.get(key) {
-                let _ = writeln!(out, "{key} = {value}");
+                let _ = writeln!(out, "{key} = {}", serialize_ini_value(value));
             }
         }
         out.push('\n');
@@ -2378,7 +2414,7 @@ fn write_block_section(out: &mut String, section: &str, block: &IniBlock) {
     let _ = writeln!(out, "[{section}]");
     for key in &block.order {
         if let Some(value) = block.values.get(key) {
-            let _ = writeln!(out, "{key} = {value}");
+            let _ = writeln!(out, "{key} = {}", serialize_ini_value(value));
         }
     }
 }
@@ -5471,6 +5507,24 @@ passphrase = "a#b"
     }
 
     #[test]
+    fn serialize_config_requotes_values_with_comment_markers() {
+        let parsed = parse_config(
+            r#"[interfaces]
+[[LoRa]]
+type = RNodeInterface
+enabled = Yes
+passphrase = "a#b"
+"#,
+        )
+        .unwrap();
+        let serialized = serialize_config(&parsed);
+        assert!(serialized.contains("passphrase = \"a#b\""), "{serialized}");
+        let reparsed = parse_config(&serialized).unwrap();
+        let rows = interfaces_from_parsed(&reparsed);
+        assert_eq!(rows[0].passphrase.as_deref(), Some("a#b"));
+    }
+
+    #[test]
     fn repair_enforce_stamps_writes_no_when_absent_and_keeps_explicit_yes() {
         let dir = fresh_config_dir();
         assert!(repair_enforce_stamps_default_in_config(&dir).unwrap());
@@ -5726,5 +5780,55 @@ longitude = -105.0
         };
         reconcile_ignore_config_warnings(&mut row);
         assert_eq!(row.ignore_config_warnings, Some(true));
+    }
+    #[test]
+    fn update_interface_expected_rf_rejects_stale_compare_and_set() {
+        let dir = fresh_config_dir();
+        write_config(
+            &dir,
+            r#"[interfaces]
+[[LoRa]]
+type = RNodeInterface
+enabled = Yes
+port = /dev/ttyUSB0
+frequency = 914875000
+bandwidth = 125000
+spreadingfactor = 8
+codingrate = 5
+"#,
+        )
+        .unwrap();
+        let stale = UpdateInterfacePatch {
+            frequency: Some(910_525_000),
+            bandwidth: Some(62_500),
+            spreading_factor: Some(7),
+            coding_rate: Some(5),
+            expected_rf: Some(ExpectedRf {
+                frequency: 914_875_000,
+                bandwidth: 125_000,
+                spreading_factor: 7,
+                coding_rate: 5,
+                txpower: 7,
+            }),
+            ..UpdateInterfacePatch::default()
+        };
+        let err = update_interface_in_config(&dir, "lora", &stale).unwrap_err();
+        assert!(err.contains("changed during the scan"), "{err}");
+        let disk = read_config(&dir).unwrap();
+        assert!(disk.contains("frequency = 914875000"), "{disk}");
+
+        let current = UpdateInterfacePatch {
+            expected_rf: Some(ExpectedRf {
+                frequency: 914_875_000,
+                bandwidth: 125_000,
+                spreading_factor: 8,
+                coding_rate: 5,
+                txpower: 7,
+            }),
+            ..stale
+        };
+        let row = update_interface_in_config(&dir, "lora", &current).unwrap();
+        assert_eq!(row.frequency, Some(910_525_000));
+        let _ = fs::remove_dir_all(&dir);
     }
 }

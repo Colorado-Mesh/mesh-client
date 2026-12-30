@@ -103,7 +103,7 @@ use super::rncp_transfer::RncpTransferManager;
 use super::rnsh_session::RnshSessionManager;
 use super::rrc_defaults::RRC_HUB_ASPECT;
 use super::rrc_hub::RrcHubHandle;
-use super::rrc_session::RrcSessionManager;
+use super::rrc_session::{RrcSessionManager, initial_connect_deadline_from};
 use super::stamp_activity;
 use super::types::NomadServingStatus;
 use super::types::{ContactRow, InterfaceRow, LxmfReactionRequest, LxmfSendRequest, PeerRow};
@@ -218,6 +218,9 @@ pub enum LocalPropagationSync {
 pub struct LiveBridge {
     reception_interfaces: Arc<Mutex<Vec<InterfaceRow>>>,
     config_dir: PathBuf,
+    /// Scan-mode restarts stay passive: startup and periodic outbound announces are
+    /// suppressed until a normal restart restores the original radio profile.
+    suppress_announces: bool,
     storage_dir: PathBuf,
     handle: reticulum::ReticulumHandle,
     _shutdown: LiveRuntimeShutdown,
@@ -470,6 +473,7 @@ fn merge_restored_host_peers(static_peers: &[[u8; 16]], persisted: Vec<LxmPeer>)
 }
 
 impl LiveBridge {
+    #[allow(clippy::too_many_arguments)] // live bridge wiring keeps explicit ownership boundaries
     pub async fn spawn(
         config_dir: PathBuf,
         storage_dir: PathBuf,
@@ -478,6 +482,7 @@ impl LiveBridge {
         inbound_lxmf: Arc<super::lxmf_inbound_log::LxmfInboundBuffer>,
         inner: Arc<RwLock<PersistedState>>,
         rrc_hub_store_lock: Arc<tokio::sync::Mutex<()>>,
+        suppress_announces: bool,
     ) -> Result<Self, String> {
         let config_str = config_dir
             .to_str()
@@ -720,15 +725,19 @@ impl LiveBridge {
             reception,
         );
         let last_lxmf_announce_at = Arc::new(Mutex::new(None));
-        spawn_lxmf_announce_loop(
-            &background_tasks,
-            handle.transport_tx.clone(),
-            identity.clone(),
-            lxmf_dest_hash,
-            config_dir.clone(),
-            inner.clone(),
-            Arc::clone(&last_lxmf_announce_at),
-        );
+        if suppress_announces {
+            tracing::info!("scan-mode restart: LXMF delivery announce loop suppressed");
+        } else {
+            spawn_lxmf_announce_loop(
+                &background_tasks,
+                handle.transport_tx.clone(),
+                identity.clone(),
+                lxmf_dest_hash,
+                config_dir.clone(),
+                inner.clone(),
+                Arc::clone(&last_lxmf_announce_at),
+            );
+        }
 
         #[cfg(feature = "rns-ble")]
         let foreground_wake = Arc::new(tokio::sync::Notify::new());
@@ -772,9 +781,19 @@ impl LiveBridge {
         }
         let outbound = Arc::new(Mutex::new(outbound_driver));
 
+        let nomad_server = Arc::new(NomadServerHandle::new());
+        nomad_server.set_suppress_announces(suppress_announces);
+        let rncp_transfer = RncpTransferManager::spawn(
+            handle.transport_tx.clone(),
+            identity.clone(),
+            event_tx.clone(),
+            config_dir.clone(),
+        );
+        rncp_transfer.set_suppress_announces(suppress_announces);
         let bridge = Self {
             reception_interfaces,
             config_dir: config_dir.clone(),
+            suppress_announces,
             storage_dir: storage_dir.clone(),
             handle: handle.clone(),
             _shutdown: shutdown_guard,
@@ -833,20 +852,16 @@ impl LiveBridge {
                 identity.clone(),
                 event_tx.clone(),
             )),
-            rncp_transfer: Arc::new(RncpTransferManager::spawn(
-                handle.transport_tx.clone(),
-                identity.clone(),
-                event_tx.clone(),
-                config_dir.clone(),
-            )),
-            voice_session: Arc::new(VoiceSessionManager::spawn(
+            rncp_transfer: Arc::new(rncp_transfer),
+            voice_session: Arc::new(VoiceSessionManager::spawn_with_announcements(
                 &handle.transport_tx,
                 &identity,
                 event_tx.clone(),
+                !suppress_announces,
             )),
             games_session,
             resumable_store,
-            nomad_server: Arc::new(NomadServerHandle::new()),
+            nomad_server,
             persisted: inner.clone(),
             #[cfg(feature = "rns-ble")]
             ble_peer_state: Arc::new(tokio::sync::Mutex::new(BlePeerRuntimeState {
@@ -881,7 +896,11 @@ impl LiveBridge {
             }
         };
 
-        bridge.restore_resumable_outbound().await;
+        if suppress_announces {
+            tracing::info!("scan-mode restart: resumable outbound restore deferred");
+        } else {
+            bridge.restore_resumable_outbound().await;
+        }
         stamp_activity::clear();
         stamp_activity::spawn_forwarders(
             &bridge.background_tasks,
@@ -3078,28 +3097,43 @@ impl LiveBridge {
                 Err(error) => serde_json::json!({ "ok": false, "error": error }),
             };
         }
-        let _ = self.refresh_outbound_path_table().await;
-        let mut route = self.best_rrc_path_route(&dest_hash_hex).await;
-        if route.is_none() {
-            // Hubs often show announce hops in the peer list while live path
-            // slots are empty until RequestPath completes (especially after
-            // overnight idle). Discover before rejecting — the full eight-second
-            // budget covers ensure + path-table refresh + second route select so
-            // a stalled transport cannot delay "path not ready" beyond that.
-            route = self
-                .rediscover_rrc_path_route(&dest_hash_hex, RRC_CONNECT_PATH_REDISCOVERY_BUDGET)
-                .await;
-        }
-        let Some((path_hops, path_iface)) = route else {
-            tracing::debug!(
-                target: "rrc",
-                hub = %dest_hash_hex,
-                stored_hops = hops,
-                "rrc connect rejected — no viable network path (≤8 hops)"
-            );
-            return rrc_path_not_ready_response();
+        let deadline = initial_connect_deadline_from(tokio::time::Instant::now());
+        let preflight = async {
+            let _ = self.refresh_outbound_path_table().await;
+            let mut route = self.best_rrc_path_route(&dest_hash_hex).await;
+            if route.is_none() {
+                // Hubs often show announce hops in the peer list while live path
+                // slots are empty until RequestPath completes (especially after
+                // overnight idle). Discover before rejecting — the full eight-second
+                // budget covers ensure + path-table refresh + second route select so
+                // a stalled transport cannot delay "path not ready" beyond that.
+                route = self
+                    .rediscover_rrc_path_route(&dest_hash_hex, RRC_CONNECT_PATH_REDISCOVERY_BUDGET)
+                    .await;
+            }
+            let Some((path_hops, path_iface)) = route else {
+                tracing::debug!(
+                    target: "rrc",
+                    hub = %dest_hash_hex,
+                    stored_hops = hops,
+                    "rrc connect rejected — no viable network path (≤8 hops)"
+                );
+                return Err(rrc_path_not_ready_response());
+            };
+            let ifaces = self.fetch_interfaces().await.unwrap_or_default();
+            Ok((path_hops, path_iface, ifaces))
         };
-        let ifaces = self.fetch_interfaces().await.unwrap_or_default();
+        let (path_hops, path_iface, ifaces) =
+            match tokio::time::timeout_at(deadline, preflight).await {
+                Ok(Ok(ready)) => ready,
+                Ok(Err(response)) => return response,
+                Err(_) => {
+                    return serde_json::json!({
+                        "ok": false,
+                        "error": "timed out waiting for RRC connect",
+                    });
+                }
+            };
         let egress = resolve_lxmf_sent_via(path_iface.as_deref(), &ifaces, None);
         let egress_atom = match egress.as_str() {
             "ble" => "ble",
@@ -3122,7 +3156,13 @@ impl LiveBridge {
         }
         match self
             .rrc_session
-            .connect(dest_hash, dest_hash_hex, link_hops, nickname)
+            .connect(
+                dest_hash,
+                dest_hash_hex,
+                link_hops,
+                nickname,
+                Some(deadline),
+            )
             .await
         {
             Ok(()) => serde_json::json!({
@@ -3537,6 +3577,7 @@ impl LiveBridge {
         let pn_hosting_policy = self.pn_hosting_policy.clone();
         let local_drain_tasks = Arc::clone(&self.local_drain_tasks);
         let inbound_lxmf = Arc::clone(&self.inbound_lxmf);
+        let suppress_announces = self.suppress_announces;
         self.background_tasks.spawn(async move {
             let mut interval = tokio::time::interval(Duration::from_secs(2));
             let mut known_path_hashes: HashSet<String> = HashSet::new();
@@ -3881,77 +3922,81 @@ impl LiveBridge {
                         if let Some(ref entries) = path_entries {
                             driver.update_path_table(entries);
                         }
-                        driver.process_tick(&mut router, &event_tx);
-                        pending_destination_retains =
-                            lxmf_outbound::LxmfOutboundDriver::take_destination_retains(&mut router);
-                        let known_identities = driver.known_identities_for_propagation();
-                        let terminal = propagation.tick(&known_identities, &mut router);
-                        if let Some((ok, peer_hash)) = terminal {
-                            driver.set_propagation_sync_target(None);
-                            // After host peer `/offer` Completes, pull our inbox from that
-                            // peer via silent client `/get` (sequenced; no dual Link race).
-                            if ok
-                                && propagation.is_local_serving()
-                                && !driver.has_inflight_delivery_to(&peer_hash)
-                            {
-                                propagation.queue_post_peer_get(peer_hash);
+                        if !suppress_announces {
+                            driver.process_tick(&mut router, &event_tx);
+                            pending_destination_retains =
+                                lxmf_outbound::LxmfOutboundDriver::take_destination_retains(
+                                    &mut router,
+                                );
+                            let known_identities = driver.known_identities_for_propagation();
+                            let terminal = propagation.tick(&known_identities, &mut router);
+                            if let Some((ok, peer_hash)) = terminal {
+                                driver.set_propagation_sync_target(None);
+                                // After host peer `/offer` Completes, pull our inbox from that
+                                // peer via silent client `/get` (sequenced; no dual Link race).
+                                if ok
+                                    && propagation.is_local_serving()
+                                    && !driver.has_inflight_delivery_to(&peer_hash)
+                                {
+                                    propagation.queue_post_peer_get(peer_hash);
+                                }
                             }
-                        }
-                        if let Some(peer_hash) = propagation.take_pending_post_peer_get() {
-                            if propagation.is_local_serving()
-                                && !propagation.sync_active()
-                                && !driver.has_inflight_delivery_to(&peer_hash)
-                                && !driver.has_inflight_propagation_link_deposit()
-                                && driver.propagation_sync_target().is_none()
-                            {
-                                driver.set_propagation_sync_target(Some(peer_hash));
-                                start_silent_get = Some((peer_hash, "get_post_peer"));
-                            } else {
-                                propagation.queue_post_peer_get(peer_hash);
-                            }
-                        }
-                        // Host quiet-store inbox refresh (lxmd ~90s outbound /get parity).
-                        let due_periodic = last_host_periodic_get_at
-                            .is_none_or(|at| at.elapsed() >= HOST_PERIODIC_GET_INTERVAL);
-                        if due_periodic
-                            && start_silent_get.is_none()
-                            && propagation.is_local_serving()
-                            && !propagation.sync_active()
-                            && !propagation.client_download_active()
-                            && driver.propagation_sync_target().is_none()
-                        {
-                            if let Some(peer_hash) = next_host_periodic_get_target(
-                                &router,
-                                driver.preferred_pn_hash(),
-                                &driver,
-                                &mut host_periodic_get_rr,
-                            ) {
-                                if !driver.has_inflight_delivery_to(&peer_hash)
+                            if let Some(peer_hash) = propagation.take_pending_post_peer_get() {
+                                if propagation.is_local_serving()
+                                    && !propagation.sync_active()
+                                    && !driver.has_inflight_delivery_to(&peer_hash)
                                     && !driver.has_inflight_propagation_link_deposit()
+                                    && driver.propagation_sync_target().is_none()
                                 {
                                     driver.set_propagation_sync_target(Some(peer_hash));
-                                    start_silent_get = Some((peer_hash, "get_periodic"));
+                                    start_silent_get = Some((peer_hash, "get_post_peer"));
+                                } else {
+                                    propagation.queue_post_peer_get(peer_hash);
+                                }
+                            }
+                            // Host quiet-store inbox refresh (lxmd ~90s outbound /get parity).
+                            let due_periodic = last_host_periodic_get_at
+                                .is_none_or(|at| at.elapsed() >= HOST_PERIODIC_GET_INTERVAL);
+                            if due_periodic
+                                && start_silent_get.is_none()
+                                && propagation.is_local_serving()
+                                && !propagation.sync_active()
+                                && !propagation.client_download_active()
+                                && driver.propagation_sync_target().is_none()
+                            {
+                                if let Some(peer_hash) = next_host_periodic_get_target(
+                                    &router,
+                                    driver.preferred_pn_hash(),
+                                    &driver,
+                                    &mut host_periodic_get_rr,
+                                ) {
+                                    if !driver.has_inflight_delivery_to(&peer_hash)
+                                        && !driver.has_inflight_propagation_link_deposit()
+                                    {
+                                        driver.set_propagation_sync_target(Some(peer_hash));
+                                        start_silent_get = Some((peer_hash, "get_periodic"));
+                                        last_host_periodic_get_at = Some(Instant::now());
+                                    }
+                                } else {
+                                    // No eligible peer yet — still advance the timer so we do
+                                    // not spin every 2s while peers are missing identity.
                                     last_host_periodic_get_at = Some(Instant::now());
                                 }
-                            } else {
-                                // No eligible peer yet — still advance the timer so we do
-                                // not spin every 2s while peers are missing identity.
-                                last_host_periodic_get_at = Some(Instant::now());
                             }
-                        }
-                        // Local Host: push inventory to peered PNs when the sync task is idle
-                        // and no user Sync / deposit / silent /get owns the PN Link.
-                        if propagation.is_local_serving()
-                            && !propagation.sync_active()
-                            && !propagation.client_download_active()
-                            && driver.propagation_sync_target().is_none()
-                        {
-                            drive_local_host_peer_sync(
-                                &propagation,
-                                &mut router,
-                                &mut driver,
-                                local_identity_hash,
-                            );
+                            // Local Host: push inventory to peered PNs when the sync task is idle
+                            // and no user Sync / deposit / silent /get owns the PN Link.
+                            if propagation.is_local_serving()
+                                && !propagation.sync_active()
+                                && !propagation.client_download_active()
+                                && driver.propagation_sync_target().is_none()
+                            {
+                                drive_local_host_peer_sync(
+                                    &propagation,
+                                    &mut router,
+                                    &mut driver,
+                                    local_identity_hash,
+                                );
+                            }
                         }
                     }
                 }
@@ -3962,7 +4007,10 @@ impl LiveBridge {
                 // Sync: the mail stays in the store until the app confirms it).
                 // Host-ingress drains stay serving-gated. An ack continuation does not:
                 // withheld local mail must be delivered even when hosting is off.
-                if (need_inbox_drain && propagation.is_local_serving()) || continue_local_inbox {
+                if !suppress_announces
+                    && ((need_inbox_drain && propagation.is_local_serving())
+                        || continue_local_inbox)
+                {
                     spawn_local_inbox_drain(
                         &local_drain_tasks,
                         Arc::clone(&propagation),
@@ -5063,13 +5111,20 @@ impl LiveBridge {
                 driver.pin_identity_for_propagation(&local_hex, self.identity.get_public_key());
                 driver.set_local_prop_node(Some(self.propagation.local_node()));
             }
-            self.prop_announce.start(
-                self.handle.transport_tx.clone(),
-                self.identity.clone(),
-                self.propagation.local_dest_hash_bytes(),
-                Arc::clone(&self.pn_hosting_policy),
-                policy.announce_at_start,
-            );
+            if self.suppress_announces {
+                tracing::info!(
+                    target: "propagation-announce",
+                    "scan-mode restart: propagation announce loop suppressed"
+                );
+            } else {
+                self.prop_announce.start(
+                    self.handle.transport_tx.clone(),
+                    self.identity.clone(),
+                    self.propagation.local_dest_hash_bytes(),
+                    Arc::clone(&self.pn_hosting_policy),
+                    policy.announce_at_start,
+                );
+            }
         } else {
             self.prop_announce.stop();
             self.prop_serve.stop();
@@ -5151,7 +5206,7 @@ impl LiveBridge {
                 .set_propagation_max_message_size(policy.propagation_limit_kb.saturating_mul(1024));
         }
         // Restart announce loop with updated interval / name when serving.
-        if self.propagation.is_local_serving() {
+        if self.propagation.is_local_serving() && !self.suppress_announces {
             self.prop_announce.start(
                 self.handle.transport_tx.clone(),
                 self.identity.clone(),
@@ -8891,6 +8946,71 @@ mod lifecycle_tests {
         stack.detach_live().await.expect("cleanup live stack");
     }
 
+    #[tokio::test]
+    async fn scan_mode_soft_restart_suppresses_lxmf_delivery_announces() {
+        rns_runtime::destination_stamper::configure(
+            rns_transport::stamps::StampPolicy {
+                stamp_destinations: false,
+                ..rns_transport::stamps::StampPolicy::default()
+            },
+            None,
+        );
+        let dir = tempfile::tempdir().expect("temp stack");
+        let config_dir = dir.path().join("config");
+        let storage_dir = dir.path().join("storage");
+        std::fs::create_dir_all(&config_dir).expect("config directory");
+        std::fs::write(
+            config_dir.join("config"),
+            "[reticulum]\n  share_instance = No\n  enable_transport = No\n[interfaces]\n",
+        )
+        .expect("isolated config");
+        let (events, _) = broadcast::channel(256);
+        let stack =
+            Arc::new(Box::pin(StackHandle::bootstrap(config_dir, storage_dir, events)).await);
+        stack
+            .identity_generate(None, false)
+            .await
+            .expect("identity");
+        stack
+            .soft_restart_with_suppressed_announces(true)
+            .await
+            .expect("scan-mode restart");
+        let live = stack.live_opt().expect("attached");
+        assert!(live.suppress_announces);
+
+        tokio::time::sleep(Duration::from_millis(2300)).await;
+        assert!(
+            live.last_lxmf_announce_at
+                .lock()
+                .expect("announce timestamp lock")
+                .is_none(),
+            "scan-mode restart must not send startup LXMF delivery announce"
+        );
+        drop(live);
+
+        stack.soft_restart().await.expect("normal restart");
+        let restored = stack.live_opt().expect("attached");
+        assert!(!restored.suppress_announces);
+        rns_runtime::destination_stamper::configure(
+            rns_transport::stamps::StampPolicy {
+                stamp_destinations: false,
+                ..rns_transport::stamps::StampPolicy::default()
+            },
+            None,
+        );
+        tokio::time::sleep(Duration::from_millis(2300)).await;
+        assert!(
+            restored
+                .last_lxmf_announce_at
+                .lock()
+                .expect("announce timestamp lock")
+                .is_some(),
+            "normal restart should send the startup LXMF delivery announce"
+        );
+        drop(restored);
+        stack.detach_live().await.expect("cleanup live stack");
+    }
+
     /// Attached stack with no interfaces, its first messagestore load already finished.
     async fn isolated_live_stack(dir: &std::path::Path) -> Arc<StackHandle> {
         isolated_live_stack_with_events(dir).await.0
@@ -9738,6 +9858,22 @@ mod announce_display_name_tests {
         let rem = rrc_rediscovery_remaining(future).expect("future deadline");
         assert!(rem <= Duration::from_secs(2));
         assert!(!rem.is_zero());
+    }
+
+    #[test]
+    fn rrc_connect_deadline_starts_at_http_entry_and_covers_preflight() {
+        let start = tokio::time::Instant::now();
+        let deadline = initial_connect_deadline_from(start);
+        assert_eq!(
+            deadline.saturating_duration_since(start),
+            Duration::from_secs(120)
+        );
+        let after_preflight = start + Duration::from_secs(16);
+        let remaining = deadline.saturating_duration_since(after_preflight);
+        assert!(remaining < Duration::from_secs(120));
+        assert!(remaining > Duration::from_secs(100));
+        // 135s proxy timeout still has margin after a 120s sidecar budget.
+        assert!(Duration::from_secs(135) > Duration::from_secs(120));
     }
 
     #[test]

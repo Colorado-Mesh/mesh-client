@@ -1659,7 +1659,8 @@
       "rfProfile": {
         "coordinated": "Daerah yang terkoordinasi",
         "fallback": "kemunduran global",
-        "legacy": "Preset lama"
+        "legacy": "Preset lama",
+        "community": "Pengaturan komunitas"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",
@@ -5866,7 +5867,47 @@
     "advertFloodScopeInvalidName": "Masukkan nama wilayah yang valid (misalnya no-oslo atau us-co; max 30 byte, tidak ada ruang).",
     "advertFloodScopeApply": "Terapkan advert lingkup",
     "advertFloodScopeApplySuccess": "Flood advert lingkup diterapkan",
-    "advertFloodScopeApplyFailed": "Ruang lingkup Flood advert gagal: {{message}}"
+    "advertFloodScopeApplyFailed": "Ruang lingkup Flood advert gagal: {{message}}",
+    "localDiscovery": {
+      "title": "Temukan mesh lokal",
+      "descriptionMeshCore": "Sementara retune radio ini melalui profil yang dipilih, mendengarkan untuk MeshCore adverts pada masing-masing, kemudian mengembalikan pengaturan asli. Hanya paket yang memecahkan kode pada profil yang diuji terdeteksi.",
+      "descriptionMeshtastic": "Meshtastic penemuan menggunakan fitur firmware MeshBeacon. Bergabunglah dengan saluran yang ditawarkan atau menerapkan pengaturan radio yang ditawarkan dari suar yang terdengar di bawah ini.",
+      "descriptionMeshCom": "Frekuensi MeshCom ditetapkan oleh profil negara firmware. Mengubah penggunaan negara --setctry dan reboot node, sehingga profil regional MeshCom terdaftar untuk referensi bukan langkah otomatis.",
+      "notConnected": "Hubungkan radio untuk menggunakan penemuan profil yang ditingkatkan.",
+      "paramsPending": "Menunggu radio untuk melaporkan frekuensi saat ini dan pengaturan modem.",
+      "selectAll": "Pilih semua",
+      "clear": "Hapus",
+      "selectedCount": "{{count}} dipilih",
+      "dwellLabel": "Waktu dengar per profil",
+      "dwellOption": "{{seconds}} s",
+      "dwellNote": "Adverts bisa terpisah beberapa menit; waktu dengar yang singkat mungkin melewatkan jaringan.",
+      "profilesLabel": "Profil untuk memindai",
+      "start": "Temukan mesh lokal",
+      "cancel": "Membatalkan scan",
+      "restoring": "Memulihkan pengaturan radio asli ...",
+      "progressGeneric": "Memindai profil radio ...",
+      "scanFailed": "Scan gagal: {{message}}",
+      "cancelled": "Pemindaian dibatalkan; pengaturan radio asli dipulihkan.",
+      "complete": "Pindai lengkap.",
+      "restoreFailed": "Tidak dapat mengembalikan pengaturan radio asli: {{message}}",
+      "profileFailed": "Profil gagal: {{message}}",
+      "noHits": "Tidak ada paket yang didengar",
+      "meshcomCurrent": "Pengaturan negara MeshCom saat ini: {{code}}",
+      "descriptionReticulum": "Sementara retune RNode yang dipilih melalui komunitas dan profil fallback, mendengarkan untuk mengumumkan pada masing-masing, kemudian mengembalikan pengaturan antarmuka asli.",
+      "reticulumStackStopped": "Mulai tumpukan Reticulum untuk menemukan profil lokal RNode.",
+      "reticulumNoInterface": "Tidak ada antarmuka RNode diaktifkan ditemukan. Aktifkan RNode dalam Kontroni → Antarmuka terlebih dahulu.",
+      "reticulumInterfaceLabel": "Antarmuka RNode",
+      "reticulumInterfaceIncomplete": "Antarmuka ini tidak melaporkan snapshot RF lengkap (frekuensi, bandwidth, SF, CR).",
+      "stoppedOnError": "Scan berhenti setelah kesalahan; pengaturan radio asli dipulihkan.",
+      "hops_one": "{{count}} melompat",
+      "hops_other": "{{count}} melompat",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "Pemulihan pemindaian tertunda dilewati karena pengaturan radio berubah.",
+      "recoverySkippedNamed": "Pemulihan pemindaian tertunda untuk {{name}} dilewati karena pengaturan antarmuka berubah.",
+      "recoveryFailed": "Tidak dapat memulihkan pengaturan pemindaian tertunda: {{message}}",
+      "progress": "Memindai {{index}}/{{total}}: {{profile}}"
+    }
   },
   "rawPacketLog": {
     "filterPackets": "Filter paket",
@@ -8004,7 +8045,8 @@
       "requestTitle": "Permintaan atau laporan MECP",
       "responseTitle": "Tanggapan MECP",
       "showAllCodes": "Tampilkan semua kode MECP",
-      "openRequest": "Minta atau laporkan dengan MECP"
+      "openRequest": "Minta atau laporkan dengan MECP",
+      "encodeFailed": "Tidak bisa menyandikan pesan MECP ini. Periksa kode yang dipilih dan teks gratis."
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",

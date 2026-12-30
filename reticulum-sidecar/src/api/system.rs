@@ -21,8 +21,20 @@ pub async fn stack_start(State(stack): State<Arc<StackHandle>>) -> Json<serde_js
     }
 }
 
-pub async fn stack_restart(State(stack): State<Arc<StackHandle>>) -> Json<serde_json::Value> {
-    match stack.request_stack_restart().await {
+#[derive(Debug, Default, serde::Deserialize)]
+pub struct StackRestartQuery {
+    #[serde(default)]
+    pub suppress_announces: bool,
+}
+
+pub async fn stack_restart(
+    State(stack): State<Arc<StackHandle>>,
+    Query(query): Query<StackRestartQuery>,
+) -> Json<serde_json::Value> {
+    match stack
+        .request_stack_restart_with_options(query.suppress_announces)
+        .await
+    {
         Ok(()) => Json(serde_json::json!({ "ok": true })),
         Err(e) => Json(serde_json::json!({ "ok": false, "error": e })),
     }

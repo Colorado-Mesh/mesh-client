@@ -39,7 +39,9 @@ describe('meshcomCountryProfiles', () => {
   });
 
   it('formats country select labels with frequency when known', () => {
-    expect(meshcomCountryOptionLabel(getMeshcomCountryByCode('EU')!)).toBe('EU — 433.175 MHz');
+    expect(meshcomCountryOptionLabel(getMeshcomCountryByCode('EU')!)).toBe(
+      'EU (→ EU8) — 433.175 MHz',
+    );
     expect(meshcomCountryOptionLabel(getMeshcomCountryByCode('MAN')!)).toBe('MAN');
   });
 });

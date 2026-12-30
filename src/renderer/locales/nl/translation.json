@@ -1657,7 +1657,8 @@
       "rfProfile": {
         "coordinated": "Regionaal gecoördineerd",
         "fallback": "Mondiale terugval",
-        "legacy": "Verouderde voorinstellingen"
+        "legacy": "Verouderde voorinstellingen",
+        "community": "Gemeenschapsinstellingen"
       },
       "seedAddressesPlaceholder": "AA:BB:CC:DD:EE:FF",
       "rowSummary": "{{name}} ({{type}}) — {{status}}",
@@ -5866,7 +5867,47 @@
     "advertFloodScopeInvalidName": "Voer een geldige regionaam in (bijvoorbeeld no-oslo of us-co; max 30 bytes, geen spaties).",
     "advertFloodScopeApply": "Toepassen advert scope",
     "advertFloodScopeApplySuccess": "Flood advert scope toegepast",
-    "advertFloodScopeApplyFailed": "Flood advert scope mislukt: {{message}}"
+    "advertFloodScopeApplyFailed": "Flood advert scope mislukt: {{message}}",
+    "localDiscovery": {
+      "title": "Ontdek lokale mesh",
+      "descriptionMeshCore": "Tijdelijk deze radio opnieuw afstemmen via de geselecteerde profielen, luister naar MeshCore adverts op elk en herstel vervolgens de oorspronkelijke instellingen. Alleen pakketten die decoderen op het geteste profiel worden gedetecteerd.",
+      "descriptionMeshtastic": "Meshtastic ontdekking maakt gebruik van de firmware MeshBeacon functie. Sluit je aan bij een aangeboden kanaal of pas de aangeboden radio-instellingen van de gehoorde bakens hieronder toe.",
+      "descriptionMeshCom": "De frequenties van MeshCom worden vastgesteld door het firmware-landprofiel. Het wijzigen van land gebruikt --setctry en herstart het knooppunt, zodat MeshCom regionale profielen worden vermeld voor referentie in plaats van geautomatiseerd stappen.",
+      "notConnected": "Sluit een radio aan om gestapte profielontdekking te gebruiken.",
+      "paramsPending": "Wachten tot de radio de huidige frequentie en modeminstellingen rapporteert.",
+      "selectAll": "Selecteer alle",
+      "clear": "Wissen",
+      "selectedCount": "{{count}} geselecteerd",
+      "dwellLabel": "Luistertijd per profiel",
+      "dwellOption": "{{seconds}} s",
+      "dwellNote": "Adverts kunnen vele minuten uit elkaar liggen; een korte luistertijd kan netwerken missen.",
+      "profilesLabel": "Profielen om te scannen",
+      "start": "Ontdek lokale mesh",
+      "cancel": "Scan annuleren",
+      "restoring": "Het herstellen van originele radio-instellingen...",
+      "progress": "Scannen {{index}}/{{total}}: {{profile}}",
+      "progressGeneric": "Radioprofielen scannen...",
+      "scanFailed": "Scan mislukt: {{message}}",
+      "cancelled": "Scan geannuleerd; originele radio-instellingen werden hersteld.",
+      "complete": "Scan volledig.",
+      "restoreFailed": "Kon de oorspronkelijke radio-instellingen niet herstellen: {{message}}",
+      "profileFailed": "Profiel mislukt: {{message}}",
+      "noHits": "Geen pakjes gehoord",
+      "meshcomCurrent": "Huidige MesHCom-landinstelling: {{code}}",
+      "descriptionReticulum": "Tijdelijk de geselecteerde RNode opnieuw afstemmen via de community- en fallback-profielen, luister naar aankondigingen op elk en herstel vervolgens de oorspronkelijke interface-instellingen.",
+      "reticulumStackStopped": "Start de Reticulum stack om lokale RNode-profielen te ontdekken.",
+      "reticulumNoInterface": "Geen ingeschakelde RNode interface gevonden. Schakel eerst een RNode in Verbindingsverbinding → Interfaces in.",
+      "reticulumInterfaceLabel": "RNode interface",
+      "reticulumInterfaceIncomplete": "Deze interface rapporteert geen volledige RF-momentopname (frequentie, bandbreedte, SF, CR).",
+      "stoppedOnError": "Scan gestopt na een fout; originele radio-instellingen werden hersteld.",
+      "hops_one": "{{count}} hop",
+      "hops_other": "{{count}} hop",
+      "snr": "SNR {{value}}",
+      "rssi": "RSSI {{value}}",
+      "recoverySkipped": "Herstel van de openstaande scan is overgeslagen omdat de radio-instellingen zijn gewijzigd.",
+      "recoverySkippedNamed": "Herstel van de openstaande scan voor {{name}} is overgeslagen omdat de interface-instellingen zijn gewijzigd.",
+      "recoveryFailed": "Kan openstaande scaninstellingen niet herstellen: {{message}}"
+    }
   },
   "rawPacketLog": {
     "filterPackets": "Pakketten filteren",
@@ -8003,7 +8044,8 @@
       "requestTitle": "MECP-aanvraag of -rapport",
       "responseTitle": "MECP-respons",
       "showAllCodes": "Alle MECP-codes weergeven",
-      "openRequest": "Aanvragen of melden bij MECP"
+      "openRequest": "Aanvragen of melden bij MECP",
+      "encodeFailed": "Kon dit MECP bericht niet coderen. Controleer de geselecteerde codes en gratis tekst."
     },
     "rebroadcast": {
       "title": "MECP RF rebroadcast",

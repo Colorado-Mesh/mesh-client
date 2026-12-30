@@ -139,19 +139,42 @@ pub struct VoiceSessionManager {
     tasks: LiveTasks,
 }
 
+fn telephony_service_config(announce: bool) -> TelephonyServiceConfig {
+    if announce {
+        // Upstream default leaves startup_announce_retries at 0; match lxmd/Python budget.
+        TelephonyServiceConfig {
+            startup_announce_retries: TELEPHONY_STARTUP_ANNOUNCE_RETRIES,
+            ..TelephonyServiceConfig::default()
+        }
+    } else {
+        TelephonyServiceConfig {
+            announce_on_start: false,
+            announce_interval: None,
+            startup_announce_retries: 0,
+            ..TelephonyServiceConfig::default()
+        }
+    }
+}
+
 impl VoiceSessionManager {
     /// Register telephony on the live transport and spawn the service + event bridge.
     /// On registration failure returns a disabled manager (stack stays up).
+    #[cfg(test)]
     pub fn spawn(
         transport_tx: &mpsc::Sender<TransportMessage>,
         identity: &Identity,
         event_tx: broadcast::Sender<String>,
     ) -> Self {
-        // Upstream default leaves startup_announce_retries at 0; match lxmd/Python budget.
-        let telephony_config = TelephonyServiceConfig {
-            startup_announce_retries: TELEPHONY_STARTUP_ANNOUNCE_RETRIES,
-            ..TelephonyServiceConfig::default()
-        };
+        Self::spawn_with_announcements(transport_tx, identity, event_tx, true)
+    }
+
+    pub fn spawn_with_announcements(
+        transport_tx: &mpsc::Sender<TransportMessage>,
+        identity: &Identity,
+        event_tx: broadcast::Sender<String>,
+        announce: bool,
+    ) -> Self {
+        let telephony_config = telephony_service_config(announce);
         match TelephonyService::registered_with_config(
             transport_tx.clone(),
             identity,
@@ -1553,5 +1576,13 @@ mod tests {
             }
             other => panic!("expected SendOpusFrames, got {other:?}"),
         }
+    }
+    #[test]
+    fn suppressed_telephony_has_no_startup_or_periodic_announces() {
+        let config = super::telephony_service_config(false);
+        assert!(!config.announce_on_start);
+        assert!(config.announce_interval.is_none());
+        assert_eq!(config.startup_announce_retries, 0);
+        assert!(super::telephony_service_config(true).announce_on_start);
     }
 }

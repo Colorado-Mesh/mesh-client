@@ -1,6 +1,6 @@
-import profilesJson from './reticulumRnodeRfProfiles.json';
+import profilesJson from './regionalProfiles/reticulumRnodeProfiles.json';
 
-export type ReticulumRnodeRfProfileTier = 'coordinated' | 'fallback' | 'legacy';
+export type ReticulumRnodeRfProfileTier = 'coordinated' | 'community' | 'fallback' | 'legacy';
 
 export interface ReticulumRnodeRfProfile {
   id: string;
@@ -45,7 +45,9 @@ export interface ReticulumRnodeRfProfileMatch {
 }
 
 function isReticulumRnodeRfProfileTier(value: string): value is ReticulumRnodeRfProfileTier {
-  return value === 'coordinated' || value === 'fallback' || value === 'legacy';
+  return (
+    value === 'coordinated' || value === 'community' || value === 'fallback' || value === 'legacy'
+  );
 }
 
 /** JSON widens `tier` to string; narrow it before the profiles leave this module. */

@@ -44,10 +44,10 @@ describe('useReticulumRuntime reconnect hardening (regression)', () => {
 
   it('restartStack awaits in-flight connect before restarting', () => {
     expect(SOURCE).toMatch(
-      /const restartStackOnce = useCallback\(async \(\) => \{[\s\S]*?if \(connectInFlightRef\.current\) \{[\s\S]*?await pending/,
+      /const restartStackOnce = useCallback\(\s*async \([^)]*\) => \{[\s\S]*?if \(connectInFlightRef\.current\) \{[\s\S]*?await pending/,
     );
     expect(SOURCE).not.toMatch(
-      /const restartStackOnce = useCallback\(async \(\) => \{[\s\S]*?if \(connectInFlightRef\.current\) \{\s*return;/,
+      /const restartStackOnce = useCallback\(\s*async \([^)]*\) => \{[\s\S]*?if \(connectInFlightRef\.current\) \{\s*return;/,
     );
   });
 
