@@ -12,6 +12,7 @@ import * as connection from '../lib/connection';
 import { connectionDriver } from '../lib/drivers/ConnectionDriver';
 import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
+import { setReticulumBleBondDesyncActive } from '../lib/reticulum/reticulumBleBondDesync';
 import { TransportHttpIpc } from '../lib/transportHttpIpc';
 import { TransportSidecarGatt } from '../lib/transportSidecarGatt';
 import { TransportTcpIpc } from '../lib/transportTcpIpc';
@@ -714,5 +715,79 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
         await expectOnlyLink(second, newer, { [newType]: newAddress });
       },
     );
+  });
+
+  describe('a connect still pending from before a sleep', () => {
+    async function sleepAndWake(): Promise<void> {
+      act(() => {
+        app.current.runtime.onPowerSuspend?.();
+      });
+      await advance(1_000);
+      act(() => {
+        app.current.runtime.onPowerResume?.();
+      });
+    }
+
+    it.each([
+      ['', 0],
+      [' after an earlier connect failed', 1],
+    ])('leaves the wake reconnect running when it fails%s', async (_name, earlierFailures) => {
+      for (let i = 1; i <= earlierFailures; i++) {
+        const earlier = await pick('tcp', '10.0.0.6');
+        (await openNumber(i, '10.0.0.6')).fail();
+        await runUntil(() => earlier() !== 'pending');
+      }
+      const first = await pick('tcp', '10.0.0.7');
+      const pending = await openNumber(earlierFailures + 1, '10.0.0.7');
+      await sleepAndWake();
+
+      pending.fail();
+      await runUntil(() => first() !== 'pending');
+      const woken = (await openNumber(earlierFailures + 2, '10.0.0.7')).succeed();
+
+      await expectOnlyLink(() => 'connected', woken, { tcp: '10.0.0.7' });
+    });
+
+    it('is still reported as failed when the wake started no reconnect', async () => {
+      const first = await pick('ble', 'aa:aa');
+      const pending = await openNumber(1, 'aa:aa');
+      setReticulumBleBondDesyncActive(true);
+      try {
+        await sleepAndWake();
+      } finally {
+        setReticulumBleBondDesyncActive(false);
+      }
+
+      pending.fail();
+      await runUntil(() => first() !== 'pending');
+
+      expect(app.current.runtime.state.status).toBe('disconnected');
+    });
+  });
+
+  describe('a connect that fails while its radio is still being closed', () => {
+    it.each(paths)('leaves the newer connect connecting: %s', async (via) => {
+      const first = await pick('ble', 'aa:aa', via);
+      const failing = (await openNumber(1, 'aa:aa')).succeed();
+      failing.configure.mockRejectedValue(new Error('configure failed'));
+      const closing = pendingStep();
+      vi.mocked(connection.safeDisconnect).mockImplementationOnce(() => closing.promise);
+      await runUntil(() => vi.mocked(connection.safeDisconnect).mock.calls.length > 0);
+      const second = await pick('ble', 'bb:bb', via);
+      expect(app.current.runtime.state.status).toBe('connecting');
+
+      closing.succeed();
+      await runUntil(() => first() !== 'pending');
+
+      const newerOpen = await openNumber(2, 'bb:bb');
+      expect(app.current.runtime.state).toMatchObject({
+        status: 'connecting',
+        connectionType: 'ble',
+      });
+      act(() => {
+        for (const cb of [...bleClosed]) cb('meshtastic');
+      });
+      await expectOnlyLink(second, newerOpen.succeed(), { ble: 'bb:bb' });
+    });
   });
 });

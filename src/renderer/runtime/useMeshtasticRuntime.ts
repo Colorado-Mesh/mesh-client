@@ -802,8 +802,10 @@ export function useMeshtasticRuntime() {
   /**
    * Generation of the newest connect. Unlike `reconnectGenerationRef`, a cancel, a link loss or a
    * power suspend does not change it: a connect that fails after one of those still has to clean up.
+   * Null once a wake reconnect has taken the session over. Not a generation, as those can repeat:
+   * a link loss sets them to the reconnect controller's own count.
    */
-  const newestConnectGenerationRef = useRef(0);
+  const newestConnectGenerationRef = useRef<number | null>(0);
   /** Cleanup for post-exhaustion serial port rediscovery poll. */
   const serialRediscoveryStopRef = useRef<(() => void) | null>(null);
   const postRebootRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -2903,8 +2905,10 @@ export function useMeshtasticRuntime() {
       bleConnectInProgress: {
         get: () => bleConnectInProgressRef.current,
         set: (v) => {
-          // The flag belongs to a connect that started since.
-          if (newestConnectGenerationRef.current !== newestConnectAtStart) return;
+          // The flag belongs to a connect that started since. A wake (null) is not one: its
+          // reconnect waits for this attempt to end, and then sets the flag itself.
+          const newestConnect = newestConnectGenerationRef.current;
+          if (newestConnect !== null && newestConnect !== newestConnectAtStart) return;
           bleConnectInProgressRef.current = v;
         },
       },
@@ -3177,6 +3181,9 @@ export function useMeshtasticRuntime() {
     isReconnectingRef.current = false;
     meshtasticBleReconnectExhaustedRef.current.clear();
     handleConnectionLostRef.current();
+    // That reconnect owns the session now: a connect still pending from before the sleep must not
+    // end it when it fails.
+    if (isReconnectingRef.current) newestConnectGenerationRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -3553,10 +3560,9 @@ export function useMeshtasticRuntime() {
       reason?: unknown,
       attemptGeneration?: number,
     ): Promise<void> => {
-      if (
-        attemptGeneration !== undefined &&
-        newestConnectGenerationRef.current !== attemptGeneration
-      ) {
+      const isReplaced = () =>
+        attemptGeneration !== undefined && newestConnectGenerationRef.current !== attemptGeneration;
+      if (isReplaced()) {
         // A newer connect owns the session. Everything below would tear that one down.
         console.debug(
           '[useMeshtasticRuntime] replaced connect failed, newer one kept ' +
@@ -3591,6 +3597,8 @@ export function useMeshtasticRuntime() {
               errLikeToLogString(e),
           );
         });
+        // Closing can take seconds, and the user can have started another connect meanwhile.
+        if (isReplaced()) return;
       }
       meshtasticPendingDriverIdentityRef.current = null;
       meshtasticDriverConnectedRef.current = false;
@@ -3731,9 +3739,9 @@ export function useMeshtasticRuntime() {
           settleBleSideEffects = false;
           return;
         }
+        await handleRfConnectFailure(opened?.driverIdentityId, err, attemptGeneration);
         // A newer connect also owns the BLE flags that `finally` settles.
         settleBleSideEffects = newestConnectGenerationRef.current === attemptGeneration;
-        await handleRfConnectFailure(opened?.driverIdentityId, err, attemptGeneration);
         throw err;
       } finally {
         if (type === 'ble' && settleBleSideEffects) {
@@ -3838,9 +3846,9 @@ export function useMeshtasticRuntime() {
           settleBleSideEffects = false;
           return;
         }
+        await handleRfConnectFailure(opened?.driverIdentityId, err, attemptGeneration);
         // A newer connect also owns the BLE flags that `finally` settles.
         settleBleSideEffects = newestConnectGenerationRef.current === attemptGeneration;
-        await handleRfConnectFailure(opened?.driverIdentityId, err, attemptGeneration);
         throw err;
       } finally {
         if (type === 'ble' && settleBleSideEffects) {
