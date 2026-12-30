@@ -13,10 +13,13 @@
  * Failure points:
  * - `cargo` missing: skip with a notice (exit 0) unless `--require-cargo`
  *   (release pre-flight), which exits 1.
- * - `.rsstack/` missing: exit 1 (run scripts/clone-ratspeak-stack.sh).
+ * - `.rsstack/` missing: exit 1 (run scripts/clone-ratspeak-stack.sh), unless
+ *   `--quantlinks-only` scans only the quantlinks sidecar.
  * - `cargo metadata` failure or malformed JSON: exit 1 with the error.
  *
- * Usage: pnpm run check:rust-licenses [-- --require-cargo]
+ * Usage:
+ *   pnpm run check:rust-licenses [-- --require-cargo]
+ *   node scripts/check-rust-licenses.mjs --require-cargo --quantlinks-only
  */
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -267,6 +270,7 @@ export function formatRustLicenseCheckReport(evaluation) {
 /**
  * @typedef {object} RustLicenseCheckOptions
  * @property {boolean} [requireCargo] Exit 1 instead of skipping when cargo is missing.
+ * @property {boolean} [quantlinksOnly] Scan only the quantlinks sidecar; do not require `.rsstack/`.
  * @property {() => boolean} [cargoAvailable]
  * @property {() => boolean} [rsstackPresent]
  * @property {() => unknown} [loadMetadata]
@@ -287,16 +291,19 @@ export function runRustLicenseCheck(options = {}) {
   const rsstackPresent = options.rsstackPresent ?? (() => fs.existsSync(RSSTACK_DIR));
   const loadMetadata = options.loadMetadata ?? (() => runCargoMetadata());
   const injectedMetadata = typeof options.loadMetadata === 'function';
+  const quantlinksOnly = Boolean(options.quantlinksOnly);
   const provisionQuantlinks =
     options.provisionQuantlinks ??
-    (injectedMetadata && !options.loadQuantlinksMetadata
+    (injectedMetadata && !quantlinksOnly && !options.loadQuantlinksMetadata
       ? null
       : () => {
           provisionQuantlinksCheckout();
         });
   const loadQuantlinksMetadata =
     options.loadQuantlinksMetadata ??
-    (injectedMetadata ? null : () => runCargoMetadata({ cwd: QUANTLINKS_SIDECAR_DIR }));
+    (injectedMetadata && !quantlinksOnly
+      ? null
+      : () => runCargoMetadata({ cwd: QUANTLINKS_SIDECAR_DIR }));
 
   if (!cargoAvailable()) {
     if (options.requireCargo) {
@@ -309,7 +316,7 @@ export function runRustLicenseCheck(options = {}) {
     return 0;
   }
 
-  if (!rsstackPresent()) {
+  if (!quantlinksOnly && !rsstackPresent()) {
     stderr.write(
       'check:rust-licenses: .rsstack/ not provisioned; run scripts/clone-ratspeak-stack.sh\n',
     );
@@ -317,10 +324,12 @@ export function runRustLicenseCheck(options = {}) {
   }
 
   try {
-    const packages = collectRustPackages(loadMetadata());
+    const packages = quantlinksOnly ? [] : collectRustPackages(loadMetadata());
     if (provisionQuantlinks && loadQuantlinksMetadata) {
       provisionQuantlinks();
       packages.push(...collectRustPackages(loadQuantlinksMetadata()));
+    } else if (quantlinksOnly) {
+      throw new Error('check:rust-licenses: quantlinks metadata loader is missing');
     }
     const evaluation = evaluateRustPackages(packages);
     const report = formatRustLicenseCheckReport(evaluation);
@@ -338,5 +347,10 @@ export function runRustLicenseCheck(options = {}) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exit(runRustLicenseCheck({ requireCargo: process.argv.includes('--require-cargo') }));
+  process.exit(
+    runRustLicenseCheck({
+      requireCargo: process.argv.includes('--require-cargo'),
+      quantlinksOnly: process.argv.includes('--quantlinks-only'),
+    }),
+  );
 }

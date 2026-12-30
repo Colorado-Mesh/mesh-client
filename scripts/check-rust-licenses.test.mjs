@@ -323,4 +323,42 @@ describe('runRustLicenseCheck', () => {
     expect(code).toBe(1);
     expect(stderr.text()).toMatch(/boom/);
   });
+
+  it('scans only the quantlinks sidecar when --quantlinks-only is set', () => {
+    const stdout = sink();
+    let provisioned = false;
+    const code = runRustLicenseCheck({
+      quantlinksOnly: true,
+      cargoAvailable: () => true,
+      rsstackPresent: () => false,
+      loadMetadata: () => {
+        throw new Error('reticulum metadata should not load');
+      },
+      provisionQuantlinks: () => {
+        provisioned = true;
+      },
+      loadQuantlinksMetadata: () => ({ packages: [pkg('quantlinks-net-access', 'AGPL-3.0-only')] }),
+      stdout,
+      stderr: sink(),
+    });
+    expect(provisioned).toBe(true);
+    expect(code).toBe(0);
+    expect(stdout.text()).toMatch(/1 crates across 1 license string/);
+    expect(stdout.text()).toMatch(/AGPL-3\.0-only/);
+  });
+
+  it('fails quantlinks-only scans on a disallowed sidecar license', () => {
+    const stderr = sink();
+    const code = runRustLicenseCheck({
+      quantlinksOnly: true,
+      cargoAvailable: () => true,
+      rsstackPresent: () => false,
+      provisionQuantlinks: () => {},
+      loadQuantlinksMetadata: () => ({ packages: [pkg('closed', 'Proprietary', '0.1.0')] }),
+      stdout: sink(),
+      stderr,
+    });
+    expect(code).toBe(1);
+    expect(stderr.text()).toMatch(/Proprietary: closed@0\.1\.0/);
+  });
 });

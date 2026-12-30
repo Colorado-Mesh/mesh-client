@@ -43,7 +43,7 @@ jobs:
         working-directory: quantlinks-sidecar
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: Check Rust licenses
-        run: node scripts/check-rust-licenses.mjs --require-cargo
+        run: node scripts/check-rust-licenses.mjs --require-cargo --quantlinks-only
 
   build:
     strategy:
