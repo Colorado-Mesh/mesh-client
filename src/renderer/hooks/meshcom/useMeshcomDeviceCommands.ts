@@ -67,23 +67,18 @@ export function useMeshcomDeviceCommands(
   // mutating command (e.g. `--setgrc`) cannot commit a stale snapshot afterward.
   const settingsGenerationRef = useRef(0);
 
-  const transport = useMemo((): MeshComDeviceHandle['transport'] | null => {
-    if (
-      connectionType === 'serial' ||
-      connectionType === 'ble' ||
-      connectionType === 'udp' ||
-      connectionType === 'tcp' ||
-      connectionType === 'netconsole'
-    ) {
-      return connectionType;
-    }
-    return resolveHandle()?.transport ?? null;
-  }, [connectionType, resolveHandle]);
-
+  const activeHandle = resolveHandle();
+  const transport: MeshComDeviceHandle['transport'] | null =
+    connectionType === 'serial' ||
+    connectionType === 'ble' ||
+    connectionType === 'udp' ||
+    connectionType === 'tcp' ||
+    connectionType === 'netconsole'
+      ? connectionType
+      : (activeHandle?.transport ?? null);
   const available = meshcomDeviceCommandTransport(transport) != null;
   const identityId = resolveIdentityId();
   const settingsKey = connectionSettingsKey(identityId, transport);
-  const activeHandle = resolveHandle();
   // Expose snapshot only for the same identity/transport *and* the same radio handle that
   // produced it — reconnect on the same key must not reuse a prior FWVER for the RM gate.
   const settings =

@@ -16,6 +16,8 @@ import { saveLastConnection } from '../lib/lastConnectionStorage';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
 import type { MeshComDeviceHandle } from '../lib/protocols/MeshComProtocol';
 import { ensureMeshcomProtocolLoaded } from '../lib/protocols/meshcomProtocolLoader';
+import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
+import { releaseConflictingSerialSessionsUnlocked } from '../lib/serialPortClaim';
 import { getMeshcomSession } from '../lib/sessions/meshcomSession';
 import { useIdentityStore } from '../stores/identityStore';
 import { useMeshcomRuntime } from './useMeshcomRuntime';
@@ -33,6 +35,8 @@ class FakePort extends EventTarget {
   private waiting: (() => void)[] = [];
   hold = false;
   unplugged = false;
+  /** What was written since the port last opened. */
+  written: string[] = [];
 
   constructor(readonly portId: string) {
     super();
@@ -45,8 +49,14 @@ class FakePort extends EventTarget {
   async open(): Promise<void> {
     if (this.unplugged) throw new Error('Failed to open serial port');
     if (this.hold) await new Promise<void>((resolve) => this.waiting.push(resolve));
+    const written: string[] = [];
+    this.written = written;
     this.readable = new ReadableStream();
-    this.writable = new WritableStream();
+    this.writable = new WritableStream({
+      write: (bytes) => {
+        written.push(new TextDecoder().decode(bytes));
+      },
+    });
   }
 
   get opening(): boolean {
@@ -88,6 +98,9 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
   /** What a NET Console radio answers to `--info`. Null when it stays silent. */
   let infoReply: string | null;
   let tcpData: Set<(bytes: Uint8Array) => void>;
+  /** Pending while main is still closing a Bluetooth link. */
+  let bleClose: Promise<void>;
+  let finishBleClose: () => void;
   let spies: MockInstance[];
   let driverConnect: MockInstance<typeof connectionDriver.connect>;
   let app: { current: ReturnType<typeof useMeshcomRuntime> };
@@ -151,6 +164,8 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     writes = [];
     lost = { tcp: new Set(), udp: new Set(), ble: new Set() };
     infoReply = null;
+    bleClose = Promise.resolve();
+    finishBleClose = () => {};
     tcpData = new Set();
     const api = window.electronAPI;
     const { tcp, udp } = api.meshcom;
@@ -191,7 +206,7 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       vi.spyOn(api, 'gattToRadio').mockImplementation(() => write('ble')),
       vi.spyOn(api, 'disconnectGatt').mockImplementation(() => {
         endBle();
-        return Promise.resolve();
+        return bleClose;
       }),
       vi.spyOn(api, 'onGattDisconnected').mockImplementation((cb) =>
         listen('ble')(() => {
@@ -208,7 +223,8 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
   });
 
   afterEach(async () => {
-    // The driver's lifecycle gate is app-wide: an open that never ends would hold it for good.
+    // The driver's lifecycle gate is app-wide: an open or close that never ends would hold it.
+    finishBleClose();
     for (let i = 0; i < 5; i++) {
       for (const entry of opens) if (!entry.settled) entry.fail();
       await advance(4_000);
@@ -468,6 +484,79 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     );
   });
 
+  /** The user sends a chat message, the way the chat panel does. */
+  async function chat(text: string): Promise<void> {
+    const identityId = useIdentityStore.getState().activeIdentityId ?? '';
+    await act(async () => {
+      sendChatOnIdentity(identityId, { text, channelIndex: 0 });
+      await vi.advanceTimersByTimeAsync(500);
+    });
+  }
+
+  it('a connect cancelled while the link it replaces is closing stays cancelled', async () => {
+    await connectTo('ble', '10.0.0.7', 1);
+    bleClose = new Promise((resolve) => (finishBleClose = resolve));
+    const second = await pick('tcp', '10.0.0.8');
+    (await openNumber(2, '10.0.0.8')).succeed();
+    await runUntil(() => links.ble === null);
+    expect({ connect: second(), tcp: links.tcp }).toEqual({ connect: 'pending', tcp: '10.0.0.8' });
+
+    await cancel();
+    finishBleClose();
+    await runUntil(() => second() !== 'pending');
+    await advance(20_000);
+
+    expect({ links, status: app.current.state.status }).toEqual({
+      links: { tcp: null, udp: null, ble: null },
+      status: 'disconnected',
+    });
+  });
+
+  describe('a chat message', () => {
+    it.each([
+      { oldType: 'udp', newType: 'ble', kind: 'ble' },
+      { oldType: 'ble', newType: 'udp', kind: 'udp' },
+      { oldType: 'http', newType: 'udp', kind: 'udp' },
+    ] as const)(
+      'goes to the $newType radio picked while a $oldType radio was in use',
+      async ({ oldType, newType, kind }) => {
+        await connectTo(oldType, '10.0.0.7', 1);
+        const second = await pick(newType, '10.0.0.8');
+        (await openNumber(2, '10.0.0.8')).succeed();
+        await expectOnlyLink(second, { [kind]: '10.0.0.8' });
+        writes = [];
+
+        await chat('hello');
+
+        expect(writes).toEqual([`${kind} 10.0.0.8`]);
+      },
+    );
+
+    it('goes to the radio the user picked again right after its link dropped', async () => {
+      await connectTo('udp', '10.0.0.7', 1);
+      loseLink('udp');
+      const second = await pick('udp', '10.0.0.7');
+      (await openNumber(2, '10.0.0.7')).succeed();
+      await expectOnlyLink(second, { udp: '10.0.0.7' });
+      writes = [];
+
+      await chat('hello');
+
+      expect(writes).toEqual(['udp 10.0.0.7']);
+    });
+
+    it('still goes to the radio in use while a newer connect is opening', async () => {
+      await connectTo('udp', '10.0.0.7', 1);
+      await pick('ble', '10.0.0.8');
+      await openNumber(2, '10.0.0.8');
+      writes = [];
+
+      await chat('hello');
+
+      expect(writes).toEqual(['udp 10.0.0.7']);
+    });
+  });
+
   describe('the settings of a NET Console radio', () => {
     const shown = () => app.current.deviceCommands.settings?.callsign;
 
@@ -572,6 +661,128 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       await advance(5_000);
 
       expect({ connect: second(), a: portA.isOpen }).toEqual({ connect: 'done', a: true });
+    });
+
+    /** The radio on port A is in use. */
+    async function connectPortA(): Promise<void> {
+      saveLastConnection('meshcom', { type: 'serial', serialPortId: 'port-a' });
+      const first = await pick('serial', '');
+      await runUntil(() => first() !== 'pending');
+      expect({ first: first(), a: portA.isOpen }).toEqual({ first: 'done', a: true });
+    }
+
+    async function dropPortA(): Promise<void> {
+      act(() => {
+        portA.dispatchEvent(new Event('disconnect'));
+      });
+      await advance(100);
+      expect(portA.isOpen).toBe(false);
+    }
+
+    describe('after the radio dropped and the app opened it again', () => {
+      beforeEach(async () => {
+        await connectPortA();
+        await dropPortA();
+        await runUntil(() => portA.isOpen && app.current.state.status === 'configured');
+        await advance(5_000);
+      });
+
+      it.each([
+        { what: 'a chat message', send: () => chat('hello'), wire: 'hello' },
+        {
+          what: 'a position',
+          send: () => app.current.sendPositionToDevice(40, -105),
+          wire: '--setlat 40',
+        },
+        {
+          what: 'a new owner',
+          send: () =>
+            app.current.setOwner({ longName: 'N0CALL-1', shortName: 'Test', isLicensed: true }),
+          wire: '--setcall N0CALL-1',
+        },
+        {
+          what: 'an MHEARD request',
+          send: () => app.current.requestMeshcomMheard(1),
+          wire: '--mheard',
+        },
+      ])('$what reaches it', async ({ send, wire }) => {
+        let result = 'pending';
+        const before = portA.written.length;
+        await act(async () => {
+          void send().then(
+            () => (result = 'done'),
+            (e: unknown) => (result = String(e)),
+          );
+          await vi.advanceTimersByTimeAsync(20_000);
+        });
+
+        expect({ result, sent: portA.written.slice(before).join('') }).toEqual({
+          result: 'done',
+          sent: expect.stringContaining(wire) as string,
+        });
+      });
+    });
+
+    describe('the port is free for another protocol after a newer tcp connect', () => {
+      /** Meshtastic opens port A, and asks the other protocols to let go of it first. */
+      async function meshtasticTakesPortA(): Promise<void> {
+        await act(async () => {
+          await releaseConflictingSerialSessionsUnlocked(
+            'meshtastic',
+            portA as unknown as SerialPort,
+          );
+          await vi.advanceTimersByTimeAsync(1_000);
+        });
+      }
+
+      it.each([
+        { when: 'it was in use', drop: () => Promise.resolve() },
+        { when: 'it had dropped', drop: dropPortA },
+      ])('when $when', async ({ drop }) => {
+        await connectPortA();
+        await drop();
+        const second = await pick('tcp', '10.0.0.8');
+        (await openNumber(1, '10.0.0.8')).succeed();
+        await expectOnlyLink(second, { tcp: '10.0.0.8' });
+
+        await meshtasticTakesPortA();
+
+        expect({ a: portA.isOpen, tcp: links.tcp, status: app.current.state.status }).toEqual({
+          a: false,
+          tcp: '10.0.0.8',
+          status: 'configured',
+        });
+      });
+
+      it('when it opened late', async () => {
+        saveLastConnection('meshcom', { type: 'serial', serialPortId: 'port-a' });
+        portA.hold = true;
+        await pick('serial', '');
+        await runUntil(() => portA.opening);
+        const second = await pick('tcp', '10.0.0.8');
+        portA.succeed();
+        (await openNumber(1, '10.0.0.8')).succeed();
+        await expectOnlyLink(second, { tcp: '10.0.0.8' });
+
+        await meshtasticTakesPortA();
+
+        expect({ a: portA.isOpen, tcp: links.tcp, status: app.current.state.status }).toEqual({
+          a: false,
+          tcp: '10.0.0.8',
+          status: 'configured',
+        });
+      });
+    });
+
+    it('device commands are not offered after a switch to KISS', async () => {
+      await connectPortA();
+      expect(app.current.deviceCommands.available).toBe(true);
+
+      const second = await pick('http', '10.0.0.8');
+      (await openNumber(1, '10.0.0.8')).succeed();
+      await expectOnlyLink(second, { tcp: '10.0.0.8' });
+
+      expect(app.current.deviceCommands.available).toBe(false);
     });
 
     describe.each(['the user', 'the app'] as const)(
