@@ -32,7 +32,10 @@ import {
   persistSerialPortIdentity,
   selectGrantedSerialPort,
 } from '../../serialPortSignature';
-import { MESHCORE_BLE_DEVICE_QUERY_TIMEOUT_MS } from '../../timeConstants';
+import {
+  MESHCORE_BLE_DEVICE_QUERY_TIMEOUT_MS,
+  MESHCORE_TCP_HANDSHAKE_TIMEOUT_MS,
+} from '../../timeConstants';
 
 // ─── Public params type ───────────────────────────────────────────────────────
 
@@ -208,11 +211,25 @@ class IpcTcpConnection {
         releaseListeners();
         instance.onDisconnected();
       };
+      // Set once the handshake has failed. The next connect may be open by the time a late write
+      // of this one fails, and that failure must not be reported as the new link's.
+      let handshakeFailed = false;
+      let socketOpen = false;
+      let rejectHandshake!: (err: Error) => void;
+      const closedDuringHandshake = new Promise<never>((_resolve, reject) => {
+        rejectHandshake = reject;
+      });
+      // The socket usually closes long after the handshake, when nothing awaits this any more.
+      void closedDuringHandshake.catch(() => undefined);
       class TcpOverIpc extends (SerialConnection as unknown as new () => SerialConnectionInstance) {
         async write(bytes: Uint8Array) {
           try {
             await window.electronAPI.meshcore.tcp.write(Array.from(bytes));
           } catch (e) {
+            if (handshakeFailed) {
+              console.debug('[IpcTcpConnection] write failed after the handshake was given up', e);
+              throw e;
+            }
             // OpenHop-accepted dead bridge: expected; keep noise at debug (stats/outbox thrash).
             if (isMeshcoreTcpOpenHopDeadAccepted()) {
               console.debug('[IpcTcpConnection] write on OpenHop dead bridge', e);
@@ -245,11 +262,31 @@ class IpcTcpConnection {
           void instance.onDataReceived(bytes);
         });
         const offDisc = window.electronAPI.meshcore.tcp.onDisconnected(() => {
+          // Main reports a refused connect's close just after rejecting it, which can be after the
+          // next connect started listening. A close before our socket opened is never ours.
+          if (!socketOpen) return;
           notifyDisconnectedOnce(instance);
+          rejectHandshake(new Error('MeshCore TCP connection closed during the handshake'));
         });
         this.cleanupFns = [offData, offDisc];
         await window.electronAPI.meshcore.tcp.connect(this.host, this.port);
-        await instance.onConnected();
+        socketOpen = true;
+        try {
+          // meshcore.js waits for the first reply without a limit, and both the connect chain and
+          // ConnectionDriver's lifecycle gate are held until this settles.
+          await withTimeout(
+            Promise.race([instance.onConnected(), closedDuringHandshake]),
+            MESHCORE_TCP_HANDSHAKE_TIMEOUT_MS,
+            'MeshCore TCP handshake',
+          );
+        } catch (e) {
+          handshakeFailed = true;
+          // Main holds one socket and does not know whose it is: close it before the chain moves on.
+          await window.electronAPI.meshcore.tcp.disconnect().catch((err: unknown) => {
+            console.debug('[IpcTcpConnection] disconnect after failed handshake', err);
+          });
+          throw e;
+        }
       } catch (e) {
         console.error('mcL0994 [IpcTcpConnection] connect/onConnected error', e);
         this.releaseIpcListeners();
@@ -299,6 +336,8 @@ class WebSocketCompanionConnection extends MeshcoreConnectionBase {
   private closed = false;
   private ownsBridge = false;
   private notifiedDisconnect = false;
+  /** Set once connect() has failed: a write that fails later says nothing about the next link. */
+  private connectFailed = false;
 
   constructor(private readonly url: string) {
     super();
@@ -331,10 +370,6 @@ class WebSocketCompanionConnection extends MeshcoreConnectionBase {
     return this.closed;
   }
 
-  private hasBridge(): boolean {
-    return this.ownsBridge;
-  }
-
   async connect(): Promise<void> {
     const runConnect = async (): Promise<void> => {
       if (this.isClosed()) {
@@ -361,7 +396,7 @@ class WebSocketCompanionConnection extends MeshcoreConnectionBase {
       });
       this.cleanupFns = [offData, offDisc];
       this.ownsBridge = true;
-      try {
+      const openAndHandshake = async (): Promise<void> => {
         await window.electronAPI.meshcore.ws.connect(this.url);
         if (this.isClosed()) {
           throw new Error('WebSocket companion closed during connect');
@@ -370,13 +405,23 @@ class WebSocketCompanionConnection extends MeshcoreConnectionBase {
         if (this.isClosed()) {
           throw new Error('WebSocket companion closed during connect');
         }
+      };
+      try {
+        // Limited in here, not around connect(): the limit must release the chain, and time spent
+        // waiting for an earlier connect must not count.
+        await withTimeout(
+          openAndHandshake(),
+          MESHCORE_WS_CONNECT_TIMEOUT_MS,
+          `WebSocket companion connection timed out: ${this.url}`,
+        );
       } catch (e: unknown) {
+        this.connectFailed = true;
         inboundRetireByConn.delete(this);
         this.releaseIpcCleanupFns();
-        if (this.hasBridge()) {
-          this.ownsBridge = false;
-          await window.electronAPI.meshcore.ws.disconnect().catch(() => undefined);
-        }
+        // Always, as a failed write drops `ownsBridge` while main may still hold the socket: its
+        // close report would then reach the next connect.
+        this.ownsBridge = false;
+        await window.electronAPI.meshcore.ws.disconnect().catch(() => undefined);
         throw e instanceof Error ? e : new Error('Could not open WebSocket companion address');
       }
     };
@@ -410,6 +455,10 @@ class WebSocketCompanionConnection extends MeshcoreConnectionBase {
     try {
       await window.electronAPI.meshcore.ws.write(Array.from(frame));
     } catch (e: unknown) {
+      if (this.connectFailed) {
+        console.debug('[WebSocketCompanionConnection] write failed after connect was given up', e);
+        throw e;
+      }
       if (isMeshcoreTcpOpenHopDeadAccepted()) {
         console.debug('[WebSocketCompanionConnection] write on closed bridge', e);
       } else {
@@ -435,11 +484,7 @@ class WebSocketCompanionConnection extends MeshcoreConnectionBase {
 async function connectWebSocket(url: string): Promise<Connection> {
   const conn = new WebSocketCompanionConnection(url);
   try {
-    await withTimeout(
-      conn.connect(),
-      MESHCORE_WS_CONNECT_TIMEOUT_MS,
-      `WebSocket companion connection timed out: ${url}`,
-    );
+    await conn.connect();
     return conn as unknown as Connection;
   } catch (e) {
     await conn.close().catch(() => undefined);

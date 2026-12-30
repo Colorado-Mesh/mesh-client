@@ -749,6 +749,7 @@ import {
   MESHCORE_ROOM_SYNC_MIN_MESH_TX_SPACING_MS,
   MESHCORE_ROOM_SYNC_ROUTE_RESOLVE_FAST_MS,
   MESHCORE_ROOM_SYNC_TICK_MS,
+  MESHCORE_SETUP_REPLY_TIMEOUT_MS,
   MESHCORE_STATS_POLL_MS,
   MESHCORE_STATS_RPC_TIMEOUT_MS,
   MESHCORE_TRACE_PING_DIRECT_FIRST_EXTRA_MS,
@@ -1542,6 +1543,11 @@ function buildMeshcoreContactDbRow(
     new Date().toISOString(),
     hopsAway ?? prevHopsAway ?? undefined,
   );
+}
+
+/** For setup calls without a limit of their own. The caller logs the timeout and carries on. */
+function limitMeshcoreSetupReply<T>(reply: Promise<T>, label: string): Promise<T> {
+  return withTimeout(reply, MESHCORE_SETUP_REPLY_TIMEOUT_MS, label);
 }
 
 function readMeshcoreFloodScopeHashtagSetting(): string {
@@ -4494,7 +4500,10 @@ export function useMeshcoreRuntime() {
           try {
             const savedManual = localStorage.getItem(MANUAL_CONTACTS_KEY) === 'true';
             if (savedManual) {
-              await awaitUnlessMeshcoreSetupCancelled(setupGen, conn.setManualAddContacts());
+              await awaitUnlessMeshcoreSetupCancelled(
+                setupGen,
+                limitMeshcoreSetupReply(conn.setManualAddContacts(), 'setManualAddContacts'),
+              );
             }
           } catch (e) {
             if (isMeshcoreSetupAbortError(e)) throw e;
@@ -4507,7 +4516,7 @@ export function useMeshcoreRuntime() {
 
           await awaitUnlessMeshcoreSetupCancelled(
             setupGen,
-            conn.syncDeviceTime().catch((e: unknown) => {
+            limitMeshcoreSetupReply(conn.syncDeviceTime(), 'syncDeviceTime').catch((e: unknown) => {
               rethrowMeshcoreSetupAbortFromTcpDead(e);
               console.warn(
                 'mcL1218 [useMeshcoreRuntime] syncDeviceTime error ' + errLikeToLogString(e),
@@ -4516,8 +4525,7 @@ export function useMeshcoreRuntime() {
           );
           await awaitUnlessMeshcoreSetupCancelled(
             setupGen,
-            conn
-              .getBatteryVoltage()
+            limitMeshcoreSetupReply(conn.getBatteryVoltage(), 'getBatteryVoltage')
               .then(({ batteryMilliVolts }) => {
                 setSelfInfo((prev) => (prev ? { ...prev, batteryMilliVolts } : prev));
               })
@@ -4545,7 +4553,10 @@ export function useMeshcoreRuntime() {
             if (floodHashtag || hasPendingMeshcoreFloodScopeRestore()) {
               await awaitUnlessMeshcoreSetupCancelled(
                 setupGen,
-                applyMeshcoreFloodScope(conn, floodHashtag),
+                limitMeshcoreSetupReply(
+                  applyMeshcoreFloodScope(conn, floodHashtag),
+                  'applyMeshcoreFloodScope',
+                ),
               );
               clearPendingMeshcoreFloodScopeRestores();
             }
@@ -4561,7 +4572,10 @@ export function useMeshcoreRuntime() {
           try {
             const deviceInfo = await awaitUnlessMeshcoreSetupCancelled(
               setupGen,
-              conn.deviceQuery(MESHCORE_DEVICE_QUERY_APP_VER),
+              limitMeshcoreSetupReply(
+                conn.deviceQuery(MESHCORE_DEVICE_QUERY_APP_VER),
+                'deviceQuery',
+              ),
             );
             const pathFields = parsePathHashModeFromDeviceQuery(deviceInfo);
             if (isMeshcorePathHashMode(pathFields.pathHashMode)) {
@@ -5233,6 +5247,7 @@ export function useMeshcoreRuntime() {
 
   const attemptMeshcoreReconnect = useCallback(async () => {
     let openedDriverIdentityId: string | undefined;
+    let openFailed = false;
     await runLoraRfReconnectAttempt({
       logTag: 'useMeshcoreRuntime',
       protocol: 'meshcore',
@@ -5396,6 +5411,9 @@ export function useMeshcoreRuntime() {
           host: params.rfType === 'tcp' ? (params.httpAddress ?? 'localhost') : undefined,
           portSignature:
             params.rfType === 'serial' ? (params.serialPortId ?? undefined) : undefined,
+        }).catch((err: unknown) => {
+          openFailed = true;
+          throw err;
         });
         openedDriverIdentityId = opened.driverIdentityId;
         if (meshcoreReconnectGenerationRef.current !== generation || !attemptActive()) {
@@ -5468,14 +5486,20 @@ export function useMeshcoreRuntime() {
           requestChatOutboxDrain('meshcore');
         }
       },
-      onAttemptError: async (err, { lateTransport }) => {
+      onAttemptError: async (err, { generation, lateTransport }) => {
         // Stop background initConn RPCs (getSelfInfo/getContacts/getChannels/etc.) if open
         // resolved into attach after the budget fired. Not BLE-specific: raceWithDeadline now
         // guards every transport's reconnect attempt, so a TCP/serial attempt can hit this same
         // path — bumping only for BLE here left non-BLE stale setup RPCs free to keep running
         // and apply state after the attempt was already declared failed.
-        meshcoreSetupGenerationRef.current += 1;
-        radioChatSyncInFlightRef.current = null;
+        // Not when a newer connect replaced this attempt and its open failed: nothing of it is
+        // running or can still open, and the bump would drop the radio that connect is opening.
+        const replacedAfterFailedOpen =
+          openFailed && meshcoreReconnectGenerationRef.current !== generation;
+        if (!replacedAfterFailedOpen) {
+          meshcoreSetupGenerationRef.current += 1;
+          radioChatSyncInFlightRef.current = null;
+        }
         if (isMeshcoreSetupAbortError(err)) {
           // Setup abort means connection-lost (or a newer connect) bumped setup generation while
           // this attempt's initConn was still running. Do NOT clear isReconnecting — that flag is
