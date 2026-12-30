@@ -3838,7 +3838,7 @@
 <li><code>issuedAt</code> and <code>expiresAt</code> (ISO timestamps)</li>
 <li><code>artifacts</code>: non-empty, sorted by name, each with <code>{ name, size, sha256 }</code></li>
 </ul>
-<p>Selected update artifacts are the final Electron installers: Windows <code>.exe</code> (x64 and arm64), macOS <code>.dmg</code> and <code>-mac.zip</code>, Linux <code>.AppImage</code>, <code>.deb</code>, and <code>.rpm</code>. Blockmaps, <code>latest*.yml</code>, Flatpak bundles, attestation files, and draft helper files are deliberately excluded. The signer requires every supported installer type.</p>
+<p>Selected update artifacts are the final Electron installers: Windows <code>.exe</code> (x64 and arm64), macOS <code>.dmg</code> and <code>-mac.zip</code>, Linux <code>.AppImage</code>, <code>.deb</code>, and <code>.rpm</code>. Linux portable <code>-linux-x64.zip</code> / <code>-linux-arm64.zip</code> archives ship on GitHub Releases and are provenance-attested, but they are not in-app update artifacts; <code>latest-linux.yml</code> stays on the AppImage. Blockmaps, <code>latest*.yml</code>, Flatpak bundles, attestation files, and draft helper files are deliberately excluded. The signer requires every supported installer type.</p>
 <p><code>update-manifest.json.sig</code> is a JSON envelope with <code>schemaVersion: 1</code>, <code>algorithm: "ed25519"</code>, <code>keyId</code>, and base64 <code>signature</code> over the raw manifest file bytes. <code>keyId</code> is the SHA-256 of the trusted public key's SPKI DER bytes. The client validates every configured key entry (algorithm, canonical base64, key ID match) and fails closed when no trusted key matches.</p>
 <h3 id="revision-ordering-and-expiry">Revision ordering and expiry<a class="headerlink" href="#revision-ordering-and-expiry" title="Permanent link">&para;</a></h3>
 <p><code>manifestRevision</code> is allocated at signing as:</p>
@@ -3951,7 +3951,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 18, 2026 18:12:30 UTC">December 18, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 30, 2026 02:52:39 UTC">December 30, 2026</span>
   </span>
 
     

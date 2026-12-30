@@ -3617,7 +3617,7 @@
 </tr>
 <tr>
 <td><strong>Linux</strong></td>
-<td>x86_64 or aarch64; AppImage, <code>.deb</code>, <code>.rpm</code>, Flatpak, or Nix flake</td>
+<td>x86_64 or aarch64; portable <code>.zip</code>, AppImage, <code>.deb</code>, <code>.rpm</code>, Flatpak, or Nix flake</td>
 </tr>
 </tbody>
 </table>
@@ -3626,12 +3626,19 @@
 <li><strong>Windows (Intel/AMD x64):</strong> <code>Mesh-client-Setup-{version}.exe</code></li>
 <li><strong>Windows 11 on ARM (Snapdragon, etc.):</strong> <code>Mesh-client-Setup-{version}-arm64.exe</code> — do not use the x64 installer on native ARM hardware.</li>
 </ul>
+<p><strong>Linux downloads</strong> from GitHub Releases:</p>
+<ul>
+<li><strong>Portable extractable archives:</strong> <code>Mesh-client-{version}-linux-x64.zip</code> and <code>Mesh-client-{version}-linux-arm64.zip</code>. Unzip, then run the <code>mesh-client</code> launcher inside the extracted folder. These archives are the normal extractable packages for both architectures.</li>
+<li><strong>AppImage</strong> is the no-install runner (<code>Mesh-client-{version}.AppImage</code> for x86_64, <code>Mesh-client-{version}-arm64.AppImage</code> for aarch64). Make it executable with <code>chmod +x</code> before launching. The in-app updater uses the AppImage.</li>
+<li><strong>Distro packages:</strong> <code>mesh-client_{version}_amd64.deb</code> / <code>mesh-client_{version}_arm64.deb</code>, and <code>mesh-client-{version}.x86_64.rpm</code> / <code>mesh-client-{version}.aarch64.rpm</code>. Install with the distro package manager.</li>
+</ul>
+<p>Opening a Linux <code>.rpm</code> with a Windows archive tool can show nested archives and leftover bytes after the payload. That is the RPM container format (lead, signature, then compressed cpio), not a corrupt or extra-payload official package. <code>.deb</code>, <code>.rpm</code>, and AppImage are not Windows installers.</p>
 <p><strong>Flatpak</strong> bundles (<code>org.coloradomesh.MeshClient.flatpak-x86_64.flatpak</code> and <code>org.coloradomesh.MeshClient.flatpak-aarch64.flatpak</code>) are published on each version tag for Flatpak-enabled Linux:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>flatpak<span class="w"> </span>install<span class="w"> </span>--user<span class="w"> </span>./org.coloradomesh.MeshClient.flatpak-x86_64.flatpak<span class="w"> </span><span class="c1"># or -aarch64</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>flatpak<span class="w"> </span>run<span class="w"> </span>org.coloradomesh.MeshClient
 </code></pre></div>
 <p>VMware guests and other GPU edge cases: <a href="../troubleshooting/#flatpak-vmwgfx-driver-missing-vmware-on-macos">Flatpak troubleshooting</a>.</p>
-<p><strong>Arch Linux (AUR, third-party):</strong> community package <a href="https://aur.archlinux.org/packages/mesh-client"><code>mesh-client</code></a> (maintainer <code>victorix</code>) — <strong>not</strong> maintained by Colorado Mesh. Prefer <a href="https://github.com/Colorado-Mesh/mesh-client/releases">GitHub Releases</a> AppImage / <code>.deb</code> / <code>.rpm</code> / Flatpak for official builds. Report packaging issues on the AUR package page; report app bugs on GitHub.</p>
+<p><strong>Arch Linux (AUR, third-party):</strong> community package <a href="https://aur.archlinux.org/packages/mesh-client"><code>mesh-client</code></a> (maintainer <code>victorix</code>) — <strong>not</strong> maintained by Colorado Mesh. Prefer <a href="https://github.com/Colorado-Mesh/mesh-client/releases">GitHub Releases</a> portable <code>.zip</code> / AppImage / <code>.deb</code> / <code>.rpm</code> / Flatpak for official builds. Report packaging issues on the AUR package page; report app bugs on GitHub.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>yay<span class="w"> </span>-S<span class="w"> </span>mesh-client<span class="w"> </span><span class="c1"># or: paru -S mesh-client</span>
 </code></pre></div>
 <p><strong>Nix (NixOS, other Linux, Apple-silicon macOS):</strong> the repo root ships a <code>flake.nix</code> that builds the app and the Reticulum sidecar from source for <code>x86_64-linux</code>, <code>aarch64-linux</code>, and <code>aarch64-darwin</code> (Intel Macs are not supported). This is the easiest route on NixOS, where the prebuilt Electron binaries do not run. It is a source build, not a signed release artifact, so the first run compiles everything locally and can take a while.</p>
@@ -3678,7 +3685,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 29, 2026 00:59:43 UTC">December 29, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 30, 2026 02:53:47 UTC">December 30, 2026</span>
   </span>
 
     
