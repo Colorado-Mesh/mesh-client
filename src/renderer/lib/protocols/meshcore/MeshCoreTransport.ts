@@ -77,6 +77,11 @@ export function retireMeshcoreConnectionInbound(conn: unknown): boolean {
  */
 export type MeshcoreCompanionEndpoint = { kind: 'tcp'; host: string } | { kind: 'ws'; url: string };
 
+/** True when a companion address uses the WebSocket session instead of the raw TCP one. */
+export function isMeshcoreWebSocketAddress(input: string): boolean {
+  return /^(?:https?|wss?):\/\//i.test(input.trim());
+}
+
 /**
  * MeshCore companion addresses accept raw TCP (`host[:port]`, default 5000) or a
  * WADAMESH/meshcomod WebSocket URL (`ws://host:8765`, also pasted `http://host:8765`).
@@ -84,7 +89,7 @@ export type MeshcoreCompanionEndpoint = { kind: 'tcp'; host: string } | { kind: 
  */
 export function resolveMeshcoreCompanionEndpoint(input: string): MeshcoreCompanionEndpoint {
   const raw = input.trim();
-  if (!/^(?:https?|wss?):\/\//i.test(raw)) return { kind: 'tcp', host: raw };
+  if (!isMeshcoreWebSocketAddress(raw)) return { kind: 'tcp', host: raw };
   const wsScheme = raw.replace(/^http:/i, 'ws:').replace(/^https:/i, 'wss:');
   let parsed: URL;
   try {

@@ -1,0 +1,447 @@
+/**
+ * An auto-reconnect attempt that was replaced must release its own link and nothing else.
+ *
+ * All MeshCore radios of a profile share one driver identity, and main holds one TCP socket, one
+ * WebSocket and one GATT session for the protocol, so a careless cleanup closes the newer connect.
+ */
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+
+import { touch } from '@/shared/touch';
+
+/** Every connection object the app created, in order. */
+const connections = vi.hoisted(() => [] as object[]);
+/** The last setup step. Its `this` is the connection the setup ran on. */
+const exportPrivateKey = vi.hoisted(() => vi.fn());
+const rpc = vi.hoisted(() => ({
+  getContacts: (): Promise<unknown> => Promise.resolve([]),
+  getSelfInfo: (): Promise<unknown> => Promise.resolve(null),
+}));
+
+vi.mock('@liamcottle/meshcore.js', () => {
+  class MockConnection {
+    private handlers = new Map<string | number, Set<(...args: unknown[]) => void>>();
+
+    constructor() {
+      connections.push(this);
+    }
+    on(event: string | number, cb: (...args: unknown[]) => void) {
+      this.handlers.set(event, (this.handlers.get(event) ?? new Set()).add(cb));
+    }
+    off(event: string | number, cb: (...args: unknown[]) => void) {
+      this.handlers.get(event)?.delete(cb);
+    }
+    once(event: string | number, cb: (...args: unknown[]) => void) {
+      const onceCb = (...args: unknown[]) => {
+        this.off(event, onceCb);
+        cb(...args);
+      };
+      this.on(event, onceCb);
+    }
+    emit(event: string | number, ...args: unknown[]) {
+      for (const cb of [...(this.handlers.get(event) ?? [])]) cb(...args);
+    }
+    // Methods, not fields: the TCP, WebSocket and BLE classes override some of them.
+    async close() {
+      await Promise.resolve();
+    }
+    async onConnected() {
+      await Promise.resolve();
+    }
+    onDisconnected() {
+      this.emit('disconnected');
+    }
+    onDataReceived(bytes: Uint8Array) {
+      touch(bytes);
+    }
+    onFrameReceived(frame: Uint8Array) {
+      touch(frame);
+    }
+    getSelfInfo = () => rpc.getSelfInfo();
+    getContacts = () => rpc.getContacts();
+    getChannels = () =>
+      Promise.resolve([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);
+    syncNextMessage = () => Promise.resolve(null);
+    getWaitingMessages = () => Promise.resolve([]);
+    sendFloodAdvert = () => Promise.resolve();
+    syncDeviceTime = () => Promise.resolve();
+    getBatteryVoltage = () => Promise.resolve({ batteryMilliVolts: 4200 });
+    deviceQuery = () => Promise.resolve({ firmwareVer: 3 });
+    exportPrivateKey = exportPrivateKey;
+  }
+
+  return {
+    CayenneLpp: { parse: vi.fn().mockReturnValue([]) },
+    Connection: MockConnection,
+    Constants: {
+      SupportedCompanionProtocolVersion: 1,
+      SerialFrameTypes: { Outgoing: 0x3c, Incoming: 0x3e },
+    },
+    SerialConnection: MockConnection,
+    WebSerialConnection: MockConnection,
+  };
+});
+
+import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
+import { BLE_RECONNECT_ATTEMPT_BUDGET_MS } from '../lib/timeConstants';
+import { mockConsoleWarn } from '../lib/vitestConsoleMock';
+import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
+import { resetMeshcoreRuntimeElectronMocks } from '../vitestClearHelpers';
+
+const SELF = {
+  publicKey: new Uint8Array(32).fill(0x5a),
+  name: 'Replace test radio',
+  type: 1,
+  txPower: 20,
+  maxTxPower: 22,
+  advLat: 0,
+  advLon: 0,
+  radioFreq: 910525,
+  radioBw: 62500,
+  radioSf: 7,
+  radioCr: 5,
+};
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+/** One of main's sessions. A new open replaces the old one, as `tcp-bridge.ts` does. */
+class MainSession {
+  /** Address of the link that is up. */
+  peer: string | null = null;
+  opens: string[] = [];
+  /** How long each open takes, by its number (1 is the first). */
+  openMs: (nth: number) => number = () => 20;
+  closeMs = 0;
+  readonly closeListeners = new Set<() => void>();
+  private pending: ((err: Error) => void) | null = null;
+
+  async open(peer: string): Promise<void> {
+    this.opens.push(peer);
+    this.drop();
+    const nth = this.opens.length;
+    await new Promise<void>((resolve, reject) => {
+      this.pending = reject;
+      setTimeout(resolve, this.openMs(nth));
+    });
+    this.pending = null;
+    this.peer = peer;
+  }
+
+  /** Closing a socket that is still connecting rejects its connect. It is not reported as a loss. */
+  async close(): Promise<void> {
+    this.drop();
+    if (this.closeMs > 0) await sleep(this.closeMs);
+  }
+
+  /** The radio closes the link. */
+  lose(): void {
+    this.peer = null;
+    for (const cb of [...this.closeListeners]) cb();
+  }
+
+  listen = (cb: () => void) => {
+    this.closeListeners.add(cb);
+    return () => {
+      this.closeListeners.delete(cb);
+    };
+  };
+
+  private drop(): void {
+    this.peer = null;
+    this.pending?.(new Error('closed before connect'));
+    this.pending = null;
+  }
+}
+
+describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
+  let tcp: MainSession;
+  let ws: MainSession;
+  let ble: MainSession;
+  let spies: MockInstance[];
+  let runtime: { current: ReturnType<typeof useMeshcoreRuntime> };
+  let unmount: (() => void) | undefined;
+
+  beforeEach(() => {
+    resetMeshcoreRuntimeElectronMocks();
+    connections.length = 0;
+    exportPrivateKey.mockReset().mockResolvedValue(new Uint8Array(64));
+    rpc.getContacts = () => Promise.resolve([]);
+    rpc.getSelfInfo = () => Promise.resolve(SELF);
+    tcp = new MainSession();
+    ws = new MainSession();
+    ble = new MainSession();
+    const api = window.electronAPI;
+    vi.mocked(api.meshcore.tcp.connect).mockImplementation((host) => tcp.open(host));
+    vi.mocked(api.meshcore.tcp.disconnect).mockImplementation(() => tcp.close());
+    vi.mocked(api.meshcore.tcp.onDisconnected).mockImplementation(tcp.listen);
+    vi.mocked(api.meshcore.tcp.onData).mockReturnValue(() => {});
+    vi.mocked(api.meshcore.ws.connect).mockImplementation((url) => ws.open(url));
+    vi.mocked(api.meshcore.ws.disconnect).mockImplementation(() => ws.close());
+    vi.mocked(api.meshcore.ws.onDisconnected).mockImplementation(ws.listen);
+    vi.mocked(api.meshcore.ws.onData).mockReturnValue(() => {});
+    vi.mocked(api.connectGatt).mockImplementation(async (_session, id) => {
+      await ble.open(id);
+      return { ok: true };
+    });
+    vi.mocked(api.disconnectGatt).mockImplementation(() => ble.close());
+    vi.mocked(api.isGattConnected).mockImplementation(() => Promise.resolve(ble.peer !== null));
+    vi.mocked(api.onGattDisconnected).mockImplementation((cb) =>
+      ble.listen(() => {
+        cb('meshcore');
+      }),
+    );
+    spies = [
+      vi.spyOn(meshcoreProtocol, 'subscribe').mockReturnValue(() => {}),
+      vi.spyOn(meshcoreProtocol, 'discoverSelf').mockResolvedValue({ publicKey: SELF.publicKey }),
+      mockConsoleWarn().spy,
+      vi.spyOn(console, 'error').mockImplementation(() => {}),
+    ];
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const rendered = renderHook(() => useMeshcoreRuntime());
+    unmount = rendered.unmount;
+    runtime = rendered.result;
+  });
+
+  afterEach(async () => {
+    unmount?.();
+    unmount = undefined;
+    // The driver's lifecycle gate is app-wide: a close still waiting on a fake timer would hold
+    // it for every later test.
+    for (const session of [tcp, ws, ble]) session.closeMs = 0;
+    await vi.advanceTimersByTimeAsync(10_000);
+    vi.useRealTimers();
+    for (const spy of spies) spy.mockRestore();
+    localStorage.clear();
+  });
+
+  async function advance(ms: number): Promise<void> {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  async function runUntil(done: () => boolean, seconds = 60): Promise<void> {
+    for (let i = 0; i < seconds * 4 && !done(); i++) await advance(250);
+    expect(done()).toBe(true);
+  }
+
+  /** The user picks a radio. Returns how the connect has settled so far. */
+  async function pick(type: 'tcp' | 'ble', address: string): Promise<() => string> {
+    let settled = 'pending';
+    await act(async () => {
+      void runtime.current
+        .connect(type, type === 'tcp' ? address : undefined, type === 'ble' ? address : undefined)
+        .then(
+          () => (settled = 'connected'),
+          (e: unknown) => (settled = `failed: ${String(e)}`),
+        );
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    return () => settled;
+  }
+
+  async function connectTo(type: 'tcp' | 'ble', address: string): Promise<void> {
+    const first = await pick(type, address);
+    await runUntil(() => first() !== 'pending');
+    expect(first()).toBe('connected');
+  }
+
+  /** The newer connect finishes, is the only link left, and stays up. */
+  async function expectOnlyLink(
+    settled: () => string,
+    link: { tcp?: string; ws?: string; ble?: string },
+  ): Promise<void> {
+    await runUntil(() => settled() !== 'pending', 120);
+    const state = () => ({
+      connect: settled(),
+      status: runtime.current.state.status,
+      tcp: tcp.peer,
+      ws: ws.peer,
+      ble: ble.peer,
+    });
+    const expected = {
+      connect: 'connected',
+      status: 'configured',
+      tcp: link.tcp ?? null,
+      ws: link.ws ?? null,
+      ble: link.ble ?? null,
+    };
+    expect(state()).toEqual(expected);
+    // Its setup ran on its own connection, not on what the replaced attempt left behind.
+    expect(exportPrivateKey.mock.contexts.at(-1)).toBe(connections.at(-1));
+    await advance(60_000);
+    expect(state()).toEqual(expected);
+  }
+
+  it('keeps the newer connect when the reconnect was loading contacts', async () => {
+    await connectTo('tcp', '10.0.0.7');
+    rpc.getContacts = () => new Promise(() => {});
+    act(() => {
+      tcp.lose();
+    });
+    await runUntil(() => tcp.opens.length === 2 && tcp.peer !== null);
+    rpc.getContacts = () => Promise.resolve([]);
+    // Slow enough that the reconnect notices it was replaced while this one opens.
+    tcp.openMs = () => 300;
+
+    const second = await pick('tcp', '10.0.0.8');
+
+    await expectOnlyLink(second, { tcp: '10.0.0.8' });
+    expect(tcp.opens).toEqual(['10.0.0.7', '10.0.0.7', '10.0.0.8']);
+  });
+
+  it('keeps the newer connect when the reconnect opens after the user picked it', async () => {
+    await connectTo('tcp', '10.0.0.7');
+    let answerSelf = (): void => {};
+    vi.mocked(meshcoreProtocol.discoverSelf).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerSelf = () => {
+            resolve({ publicKey: SELF.publicKey });
+          };
+        }),
+    );
+    act(() => {
+      tcp.lose();
+    });
+    await runUntil(() => tcp.opens.length === 2 && tcp.peer !== null);
+    await advance(250);
+
+    const second = await pick('tcp', '10.0.0.8');
+    await advance(100);
+    answerSelf();
+
+    await expectOnlyLink(second, { tcp: '10.0.0.8' });
+  });
+
+  it('keeps the newer connect when the user picked it while the reconnect was preparing', async () => {
+    await connectTo('tcp', '10.0.0.7');
+    tcp.closeMs = 2_000;
+    const closes = vi.mocked(window.electronAPI.meshcore.tcp.disconnect).mock.calls.length;
+    act(() => {
+      tcp.lose();
+    });
+    // The first close belongs to the lost link, the second to the reconnect's own preparation.
+    await runUntil(
+      () => vi.mocked(window.electronAPI.meshcore.tcp.disconnect).mock.calls.length >= closes + 2,
+    );
+
+    const second = await pick('tcp', '10.0.0.8');
+
+    await expectOnlyLink(second, { tcp: '10.0.0.8' });
+  });
+
+  it('does not start while the connect the user picked is still preparing', async () => {
+    await connectTo('tcp', '10.0.0.7');
+    act(() => {
+      tcp.lose();
+    });
+    await advance(100);
+    // Longer than the reconnect's first wait, so that wait ends inside the newer preparation. A
+    // reconnect that prepares too would close the WebSocket this connect is opening by then.
+    tcp.closeMs = 10_000;
+    ws.openMs = () => 8_000;
+
+    const second = await pick('tcp', 'ws://10.0.0.8:8765');
+
+    await expectOnlyLink(second, { ws: 'ws://10.0.0.8:8765/' });
+    expect(tcp.opens).toEqual(['10.0.0.7']);
+  });
+
+  it('closes its own BLE link, not the newer TCP one', async () => {
+    await connectTo('ble', 'aa:aa');
+    ble.openMs = (nth) => (nth === 2 ? 5_000 : 20);
+    act(() => {
+      ble.lose();
+    });
+    await runUntil(() => ble.opens.length === 2);
+
+    const second = await pick('tcp', '10.0.0.8');
+
+    await expectOnlyLink(second, { tcp: '10.0.0.8' });
+  });
+
+  it('keeps the newer BLE connect when the BLE reconnect opens after the user picked it', async () => {
+    await connectTo('ble', 'aa:aa');
+    ble.openMs = (nth) => (nth === 2 ? 5_000 : 20);
+    act(() => {
+      ble.lose();
+    });
+    await runUntil(() => ble.opens.length === 2);
+
+    const second = await pick('ble', 'bb:bb');
+
+    await expectOnlyLink(second, { ble: 'bb:bb' });
+  });
+
+  it('closes its own WebSocket link, not the newer TCP one', async () => {
+    // A WebSocket close alone starts no reconnect, so begin on TCP and let the retry use `ws://`.
+    await connectTo('tcp', 'ws://10.0.0.7:8765');
+    let answerSelf = (): void => {};
+    vi.mocked(meshcoreProtocol.discoverSelf).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerSelf = () => {
+            resolve({ publicKey: SELF.publicKey });
+          };
+        }),
+    );
+    act(() => {
+      runtime.current.onPowerResume();
+    });
+    await runUntil(() => ws.opens.length === 2 && ws.peer !== null);
+    await advance(250);
+    // The renderer has the answer already when main closes the socket, so the open still succeeds.
+    vi.mocked(window.electronAPI.meshcore.ws.disconnect).mockImplementationOnce(() =>
+      Promise.resolve(),
+    );
+
+    const second = await pick('tcp', '10.0.0.8');
+    await advance(100);
+    answerSelf();
+
+    await expectOnlyLink(second, { tcp: '10.0.0.8' });
+  });
+
+  it('does not close the retry that followed when it opens after its time budget', async () => {
+    await connectTo('ble', 'aa:aa');
+    // One attempt: a first try that stalls until its 120 s limit, then a slow second one.
+    const slowOpenMs: Record<number, number> = { 2: 600_000, 3: 70_000 };
+    ble.openMs = (nth) => slowOpenMs[nth] ?? 20;
+    act(() => {
+      ble.lose();
+    });
+    await runUntil(() => ble.opens.length === 4, BLE_RECONNECT_ATTEMPT_BUDGET_MS / 1_000 + 60);
+    await runUntil(() => runtime.current.state.status === 'configured');
+    await advance(60_000);
+
+    expect({
+      status: runtime.current.state.status,
+      ble: ble.peer,
+      opens: ble.opens.length,
+    }).toEqual({ status: 'configured', ble: 'aa:aa', opens: 4 });
+  });
+
+  it('still closes its own link when the attempt fails and nothing replaced it', async () => {
+    await connectTo('tcp', '10.0.0.7');
+    rpc.getSelfInfo = () => Promise.reject(new Error('getSelfInfo timed out'));
+    const failed = vi.fn();
+    vi.mocked(window.electronAPI.meshcore.tcp.disconnect).mockImplementation(() => {
+      if (tcp.peer) failed(tcp.opens.length);
+      return tcp.close();
+    });
+    act(() => {
+      tcp.lose();
+    });
+    await runUntil(() => failed.mock.calls.length > 0);
+
+    expect(failed).toHaveBeenCalledWith(2);
+    expect(tcp.peer).toBeNull();
+    rpc.getSelfInfo = () => Promise.resolve(SELF);
+    await runUntil(() => tcp.opens.length === 3 && runtime.current.state.status === 'configured');
+    expect(tcp.peer).toBe('10.0.0.7');
+  });
+});

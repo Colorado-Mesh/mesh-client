@@ -74,7 +74,7 @@ describe('useMeshcoreRuntime auto-reconnect (regression)', () => {
       /await prepareRfConnect\('serial'\);\s*const autoConnectSetupGen = meshcoreSetupGenerationRef\.current;/,
     );
     expect(body).toMatch(
-      /consumeProtocolSerialAutoConnectOpenGuard\('meshcore'\)[\s\S]*?if \([\s\S]*?meshcoreSetupGenerationRef\.current !== autoConnectSetupGen \|\|[\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?\) \{[\s\S]*?const stalePort = getSerialPortFromMeshcoreConnection\(opened\.conn\);[\s\S]*?await retireSupersededMeshcoreOpen\(\s*opened\.transportId,\s*'serial',\s*stalePort,\s*opened\.conn,?\s*\);[\s\S]*?throw new DOMException\(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError'\);\s*\}[\s\S]*?meshcoreConnectionParamsRef\.current = \{[\s\S]*?\};\s*await attachRfSession\(opened\.driverIdentityId, 'serial'\)/,
+      /consumeProtocolSerialAutoConnectOpenGuard\('meshcore'\)[\s\S]*?if \([\s\S]*?meshcoreSetupGenerationRef\.current !== autoConnectSetupGen \|\|[\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?\) \{[\s\S]*?const stalePort = getSerialPortFromMeshcoreConnection\(opened\.conn\);[\s\S]*?await retireSupersededMeshcoreOpen\(\s*opened\.transportId,\s*'serial',\s*stalePort,\s*opened\.conn,?\s*\);[\s\S]*?throw new DOMException\(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError'\);\s*\}[\s\S]*?meshcoreConnectionParamsRef\.current = \{[\s\S]*?\};\s*await attachRfSession\(opened\.driverIdentityId, 'serial', opened\.transportId\)/,
     );
   });
 
@@ -182,10 +182,10 @@ describe('useMeshcoreRuntime auto-reconnect (regression)', () => {
     expect(ATTEMPT_RUNNER).toContain('createBleReconnectTransportCleanup');
     const reconnectBody = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptMeshcoreReconnect');
     expect(reconnectBody).toMatch(
-      /lateTransport\.cleanup\(opened\.driverIdentityId\);\s*throw new Error\('MeshCore reconnect superseded after open'\)/,
+      /lateTransport\.cleanup\(transportId\);\s*throw new Error\('MeshCore reconnect superseded after open'\)/,
     );
     expect(reconnectBody).toMatch(
-      /lateTransport\.cleanup\(opened\.driverIdentityId\);\s*throw new Error\('MeshCore reconnect superseded during attach'\)/,
+      /lateTransport\.cleanup\(transportId\);\s*throw new Error\('MeshCore reconnect superseded during attach'\)/,
     );
     expect(reconnectBody).toContain('meshcoreSetupGenerationRef.current += 1');
     expect(reconnectBody).toContain('onAttemptError:');
@@ -194,7 +194,7 @@ describe('useMeshcoreRuntime auto-reconnect (regression)', () => {
   it('cleans up transport when RF link is lost after reconnect attach', () => {
     const reconnectBody = extractUseCallbackBody(RUNTIME_SOURCE, 'attemptMeshcoreReconnect');
     expect(reconnectBody).toMatch(
-      /lateTransport\.cleanup\(opened\.driverIdentityId\);\s*throw new Error\('RF link lost after MeshCore reconnect attach'\)/,
+      /lateTransport\.cleanup\(transportId\);\s*throw new Error\('RF link lost after MeshCore reconnect attach'\)/,
     );
   });
 
@@ -629,7 +629,7 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
     expect(abortBlock).toContain('meshcoreDeferredReconnectRef.current = true');
     // Setup abort must clean up any transport this doomed attempt opened *before* deferring,
     // otherwise a late-opened driver leaks while the deferred restart brings up a fresh one.
-    const cleanupIdx = abortBlock.indexOf('lateTransport.cleanup(openedDriverIdentityId)');
+    const cleanupIdx = abortBlock.indexOf('lateTransport.cleanup(opened?.transportId)');
     const deferIdx = abortBlock.indexOf("return 'defer'");
     expect(cleanupIdx).toBeGreaterThan(-1);
     expect(deferIdx).toBeGreaterThan(-1);

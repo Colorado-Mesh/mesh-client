@@ -224,7 +224,7 @@ describe('useMeshcoreRuntime when the radio stops answering', () => {
       expect(opens()).toBe(3);
     });
 
-    describe('never reports it as connected on a socket the replaced reconnect has closed', () => {
+    describe('connects it on a socket the replaced reconnect leaves open', () => {
       let socketOpen: boolean;
 
       beforeEach(() => {
@@ -255,7 +255,7 @@ describe('useMeshcoreRuntime when the radio stops answering', () => {
         await runUntil(() => second() !== 'pending');
 
         expect(opens()).toBe(3);
-        expect(second() === 'connected' && !socketOpen).toBe(false);
+        expect({ second: second(), socketOpen }).toEqual({ second: 'connected', socketOpen: true });
       });
 
       it('when the reconnect opens after its time budget', async () => {
@@ -266,8 +266,7 @@ describe('useMeshcoreRuntime when the radio stops answering', () => {
         await runUntil(() => second() !== 'pending', lateOpenMs / 1_000 + 60);
 
         expect(opens()).toBe(3);
-        expect(second()).not.toBe('pending');
-        expect(second() === 'connected' && !socketOpen).toBe(false);
+        expect({ second: second(), socketOpen }).toEqual({ second: 'connected', socketOpen: true });
       });
     });
   });

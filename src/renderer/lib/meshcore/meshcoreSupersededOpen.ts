@@ -1,7 +1,11 @@
 import { connectionDriver } from '../drivers/ConnectionDriver';
 import { errLikeToLogString } from '../errLikeToLogString';
-import { retireMeshcoreConnectionInbound } from '../protocols/meshcore/MeshCoreTransport';
+import {
+  isMeshcoreWebSocketAddress,
+  retireMeshcoreConnectionInbound,
+} from '../protocols/meshcore/MeshCoreTransport';
 import { releasePublishedSerialOpenHoldIfMatch } from '../serialPortClaim';
+import { getSerialPortFromMeshcoreConnection } from './meshcoreSerialTransportLoss';
 
 /**
  * Retire a MeshCore open that lost the setup-generation race.
@@ -45,4 +49,45 @@ export async function retireSupersededMeshcoreOpen(
     });
   }
   return liveSibling;
+}
+
+export interface MeshcoreLinkTarget {
+  rfType: 'ble' | 'serial' | 'tcp';
+  httpAddress?: string;
+}
+
+/** Main keeps one GATT session, one TCP socket and one WebSocket for MeshCore. */
+function meshcoreSessionKind(target: MeshcoreLinkTarget): string {
+  if (target.rfType !== 'tcp') return target.rfType;
+  return isMeshcoreWebSocketAddress(target.httpAddress ?? '') ? 'ws' : 'tcp';
+}
+
+/**
+ * Release the link an auto-reconnect attempt opened, and nothing else.
+ *
+ * All MeshCore radios of a profile share one driver identity, so disconnecting the identity would
+ * also close the connect that replaced the attempt. `wanted` is what the app is connecting to now:
+ * with the same kind of session, main has already swapped the attempt's session for the newer one,
+ * so a live newer slot means there is nothing left to close. With another kind the attempt's
+ * session is still open and has to be closed.
+ */
+export async function releaseMeshcoreReconnectOpen(
+  opened: { transportId: string; conn: unknown },
+  own: MeshcoreLinkTarget,
+  wanted: MeshcoreLinkTarget | null,
+): Promise<void> {
+  const { transportId, conn } = opened;
+  if (own.rfType === 'serial') {
+    const port = getSerialPortFromMeshcoreConnection(conn);
+    await retireSupersededMeshcoreOpen(transportId, 'serial', port, conn);
+    return;
+  }
+  if (!wanted || meshcoreSessionKind(own) !== meshcoreSessionKind(wanted)) {
+    await connectionDriver.disconnectTransport(transportId);
+    return;
+  }
+  const { liveSibling } = await connectionDriver.retireOpenTransport(transportId, {
+    sharedSession: true,
+  });
+  if (liveSibling) retireMeshcoreConnectionInbound(conn);
 }
