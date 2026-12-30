@@ -3183,11 +3183,7 @@ export function useMeshtasticRuntime() {
     handleConnectionLostRef.current();
     // That reconnect owns the session now: a connect still pending from before the sleep must not
     // end it when it fails.
-    if (isReconnectingRef.current) {
-      newestConnectGenerationRef.current = null;
-      // Nor can that connect clear its Bluetooth flag any more. The reconnect sets it when it opens.
-      bleConnectInProgressRef.current = false;
-    }
+    if (isReconnectingRef.current) newestConnectGenerationRef.current = null;
   }, []);
 
   useEffect(() => {
@@ -3572,6 +3568,11 @@ export function useMeshtasticRuntime() {
           '[useMeshtasticRuntime] replaced connect failed, newer one kept ' +
             errLikeToLogString(reason),
         );
+        // The reconnect after a wake sets this flag only when it opens, and on Windows it can stop
+        // before that. Until then the flag is still this connect's.
+        if (newestConnectGenerationRef.current === null && !reconnectConnectInFlightRef.current) {
+          bleConnectInProgressRef.current = false;
+        }
         return;
       }
       clearConfigureTimeout();

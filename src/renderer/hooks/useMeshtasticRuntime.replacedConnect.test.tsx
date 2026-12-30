@@ -719,17 +719,17 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
     );
   });
 
-  describe('a connect still pending from before a sleep', () => {
-    async function sleepAndWake(): Promise<void> {
-      act(() => {
-        app.current.runtime.onPowerSuspend?.();
-      });
-      await advance(1_000);
-      act(() => {
-        app.current.runtime.onPowerResume?.();
-      });
-    }
+  async function sleepAndWake(): Promise<void> {
+    act(() => {
+      app.current.runtime.onPowerSuspend?.();
+    });
+    await advance(1_000);
+    act(() => {
+      app.current.runtime.onPowerResume?.();
+    });
+  }
 
+  describe('a connect still pending from before a sleep', () => {
     it.each([
       ['', 0],
       [' after an earlier connect failed', 1],
@@ -768,37 +768,82 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
   });
 
   // OS-specific: only Windows checks the pairing before an auto-reconnect.
-  it('on Windows, a Bluetooth connect that fails after a sleep does not block a later retry', async () => {
-    const api = window.electronAPI;
-    const pairState = vi
-      .spyOn(api, 'gattPairState')
-      .mockResolvedValue({ ok: false, code: 'connect_timeout', error: 'timeout' });
-    spies.push(vi.spyOn(api, 'getPlatform').mockReturnValue('win32'), pairState);
-    const first = await pick('ble', 'aa:aa');
-    const pending = await openNumber(1, 'aa:aa');
-    act(() => {
-      app.current.runtime.onPowerSuspend?.();
-    });
-    await advance(1_000);
-    act(() => {
-      app.current.runtime.onPowerResume?.();
-    });
-    pending.fail();
-    await runUntil(() => first() !== 'pending' && pairState.mock.calls.length > 0);
-    await advance(1_000);
-    // The wake reconnect stopped, because it could not read the pairing.
-    expect(app.current.runtime.state.status).toBe('disconnected');
-    expect(opens).toHaveLength(1);
+  describe('on Windows, when a wake reconnect stops because it cannot read the pairing', () => {
+    let pairState: MockInstance<typeof window.electronAPI.gattPairState>;
 
-    // Reticulum gives the Bluetooth adapter back, and the pairing can be read again.
-    pairState.mockResolvedValue({ ok: true, paired: true });
-    act(() => {
-      window.dispatchEvent(new Event(BLE_ADAPTER_LEASE_RELEASED_EVENT));
+    beforeEach(() => {
+      const api = window.electronAPI;
+      pairState = vi
+        .spyOn(api, 'gattPairState')
+        .mockResolvedValue({ ok: false, code: 'connect_timeout', error: 'timeout' });
+      spies.push(vi.spyOn(api, 'getPlatform').mockReturnValue('win32'), pairState);
+    });
+    afterEach(() => {
+      resetWindowsBleReconnectSkipState();
     });
 
-    const retried = (await openNumber(2, 'aa:aa')).succeed();
-    await expectOnlyLink(() => 'connected', retried, { ble: 'aa:aa' });
-    resetWindowsBleReconnectSkipState();
+    /** Reticulum gives the Bluetooth adapter back, and the pairing can be read again. */
+    async function expectRetryAfterAdapterRelease(nth: number): Promise<void> {
+      pairState.mockResolvedValue({ ok: true, paired: true });
+      act(() => {
+        window.dispatchEvent(new Event(BLE_ADAPTER_LEASE_RELEASED_EVENT));
+      });
+      const retried = (await openNumber(nth, 'aa:aa')).succeed();
+      await expectOnlyLink(() => 'connected', retried, { ble: 'aa:aa' });
+    }
+
+    it('a connect from before the sleep that failed first does not block a later retry', async () => {
+      const first = await pick('ble', 'aa:aa');
+      const pending = await openNumber(1, 'aa:aa');
+      await sleepAndWake();
+      pending.fail();
+      await runUntil(() => first() !== 'pending' && pairState.mock.calls.length > 0);
+      await advance(1_000);
+      expect(app.current.runtime.state.status).toBe('disconnected');
+      expect(opens).toHaveLength(1);
+
+      await expectRetryAfterAdapterRelease(2);
+    });
+
+    describe('while a connect from before the sleep is still opening', () => {
+      /** After a disconnect the wake reconnect does not wait for the older open. */
+      async function stoppedWithOlderOpenPending() {
+        const earlier = await pick('ble', 'aa:aa');
+        (await openNumber(1, 'aa:aa')).succeed();
+        await runUntil(() => earlier() === 'connected');
+        await cancel();
+        await advance(1_000);
+        const older = await pick('ble', 'aa:aa');
+        const pending = await openNumber(2, 'aa:aa');
+        await sleepAndWake();
+        await runUntil(() => pairState.mock.calls.length > 0);
+        await advance(1_000);
+        expect(app.current.runtime.state.status).toBe('disconnected');
+        return { older, pending };
+      }
+
+      it('its failure does not block a later retry', async () => {
+        const { older, pending } = await stoppedWithOlderOpenPending();
+
+        pending.fail();
+        await runUntil(() => older() !== 'pending');
+
+        await expectRetryAfterAdapterRelease(3);
+      });
+
+      it('its late success is closed and starts no other reconnect', async () => {
+        const { older, pending } = await stoppedWithOlderOpenPending();
+
+        pending.succeed();
+        await runUntil(() => older() !== 'pending');
+        await advance(10_000);
+
+        expect(links.ble).toBeNull();
+        expect(app.current.runtime.state.status).toBe('disconnected');
+        expect(pairState).toHaveBeenCalledTimes(1);
+        expect(opens).toHaveLength(2);
+      });
+    });
   });
 
   describe('a connect that fails while its radio is still being closed', () => {
