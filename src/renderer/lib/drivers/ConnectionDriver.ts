@@ -36,7 +36,7 @@ import type {
 import { packetRouter } from './PacketRouter';
 
 /** Result of {@link ConnectionDriver.connect} — identity plus the slot created for this open. */
-interface ConnectionDriverConnectResult {
+export interface ConnectionDriverConnectResult {
   identityId: IdentityId;
   transportId: string;
 }
@@ -364,20 +364,6 @@ class ConnectionDriver {
       const slot = this.slots.get(transportId);
       if (!slot) return;
       await this.destroySlot(slot);
-    });
-  }
-
-  /**
-   * Remove one slot without destroying its device or peer session.
-   * Use after an ownership-aware cleanup already retired a superseded device: the slot must stop
-   * shadowing the live session (`getHandle` returns the first slot) without a second
-   * `destroyDevice` that would close a shared BLE/TCP/HTTP session.
-   */
-  async releaseSlot(transportId: string): Promise<void> {
-    await this.withLifecycle(async () => {
-      const slot = this.slots.get(transportId);
-      if (!slot) return;
-      await this.removeSlotWithoutDestroy(slot);
     });
   }
 

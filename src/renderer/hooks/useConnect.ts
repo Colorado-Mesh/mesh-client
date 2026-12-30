@@ -1,16 +1,20 @@
 import { useCallback } from 'react';
 
-import { connectionDriver } from '../lib/drivers/ConnectionDriver';
-import type { IdentityId, TransportParams } from '../lib/types';
+import {
+  connectionDriver,
+  type ConnectionDriverConnectResult,
+} from '../lib/drivers/ConnectionDriver';
+import type { TransportParams } from '../lib/types';
 
 /**
  * Connect to a device or attach a new transport. Returns the resolved
  * IdentityId — same id is reused on reconnect of a previously-seen device
- * (via the transport-key persistence map).
+ * (via the transport-key persistence map) — and the transport this call opened.
  */
 export function useConnect() {
-  return useCallback(async (protocolType: string, params: TransportParams): Promise<IdentityId> => {
-    const { identityId } = await connectionDriver.connect(protocolType, params);
-    return identityId;
-  }, []);
+  return useCallback(
+    (protocolType: string, params: TransportParams): Promise<ConnectionDriverConnectResult> =>
+      connectionDriver.connect(protocolType, params),
+    [],
+  );
 }

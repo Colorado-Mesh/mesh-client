@@ -1,13 +1,20 @@
 /**
- * A connect that was already replaced can still fail long afterwards (a TCP open to an unreachable
- * radio ends after 10 s). That failure must not take down the connect the user made since.
+ * A connect or auto-reconnect that was already replaced can still end long afterwards (a TCP open to
+ * an unreachable radio ends after 10 s). That must not take down the connect the user made since.
  */
 import type { MeshDevice } from '@meshtastic/core';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
+import { MESH_PROFILE_DEFAULT_ID } from '@/shared/meshProfileIdentityIds';
+
 import * as connection from '../lib/connection';
 import { connectionDriver } from '../lib/drivers/ConnectionDriver';
+import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
+import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
+import { TransportHttpIpc } from '../lib/transportHttpIpc';
+import { TransportSidecarGatt } from '../lib/transportSidecarGatt';
+import { TransportTcpIpc } from '../lib/transportTcpIpc';
 import { useMeshtasticRuntime } from '../runtime/useMeshtasticRuntime';
 import { useProtocolConnect, useProtocolDisconnect } from './useProtocolConnection';
 
@@ -203,5 +210,509 @@ describe('useMeshtasticRuntime when a connect is replaced', () => {
 
     expect(app.current.runtime.state.status).toBe('disconnected');
     unmount();
+  });
+});
+
+const DEVICE_CONNECTED = 5;
+
+/** A step that ends when the test says so. */
+function pendingStep() {
+  let succeed!: () => void;
+  let fail!: (e: Error) => void;
+  const promise = new Promise<void>((resolve, reject) => {
+    succeed = resolve;
+    fail = reject;
+  });
+  return { promise, succeed, fail };
+}
+
+type LinkType = 'tcp' | 'http' | 'ble';
+
+/** A radio on a real link object, so closing or dropping it does what it does in the app. */
+class LinkedRadio {
+  private readonly statusListeners = new Set<(status: number) => void>();
+  readonly configure = vi.fn(() => {
+    this.report(DEVICE_CONFIGURED);
+    return Promise.resolve();
+  });
+  readonly complete = vi.fn();
+  readonly heartbeat = vi.fn(() => Promise.resolve(0));
+  readonly getConfig = vi.fn(() => Promise.resolve(0));
+  readonly transport: TransportHttpIpc | TransportSidecarGatt | TransportTcpIpc;
+  readonly events: MeshDevice['events'];
+
+  constructor(type: LinkType, address: string) {
+    if (type === 'ble') this.transport = new TransportSidecarGatt('meshtastic');
+    else if (type === 'http') this.transport = new TransportHttpIpc(address, false);
+    else this.transport = new TransportTcpIpc(address, 4403);
+    this.events = new Proxy({} as MeshDevice['events'], {
+      get: (_target, name) => ({
+        subscribe: (cb: (status: number) => void) => {
+          if (name !== 'onDeviceStatus') return () => {};
+          this.statusListeners.add(cb);
+          return () => this.statusListeners.delete(cb);
+        },
+      }),
+    });
+  }
+
+  report(status: number): void {
+    for (const cb of [...this.statusListeners]) cb(status);
+  }
+
+  get device(): MeshDevice {
+    return this as unknown as MeshDevice;
+  }
+}
+
+describe('useMeshtasticRuntime when an older open ends after the newer connect started', () => {
+  /** What main has open. It keeps one session of each kind for Meshtastic, whatever the address. */
+  let links: Record<LinkType, string | null>;
+  /** Opens that have started, in order. The driver runs them one at a time. */
+  let opens: {
+    address: string;
+    settled: boolean;
+    succeed: () => LinkedRadio;
+    fail: () => void;
+  }[];
+  let bleClosed: Set<(sessionId: string) => void>;
+  let tcpClosed: Set<() => void>;
+  let spies: MockInstance[];
+  let driverConnect: MockInstance<typeof connectionDriver.connect>;
+  let app: App;
+  let unmount: (() => void) | undefined;
+
+  function mount() {
+    return renderHook(() => ({
+      runtime: useMeshtasticRuntime(),
+      panelConnect: useProtocolConnect(),
+      panelDisconnect: useProtocolDisconnect(),
+    }));
+  }
+  type App = ReturnType<typeof mount>['result'];
+
+  /** Bluetooth reports every link that ends (`gatt-sidecar-proxy.ts`), also when the app closed it. */
+  function endBle(): void {
+    if (links.ble === null) return;
+    links.ble = null;
+    setTimeout(() => {
+      for (const cb of [...bleClosed]) cb('meshtastic');
+    }, 1);
+  }
+
+  function open(type: LinkType, address: string): Promise<MeshDevice> {
+    // A new link replaces the one main had. `tcp-bridge.ts` says nothing about that.
+    if (type === 'ble') endBle();
+    else links[type] = null;
+    return new Promise((resolve, reject) => {
+      const entry = {
+        address,
+        settled: false,
+        succeed: () => {
+          entry.settled = true;
+          links[type] = address;
+          const linked = new LinkedRadio(type, address);
+          resolve(linked.device);
+          return linked;
+        },
+        fail: () => {
+          entry.settled = true;
+          reject(new Error('connection timeout'));
+        },
+      };
+      opens.push(entry);
+    });
+  }
+
+  beforeEach(() => {
+    links = { tcp: null, http: null, ble: null };
+    opens = [];
+    bleClosed = new Set();
+    tcpClosed = new Set();
+    const api = window.electronAPI;
+    vi.mocked(connection.createConnection).mockImplementation((type, host) =>
+      open(type as LinkType, host ?? ''),
+    );
+    vi.mocked(connection.createBleConnection).mockImplementation((id) => open('ble', id ?? ''));
+    vi.mocked(connection.safeDisconnect)
+      .mockReset()
+      .mockImplementation(async (device) => {
+        await (device.transport as { disconnect?: () => Promise<void> }).disconnect?.();
+      });
+    spies = [
+      vi.spyOn(console, 'error').mockImplementation(() => {}),
+      vi.spyOn(console, 'warn').mockImplementation(() => {}),
+      vi.spyOn(api.meshtastic.tcp, 'disconnect').mockImplementation(() => {
+        links.tcp = null;
+        return Promise.resolve();
+      }),
+      vi.spyOn(api.meshtastic.tcp, 'onDisconnected').mockImplementation((cb) => {
+        tcpClosed.add(cb);
+        return () => tcpClosed.delete(cb);
+      }),
+      vi.spyOn(api.http, 'disconnect').mockImplementation(() => {
+        links.http = null;
+        return Promise.resolve();
+      }),
+      vi.spyOn(api, 'disconnectGatt').mockImplementation(() => {
+        endBle();
+        return Promise.resolve();
+      }),
+      vi
+        .spyOn(api, 'isGattConnected')
+        .mockImplementation(() => Promise.resolve(links.ble !== null)),
+      vi.spyOn(api, 'onGattDisconnected').mockImplementation((cb) => {
+        bleClosed.add(cb as (sessionId: string) => void);
+        return () => bleClosed.delete(cb as (sessionId: string) => void);
+      }),
+    ];
+    driverConnect = vi.spyOn(connectionDriver, 'connect');
+    // As in the app: every radio of the loaded mesh profile is on one identity.
+    ensureOfflineProtocolIdentities();
+    setMeshProfileState({ activeProfileId: MESH_PROFILE_DEFAULT_ID, loaded: true });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const rendered = mount();
+    app = rendered.result;
+    unmount = rendered.unmount;
+  });
+
+  afterEach(async () => {
+    // The driver's lifecycle gate is app-wide: an open that never ends would hold it for good.
+    for (let i = 0; i < 5; i++) {
+      for (const entry of opens) if (!entry.settled) entry.fail();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+    }
+    await act(async () => {
+      await app.current.panelDisconnect('meshtastic');
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    unmount?.();
+    vi.useRealTimers();
+    setMeshProfileState({ activeProfileId: null, loaded: false });
+    driverConnect.mockRestore();
+    for (const spy of spies) spy.mockRestore();
+    localStorage.clear();
+  });
+
+  async function advance(ms: number): Promise<void> {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  async function runUntil(done: () => boolean, seconds = 60): Promise<void> {
+    for (let i = 0; i < seconds * 4 && !done(); i++) await advance(250);
+    expect(done()).toBe(true);
+  }
+
+  /** Waits for the nth open (1 is the first) and returns it, still pending. */
+  async function openNumber(nth: number, address: string): Promise<(typeof opens)[number]> {
+    await runUntil(() => opens.length >= nth);
+    expect(opens[nth - 1].address).toBe(address);
+    return opens[nth - 1];
+  }
+
+  const connectVia = {
+    'the connection panel': (type: LinkType, address: string) =>
+      app.current.panelConnect(
+        'meshtastic',
+        type,
+        type === 'ble' ? undefined : address,
+        type === 'ble' ? address : undefined,
+      ),
+    'a direct connect': (type: LinkType, address: string) =>
+      app.current.runtime.connect(
+        type,
+        type === 'ble' ? undefined : address,
+        type === 'ble' ? address : undefined,
+      ),
+    'an automatic connect': (type: LinkType, address: string) =>
+      app.current.runtime.connectAutomatic(
+        type,
+        type === 'ble' ? undefined : address,
+        undefined,
+        type === 'ble' ? address : undefined,
+      ),
+  };
+  type ConnectPath = keyof typeof connectVia;
+  const paths = Object.keys(connectVia) as ConnectPath[];
+
+  /** The user picks a radio. Returns how the connect has settled so far. */
+  async function pick(
+    type: LinkType,
+    address: string,
+    via: ConnectPath = 'the connection panel',
+  ): Promise<() => string> {
+    let settled = 'pending';
+    await act(async () => {
+      void connectVia[via](type, address).then(
+        () => (settled = 'connected'),
+        (e: unknown) => (settled = `failed: ${String(e)}`),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    return () => settled;
+  }
+
+  async function cancel(): Promise<void> {
+    await act(async () => {
+      await app.current.panelDisconnect('meshtastic');
+    });
+  }
+
+  /** The radio at `address` is in use, loses its link, and the app starts to open it again. */
+  async function reconnectOpening(
+    type: LinkType,
+    address: string,
+  ): Promise<(typeof opens)[number]> {
+    const first = await pick(type, address);
+    (await openNumber(1, address)).succeed();
+    await runUntil(() => first() !== 'pending');
+    expect(app.current.runtime.state.status).toBe('configured');
+    links[type] = null;
+    act(() => {
+      if (type === 'ble') for (const cb of [...bleClosed]) cb('meshtastic');
+      else for (const cb of [...tcpClosed]) cb();
+    });
+    return openNumber(2, address);
+  }
+
+  /** `radio` is set up, is the only link main has open, is what the app listens to, and stays so. */
+  async function expectOnlyLink(
+    settled: () => string,
+    linked: LinkedRadio,
+    link: Partial<Record<LinkType, string>>,
+  ): Promise<void> {
+    await runUntil(() => settled() !== 'pending');
+    await advance(5_000);
+    const state = () => ({
+      connect: settled(),
+      status: app.current.runtime.state.status,
+      links,
+      hasSlot: connectionDriver.findTransportIdForHandle(linked.device) !== null,
+      setUps: linked.configure.mock.calls.length,
+    });
+    const expected = {
+      connect: 'connected',
+      status: 'configured',
+      links: { tcp: null, http: null, ble: null, ...link },
+      hasSlot: true,
+      setUps: 1,
+    };
+    expect(state()).toEqual(expected);
+    const opened = opens.length;
+    await advance(60_000);
+    expect(state()).toEqual(expected);
+    expect(opens).toHaveLength(opened);
+    act(() => {
+      linked.report(DEVICE_CONNECTED);
+    });
+    expect(app.current.runtime.state.status).toBe('connected');
+  }
+
+  /** The bugs need both radios on one identity. */
+  async function expectOneIdentity(): Promise<void> {
+    const results = await Promise.allSettled(
+      driverConnect.mock.results.map((r) => r.value as ReturnType<typeof connectionDriver.connect>),
+    );
+    const ids = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value.identityId] : []));
+    expect(ids.length).toBeGreaterThan(1);
+    expect(new Set(ids).size).toBe(1);
+  }
+
+  const otherKind = [
+    { oldType: 'tcp', oldAddress: '10.0.0.7', newType: 'ble', newAddress: 'bb:bb' },
+    { oldType: 'ble', oldAddress: 'aa:aa', newType: 'tcp', newAddress: '10.0.0.8' },
+  ] as const;
+
+  describe('an auto-reconnect', () => {
+    it.each(paths)('that opens late keeps the newer radio: %s', async (via) => {
+      const reconnect = await reconnectOpening('tcp', '10.0.0.7');
+      await cancel();
+      const second = await pick('tcp', '10.0.0.8', via);
+
+      reconnect.succeed();
+      const newer = (await openNumber(3, '10.0.0.8')).succeed();
+
+      await expectOnlyLink(second, newer, { tcp: '10.0.0.8' });
+      await expectOneIdentity();
+    });
+
+    it.each(otherKind)(
+      'that opens late closes its $oldType link and keeps the newer $newType one',
+      async ({ oldType, oldAddress, newType, newAddress }) => {
+        const reconnect = await reconnectOpening(oldType, oldAddress);
+        const second = await pick(newType, newAddress);
+
+        reconnect.succeed();
+        const newer = (await openNumber(3, newAddress)).succeed();
+
+        await expectOnlyLink(second, newer, { [newType]: newAddress });
+        await expectOneIdentity();
+      },
+    );
+
+    it('that opens late and has no newer connect closes its link', async () => {
+      const reconnect = await reconnectOpening('tcp', '10.0.0.7');
+      await cancel();
+
+      reconnect.succeed();
+      await advance(1_000);
+
+      expect(links.tcp).toBeNull();
+      expect(app.current.runtime.state.status).toBe('disconnected');
+    });
+
+    it.each([
+      [
+        'fails',
+        (setup: ReturnType<typeof pendingStep>) => {
+          setup.fail(new Error('link closed'));
+        },
+      ],
+      [
+        'ends',
+        (setup: ReturnType<typeof pendingStep>) => {
+          setup.succeed();
+        },
+      ],
+    ])('whose setup %s late keeps the newer radio', async (_name, end) => {
+      const reconnect = await reconnectOpening('tcp', '10.0.0.7');
+      const setup = pendingStep();
+      const older = reconnect.succeed();
+      older.configure.mockReturnValue(setup.promise);
+      await runUntil(() => older.configure.mock.calls.length > 0);
+      const second = await pick('tcp', '10.0.0.8');
+      const newer = (await openNumber(3, '10.0.0.8')).succeed();
+      await runUntil(() => second() !== 'pending');
+
+      end(setup);
+
+      await expectOnlyLink(second, newer, { tcp: '10.0.0.8' });
+    });
+
+    it('whose setup fails during a sleep lets go of its radio', async () => {
+      const reconnect = await reconnectOpening('tcp', '10.0.0.7');
+      const setup = pendingStep();
+      const older = reconnect.succeed();
+      older.configure.mockReturnValue(setup.promise);
+      await runUntil(() => older.configure.mock.calls.length > 0);
+      act(() => {
+        app.current.runtime.onPowerSuspend?.();
+      });
+
+      setup.fail(new Error('link closed'));
+      await advance(1_000);
+
+      expect(links.tcp).toBeNull();
+      act(() => {
+        older.report(DEVICE_CONFIGURED);
+      });
+      expect(app.current.runtime.state.status).not.toBe('configured');
+    });
+
+    it('that fails late leaves a Bluetooth loss to the newer connect', async () => {
+      const reconnect = await reconnectOpening('ble', 'aa:aa');
+      const second = await pick('ble', 'bb:bb');
+      reconnect.fail();
+      const newerOpen = await openNumber(3, 'bb:bb');
+
+      // The first try of the newer connect drops. Its own open goes on and succeeds.
+      act(() => {
+        for (const cb of [...bleClosed]) cb('meshtastic');
+      });
+      const newer = newerOpen.succeed();
+
+      await expectOnlyLink(second, newer, { ble: 'bb:bb' });
+    });
+
+    it('still tries again after a failed attempt', async () => {
+      const reconnect = await reconnectOpening('tcp', '10.0.0.7');
+      reconnect.fail();
+
+      const again = (await openNumber(3, '10.0.0.7')).succeed();
+
+      await expectOnlyLink(() => 'connected', again, { tcp: '10.0.0.7' });
+    });
+
+    it('still tries again when the link drops during its setup', async () => {
+      const reconnect = await reconnectOpening('tcp', '10.0.0.7');
+      const older = reconnect.succeed();
+      const setup = pendingStep();
+      older.configure.mockReturnValue(setup.promise);
+      await runUntil(() => older.configure.mock.calls.length > 0);
+
+      links.tcp = null;
+      act(() => {
+        for (const cb of [...tcpClosed]) cb();
+      });
+      setup.fail(new Error('link closed'));
+
+      const again = (await openNumber(3, '10.0.0.7')).succeed();
+      await expectOnlyLink(() => 'connected', again, { tcp: '10.0.0.7' });
+    });
+  });
+
+  it.each(paths)('a switch from Bluetooth to TCP ignores the closed link: %s', async (via) => {
+    const first = await pick('ble', 'aa:aa', via);
+    (await openNumber(1, 'aa:aa')).succeed();
+    await runUntil(() => first() !== 'pending');
+
+    const second = await pick('tcp', '10.0.0.8', via);
+    await advance(100);
+    const newer = (await openNumber(2, '10.0.0.8')).succeed();
+
+    await expectOnlyLink(second, newer, { tcp: '10.0.0.8' });
+  });
+
+  describe('a cancelled connect that opens late', () => {
+    it.each([
+      ['tcp', '10.0.0.7'],
+      ['http', '10.0.0.7'],
+      ['ble', 'aa:aa'],
+    ] as const)('closes its %s link when nothing replaced it', async (type, address) => {
+      for (const via of paths) {
+        const nth = opens.length + 1;
+        await pick(type, address, via);
+        const cancelled = await openNumber(nth, address);
+        await cancel();
+
+        cancelled.succeed();
+        await advance(1_000);
+
+        expect({ via, links }).toEqual({ via, links: { tcp: null, http: null, ble: null } });
+        expect(app.current.runtime.state.status).toBe('disconnected');
+      }
+    });
+
+    it.each(paths)('keeps the newer radio on the same kind of link: %s', async (via) => {
+      await pick('tcp', '10.0.0.7', via);
+      const cancelled = await openNumber(1, '10.0.0.7');
+      await cancel();
+      const second = await pick('tcp', '10.0.0.8', via);
+
+      cancelled.succeed();
+      const newer = (await openNumber(2, '10.0.0.8')).succeed();
+
+      await expectOnlyLink(second, newer, { tcp: '10.0.0.8' });
+      await expectOneIdentity();
+    });
+
+    it.each(otherKind)(
+      'closes its $oldType link and keeps the newer $newType one',
+      async ({ oldType, oldAddress, newType, newAddress }) => {
+        await pick(oldType, oldAddress);
+        const cancelled = await openNumber(1, oldAddress);
+        await cancel();
+        const second = await pick(newType, newAddress);
+
+        cancelled.succeed();
+        const newer = (await openNumber(2, newAddress)).succeed();
+
+        await expectOnlyLink(second, newer, { [newType]: newAddress });
+      },
+    );
   });
 });

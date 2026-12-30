@@ -219,7 +219,10 @@ describe('useMeshtasticRuntime reconnect hardening (regression)', () => {
     // live against the now-abandoned device unless the deadline's own catch block detaches them
     // too — lateTransport.cleanup() alone only tears down the driver/transport, not those.
     const reconnectBody = extractUseCallbackBody(SOURCE, 'attemptReconnect');
-    const cleanupIdx = reconnectBody.indexOf('await lateTransport.cleanup(failedDriverIdentity);');
+    // The first one is the early exit of a replaced attempt, which owns no subscriptions.
+    const cleanupIdx = reconnectBody.lastIndexOf(
+      'await lateTransport.cleanup(opened?.transportId);',
+    );
     expect(cleanupIdx).toBeGreaterThan(-1);
     const afterCleanup = reconnectBody.slice(cleanupIdx, cleanupIdx + 500);
     expect(afterCleanup).toContain('cleanupSubscriptions();');
@@ -228,19 +231,21 @@ describe('useMeshtasticRuntime reconnect hardening (regression)', () => {
   it('disconnects late-opened transport when reconnect attempt is inactive or superseded', () => {
     expect(ATTEMPT_RUNNER).toContain('createBleReconnectTransportCleanup');
     const reconnectBody = extractUseCallbackBody(SOURCE, 'attemptReconnect');
-    expect(reconnectBody).toContain('lateTransport.cleanup(opened.driverIdentityId)');
+    // By transport, not by identity: the connect that replaced the attempt can share its identity.
+    expect(reconnectBody).not.toContain('connectionDriver.disconnect(');
+    expect(reconnectBody).toContain('releaseMeshtasticOpen(transportId');
     expect(reconnectBody).toMatch(
-      /lateTransport\.cleanup\(opened\.driverIdentityId\);\s*throw new Error\('Reconnect superseded after open'\)/,
+      /lateTransport\.cleanup\(transportId\);\s*throw new Error\('Reconnect superseded after open'\)/,
     );
     expect(reconnectBody).toMatch(
-      /lateTransport\.cleanup\(opened\.driverIdentityId\);\s*throw new Error\('Reconnect superseded before configure'\)/,
+      /lateTransport\.cleanup\(transportId\);\s*throw new Error\('Reconnect superseded before configure'\)/,
     );
   });
 
   it('cleans up transport when RF link is lost after reconnect configure', () => {
     const reconnectBody = extractUseCallbackBody(SOURCE, 'attemptReconnect');
     expect(reconnectBody).toMatch(
-      /lateTransport\.cleanup\(opened\.driverIdentityId\);\s*throw new Error\('RF link lost after reconnect configure'\)/,
+      /lateTransport\.cleanup\(transportId\);\s*throw new Error\('RF link lost after reconnect configure'\)/,
     );
   });
 
@@ -402,7 +407,6 @@ describe('useMeshtasticRuntime reconnect hardening (regression)', () => {
     expect(SOURCE).toContain('isMeshtasticAttachSupersededError');
     expect(SOURCE).toContain('cleanupStaleOpenedOnAttachSuperseded');
     expect(SOURCE).toContain('cleanupSupersededAttachAttempt');
-    expect(SOURCE).toContain('resolveSupersededAttemptLiveOwner');
     const connectBody = extractUseCallbackBody(SOURCE, 'connect');
     const connectSuperseded =
       /if \(isMeshtasticAttachSupersededError\(err\)\) \{[\s\S]*?\n {8}\}/.exec(connectBody)?.[0];
@@ -435,12 +439,7 @@ describe('useMeshtasticRuntime reconnect hardening (regression)', () => {
     expect(staleCleanup).toContain('cleanupSupersededAttachAttempt(opened.device)');
     expect(staleCleanup).not.toContain('connectionDriver.disconnect');
     const attachAttemptCleanup = extractUseCallbackBody(SOURCE, 'cleanupSupersededAttachAttempt');
-    expect(attachAttemptCleanup).toMatch(
-      /resolveSupersededAttemptLiveOwner\(deviceRef\.current, attemptDevice, true\)/,
-    );
-    expect(attachAttemptCleanup).toContain(
-      'cleanupSupersededStaleOpenedDevice(liveOwner, attemptDevice)',
-    );
+    expect(attachAttemptCleanup).toContain('releaseMeshtasticOpen(transportId');
     expect(attachAttemptCleanup).toMatch(/deviceRef\.current === attemptDevice/);
   });
 

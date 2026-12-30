@@ -1,5 +1,7 @@
+import type { MeshDevice } from '@meshtastic/core';
 import { useCallback, useMemo } from 'react';
 
+import { connectionDriver } from '../lib/drivers/ConnectionDriver';
 import { isMeshtasticAttachSupersededError } from '../lib/meshtastic/meshtasticAttachSuperseded';
 import { meshcoreConnectionType, protocolTransportParams } from '../lib/protocolTransportParams';
 import type { RfConnectAutomaticFn, RfConnectFn } from '../lib/rfConnectionTypes';
@@ -107,8 +109,11 @@ export function useProtocolConnect(): (
       );
       let driverIdentityId: string | undefined;
       try {
-        driverIdentityId = await driverConnect('meshtastic', params);
-        await meshtastic.attachRfSession(driverIdentityId, type, undefined, attemptGeneration);
+        const { identityId, transportId } = await driverConnect('meshtastic', params);
+        driverIdentityId = identityId;
+        // The identity's first slot can still be a replaced attempt that has not been released yet.
+        const device = connectionDriver.getSlot(transportId)?.handle as MeshDevice | undefined;
+        await meshtastic.attachRfSession(identityId, type, device, attemptGeneration);
       } catch (err) {
         if (isMeshtasticAttachSupersededError(err)) {
           // Match connect/connectAutomatic: stale attach must not report failure or tear down

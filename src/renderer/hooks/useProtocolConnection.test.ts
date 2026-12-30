@@ -22,7 +22,9 @@ import {
 
 const IDENTITY_ACTIONS = 'id-conn-actions-mt';
 
-const mockDriverConnect = vi.fn().mockResolvedValue('id-meshtastic-driver');
+const mockDriverConnect = vi
+  .fn()
+  .mockResolvedValue({ identityId: 'id-meshtastic-driver', transportId: 't-1' });
 
 vi.mock('./useConnect', () => ({
   useConnect: () => mockDriverConnect,
