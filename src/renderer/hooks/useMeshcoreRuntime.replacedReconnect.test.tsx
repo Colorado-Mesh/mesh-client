@@ -107,8 +107,13 @@ const sleep = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-/** One of main's sessions. A new open replaces the old one, as `tcp-bridge.ts` does. */
+/**
+ * One of main's sessions. A new open replaces the old one. `tcp-bridge.ts` says nothing about a link
+ * it closes itself; the Bluetooth proxy (`gatt-sidecar-proxy.ts`) reports every link that ends.
+ */
 class MainSession {
+  constructor(private readonly reportsOwnCloses = false) {}
+
   /** Address of the link that is up. */
   peer: string | null = null;
   opens: string[] = [];
@@ -130,7 +135,7 @@ class MainSession {
     this.peer = peer;
   }
 
-  /** Closing a socket that is still connecting rejects its connect. It is not reported as a loss. */
+  /** Closing a link that is still connecting rejects its connect. */
   async close(): Promise<void> {
     this.drop();
     if (this.closeMs > 0) await sleep(this.closeMs);
@@ -139,6 +144,10 @@ class MainSession {
   /** The radio closes the link. */
   lose(): void {
     this.peer = null;
+    this.report();
+  }
+
+  private report(): void {
     for (const cb of [...this.closeListeners]) cb();
   }
 
@@ -150,6 +159,11 @@ class MainSession {
   };
 
   private drop(): void {
+    if (this.reportsOwnCloses && this.peer !== null) {
+      setTimeout(() => {
+        this.report();
+      }, 1);
+    }
     this.peer = null;
     this.pending?.(new Error('closed before connect'));
     this.pending = null;
@@ -172,7 +186,7 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
     rpc.getSelfInfo = () => Promise.resolve(SELF);
     tcp = new MainSession();
     ws = new MainSession();
-    ble = new MainSession();
+    ble = new MainSession(true);
     const api = window.electronAPI;
     vi.mocked(api.meshcore.tcp.connect).mockImplementation((host) => tcp.open(host));
     vi.mocked(api.meshcore.tcp.disconnect).mockImplementation(() => tcp.close());
@@ -414,7 +428,8 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
     act(() => {
       ble.lose();
     });
-    await runUntil(() => ble.opens.length === 4, BLE_RECONNECT_ATTEMPT_BUDGET_MS / 1_000 + 60);
+    // The retry opens twice: main reports the late link it replaced, which ends its first try.
+    await runUntil(() => ble.opens.length === 5, BLE_RECONNECT_ATTEMPT_BUDGET_MS / 1_000 + 60);
     await runUntil(() => runtime.current.state.status === 'configured');
     await advance(60_000);
 
@@ -422,7 +437,7 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
       status: runtime.current.state.status,
       ble: ble.peer,
       opens: ble.opens.length,
-    }).toEqual({ status: 'configured', ble: 'aa:aa', opens: 4 });
+    }).toEqual({ status: 'configured', ble: 'aa:aa', opens: 5 });
   });
 
   it('still closes its own link when the attempt fails and nothing replaced it', async () => {
