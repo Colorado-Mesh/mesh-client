@@ -735,15 +735,18 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
     expect(RUNTIME_SOURCE).toContain("proactiveDrainResult === 'transport-dead'");
     // Drain fn must be resolved inside runTx after reopen (not captured beforehand).
     expect(RUNTIME_SOURCE).toMatch(
-      /await runTx\(async \(\) => \{[\s\S]*?const drain = processWaitingMessagesRef\.current;/,
+      /await runTx\(\s*async \(\) => \{[\s\S]*?const drain = processWaitingMessagesRef\.current;/,
     );
   });
 
   it('routes Sync now through live-TCP helper so dead-bridge reopen can drain', () => {
     const syncBody = extractUseCallbackBody(RUNTIME_SOURCE, 'syncWaitingMessages');
     expect(syncBody).toContain('runMeshcoreUserTxWithLiveTcpRef');
+    // Both reads of waiting messages (this one and the MsgWaiting reopen) opt out of the send limit.
+    expect(RUNTIME_SOURCE.match(/await runTx\(/g)).toHaveLength(2);
+    expect(RUNTIME_SOURCE.match(/\{ noTimeLimit: true \}/g)).toHaveLength(2);
     expect(syncBody).toMatch(
-      /await runTx\(async \(\) => \{[\s\S]*?processWaitingMessagesRef\.current/,
+      /await runTx\(\s*async \(\) => \{[\s\S]*?processWaitingMessagesRef\.current/,
     );
   });
 

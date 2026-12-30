@@ -337,6 +337,12 @@ export const MESHCORE_CONFIGURE_STALL_MS = 60 * MS_PER_SECOND;
 export const MESHCORE_LINK_WATCHDOG_CHECK_MS = 10 * MS_PER_SECOND;
 
 /**
+ * Give up on a message or channel change that OpenHop runs first on a reopened link, when the radio
+ * never answers it. Shorter than the stall watchdog, which would drop the link without saying so.
+ */
+export const MESHCORE_OPENHOP_SEND_TIMEOUT_MS = 30 * MS_PER_SECOND;
+
+/**
  * Give up on one `initConn` reply that never comes while other frames keep arriving, which the
  * stall watchdog does not see. Longer than the watchdog takes, so a link that is already silent
  * reconnects instead of finishing its setup unanswered.

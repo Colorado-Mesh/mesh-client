@@ -307,6 +307,7 @@ import {
   isMeshcoreTcpBurstDeadBridge,
   isMeshcoreTcpOpenHopDeadAccepted,
   MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS,
+  type MeshcoreUserTxOptions,
   notifyMeshcoreTcpLiveForUserTx,
   rejectMeshcoreTcpLiveForUserTx,
   runMeshcoreOpenHopPendingUserTx,
@@ -1970,9 +1971,9 @@ export function useMeshcoreRuntime() {
    * OpenHop / dead-bridge TX helper — assigned after `runMeshcoreUserTxWithLiveTcp` is defined.
    * initConn schedules a drain-only reopen through this when TCP burst leaves a dead bridge.
    */
-  const runMeshcoreUserTxWithLiveTcpRef = useRef<(<T>(op: () => Promise<T>) => Promise<T>) | null>(
-    null,
-  );
+  const runMeshcoreUserTxWithLiveTcpRef = useRef<
+    (<T>(op: () => Promise<T>, opts?: MeshcoreUserTxOptions) => Promise<T>) | null
+  >(null);
   /** Previous txAirSecs value for calculating channel utilization delta. */
   const prevTxAirSecsRef = useRef<number | null>(null);
   /** Previous timestamp for calculating channel utilization delta. */
@@ -4780,14 +4781,17 @@ export function useMeshcoreRuntime() {
                   );
                   // Resolve the drain after reopen so we use the new attach's processWaitingMessages
                   // (bound to the live conn), not the retired pre-FIN closure.
-                  await runTx(async () => {
-                    const drain = processWaitingMessagesRef.current;
-                    if (!drain) {
-                      setWaitingMessagesCount((n) => (n > 0 ? n : 1));
-                      return;
-                    }
-                    await drain({ showSyncBanner: false, incrementalOnly: true });
-                  });
+                  await runTx(
+                    async () => {
+                      const drain = processWaitingMessagesRef.current;
+                      if (!drain) {
+                        setWaitingMessagesCount((n) => (n > 0 ? n : 1));
+                        return;
+                      }
+                      await drain({ showSyncBanner: false, incrementalOnly: true });
+                    },
+                    { noTimeLimit: true },
+                  );
                 } catch (e: unknown) {
                   console.debug('[renderer/runtime/useMeshcoreRuntime] catch:', e);
                   logMeshcoreWaitingMessagesDrainError(
@@ -5848,7 +5852,7 @@ export function useMeshcoreRuntime() {
 
   /** OpenHop / dead-bridge user TX: park op for OpenHop first-RPC reopen; retry once on dead write. */
   const runMeshcoreUserTxWithLiveTcp = useCallback(
-    async <T>(op: () => Promise<T>): Promise<T> => {
+    async <T>(op: () => Promise<T>, opts?: MeshcoreUserTxOptions): Promise<T> => {
       const openHopIntent = isMeshcoreTcpOpenHopDeadAccepted();
       if (!openHopIntent && !meshcoreTcpBridgeDeadRef.current) {
         return op();
@@ -5863,7 +5867,7 @@ export function useMeshcoreRuntime() {
         // OpenHop quiet reopen must stay OpenHop across retries (clearing accepted mid-open
         // sent attempt 2 into handleMeshcoreConnectionLost + discoverSelf reuse).
         setMeshcoreTcpOpenHopDeadAccepted(true);
-        const resultPromise = setMeshcoreOpenHopPendingUserTx(op);
+        const resultPromise = setMeshcoreOpenHopPendingUserTx(op, opts);
         try {
           await ensureTcpLiveForUserTx();
           return await resultPromise;
@@ -12273,9 +12277,12 @@ export function useMeshcoreRuntime() {
       await processWaitingMessagesRef.current?.({ showSyncBanner: true });
       return;
     }
-    await runTx(async () => {
-      await processWaitingMessagesRef.current?.({ showSyncBanner: true });
-    });
+    await runTx(
+      async () => {
+        await processWaitingMessagesRef.current?.({ showSyncBanner: true });
+      },
+      { noTimeLimit: true },
+    );
   }, []);
 
   const syncNextMessage = useCallback(async (): Promise<unknown> => {
