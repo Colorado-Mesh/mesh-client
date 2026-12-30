@@ -169,6 +169,8 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
     const api = window.electronAPI;
     vi.mocked(api.getPlatform).mockReturnValue(platform);
     vi.mocked(api.gattPairState).mockResolvedValue({ ok: true, paired: true });
+    vi.mocked(api.gattPair).mockReset().mockResolvedValue({ ok: true });
+    vi.mocked(api.gattUnpair).mockReset().mockResolvedValue({ ok: true });
     vi.mocked(api.startGattScanning).mockImplementation(
       () =>
         new Promise((resolve) => {
@@ -191,15 +193,16 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
     });
   }
 
-  async function pickBluetoothRadio(): Promise<void> {
+  async function pickBluetoothRadio(name = 'Radio A'): Promise<void> {
+    const nth = connects.length + 1;
     connectByHand('Bluetooth');
     await act(async () => {
-      discovered?.({ deviceId: 'radio-a', deviceName: 'Radio A', rssi: -60 });
+      discovered?.({ deviceId: `id of ${name}`, deviceName: name, rssi: -60 });
       await Promise.resolve();
     });
-    fireEvent.click(await screen.findByRole('button', { name: /^Radio A/ }));
+    fireEvent.click(await screen.findByRole('button', { name: (text) => text.startsWith(name) }));
     await waitFor(() => {
-      expect(connects).toHaveLength(1);
+      expect(connects).toHaveLength(nth);
     });
   }
 
@@ -332,7 +335,7 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
       ...(['meshtastic', 'meshcore', 'meshcom'] as const).map((protocol) => ({
         protocol,
         name: 'Bluetooth',
-        start: pickBluetoothRadio,
+        start: () => pickBluetoothRadio(),
       })),
     ];
 
@@ -417,19 +420,34 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
     });
 
     it.each(['linux', 'win32'] as const)(
-      'pairing again is still offered on return on %s',
+      'pairing again on return is for the radio that failed on %s',
       async (platform) => {
         mockBluetooth(platform);
         renderPanel('meshtastic');
-        await pickBluetoothRadio();
+        await pickBluetoothRadio('Radio A');
         show('meshcore');
         await connects[0].fail('pairing_required: not paired');
         expect(alerts()).toEqual([]);
+        await pickBluetoothRadio('Radio B');
+        cancel();
 
         show('meshtastic');
 
         expect(alerts()).toHaveLength(1);
-        expect(screen.getByRole('button', { name: /Re-pair/ })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /Re-pair/ }));
+        if (platform === 'linux') {
+          const confirm = within(screen.getByRole('alertdialog'));
+          fireEvent.click(confirm.getByRole('button', { name: /Re-pair/ }));
+        } else {
+          fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        }
+        const { gattPair, gattUnpair } = window.electronAPI;
+        await waitFor(() => {
+          expect(gattUnpair).toHaveBeenCalled();
+          expect(gattPair).toHaveBeenCalled();
+        });
+        expect(vi.mocked(gattUnpair).mock.calls).toEqual([['id of Radio A']]);
+        expect(vi.mocked(gattPair).mock.calls[0][0]).toBe('id of Radio A');
       },
     );
 

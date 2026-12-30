@@ -2290,6 +2290,8 @@ function LoraConnectionPanelImpl({
                 shouldOfferWindowsRePair(err))) ||
             (isWindows && shouldOfferWindowsRePair(err))
           ) {
+            // A radio picked on another protocol meanwhile must not be the one that is re-paired.
+            lastSelectedBleMacRef.current = deviceId;
             setShowRePairButton(true);
             setConnectionStage('connectionPanel.stagePairingFailed');
           } else {
