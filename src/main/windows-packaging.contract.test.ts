@@ -468,6 +468,8 @@ describe('Windows packaging (contract)', () => {
     expect(linuxVerify).toContain('.AppImage');
     expect(linuxVerify).toContain('.deb');
     expect(linuxVerify).toContain('.rpm');
+    expect(linuxVerify).toContain('-linux-x64');
+    expect(linuxVerify).toContain('-linux-arm64');
     expect(linuxVerify).toContain('assert-update-yml-artifacts');
     expect(macVerify).toContain('assert-update-yml-artifacts');
 

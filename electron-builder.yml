@@ -99,6 +99,14 @@ linux:
       arch:
         - x64
         - arm64
+    - target: zip
+      arch:
+        - x64
+        - arm64
+  # Portable extractable archives. electron-builder's default Linux zip names omit
+  # arch on x64 (`mesh-client-{version}.zip`) and would collide with a global zip
+  # artifactName that macOS also reads. dist:linux renames them to
+  # Mesh-client-{version}-linux-{arch}.zip. Do not set linux.artifactName globally.
   # electron-builder appends the trailing ';' and overwrites desktop.entry.Categories.
   category: 'Utility;Network;HamRadio;'
   # Installed desktop file + StartupWMClass come from package.json desktopName.

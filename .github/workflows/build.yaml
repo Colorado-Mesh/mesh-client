@@ -258,6 +258,7 @@ jobs:
             release/*.AppImage
             release/*.deb
             release/*.rpm
+            release/*.zip
             release/latest-linux.yml
             release/latest-linux-arm64.yml
             release/READ-ME-FIRST-test-build.md
@@ -273,7 +274,7 @@ jobs:
           {
             echo '### Linux test-build downloads'
             echo
-            echo "- **AppImage/deb/rpm + updater yml + README:** [test-mesh-client-linux](${ARTIFACT_URL})"
+            echo "- **AppImage/deb/rpm/zip + updater yml + README:** [test-mesh-client-linux](${ARTIFACT_URL})"
             echo
             echo 'Prefer the link above (or the Actions Artifacts UI).'
             echo 'Multi-file zip works with gh run download (see docs/ci-cd.md).'

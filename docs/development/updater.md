@@ -33,7 +33,7 @@ The signing key is available only to the post-smoke `sign-update-manifest` job i
 - `issuedAt` and `expiresAt` (ISO timestamps)
 - `artifacts`: non-empty, sorted by name, each with `{ name, size, sha256 }`
 
-Selected update artifacts are the final Electron installers: Windows `.exe` (x64 and arm64), macOS `.dmg` and `-mac.zip`, Linux `.AppImage`, `.deb`, and `.rpm`. Blockmaps, `latest*.yml`, Flatpak bundles, attestation files, and draft helper files are deliberately excluded. The signer requires every supported installer type.
+Selected update artifacts are the final Electron installers: Windows `.exe` (x64 and arm64), macOS `.dmg` and `-mac.zip`, Linux `.AppImage`, `.deb`, and `.rpm`. Linux portable `-linux-x64.zip` / `-linux-arm64.zip` archives ship on GitHub Releases and are provenance-attested, but they are not in-app update artifacts; `latest-linux.yml` stays on the AppImage. Blockmaps, `latest*.yml`, Flatpak bundles, attestation files, and draft helper files are deliberately excluded. The signer requires every supported installer type.
 
 `update-manifest.json.sig` is a JSON envelope with `schemaVersion: 1`, `algorithm: "ed25519"`, `keyId`, and base64 `signature` over the raw manifest file bytes. `keyId` is the SHA-256 of the trusted public key's SPKI DER bytes. The client validates every configured key entry (algorithm, canonical base64, key ID match) and fails closed when no trusted key matches.
 

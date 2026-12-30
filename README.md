@@ -529,16 +529,24 @@ Architecture and API: [docs/reticulum.md](docs/reticulum.md). Games wire parity:
 
 ### System requirements
 
-| Platform    | Minimum                                                               |
-| ----------- | --------------------------------------------------------------------- |
-| **macOS**   | **13 Ventura** or later (Monterey is not supported)                   |
-| **Windows** | Windows 10 version **1809+** or Windows 11 (x64 and arm64 installers) |
-| **Linux**   | x86_64 or aarch64; AppImage, `.deb`, `.rpm`, Flatpak, or Nix flake    |
+| Platform    | Minimum                                                                             |
+| ----------- | ----------------------------------------------------------------------------------- |
+| **macOS**   | **13 Ventura** or later (Monterey is not supported)                                 |
+| **Windows** | Windows 10 version **1809+** or Windows 11 (x64 and arm64 installers)               |
+| **Linux**   | x86_64 or aarch64; portable `.zip`, AppImage, `.deb`, `.rpm`, Flatpak, or Nix flake |
 
 **Pre-built binaries** for **macOS**, **Linux**, and **Windows** are available in the [GitHub Releases](https://github.com/Colorado-Mesh/mesh-client/releases) area. Download the installer or archive for your platform; no Node.js or build tools required. To check signatures and build provenance, see [Verify a release](docs/verifying-releases.md).
 
 - **Windows (Intel/AMD x64):** `Mesh-client-Setup-{version}.exe`
 - **Windows 11 on ARM (Snapdragon, etc.):** `Mesh-client-Setup-{version}-arm64.exe` — do not use the x64 installer on native ARM hardware.
+
+**Linux downloads** from GitHub Releases:
+
+- **Portable extractable archives:** `Mesh-client-{version}-linux-x64.zip` and `Mesh-client-{version}-linux-arm64.zip`. Unzip, then run the `mesh-client` launcher inside the extracted folder. These archives are the normal extractable packages for both architectures.
+- **AppImage** is the no-install runner (`Mesh-client-{version}.AppImage` for x86_64, `Mesh-client-{version}-arm64.AppImage` for aarch64). Make it executable with `chmod +x` before launching. The in-app updater uses the AppImage.
+- **Distro packages:** `mesh-client_{version}_amd64.deb` / `mesh-client_{version}_arm64.deb`, and `mesh-client-{version}.x86_64.rpm` / `mesh-client-{version}.aarch64.rpm`. Install with the distro package manager.
+
+Opening a Linux `.rpm` with a Windows archive tool can show nested archives and leftover bytes after the payload. That is the RPM container format (lead, signature, then compressed cpio), not a corrupt or extra-payload official package. `.deb`, `.rpm`, and AppImage are not Windows installers.
 
 **Flatpak** bundles (`org.coloradomesh.MeshClient.flatpak-x86_64.flatpak` and `org.coloradomesh.MeshClient.flatpak-aarch64.flatpak`) are published on each version tag for Flatpak-enabled Linux:
 
@@ -549,7 +557,7 @@ flatpak run org.coloradomesh.MeshClient
 
 VMware guests and other GPU edge cases: [Flatpak troubleshooting](docs/troubleshooting.md#flatpak-vmwgfx-driver-missing-vmware-on-macos).
 
-**Arch Linux (AUR, third-party):** community package [`mesh-client`](https://aur.archlinux.org/packages/mesh-client) (maintainer `victorix`) — **not** maintained by Colorado Mesh. Prefer [GitHub Releases](https://github.com/Colorado-Mesh/mesh-client/releases) AppImage / `.deb` / `.rpm` / Flatpak for official builds. Report packaging issues on the AUR package page; report app bugs on GitHub.
+**Arch Linux (AUR, third-party):** community package [`mesh-client`](https://aur.archlinux.org/packages/mesh-client) (maintainer `victorix`) — **not** maintained by Colorado Mesh. Prefer [GitHub Releases](https://github.com/Colorado-Mesh/mesh-client/releases) portable `.zip` / AppImage / `.deb` / `.rpm` / Flatpak for official builds. Report packaging issues on the AUR package page; report app bugs on GitHub.
 
 ```bash
 yay -S mesh-client # or: paru -S mesh-client

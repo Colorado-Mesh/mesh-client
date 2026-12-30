@@ -28,6 +28,7 @@ describe('writeSmokeArtifactDigests', () => {
     const names = [
       `Mesh-client-Setup-${VERSION}.exe`,
       `Mesh-client-${VERSION}-mac.zip`,
+      `Mesh-client-${VERSION}-linux-x64.zip`,
       path.join('nested', `Mesh-client-${VERSION}.AppImage`),
     ];
     const files = names.map((name) => {
@@ -38,6 +39,7 @@ describe('writeSmokeArtifactDigests', () => {
     writeFileSync(path.join(root, `Mesh-client-Setup-${VERSION}.exe.blockmap`), 'blockmap');
     writeFileSync(path.join(root, 'latest.yml'), 'version: 6.17.2');
     writeFileSync(path.join(root, `org.coloradomesh.MeshClient-${VERSION}.flatpak`), 'flatpak');
+    writeFileSync(path.join(root, `unrelated-${VERSION}.zip`), 'other-zip');
 
     const outPath = path.join(tempDir, 'out', 'digests.json');
     const payload = await writeSmokeArtifactDigests({ rootDir: root, outPath, version: VERSION });

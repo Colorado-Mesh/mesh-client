@@ -291,7 +291,7 @@ Complete reference of all pnpm scripts in [`package.json`](../package.json), org
 | `dist`               | Build for current platform → `release/`                                                                           |
 | `dist:mac`           | Build macOS x64 + arm64 `.dmg` + `.zip` + verify packaging (`verify-mac-packaging.mjs` stages ZIP install notice) |
 | `dist:mac:publish`   | Build macOS and upload to release server                                                                          |
-| `dist:linux`         | Build Linux x64 + arm64 (.AppImage, .deb, .rpm) + verify packaging                                                |
+| `dist:linux`         | Build Linux x64 + arm64 (.zip, .AppImage, .deb, .rpm) + verify packaging                                          |
 | `dist:linux:publish` | Build Linux and upload to release server                                                                          |
 | `dist:win`           | Build Windows .exe installer (hoisted install workaround) + verify packaging                                      |
 | `dist:win:publish`   | Build Windows and upload to release server                                                                        |

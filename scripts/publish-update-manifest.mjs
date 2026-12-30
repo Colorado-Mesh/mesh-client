@@ -24,6 +24,7 @@ import {
   decodePrivateSigningKey,
   publicKeyEntryForPrivateKey,
   readSigningKeyConfig,
+  isLinuxPortableZipFileName,
   selectUpdateArtifactAssets,
   serializeUpdateManifest,
   signUpdateManifestBytes,
@@ -464,9 +465,15 @@ export async function publishSignedUpdateManifest(options) {
     }
   }
   for (const name of smokeDigests.keys()) {
-    if (!selectedNames.has(name)) {
-      throw new Error(`Smoke-tested artifact ${name} is missing from the draft release`);
+    if (selectedNames.has(name)) continue;
+    // Linux portable zips are smoke-hashed and attested, but they are not updater artifacts.
+    if (isLinuxPortableZipFileName(name)) {
+      if (!assetByName.has(name)) {
+        throw new Error(`Smoke-tested artifact ${name} is missing from the draft release`);
+      }
+      continue;
     }
+    throw new Error(`Smoke-tested artifact ${name} is missing from the draft release`);
   }
 
   const privateKey = decodePrivateSigningKey(options.signingKeyBase64);

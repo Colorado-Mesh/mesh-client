@@ -26,7 +26,7 @@ import {
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { isUpdateArtifactFileName } from './lib/update-manifest.mjs';
+import { isAttestedReleaseArtifactFileName } from './lib/update-manifest.mjs';
 import { readSmokeArtifactDigests } from './publish-update-manifest.mjs';
 
 export const RELEASE_REPOSITORY = 'Colorado-Mesh/mesh-client';
@@ -53,7 +53,11 @@ function hasUnsafeFilenameChar(value) {
 }
 
 function assertArtifactName(name) {
-  if (typeof name !== 'string' || !isUpdateArtifactFileName(name) || hasUnsafeFilenameChar(name)) {
+  if (
+    typeof name !== 'string' ||
+    !isAttestedReleaseArtifactFileName(name) ||
+    hasUnsafeFilenameChar(name)
+  ) {
     throw new Error(`Invalid update artifact name: ${JSON.stringify(name)}`);
   }
   return name;

@@ -16,7 +16,7 @@ import {
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { isUpdateArtifactFileName } from './lib/update-manifest.mjs';
+import { isAttestedReleaseArtifactFileName } from './lib/update-manifest.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -51,7 +51,7 @@ export async function writeSmokeArtifactDigests({ rootDir, outPath, version }) {
   const files = collectFiles(rootDir);
   const byName = new Map();
   for (const file of files) {
-    if (!isUpdateArtifactFileName(file.name)) continue;
+    if (!isAttestedReleaseArtifactFileName(file.name)) continue;
     if (!file.name.includes(version)) {
       throw new Error(`Unexpected update artifact for another version: ${file.name}`);
     }

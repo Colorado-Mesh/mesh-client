@@ -20,6 +20,7 @@ import {
   EXPECTED_DESKTOP_DISPLAY_NAME,
   REQUIRED_ICON_SIZES,
   desktopIntegrationViolations,
+  isLinuxPortableZipName,
   parseDesktopEntry,
   parseVerifyArgs,
   readElectronBuilderLinuxIdentity,
@@ -202,6 +203,38 @@ describe('Linux packaging config', () => {
   const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf-8'));
   const config = yaml.load(readFileSync(path.join(ROOT, 'electron-builder.yml'), 'utf-8'));
 
+  it('ships portable Linux zips for x64 and arm64 with arch in the filename', () => {
+    const zipTarget = config.linux.target.find(
+      (entry) => entry === 'zip' || (entry && typeof entry === 'object' && entry.target === 'zip'),
+    );
+    expect(zipTarget).toBeDefined();
+    const zipArch = zipTarget && typeof zipTarget === 'object' ? zipTarget.arch : ['x64', 'arm64'];
+    expect(zipArch).toEqual(expect.arrayContaining(['x64', 'arm64']));
+    expect(config.zip).toBeUndefined();
+    expect(config.linux.artifactName).toBeUndefined();
+    expect(pkg.scripts['dist:linux']).toContain('rename-linux-zip-artifacts.mjs');
+    expect(pkg.scripts['dist:linux:publish']).toContain('rename-linux-zip-artifacts.mjs');
+    expect(isLinuxPortableZipName('Mesh-client-6.18.0-linux-x64.zip')).toBe(true);
+    expect(isLinuxPortableZipName('Mesh-client-6.18.0-linux-arm64.zip')).toBe(true);
+    expect(isLinuxPortableZipName('Mesh-client-6.18.0-mac.zip')).toBe(false);
+  });
+
+  it('uploads Linux zips with the rest of the Linux release artifacts', () => {
+    const matrix = readFileSync(path.join(ROOT, 'scripts/resolve-release-matrix.mjs'), 'utf-8');
+    expect(matrix).toContain('release/*.zip');
+    const releaseWorkflow = readFileSync(
+      path.join(ROOT, '.github/workflows/release.yaml'),
+      'utf-8',
+    );
+    expect(releaseWorkflow).toContain('release/*.zip');
+    expect(releaseWorkflow).toContain("--pattern '*-linux-*.zip'");
+    expect(releaseWorkflow).toContain("--pattern '*-mac.zip'");
+    const verify = readFileSync(path.join(ROOT, 'scripts/verify-linux-packaging.mjs'), 'utf-8');
+    expect(verify).toContain('x64 Linux zip');
+    expect(verify).toContain('arm64 Linux zip');
+    expect(verify).toContain('launcher is not executable after extract');
+  });
+
   it('pins desktop identity and categories to match the desktop entry', () => {
     expect(pkg.desktopName).toBe('mesh-client.desktop');
     expect(config.linux.syncDesktopName).toBe(true);
@@ -300,6 +333,10 @@ describe('Linux packaging config', () => {
     expect(publish).toBeDefined();
     expect(publish).not.toContain('--publish always');
     expect(publish).toContain('electron-builder --linux --x64 --arm64 --publish never');
+    expect(publish).toContain('rename-linux-zip-artifacts.mjs');
+    expect(publish.indexOf('rename-linux-zip-artifacts.mjs')).toBeLessThan(
+      publish.indexOf('verify-linux-packaging.mjs'),
+    );
     expect(publish).toContain('verify-linux-packaging.mjs --upload-manifest');
     expect(publish.indexOf('verify-linux-packaging.mjs')).toBeGreaterThanOrEqual(0);
     expect(publish.indexOf('verify-linux-packaging.mjs')).toBeLessThan(

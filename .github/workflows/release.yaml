@@ -360,10 +360,12 @@ jobs:
             release/*.AppImage
             release/*.rpm
             release/*.deb
+            release/*.zip
             release/linux-unpacked/**/*
             release/linux/**/*.AppImage
             release/linux/**/*.rpm
             release/linux/**/*.deb
+            release/linux/**/*.zip
             release/latest-linux.yml
             release/latest-linux-arm64.yml
           retention-days: 30
@@ -672,6 +674,7 @@ jobs:
             --pattern '*.exe' \
             --pattern '*.dmg' \
             --pattern '*-mac.zip' \
+            --pattern '*-linux-*.zip' \
             --pattern '*.AppImage' \
             --pattern '*.deb' \
             --pattern '*.rpm'
