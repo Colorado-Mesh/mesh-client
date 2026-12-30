@@ -2911,6 +2911,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Client verification and download flow">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#windows-zip-copies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Windows zip copies
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3710,6 +3727,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Client verification and download flow">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#windows-zip-copies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Windows zip copies
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3838,7 +3872,7 @@
 <li><code>issuedAt</code> and <code>expiresAt</code> (ISO timestamps)</li>
 <li><code>artifacts</code>: non-empty, sorted by name, each with <code>{ name, size, sha256 }</code></li>
 </ul>
-<p>Selected update artifacts are the final Electron installers: Windows <code>.exe</code> (x64 and arm64), macOS <code>.dmg</code> and <code>-mac.zip</code>, Linux <code>.AppImage</code>, <code>.deb</code>, and <code>.rpm</code>. Linux portable <code>-linux-x64.zip</code> / <code>-linux-arm64.zip</code> archives ship on GitHub Releases and are provenance-attested, but they are not in-app update artifacts; <code>latest-linux.yml</code> stays on the AppImage. Blockmaps, <code>latest*.yml</code>, Flatpak bundles, attestation files, and draft helper files are deliberately excluded. The signer requires every supported installer type.</p>
+<p>Selected update artifacts are the final Electron installers: Windows <code>.exe</code> (x64 and arm64), macOS <code>.dmg</code> and <code>-mac.zip</code>, Linux <code>.AppImage</code>, <code>.deb</code>, and <code>.rpm</code>. Portable <code>-linux-{x64,arm64}.zip</code> and <code>-win-{x64,arm64}.zip</code> archives ship on GitHub Releases and are provenance-attested, but they are not in-app update artifacts; <code>latest-linux.yml</code> stays on the AppImage and <code>latest.yml</code> stays on the NSIS installers. Blockmaps, <code>latest*.yml</code>, Flatpak bundles, attestation files, and draft helper files are deliberately excluded. The signer requires every supported installer type.</p>
 <p><code>update-manifest.json.sig</code> is a JSON envelope with <code>schemaVersion: 1</code>, <code>algorithm: "ed25519"</code>, <code>keyId</code>, and base64 <code>signature</code> over the raw manifest file bytes. <code>keyId</code> is the SHA-256 of the trusted public key's SPKI DER bytes. The client validates every configured key entry (algorithm, canonical base64, key ID match) and fails closed when no trusted key matches.</p>
 <h3 id="revision-ordering-and-expiry">Revision ordering and expiry<a class="headerlink" href="#revision-ordering-and-expiry" title="Permanent link">&para;</a></h3>
 <p><code>manifestRevision</code> is allocated at signing as:</p>
@@ -3892,6 +3926,9 @@
 </tbody>
 </table>
 <p>These IDs are registered in <code>src/shared/logMessageIds.ts</code> and listed in <a href="../../log-message-codes/">docs/log-message-codes.md</a>.</p>
+<h3 id="windows-zip-copies">Windows zip copies<a class="headerlink" href="#windows-zip-copies" title="Permanent link">&para;</a></h3>
+<p>electron-updater on Windows can only run the NSIS installer, which would create a separate installed copy. <code>isWindowsZipCopy()</code> in <code>src/main/updater.ts</code> therefore treats a packaged Windows app as a zip copy when <code>Uninstall Mesh-client.exe</code> is missing beside the executable (<code>ENOENT</code>). Any other read error keeps auto-update on. Zip copies use <code>registerGithubReleaseApiHandlers(send, false, true)</code>, so they still check for updates and show <strong>View Release</strong>. That path verifies the same signed manifest and watermark as installed copies, offers only the signed version, and links to its <code>vX.Y.Z</code> release page. A missing, invalid, or expired manifest produces an update error. The manifest authenticates the release; it does not cover the zip bytes.</p>
+<p>An installed copy whose uninstaller was deleted also falls back to manual updates. <code>test-win-nsis-install.mjs</code> asserts the uninstaller exists after install, and <code>win-zip-payload.mjs</code> asserts zips do not contain it. Keep <code>WIN_NSIS_UNINSTALLER</code> in sync in both places.</p>
 <h2 id="release-signing-and-smoke-binding">Release signing and smoke binding<a class="headerlink" href="#release-signing-and-smoke-binding" title="Permanent link">&para;</a></h2>
 <p><code>packaging-smoke</code> hashes the exact installer files it downloaded for each matrix leg with <code>scripts/write-smoke-artifact-digests.mjs</code> and uploads the digest file as a workflow artifact. After smoke succeeds, the protected <code>sign-update-manifest</code> job downloads those digest artifacts into <code>SMOKE_DIGESTS_DIR</code> and runs <code>scripts/publish-update-manifest.mjs</code>.</p>
 <p><code>publishSignedUpdateManifest</code>:</p>
@@ -3951,7 +3988,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 30, 2026 02:52:39 UTC">December 30, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 30, 2026 16:29:55 UTC">December 30, 2026</span>
   </span>
 
     

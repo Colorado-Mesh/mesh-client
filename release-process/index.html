@@ -4385,7 +4385,7 @@
 <h3 id="database-schema-upgrades">Database schema upgrades<a class="headerlink" href="#database-schema-upgrades" title="Permanent link">&para;</a></h3>
 <p><code>CURRENT_SCHEMA_VERSION</code> in <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/src/main/db-schema-sync.ts"><code>src/main/db-schema-sync.ts</code></a> is the on-disk SQLite <code>user_version</code> this build supports. Schema upgrades are <strong>one-way</strong>:</p>
 <ul>
-<li><strong>CI:</strong> <code>schema-release-compare</code> (Build Binaries, Build Flatpak, and Release) warns when this build’s schema is newer than the last published release. Test builds also upload a <code>READ-ME-FIRST-*.md</code> artifact with the download set.</li>
+<li><strong>CI:</strong> <code>schema-release-compare</code> (Build Binaries, Build Flatpak, and Release) warns when this build’s schema is newer than the last published release. Test builds also upload a <code>READ-ME-FIRST-*.md</code> artifact with the download set. Draft GitHub releases get a one-line schema note in the <strong>Downloads</strong> guide at the top.</li>
 <li><strong>Installers:</strong> when bumped, Windows NSIS shows an advisory MessageBox; macOS/Linux/Flatpak packages may include <code>SCHEMA-UPGRADE.txt</code> in app resources.</li>
 <li><strong>App launch:</strong> if an existing database’s <code>user_version</code> is behind this build, Mesh-Client shows a blocking <strong>Quit / Upgrade</strong> dialog <strong>before</strong> running <code>runSchemaUpgrade</code>. Quit leaves the database unchanged. Set <code>MESH_CLIENT_ACCEPT_SCHEMA_UPGRADE=1</code> to auto-accept (E2E / automation only).</li>
 <li><strong>Too new:</strong> opening a database upgraded by a newer app with an older build still fails with the existing schema-too-new fatal dialog.</li>
@@ -4549,8 +4549,9 @@ the release behavior while Microsoft/provider setup is pending.</p>
       do not sign or otherwise modify an installer after updater metadata is generated.</li>
 </ul>
 <p>The current <code>verify-win-packaging.mjs</code> checks executable presence/size, bundled sidecar presence,
-per-architecture installers, and updater metadata. <code>test-win-nsis-install.mjs</code> checks installed
-payloads on x64 and arm64. Neither currently verifies Authenticode signatures, publisher identity,
+per-architecture installers and zips, and updater metadata. <code>test-win-nsis-install.mjs</code> checks
+installed payloads on x64 and arm64, and <code>test-win-zip-launch.mjs</code> checks the extracted zips.
+None of these currently verifies Authenticode signatures, publisher identity,
 or trusted timestamps. A green packaging job therefore proves packaging readiness only; it does
 not establish that Windows artifacts are signed. The signing follow-up remains separate from
 approval of the next unsigned Windows release.</p>
@@ -4588,7 +4589,7 @@ approval of the next unsigned Windows release.</p>
 <ul>
 <li><strong><code>macos-latest</code></strong> → <code>pnpm run dist:mac</code> then <code>ci-upload-release-assets.mjs</code></li>
 <li><strong><code>ubuntu-latest</code></strong> → <code>pnpm run dist:linux</code> (x64 + arm64 <code>.zip</code>, AppImage, <code>.deb</code>, <code>.rpm</code>) then upload</li>
-<li><strong><code>windows-latest</code></strong> → <code>pnpm run dist:win</code> (x64 + arm64 NSIS installers) then upload</li>
+<li><strong><code>windows-latest</code></strong> → <code>pnpm run dist:win</code> (x64 + arm64 NSIS installers and no-install <code>.zip</code> archives) then upload</li>
 </ul>
 <p><strong><code>sign-update-manifest</code></strong> then runs in the protected <strong><code>release-manifest</code></strong> environment after packaging smoke tests pass. It hashes the final draft artifacts, signs <code>update-manifest.json</code>, uploads <code>update-manifest.json</code> + <code>update-manifest.json.sig</code>, and re-downloads them to verify coverage. In-app updates trust this signature rather than GitHub-hosted <code>latest*.yml</code> hashes. Its required environment secret is <strong><code>UPDATE_MANIFEST_SIGNING_KEY</code></strong>; see <a href="./#signed-update-manifests">Signed update manifests</a>. The workflow fails closed when the key is missing or does not match a committed public key.</p>
 <p>Each job runs <code>pnpm install --frozen-lockfile</code>, <code>pnpm run rebuild</code>, builds with <code>--publish never</code>, then attaches artifacts to the prepare draft with <strong><code>GITHUB_TOKEN</code></strong> as <code>GH_TOKEN</code>.</p>
@@ -4596,8 +4597,8 @@ approval of the next unsigned Windows release.</p>
 <ul>
 <li>macOS — <code>verify-mac-packaging.mjs</code> (includes bundled Reticulum sidecar in <code>.app</code>)</li>
 <li>Linux — <code>verify-linux-packaging.mjs</code> plus <code>test-linux-appimage-reticulum-sidecar.mjs</code> (extracts x64/arm64 AppImages and asserts the Reticulum sidecar <strong>and</strong> that each AppImage’s embedded <code>app.asar</code> / <code>X-AppImage-Version</code> match <code>package.json</code>, so a mislabeled About version cannot ship). <strong><code>verify-linux-packaging.mjs</code></strong> also asserts each <code>.deb</code> <strong>Description</strong> field is ASCII-only (no mojibake <code>??</code>) via <code>dpkg-deb -f</code> — non-ASCII control metadata breaks some package managers and mirrors.</li>
-<li>Windows x64 — NSIS install smoke test (<code>test-win-nsis-install.mjs</code>, asserts sidecar after install)</li>
-<li><strong><code>windows-11-vs2026-arm</code></strong> — arm64 NSIS install smoke test with 7z probe (asserts sidecar inside installer payload and after install). Uses GitHub's advance-testing WoA runner ahead of the Sept 2026 VS 2026 rollout on <code>windows-11-arm</code>.</li>
+<li>Windows x64 — NSIS install smoke test (<code>test-win-nsis-install.mjs</code>, asserts sidecar and uninstaller after install), then zip launch smoke test (<code>test-win-zip-launch.mjs</code>)</li>
+<li><strong><code>windows-11-vs2026-arm</code></strong> — arm64 NSIS install smoke test with 7z probe (asserts sidecar inside installer payload and after install), then zip launch smoke test (<code>test-win-zip-launch.mjs</code>). Uses GitHub's advance-testing WoA runner ahead of the Sept 2026 VS 2026 rollout on <code>windows-11-arm</code>.</li>
 </ul>
 <p>Build jobs also run <code>verify-reticulum-sidecar-staged.mjs</code> after staging sidecars and before <code>electron-builder</code>.</p>
 <h3 id="flatpakyaml-build-flatpak"><code>flatpak.yaml</code> (Build Flatpak)<a class="headerlink" href="#flatpakyaml-build-flatpak" title="Permanent link">&para;</a></h3>
@@ -4646,20 +4647,20 @@ approval of the next unsigned Windows release.</p>
 </tr>
 <tr>
 <td>Electron builds</td>
-<td><code>mesh-client-electron-attestation.sigstore.json</code> covering the smoke-tested macOS, Linux, and Windows installers</td>
+<td><code>mesh-client-electron-attestation.sigstore.json</code> covering the smoke-tested macOS, Linux, and Windows installers and zips</td>
 </tr>
 <tr>
 <td>Windows x64</td>
-<td><code>Mesh-client-Setup-{version}.exe</code></td>
+<td><code>Mesh-client-Setup-{version}.exe</code> and <code>Mesh-client-{version}-win-x64.zip</code></td>
 </tr>
 <tr>
 <td>Windows arm64</td>
-<td><code>Mesh-client-Setup-{version}-arm64.exe</code> (Windows 11 on ARM — not the x64 installer)</td>
+<td><code>Mesh-client-Setup-{version}-arm64.exe</code> and <code>Mesh-client-{version}-win-arm64.zip</code> (Windows 11 on ARM — not the x64 installer)</td>
 </tr>
 </tbody>
 </table>
 <ol>
-<li>Paste or edit release notes (use the block printed by <code>pnpm run release</code>, or GitHub’s generated notes). Keep them human-readable, call out upgrade/known-issue details, and explicitly list any fixed security vulnerabilities and credited reporters (unless a reporter asked not to be named).</li>
+<li>Paste or edit release notes <strong>below</strong> the generated <strong>Downloads</strong> guide (use the block printed by <code>pnpm run release</code>, or GitHub’s generated notes). Keep the guide and its hidden <code>&lt;!-- mesh-client-release-guide --&gt;</code> markers; rerunning the prepare job replaces only that block. Keep them human-readable, call out upgrade/known-issue details, and explicitly list any fixed security vulnerabilities and credited reporters (unless a reporter asked not to be named).</li>
 <li>Optionally smoke-test downloads on one platform per family</li>
 </ol>
 <p>Until you click <strong>Publish release</strong>, the tag exists but the release stays hidden from the public Releases page.</p>
@@ -4792,7 +4793,7 @@ approval of the next unsigned Windows release.</p>
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 30, 2026 02:52:39 UTC">December 30, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 30, 2026 16:29:55 UTC">December 30, 2026</span>
   </span>
 
     

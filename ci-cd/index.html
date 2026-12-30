@@ -4806,7 +4806,7 @@ The workflow does not change repository security settings. Existing global cover
 </tr>
 <tr>
 <td>Windows</td>
-<td>NSIS <code>Setup.exe</code> per arch</td>
+<td>NSIS <code>Setup.exe</code>, <code>.zip</code> per arch</td>
 <td>x64 + arm64 (WoA)</td>
 <td><code>windows-latest</code> (x64 host)</td>
 <td>arm64 (<code>nsis.useZip: true</code>)</td>
@@ -4839,7 +4839,7 @@ The workflow does not change repository security settings. Existing global cover
 </tbody>
 </table>
 <ul>
-<li><strong>Nothing else ships.</strong> No 32-bit x86, no universal macOS binary, no Snap, no Linux <code>.tar.gz</code>, and no macOS <code>x86_64-darwin</code> Nix build. Portable Linux downloads are the <code>-linux-x64.zip</code> / <code>-linux-arm64.zip</code> archives. The in-app updater still uses AppImage via <code>latest-linux.yml</code> / <code>latest-linux-arm64.yml</code>. The Arch AUR <code>mesh-client</code> package is third-party and not built here.</li>
+<li><strong>Nothing else ships.</strong> No 32-bit x86, no universal macOS binary, no Snap, no Linux <code>.tar.gz</code>, and no macOS <code>x86_64-darwin</code> Nix build. Portable Linux downloads are the <code>-linux-x64.zip</code> / <code>-linux-arm64.zip</code> archives. The in-app updater still uses AppImage via <code>latest-linux.yml</code> / <code>latest-linux-arm64.yml</code>. No-install Windows downloads are the <code>-win-x64.zip</code> / <code>-win-arm64.zip</code> archives; <code>rename-win-zip-artifacts.mjs</code> renames the default electron-builder names, and <code>latest.yml</code> still lists only the NSIS installers. The Arch AUR <code>mesh-client</code> package is third-party and not built here.</li>
 <li><strong>Windows 10 version 1809+ is Electron's floor, not an <code>electron-builder.yml</code> setting</strong> — the <code>win:</code> block declares no minimum version. CI never installs on Windows 10: the packaging runners are <code>windows-latest</code> (Windows Server) and <code>windows-11-vs2026-arm</code>. Treat Win10 as a documented claim, not a gated target.</li>
 <li><strong>macOS x64 and Linux aarch64 are cross-built</strong> on the opposite-architecture runner. Flatpak aarch64 is the only target built <em>and</em> launched natively on the same host.</li>
 <li>Keep this table in sync with <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/electron-builder.yml"><code>electron-builder.yml</code></a> <code>mac</code>/<code>win</code>/<code>linux</code> targets, <a href="https://github.com/Colorado-Mesh/mesh-client/blob/main/scripts/resolve-release-matrix.mjs"><code>scripts/resolve-release-matrix.mjs</code></a>, and the three <code>verify-*-packaging.mjs</code> scripts.</li>
@@ -4847,7 +4847,7 @@ The workflow does not change repository security settings. Existing global cover
 <p>Triggered by pushing a version tag (e.g., <code>v1.2.3</code>):</p>
 <ol>
 <li><strong><code>schema-release-compare</code></strong> — first job; compares this SHA’s <code>CURRENT_SCHEMA_VERSION</code> to the last <strong>published</strong> GitHub Release (paginated Releases API; highest semver among non-draft/non-prerelease rows; recovers <code>vX.Y.Z</code> from release <strong>name</strong> only when <code>tag_name</code> is missing or <code>untagged-*</code>), writes the Actions step summary, and uploads a schema readme artifact. Job outputs feed installer notices and the draft release body.</li>
-<li><strong><code>prepare-github-release</code></strong> — <strong>sole</strong> creator of the draft GitHub release for the protected tag (<code>MESH_CLIENT_ALLOW_DRAFT_CREATE=1</code>), exports <code>release_id</code> (reconstructed from validated digits before <code>GITHUB_OUTPUT</code> — CodeQL <code>js/http-to-file-access</code>), then prepends the schema compare note (via <code>RELEASE_ID</code>, not List Releases). The tag is resolved in the workflow from <code>package.json</code> and passed as <code>RELEASE_TAG</code> (not read inside the release API script — avoids CodeQL <code>js/file-access-to-http</code>). The schema note is rebuilt from <code>schema-release-compare</code> job outputs (<code>MESH_CLIENT_SCHEMA_*</code>), not from a downloaded markdown artifact (same CodeQL rule).</li>
+<li><strong><code>prepare-github-release</code></strong> — <strong>sole</strong> creator of the draft GitHub release for the protected tag (<code>MESH_CLIENT_ALLOW_DRAFT_CREATE=1</code>), exports <code>release_id</code> (reconstructed from validated digits before <code>GITHUB_OUTPUT</code> — CodeQL <code>js/http-to-file-access</code>), then prepends the <strong>Downloads</strong> guide and one-line schema note (via <code>RELEASE_ID</code>, not List Releases). <code>scripts/release-downloads-note.mjs</code> builds the download links from the validated tag; update it whenever a release artifact is renamed. Reruns replace the marked block and drop the older separate schema and macOS blocks. The tag is resolved in the workflow from <code>package.json</code> and passed as <code>RELEASE_TAG</code> (not read inside the release API script — avoids CodeQL <code>js/file-access-to-http</code>). The schema note is rebuilt from <code>schema-release-compare</code> job outputs (<code>MESH_CLIENT_SCHEMA_*</code>), not from a downloaded markdown artifact (same CodeQL rule).</li>
 <li>Installs Linux build dependencies (<code>libudev-dev</code>, <code>rpm</code>, …) on <code>ubuntu-latest</code> runners</li>
 <li>Rebuilds native dependencies (<code>pnpm run rebuild</code>)</li>
 <li><strong>Stamp CI build info</strong> — <code>scripts/ci-write-build-info-env.mjs</code> writes <code>MESH_CLIENT_BUILD_INFO</code> (<code>buildChannel=release</code> + tag + Actions <code>runUrl</code>) into <code>$GITHUB_ENV</code> before <code>dist:*</code> so support-bundle <code>manifest.json</code> and startup logs identify an official release build (see <a href="#build-channel-stamp-test-vs-release">Build channel stamp</a>).</li>
@@ -5066,7 +5066,7 @@ inaccurate only after confirming the resolved version against the lockfile and
 <td>—</td>
 </tr>
 <tr>
-<td>Windows <code>.exe</code></td>
+<td>Windows <code>.exe</code> / <code>.zip</code></td>
 <td>—</td>
 <td>—</td>
 <td>—</td>
@@ -5273,7 +5273,7 @@ inaccurate only after confirming the resolved version against the lockfile and
 <tr>
 <td>Release Electron Windows meta</td>
 <td><code>mesh-client-windows-meta-{sha}</code></td>
-<td>Small zip: <code>latest.yml</code> only</td>
+<td>Multi-file zip: <code>latest.yml</code> + no-install Windows zips</td>
 </tr>
 <tr>
 <td>Build Binaries macOS / Linux</td>
@@ -5288,7 +5288,7 @@ inaccurate only after confirming the resolved version against the lockfile and
 <tr>
 <td>Build Binaries Windows meta</td>
 <td><code>test-mesh-client-windows-meta-{sha}</code></td>
-<td>Small zip: <code>latest.yml</code> + <code>READ-ME-FIRST-test-build.md</code></td>
+<td>Multi-file zip: <code>latest.yml</code> + no-install Windows zips + <code>READ-ME-FIRST-test-build.md</code></td>
 </tr>
 <tr>
 <td>Build Flatpak</td>
@@ -5369,7 +5369,7 @@ inaccurate only after confirming the resolved version against the lockfile and
 <tr>
 <td><code>build.yaml</code></td>
 <td>Always (dispatch-only)</td>
-<td>After <code>dist:*</code>, <code>scripts/rename-test-build-artifacts.mjs</code> renames AppImage/deb/rpm/DMG/ZIP/Setup under <code>release/</code> to include <code>-run{GITHUB_RUN_NUMBER}</code> (e.g. <code>Mesh-client-5.26.0-run214.AppImage</code>, <code>Mesh-client-Setup-5.26.0-run214.exe</code>)</td>
+<td>After <code>dist:*</code>, <code>scripts/rename-test-build-artifacts.mjs</code> renames AppImage/deb/rpm/DMG/ZIP/Setup under <code>release/</code> to include <code>-run{GITHUB_RUN_NUMBER}</code> (e.g. <code>Mesh-client-5.26.0-run214.AppImage</code>, <code>Mesh-client-Setup-5.26.0-run214.exe</code>, <code>Mesh-client-5.26.0-win-x64-run214.zip</code>, <code>Mesh-client-5.26.0-win-run214-arm64.zip</code>)</td>
 </tr>
 <tr>
 <td><code>flatpak.yaml</code></td>
@@ -5424,7 +5424,8 @@ inaccurate only after confirming the resolved version against the lockfile and
 <li><code>scripts/test-linux-appimage-reticulum-sidecar.mjs</code> — x64 uses <code>--appimage-extract</code>; arm64 on x64 runners uses <code>unsquashfs</code> for cross-arch extract; also asserts each AppImage’s embedded <code>app.asar</code> version and <code>X-AppImage-Version</code> match <code>package.json</code>, and that the <strong>bundled sidecar</strong> ELF arch matches the image (AppImage runtime ELF host-matching is separate from sidecar arch)</li>
 <li><strong><code>scripts/test-linux-appimage-launch.mjs</code></strong> — headless launch smoke that proves the packaged Linux AppImage actually <strong>boots and loads the renderer</strong>, not just that its files are well-formed or that the main process wrote a log line. Shared wait/assert logic lives in <strong><code>scripts/packaged-launch-smoke.mjs</code></strong> (<code>launchAndAssert</code>); this script remains the Linux caller (sandbox flags + <code>MESH_CLIENT_DISABLE_GPU</code>). Runs under <code>xvfb-run</code> in the <code>packaging-smoke</code> Linux leg (<code>build.yaml</code> / <code>release.yaml</code>), with a 5-minute step timeout. Extracts the AppImage (the file listing is kept out of the CI log unless extraction fails), launches its <code>AppRun</code> with <code>MESH_CLIENT_DISABLE_GPU=1</code>, <code>--no-sandbox --disable-setuid-sandbox</code>, and a throwaway <code>--user-data-dir</code>, then asserts the process stays alive past a startup threshold with no crash exit, that <code>mesh-client.log</code> contains a renderer-loaded signal (<code>[Startup] renderer loaded:</code> after the final <code>loadURL</code> resolves; URL-intent and early renderer console lines do not count), and that the log and captured stderr have no renderer-gone, failed-load, or child-process-gone lines (those paths block on an error dialog, so the process can stay alive). Only the <strong>native-arch</strong> AppImage is launched (a cross-arch runtime cannot execute on the runner; that image is still covered by the sidecar extract smoke above). If no AppImage matches the host architecture, the smoke exits non-zero. The step <strong>gates</strong> <code>build.yaml</code> and <code>release.yaml</code>. Requires <code>xvfb</code> + Electron runtime libs (<code>libnss3</code>, <code>libgtk-3-0t64</code>, <code>libgbm1</code>, <code>libasound2t64</code>, …), installed by <code>scripts/ci-install-linux-appimage-smoke-deps.sh</code> from the Linux smoke step in both workflows.</li>
 <li><strong><code>scripts/test-mac-app-launch.mjs</code></strong> — launch smoke for the packaged macOS <code>.app</code> from the <strong>host-arch ZIP</strong> only (release/<code>packaging-smoke</code> on <code>release.yaml</code>; not <code>build.yaml</code>, whose mac artifacts are unsigned). Spawns <code>Contents/MacOS/Mesh-client</code> directly (not <code>open -n</code>) via <code>packaged-launch-smoke.mjs</code>. On failure, writes diagnostics to fixed <code>$RUNNER_TEMP/mesh-client-mac-launch-diagnostics/</code> (CI) or a unique mkdtemp under <code>os.tmpdir()</code> locally. Optional local keep: <code>MESH_CLIENT_KEEP_TEMP=1</code>.</li>
-<li><strong><code>scripts/test-win-nsis-install.mjs</code></strong> — silent NSIS install + size/sidecar asserts; WoA adds <code>--probe-7z</code>. Both <code>build.yaml</code> and <code>release.yaml</code> packaging-smoke Windows legs pass <strong><code>--launch</code></strong> so the installed <code>Mesh-client.exe</code> must boot and load the renderer. Install/launch diagnostics use fixed names under <code>$RUNNER_TEMP</code> in CI (<code>mesh-client-install-${arch}.log</code>, <code>mesh-client-win-${arch}-launch-diagnostics/**</code>); locally a single mkdtemp root hosts the same relative layout. Sidecar CPU arch is asserted via <code>binary-arch.mjs</code> (PE).</li>
+<li><strong><code>scripts/test-win-nsis-install.mjs</code></strong> — silent NSIS install + size/sidecar asserts; WoA adds <code>--probe-7z</code>. Both <code>build.yaml</code> and <code>release.yaml</code> packaging-smoke Windows legs pass <strong><code>--launch</code></strong> so the installed <code>Mesh-client.exe</code> must boot and load the renderer. Install/launch diagnostics use fixed names under <code>$RUNNER_TEMP</code> in CI (<code>mesh-client-install-${arch}.log</code>, <code>mesh-client-win-${arch}-launch-diagnostics/**</code>); locally a single mkdtemp root hosts the same relative layout. Sidecar CPU arch is asserted via <code>binary-arch.mjs</code> (PE). The install must also leave <code>Uninstall Mesh-client.exe</code> beside the app, because the updater relies on it to keep auto-update on.</li>
+<li><strong><code>scripts/test-win-zip-launch.mjs</code></strong> — runs after the NSIS smoke test on both Windows legs. Extracts the no-install zip with the Windows system <code>tar.exe</code>, checks <code>Mesh-client.exe</code>, the sidecar arch, and the absence of an NSIS uninstaller (<code>win-zip-payload.mjs</code>, shared with <code>verify-win-packaging.mjs</code>), then launches the app. Launch diagnostics go to the same <code>mesh-client-win-${arch}-launch-diagnostics/</code> directory.</li>
 </ul>
 <p>Local packaging parity: see <a href="../development-environment/#reticulum-sidecar-optional">development-environment.md</a>.</p>
 
@@ -5447,7 +5448,7 @@ inaccurate only after confirming the resolved version against the lockfile and
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 30, 2026 02:52:39 UTC">December 30, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 30, 2026 16:29:55 UTC">December 30, 2026</span>
   </span>
 
     
