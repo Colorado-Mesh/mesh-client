@@ -49,6 +49,15 @@ describe('stampedInstallerName', () => {
     );
   });
 
+  it('stamps portable Linux zip archives', () => {
+    expect(stampedInstallerName('Mesh-client-5.26.0-linux-x64.zip', 214)).toBe(
+      'Mesh-client-5.26.0-linux-x64-run214.zip',
+    );
+    expect(stampedInstallerName('Mesh-client-5.26.0-linux-arm64.zip', 214)).toBe(
+      'Mesh-client-5.26.0-linux-run214-arm64.zip',
+    );
+  });
+
   it('stamps deb/rpm arch markers', () => {
     expect(stampedInstallerName('mesh-client_5.26.0_amd64.deb', 7)).toBe(
       'mesh-client_5.26.0-run7_amd64.deb',

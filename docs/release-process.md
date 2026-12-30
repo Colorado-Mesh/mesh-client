@@ -251,7 +251,7 @@ git push origin vX.Y.Z
 Matrix build jobs:
 
 - **`macos-latest`** → `pnpm run dist:mac` then `ci-upload-release-assets.mjs`
-- **`ubuntu-latest`** → `pnpm run dist:linux` (x64 + arm64 AppImage, `.deb`, `.rpm`) then upload
+- **`ubuntu-latest`** → `pnpm run dist:linux` (x64 + arm64 `.zip`, AppImage, `.deb`, `.rpm`) then upload
 - **`windows-latest`** → `pnpm run dist:win` (x64 + arm64 NSIS installers) then upload
 
 **`sign-update-manifest`** then runs in the protected **`release-manifest`** environment after packaging smoke tests pass. It hashes the final draft artifacts, signs `update-manifest.json`, uploads `update-manifest.json` + `update-manifest.json.sig`, and re-downloads them to verify coverage. In-app updates trust this signature rather than GitHub-hosted `latest*.yml` hashes. Its required environment secret is **`UPDATE_MANIFEST_SIGNING_KEY`**; see [Signed update manifests](release-process.md#signed-update-manifests). The workflow fails closed when the key is missing or does not match a committed public key.
@@ -296,7 +296,7 @@ Both tag-triggered workflows must complete before the release is fully populated
 | Platform        | Artifacts                                                                                                                                        |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | macOS           | `.dmg` and `.zip` (x64 and arm64)                                                                                                                |
-| Linux           | `.AppImage`, `.deb`, `.rpm` (x64 and arm64)                                                                                                      |
+| Linux           | portable `.zip`, `.AppImage`, `.deb`, `.rpm` (x64 and arm64)                                                                                     |
 | Linux Flatpak   | `org.coloradomesh.MeshClient-x86_64.flatpak`, `org.coloradomesh.MeshClient-aarch64.flatpak`, and `mesh-client-flatpak-attestation.sigstore.json` |
 | Electron builds | `mesh-client-electron-attestation.sigstore.json` covering the smoke-tested macOS, Linux, and Windows installers                                  |
 | Windows x64     | `Mesh-client-Setup-{version}.exe`                                                                                                                |

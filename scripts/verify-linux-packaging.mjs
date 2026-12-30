@@ -31,6 +31,8 @@ const releaseDir = path.join(projectRoot, 'release');
 
 const MIN_APP_IMAGE_BYTES = 50 * 1024 * 1024;
 const MIN_DEB_RPM_BYTES = 1024 * 1024;
+const MIN_LINUX_ZIP_BYTES = 50 * 1024 * 1024;
+const MAX_LINUX_ZIP_ENTRIES = 20_000;
 
 export const EXPECTED_DESKTOP_DISPLAY_NAME = 'Mesh Client';
 export const EXPECTED_DESKTOP_CATEGORIES = Object.freeze(['Utility', 'Network', 'HamRadio']);
@@ -460,7 +462,28 @@ function isX64Name(name) {
     name.endsWith('.AppImage') ||
     name.includes('_amd64') ||
     name.includes('.x86_64') ||
-    name.includes('_x64')
+    name.includes('_x64') ||
+    name.includes('-x64')
+  );
+}
+
+/**
+ * Test-build stamps insert `-run{N}` before `.zip` or before `-arm64.zip`.
+ * Match architecture on the unstamped name; keep the original filename for I/O.
+ * @param {string} name
+ */
+export function linuxPortableZipNameWithoutRunStamp(name) {
+  return typeof name === 'string' ? name.replace(/-run\d+(?=-arm64\.zip$|\.zip$)/i, '') : name;
+}
+
+/** @param {string} name */
+export function isLinuxPortableZipName(name) {
+  const normalized = linuxPortableZipNameWithoutRunStamp(name);
+  return (
+    typeof normalized === 'string' &&
+    normalized.endsWith('.zip') &&
+    !normalized.endsWith('-mac.zip') &&
+    (normalized.includes('-linux-x64') || normalized.includes('-linux-arm64'))
   );
 }
 
@@ -472,6 +495,110 @@ function assertMinSize(label, filePath, minBytes) {
   const size = statSync(filePath).size;
   if (size < minBytes) {
     fail(`${label} too small (${size} bytes, need >= ${minBytes}): ${filePath}`);
+  }
+}
+
+/** @param {string} filePath */
+function assertZipMagic(filePath) {
+  const header = readFileSync(filePath).subarray(0, 4);
+  if (header[0] !== 0x50 || header[1] !== 0x4b) {
+    fail(`Linux zip is not a ZIP archive: ${filePath}`);
+  }
+}
+
+/**
+ * List zip members without extracting. Reject path traversal and oversized archives.
+ * @param {string} zipPath
+ * @returns {string[]}
+ */
+function listZipEntries(zipPath) {
+  /** @type {string} */
+  let listing;
+  try {
+    listing = execFileSync('unzip', ['-Z1', zipPath], {
+      encoding: 'utf-8',
+      maxBuffer: 16 * 1024 * 1024,
+    });
+  } catch (e) {
+    fail(
+      `Could not list ${zipPath}: ${e instanceof Error ? e.message : String(e)} (unzip is required)`,
+    );
+  }
+  const entries = listing.split(/\r?\n/).filter((line) => line.length > 0);
+  if (entries.length === 0) {
+    fail(`Linux zip is empty: ${zipPath}`);
+  }
+  if (entries.length > MAX_LINUX_ZIP_ENTRIES) {
+    fail(`Linux zip has too many entries (${entries.length}): ${zipPath}`);
+  }
+  for (const entry of entries) {
+    if (entry.startsWith('/') || entry.split('/').includes('..')) {
+      fail(`Linux zip entry escapes the archive root: ${JSON.stringify(entry)}`);
+    }
+  }
+  return entries;
+}
+
+/**
+ * Resolve the unpacked app root inside an extracted Linux zip.
+ * electron-builder zip contents match linux-unpacked (launcher at the archive root).
+ * @param {string} extractRoot
+ * @param {string} executableName
+ * @returns {string}
+ */
+function resolveExtractedLinuxAppRoot(extractRoot, executableName) {
+  const direct = joinUnderRoot(extractRoot, executableName);
+  if (existsSync(direct)) {
+    return extractRoot;
+  }
+  const children = readdirSync(extractRoot, { withFileTypes: true }).filter(
+    (entry) => entry.isDirectory() && !entry.name.startsWith('.'),
+  );
+  if (children.length === 1) {
+    const nested = joinUnderRoot(extractRoot, children[0].name, executableName);
+    if (existsSync(nested)) {
+      return joinUnderRoot(extractRoot, children[0].name);
+    }
+  }
+  fail(`Extracted Linux zip is missing launcher ${executableName}`);
+}
+
+/**
+ * Extract a Linux zip and assert the launcher is executable and the sidecar is bundled.
+ * @param {string} label
+ * @param {string} zipPath
+ * @param {{ executableName: string, expectedArch: 'x64' | 'arm64' }} expected
+ */
+function assertLinuxZipPayload(label, zipPath, expected) {
+  assertZipMagic(zipPath);
+  listZipEntries(zipPath);
+  const tempRoot = mkdtempSync(path.join(tmpdir(), 'mesh-linux-zip-verify-'));
+  try {
+    const extractRoot = joinUnderRoot(tempRoot, 'extract');
+    mkdirSync(extractRoot, { recursive: true });
+    try {
+      execFileSync('unzip', ['-q', zipPath, '-d', extractRoot], { encoding: 'utf-8' });
+    } catch (e) {
+      fail(`Could not extract ${label}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    const appRoot = resolveExtractedLinuxAppRoot(extractRoot, expected.executableName);
+    const launcherPath = joinUnderRoot(appRoot, expected.executableName);
+    const launcherStat = lstatSync(launcherPath, { throwIfNoEntry: false });
+    if (!launcherStat || !launcherStat.isFile()) {
+      fail(`${label} launcher is missing after extract: ${launcherPath}`);
+    }
+    if ((launcherStat.mode & 0o111) === 0) {
+      fail(`${label} launcher is not executable after extract: ${launcherPath}`);
+    }
+    assertBundledReticulumSidecarInBundle({
+      label: `${label} bundled Reticulum sidecar`,
+      platform: 'linux',
+      bundleRoot: appRoot,
+      fail,
+      expectedArch: expected.expectedArch,
+    });
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
   }
 }
 
@@ -539,6 +666,7 @@ function main() {
   const appImages = files.filter((n) => n.endsWith('.AppImage'));
   const debs = files.filter((n) => n.endsWith('.deb'));
   const rpms = files.filter((n) => n.endsWith('.rpm'));
+  const linuxZips = files.filter((n) => isLinuxPortableZipName(n));
 
   const x64AppImage = pickOne('x64 AppImage', appImages, isX64Name);
   const arm64AppImage = pickOne('arm64 AppImage', appImages, isArm64Name);
@@ -546,6 +674,12 @@ function main() {
   const arm64Deb = pickOne('arm64 deb', debs, isArm64Name);
   const x64Rpm = pickOne('x64 rpm', rpms, isX64Name);
   const arm64Rpm = pickOne('arm64 rpm', rpms, isArm64Name);
+  const x64Zip = pickOne('x64 Linux zip', linuxZips, (name) =>
+    linuxPortableZipNameWithoutRunStamp(name).includes('-linux-x64'),
+  );
+  const arm64Zip = pickOne('arm64 Linux zip', linuxZips, (name) =>
+    linuxPortableZipNameWithoutRunStamp(name).includes('-linux-arm64'),
+  );
 
   for (const name of [x64AppImage, arm64AppImage]) {
     const filePath = path.join(releaseDir, name);
@@ -555,6 +689,10 @@ function main() {
 
   for (const name of [x64Deb, arm64Deb, x64Rpm, arm64Rpm]) {
     assertMinSize(name, path.join(releaseDir, name), MIN_DEB_RPM_BYTES);
+  }
+
+  for (const name of [x64Zip, arm64Zip]) {
+    assertMinSize(name, path.join(releaseDir, name), MIN_LINUX_ZIP_BYTES);
   }
 
   const packageJson = JSON.parse(readFileSync(path.join(projectRoot, 'package.json'), 'utf-8'));
@@ -578,6 +716,15 @@ function main() {
   const builderProductName = builderIdentity.productName ?? packageJson.name;
   const configuredExecutableName = builderIdentity.executableName ?? expectedIconBase.toLowerCase();
   const expectedExecProgram = `/opt/${builderProductName}/${configuredExecutableName}`;
+
+  assertLinuxZipPayload(x64Zip, path.join(releaseDir, x64Zip), {
+    executableName: configuredExecutableName,
+    expectedArch: 'x64',
+  });
+  assertLinuxZipPayload(arm64Zip, path.join(releaseDir, arm64Zip), {
+    executableName: configuredExecutableName,
+    expectedArch: 'arm64',
+  });
 
   for (const name of [x64Deb, arm64Deb]) {
     assertDebDescriptionAscii(name, path.join(releaseDir, name));
@@ -613,6 +760,12 @@ function main() {
   } catch (e) {
     fail(e instanceof Error ? e.message : String(e));
   }
+  for (const ymlName of ['latest-linux.yml', 'latest-linux-arm64.yml']) {
+    const ymlText = readFileSync(path.join(releaseDir, ymlName), 'utf-8');
+    if (/\.zip\b/i.test(ymlText)) {
+      fail(`${ymlName} must not point the in-app updater at a Linux zip`);
+    }
+  }
 
   const version = packageJson.version;
   if (uploadManifestPath !== null) {
@@ -624,6 +777,8 @@ function main() {
       arm64Deb,
       x64Rpm,
       arm64Rpm,
+      x64Zip,
+      arm64Zip,
       'latest-linux.yml',
       'latest-linux-arm64.yml',
     ].map((name) => path.join(releaseDir, name));
@@ -633,7 +788,7 @@ function main() {
     );
   }
   console.debug(
-    `[verify-linux-packaging] OK — x64+arm64 AppImage/deb/rpm present (v${version}); AppImages: ${x64AppImage}, ${arm64AppImage}`,
+    `[verify-linux-packaging] OK — x64+arm64 AppImage/deb/rpm/zip present (v${version}); AppImages: ${x64AppImage}, ${arm64AppImage}; zips: ${x64Zip}, ${arm64Zip}`,
   );
 }
 

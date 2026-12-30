@@ -201,6 +201,41 @@ export function isUpdateArtifactFileName(name) {
 }
 
 /**
+ * Portable Linux zip archives (`Mesh-client-{version}-linux-{arch}.zip`).
+ * These ship on GitHub Releases and get provenance, but they are not in-app update artifacts.
+ * Test builds may stamp `-run{N}` before `.zip`.
+ * @param {string} name
+ * @returns {boolean}
+ */
+export function isLinuxPortableZipFileName(name) {
+  if (
+    typeof name !== 'string' ||
+    name.length === 0 ||
+    name.length > MAX_ARTIFACT_NAME_LENGTH ||
+    name === '.' ||
+    name === '..' ||
+    hasUnsafeFilenameChar(name) ||
+    path.basename(name) !== name
+  ) {
+    return false;
+  }
+  const lower = name.toLowerCase();
+  if (!lower.endsWith('.zip')) return false;
+  const withoutRun = lower.replace(/-run\d+(?=-arm64\.zip$|\.zip$)/, '');
+  return withoutRun.endsWith('-linux-x64.zip') || withoutRun.endsWith('-linux-arm64.zip');
+}
+
+/**
+ * Installers hashed by packaging-smoke and attested on the release.
+ * Includes signed-update artifacts plus Linux portable zips.
+ * @param {string} name
+ * @returns {boolean}
+ */
+export function isAttestedReleaseArtifactFileName(name) {
+  return isUpdateArtifactFileName(name) || isLinuxPortableZipFileName(name);
+}
+
+/**
  * Pick the final Electron installer assets that belong in the signed manifest.
  * Blockmaps, latest*.yml metadata, Flatpak bundles, attestations, and drafts
  * helper files are deliberately excluded.

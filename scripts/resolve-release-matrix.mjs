@@ -19,7 +19,7 @@ const ROWS = [
     platform_key: 'linux',
     build_script: 'pnpm run dist:linux',
     upload_globs:
-      'release/*.AppImage release/*.rpm release/*.deb release/*.blockmap release/latest-linux.yml release/latest-linux-arm64.yml',
+      'release/*.AppImage release/*.rpm release/*.deb release/*.zip release/*.blockmap release/latest-linux.yml release/latest-linux-arm64.yml',
     sidecar_platform: 'linux',
   },
   {

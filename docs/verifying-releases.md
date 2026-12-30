@@ -12,13 +12,13 @@ not require Node.js or the project source unless you want to verify the signed u
 
 ## What is signed
 
-| Platform / artifact                 | Signature or provenance                             | What it proves                                                                                                                                         |
-| ----------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| macOS `.dmg` / `.zip`               | Apple Developer ID signing and notarization         | The app and bundled sidecar were signed by the project's Apple Developer identity and accepted by Apple's notarization service                         |
-| Windows `.exe`                      | GitHub build provenance                             | The installer was produced by this repository's protected release workflow from the tagged source; **Windows Authenticode signing is not yet enabled** |
-| Linux `.AppImage` / `.deb` / `.rpm` | GitHub build provenance                             | The package was produced by this repository's protected release workflow from the tagged source                                                        |
-| Linux Flatpak                       | Sigstore provenance with a custom builder predicate | The bundle was built by this repository's release workflow with the reviewed Flathub builder image                                                     |
-| `update-manifest.json` + `.sig`     | Ed25519 signature                                   | The in-app updater trusts this manifest; the app checks it automatically before downloading and installing                                             |
+| Platform / artifact                          | Signature or provenance                             | What it proves                                                                                                                                         |
+| -------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| macOS `.dmg` / `.zip`                        | Apple Developer ID signing and notarization         | The app and bundled sidecar were signed by the project's Apple Developer identity and accepted by Apple's notarization service                         |
+| Windows `.exe`                               | GitHub build provenance                             | The installer was produced by this repository's protected release workflow from the tagged source; **Windows Authenticode signing is not yet enabled** |
+| Linux `.zip` / `.AppImage` / `.deb` / `.rpm` | GitHub build provenance                             | The package was produced by this repository's protected release workflow from the tagged source                                                        |
+| Linux Flatpak                                | Sigstore provenance with a custom builder predicate | The bundle was built by this repository's release workflow with the reviewed Flathub builder image                                                     |
+| `update-manifest.json` + `.sig`              | Ed25519 signature                                   | The in-app updater trusts this manifest; the app checks it automatically before downloading and installing                                             |
 
 **Provenance is not the same as OS code signing.** GitHub build provenance proves which workflow
 and commit produced a file. macOS additionally has Apple code signing and notarization. Windows
@@ -73,7 +73,7 @@ gh attestation verify Mesh-client-Setup-X.Y.Z.exe \
 ```
 
 Use the same command for `Mesh-client-Setup-X.Y.Z-arm64.exe`, the macOS `.dmg` / `-mac.zip`, or
-the Linux `.AppImage`, `.deb`, and `.rpm` packages. To verify against the attached bundle file
+the Linux portable `.zip`, `.AppImage`, `.deb`, and `.rpm` packages. To verify against the attached bundle file
 instead of fetching it from GitHub:
 
 ```bash
@@ -90,8 +90,10 @@ gh attestation verify Mesh-client-X.Y.Z.AppImage \
 attestation to this repository's release workflow at the exact commit you resolved for the tag,
 rather than accepting provenance from another build or repository.
 
-The Linux Electron packages are not separately GPG-signed; their integrity for normal use comes
-from the HTTPS download, the provenance attestation, and the signed update manifest.
+Linux Electron packages are not separately GPG-signed. AppImage, deb, and rpm integrity for
+normal use comes from the HTTPS download, the provenance attestation, and the signed update
+manifest. Linux ZIP integrity can be checked with the provenance attestation; those archives
+are outside the signed update manifest.
 
 ## Flatpak
 

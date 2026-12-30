@@ -323,9 +323,12 @@ import type { RequestStoreForwardHistoryResult } from '../runtime/useMeshtasticR
 import { useBotSendersStore } from '../stores/botSendersStore';
 import { isMecpSenderBlocked, mecpBlockKey, useMecpBlockStore } from '../stores/mecpBlockStore';
 import { deleteMessage } from '../stores/messageStore';
-import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityActivityStore';
+import {
+  type ReticulumIdentityActivityRow,
+  useReticulumIdentityActivityStore,
+} from '../stores/reticulumIdentityActivityStore';
 import { useReticulumIdentityStore } from '../stores/reticulumIdentityStore';
-import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
+import { type ReticulumPeerAppearance, useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import { useTimeFormatStore } from '../stores/timeFormatStore';
 import { useWeatherFilterStore } from '../stores/weatherFilterStore';
 import {
@@ -399,6 +402,9 @@ function chatPanelIsLinux(): boolean {
 /** Last-read key for the Starred list. Distinct from `ch:` / `dm:` thread watermarks. */
 const STARRED_READ_KEY_PREFIX = 'star:';
 const EMPTY_MESHCORE_CHANNEL_SOURCES: readonly MeshcoreChatChannelSource[] = [];
+/** Stable Zustand sentinels so parked / non-Reticulum Chat does not subscribe to announce churn. */
+const EMPTY_RETICULUM_ACTIVITY_BY_DESTINATION = new Map<string, ReticulumIdentityActivityRow[]>();
+const EMPTY_RETICULUM_PEER_APPEARANCES = new Map<string, ReticulumPeerAppearance>();
 
 /** Inline unread count for conversation chips. */
 function ChipUnreadBadge({ count }: { count: number }) {
@@ -1749,10 +1755,15 @@ function ChatPanel({
   });
   const dismissedDmTabsRef = useRef(dismissedDmTabs);
 
-  const reticulumIdentityActivityByDestination = useReticulumIdentityActivityStore(
-    (s) => s.byDestination,
+  // OS-agnostic; Reticulum-only Chat remap/DM faces. Keep-alive mounts one ChatPanel per
+  // visited protocol, so ungated announce subscriptions would re-render every parked panel.
+  const reticulumChatLive = protocol === 'reticulum' && isActive;
+  const reticulumIdentityActivityByDestination = useReticulumIdentityActivityStore((s) =>
+    reticulumChatLive ? s.byDestination : EMPTY_RETICULUM_ACTIVITY_BY_DESTINATION,
   );
-  const reticulumPeersRevision = useReticulumPeerStore((s) => s.peersRevision);
+  const reticulumPeersRevision = useReticulumPeerStore((s) =>
+    reticulumChatLive ? s.peersRevision : 0,
+  );
   const reticulumLocalLxmfHash = useReticulumIdentityStore((s) => s.identity?.lxmf_hash);
 
   // Keep refs aligned with committed state before remap / initialDmTarget effects read them.
@@ -3954,9 +3965,12 @@ function ChatPanel({
     return resolveReticulumChatLxmfDestination(raw).status === 'missing_lxmf';
   }, [activeDmNode, protocol, reticulumDmBoundHash, reticulumIdentityActivityByDestination]);
 
-  const peerAppearanceByHash = useReticulumPeerStore((s) => s.peerAppearanceByHash);
+  const peerAppearanceByHash = useReticulumPeerStore((s) =>
+    reticulumChatLive ? s.peerAppearanceByHash : EMPTY_RETICULUM_PEER_APPEARANCES,
+  );
 
   const reticulumDmPeerHops = useReticulumPeerStore((s) => {
+    if (!reticulumChatLive) return null;
     const keyHash = reticulumDmDestinationHash ?? reticulumDmBoundHash;
     if (!keyHash) return null;
     const key = keyHash.replace(/[^0-9a-f]/gi, '').toLowerCase();
@@ -3965,6 +3979,7 @@ function ChatPanel({
   });
 
   const reticulumDmIdentityHash = useReticulumPeerStore((s) => {
+    if (!reticulumChatLive) return null;
     const keyHash = reticulumDmDestinationHash ?? reticulumDmBoundHash ?? reticulumDmVoiceDialHash;
     if (!keyHash) return null;
     return s.getPeer(keyHash)?.identity_hash ?? null;
