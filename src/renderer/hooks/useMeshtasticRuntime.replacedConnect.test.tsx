@@ -164,36 +164,55 @@ describe('useMeshtasticRuntime when a connect is replaced', () => {
     unmount();
   });
 
-  it.each([
-    ['a direct connect', (app: App) => app.current.runtime.connect('ble', undefined, 'aa:aa')],
+  it.each(
     [
-      'an automatic connect',
-      (app: App) => app.current.runtime.connectAutomatic('ble', undefined, undefined, 'aa:aa'),
-    ],
-  ])('leaves a Bluetooth loss to the connect that replaced %s', async (_name, connectFirst) => {
-    const { result: app, unmount } = mount();
-    await start(() => connectFirst(app));
-    const unreachable = await openStarted('aa:aa');
-    const second = await start(() => app.current.runtime.connect('ble', undefined, 'bb:bb'));
+      {
+        name: 'a direct connect',
+        connectFirst: (app: App) => app.current.runtime.connect('ble', undefined, 'aa:aa'),
+      },
+      {
+        name: 'an automatic connect',
+        connectFirst: (app: App) =>
+          app.current.runtime.connectAutomatic('ble', undefined, undefined, 'aa:aa'),
+      },
+    ].flatMap((first) => [
+      { ...first, order: 'before' },
+      { ...first, order: 'after' },
+    ]),
+  )(
+    'leaves a Bluetooth loss $order the failure to the connect that replaced $name',
+    async ({ connectFirst, order }) => {
+      const { result: app, unmount } = mount();
+      await start(() => connectFirst(app));
+      const unreachable = await openStarted('aa:aa');
+      const second = await start(() => app.current.runtime.connect('ble', undefined, 'bb:bb'));
 
-    await act(async () => {
-      gattDisconnected('meshtastic');
-      unreachable.fail(new Error('connection timeout'));
-      await Promise.resolve();
-    });
-    (await openStarted('bb:bb')).succeed(radio());
-    await waitFor(() => {
-      expect(second()).not.toBe('pending');
-    });
+      const report = () =>
+        act(async () => {
+          gattDisconnected('meshtastic');
+          await Promise.resolve();
+        });
+      if (order === 'before') await report();
+      await act(async () => {
+        unreachable.fail(new Error('connection timeout'));
+        await Promise.resolve();
+      });
+      const newer = await openStarted('bb:bb');
+      if (order === 'after') await report();
+      newer.succeed(radio());
+      await waitFor(() => {
+        expect(second()).not.toBe('pending');
+      });
 
-    expect(second()).toBe('connected');
-    expect(app.current.runtime.state.status).toBe('configured');
+      expect(second()).toBe('connected');
+      expect(app.current.runtime.state.status).toBe('configured');
 
-    await act(async () => {
-      await app.current.panelDisconnect('meshtastic');
-    });
-    unmount();
-  });
+      await act(async () => {
+        await app.current.panelDisconnect('meshtastic');
+      });
+      unmount();
+    },
+  );
 
   it('still reports a failed connect when only a sleep came in between', async () => {
     const { result: app, unmount } = mount();
