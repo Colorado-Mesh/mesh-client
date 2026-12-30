@@ -3198,6 +3198,17 @@ export function useMeshtasticRuntime() {
         return;
       }
       if (
+        bleConnectInProgressRef.current &&
+        newestConnectGenerationRef.current === null &&
+        !reconnectConnectInFlightRef.current
+      ) {
+        bleConnectInProgressRef.current = false;
+        console.debug(
+          '[useMeshtasticRuntime] Noble BLE disconnected — skip (own close of a connect from before the wake)',
+        );
+        return;
+      }
+      if (
         bleConnectInProgressRef.current ||
         (isReconnectingRef.current &&
           reconnectConnectInFlightRef.current &&
@@ -3570,9 +3581,7 @@ export function useMeshtasticRuntime() {
         );
         // The reconnect after a wake sets this flag only when it opens, and on Windows it can stop
         // before that. Until then the flag is still this connect's.
-        if (newestConnectGenerationRef.current === null && !reconnectConnectInFlightRef.current) {
-          bleConnectInProgressRef.current = false;
-        }
+        if (newestConnectGenerationRef.current === null) bleConnectInProgressRef.current = false;
         return;
       }
       clearConfigureTimeout();

@@ -786,6 +786,26 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
     });
   });
 
+  it('a wake reconnect that loses its Bluetooth link during setup tries again', async () => {
+    const first = await pick('ble', 'aa:aa');
+    (await openNumber(1, 'aa:aa')).succeed();
+    await runUntil(() => first() === 'connected');
+    await sleepAndWake();
+    const woken = (await openNumber(2, 'aa:aa')).succeed();
+    const setup = pendingStep();
+    woken.configure.mockReturnValue(setup.promise);
+    await runUntil(() => woken.configure.mock.calls.length > 0);
+
+    endBle();
+    await advance(100);
+    // The radio had answered before the link went away.
+    woken.report(DEVICE_CONFIGURED);
+    setup.succeed();
+
+    const again = (await openNumber(3, 'aa:aa')).succeed();
+    await expectOnlyLink(() => 'connected', again, { ble: 'aa:aa' });
+  });
+
   // OS-specific: only Windows checks the pairing before an auto-reconnect.
   describe('on Windows, when a wake reconnect stops because it cannot read the pairing', () => {
     let pairState: MockInstance<typeof window.electronAPI.gattPairState>;
@@ -811,18 +831,29 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
       await expectOnlyLink(() => 'connected', retried, { ble: 'aa:aa' });
     }
 
-    it('a connect from before the sleep that failed first does not block a later retry', async () => {
-      const first = await pick('ble', 'aa:aa');
-      const pending = await openNumber(1, 'aa:aa');
-      await sleepAndWake();
-      pending.fail();
-      await runUntil(() => first() !== 'pending' && pairState.mock.calls.length > 0);
-      await advance(1_000);
-      expect(app.current.runtime.state.status).toBe('disconnected');
-      expect(opens).toHaveLength(1);
+    it.each([
+      [
+        'failed',
+        (open: (typeof opens)[number]) => {
+          open.fail();
+        },
+      ],
+      ['opened late', (open: (typeof opens)[number]) => open.succeed()],
+    ])(
+      'a connect from before the sleep that %s first does not block a later retry',
+      async (_how, end) => {
+        const first = await pick('ble', 'aa:aa');
+        const pending = await openNumber(1, 'aa:aa');
+        await sleepAndWake();
+        end(pending);
+        await runUntil(() => first() !== 'pending' && pairState.mock.calls.length > 0);
+        await advance(1_000);
+        expect(app.current.runtime.state.status).toBe('disconnected');
+        expect(opens).toHaveLength(1);
 
-      await expectRetryAfterAdapterRelease(2);
-    });
+        await expectRetryAfterAdapterRelease(2);
+      },
+    );
 
     describe('while a connect from before the sleep is still opening', () => {
       /** After a disconnect the wake reconnect does not wait for the older open. */
@@ -850,7 +881,7 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
         await expectRetryAfterAdapterRelease(3);
       });
 
-      it('its late success is closed and starts no other reconnect', async () => {
+      it('its late success is closed, starts no reconnect and does not block a later retry', async () => {
         const { older, pending } = await stoppedWithOlderOpenPending();
 
         pending.succeed();
@@ -861,6 +892,8 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
         expect(app.current.runtime.state.status).toBe('disconnected');
         expect(pairState).toHaveBeenCalledTimes(1);
         expect(opens).toHaveLength(2);
+
+        await expectRetryAfterAdapterRelease(3);
       });
     });
   });
