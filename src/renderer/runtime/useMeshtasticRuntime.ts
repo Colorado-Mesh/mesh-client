@@ -800,6 +800,11 @@ export function useMeshtasticRuntime() {
   /** True while reconnect open+configure owns the session (single-flight; blocks overlapping opens). */
   const reconnectConnectInFlightRef = useRef(false);
   const reconnectGenerationRef = useRef<number>(0);
+  /**
+   * Generation of the newest connect. Unlike `reconnectGenerationRef`, a cancel, a link loss or a
+   * power suspend does not change it: a connect that fails after one of those still has to clean up.
+   */
+  const newestConnectGenerationRef = useRef(0);
   /** Cleanup for post-exhaustion serial port rediscovery poll. */
   const serialRediscoveryStopRef = useRef<(() => void) | null>(null);
   const postRebootRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -3343,6 +3348,7 @@ export function useMeshtasticRuntime() {
       reconnectConnectInFlightRef.current = false;
       reconnectGenerationRef.current++;
       const attemptGeneration = reconnectGenerationRef.current;
+      newestConnectGenerationRef.current = attemptGeneration;
       meshtasticRfReconnectRef.current.cancel();
       meshtasticBleReconnectExhaustedRef.current.clear();
       if (type === 'ble') {
@@ -3535,7 +3541,22 @@ export function useMeshtasticRuntime() {
   );
 
   const handleRfConnectFailure = useCallback(
-    async (driverIdentityId?: string, reason?: unknown): Promise<void> => {
+    async (
+      driverIdentityId?: string,
+      reason?: unknown,
+      attemptGeneration?: number,
+    ): Promise<void> => {
+      if (
+        attemptGeneration !== undefined &&
+        newestConnectGenerationRef.current !== attemptGeneration
+      ) {
+        // A newer connect owns the session. Everything below would tear that one down.
+        console.debug(
+          '[useMeshtasticRuntime] replaced connect failed, newer one kept ' +
+            errLikeToLogString(reason),
+        );
+        return;
+      }
       clearConfigureTimeout();
       clearMeshtasticConfigureState();
       // Closing the port or device chooser is a choice, not a failure.
@@ -3703,7 +3724,9 @@ export function useMeshtasticRuntime() {
           settleBleSideEffects = false;
           return;
         }
-        await handleRfConnectFailure(opened?.driverIdentityId, err);
+        // A newer connect also owns the BLE flags that `finally` settles.
+        settleBleSideEffects = newestConnectGenerationRef.current === attemptGeneration;
+        await handleRfConnectFailure(opened?.driverIdentityId, err, attemptGeneration);
         throw err;
       } finally {
         if (type === 'ble' && settleBleSideEffects) {
@@ -3808,7 +3831,9 @@ export function useMeshtasticRuntime() {
           settleBleSideEffects = false;
           return;
         }
-        await handleRfConnectFailure(opened?.driverIdentityId, err);
+        // A newer connect also owns the BLE flags that `finally` settles.
+        settleBleSideEffects = newestConnectGenerationRef.current === attemptGeneration;
+        await handleRfConnectFailure(opened?.driverIdentityId, err, attemptGeneration);
         throw err;
       } finally {
         if (type === 'ble' && settleBleSideEffects) {

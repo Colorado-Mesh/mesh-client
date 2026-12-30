@@ -119,7 +119,7 @@ export function useProtocolConnect(): (
           );
           return;
         }
-        await meshtastic.handleRfConnectFailure(driverIdentityId, err);
+        await meshtastic.handleRfConnectFailure(driverIdentityId, err, attemptGeneration);
         throw err;
       }
     },

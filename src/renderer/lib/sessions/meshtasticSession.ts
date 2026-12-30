@@ -18,7 +18,12 @@ export interface MeshtasticSessionApi {
     device?: MeshDevice,
     attemptGeneration?: number,
   ) => Promise<void>;
-  handleRfConnectFailure: (driverIdentityId?: string, reason?: unknown) => Promise<void>;
+  /** With `attemptGeneration`, does nothing once a newer connect has started. */
+  handleRfConnectFailure: (
+    driverIdentityId?: string,
+    reason?: unknown,
+    attemptGeneration?: number,
+  ) => Promise<void>;
   finalizeDriverDisconnect: (opts?: { disconnectDriver?: boolean }) => Promise<void>;
   /**
    * Latch the user-disconnect flag wake reconnect already checks.

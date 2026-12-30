@@ -86,6 +86,7 @@ describe('useProtocolConnect (driver-first)', () => {
     expect(meshtastic.handleRfConnectFailure).toHaveBeenCalledWith(
       'id-meshtastic-driver',
       expect.objectContaining({ message: 'configure failed' }),
+      1,
     );
     expect(meshtastic.attachRfSession).toHaveBeenCalled();
   });
@@ -119,6 +120,7 @@ describe('useProtocolConnect (driver-first)', () => {
     expect(meshtastic.handleRfConnectFailure).toHaveBeenCalledWith(
       undefined,
       expect.objectContaining({ message: 'driver connect failed' }),
+      1,
     );
     expect(meshtastic.attachRfSession).not.toHaveBeenCalled();
   });
