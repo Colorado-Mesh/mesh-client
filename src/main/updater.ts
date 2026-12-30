@@ -271,6 +271,16 @@ function reportManifestFailure(
   send('update:error', payload);
 }
 
+function reportManifestCheckFailure(send: SendFn, error: UpdateManifestError): void {
+  reportManifestFailure(
+    send,
+    error,
+    error.code,
+    'mcL1643',
+    '[updater] update verification failed:',
+  );
+}
+
 function announceAvailableUpdate(send: SendFn, version: string, epoch: number): void {
   if (epoch !== updateCheckEpoch) return;
   const releaseUrl = releaseUrlForVersion(version);
@@ -369,19 +379,41 @@ function isWindowsZipCopy(): boolean {
 }
 
 /**
- * GitHub Releases API check — used in dev, for Windows zip copies, and as a fallback when
- * packaged but electron-updater is missing or failed to load (so IPC handlers still register).
+ * Release offered by the manual update path. Windows zip copies trust only the signed
+ * manifest and link to its own tag, never to unsigned release metadata.
  */
-function registerGithubReleaseApiHandlers(send: SendFn, uiReportsPackaged: boolean): void {
+async function findManualUpdateRelease(
+  requireSignedManifest: boolean,
+): Promise<{ version: string; releaseUrl: string } | null> {
+  if (!requireSignedManifest) {
+    return pickLatestPublishedRelease(await fetchGithubReleases());
+  }
+  const verified = await loadVerifiedUpdateManifestViaSibling();
+  acceptVerifiedUpdateManifest(verified);
+  const version = verified.manifest.releaseVersion;
+  return { version, releaseUrl: releaseUrlForVersion(version) };
+}
+
+/**
+ * Manual update check — used in dev, for Windows zip copies (signed manifest required), and
+ * as a fallback when packaged but electron-updater is missing or failed to load (so IPC
+ * handlers still register).
+ */
+function registerGithubReleaseApiHandlers(
+  send: SendFn,
+  uiReportsPackaged: boolean,
+  requireSignedManifest = false,
+): void {
   const doCheck = async () => {
     if (!net.isOnline()) {
       emitOffline(send, 'net.isOnline()===false');
       return;
     }
+    const epoch = ++updateCheckEpoch;
     lastAppReleaseUrl = null;
     try {
-      const releases = await fetchGithubReleases();
-      const latest = pickLatestPublishedRelease(releases);
+      const latest = await findManualUpdateRelease(requireSignedManifest);
+      if (epoch !== updateCheckEpoch) return;
       const localVersion = app.getVersion();
       if (latest && semverGt(latest.version, localVersion)) {
         lastAppReleaseUrl = latest.releaseUrl;
@@ -395,6 +427,12 @@ function registerGithubReleaseApiHandlers(send: SendFn, uiReportsPackaged: boole
         send('update:not-available');
       }
     } catch (e: unknown) {
+      // catch-no-log-ok superseded checks are discarded; current failures are logged below
+      if (epoch !== updateCheckEpoch) return;
+      if (requireSignedManifest && isUpdateManifestError(e)) {
+        reportManifestCheckFailure(send, e);
+        return;
+      }
       if (isNetworkClassFailure(e)) {
         emitOffline(send, e instanceof Error ? e.message : String(e));
         return;
@@ -599,7 +637,7 @@ function registerElectronUpdaterHandlers(send: SendFn): boolean {
     } catch (e: unknown) {
       if (epoch !== updateCheckEpoch) return;
       if (isUpdateManifestError(e)) {
-        reportManifestFailure(send, e, e.code, 'mcL1643', '[updater] update verification failed:');
+        reportManifestCheckFailure(send, e);
         return;
       }
       console.debug(
@@ -757,7 +795,9 @@ export function initUpdater(winOrGetter: BrowserWindow | (() => BrowserWindow | 
     win.webContents.send(channel, payload);
   };
 
-  if (app.isPackaged && !isWindowsZipCopy()) {
+  if (app.isPackaged && isWindowsZipCopy()) {
+    registerGithubReleaseApiHandlers(send, false, true);
+  } else if (app.isPackaged) {
     const ok = registerElectronUpdaterHandlers(send);
     if (!ok) {
       console.warn('mcL0318 [updater] falling back to GitHub Releases API (packaged build)');

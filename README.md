@@ -539,7 +539,7 @@ Architecture and API: [docs/reticulum.md](docs/reticulum.md). Games wire parity:
 
 - **Windows (Intel/AMD x64):** `Mesh-client-Setup-{version}.exe`
 - **Windows 11 on ARM (Snapdragon, etc.):** `Mesh-client-Setup-{version}-arm64.exe` — do not use the x64 installer on native ARM hardware.
-- **Windows without installing:** `Mesh-client-{version}-win-x64.zip` and `Mesh-client-{version}-win-arm64.zip`. Extract the whole archive, then run `Mesh-client.exe` inside the extracted folder. The app still checks for updates and offers **View Release**; download the new zip and extract it to update. Your data stays in `%APPDATA%` and is shared with an installed copy. `lxm://` links and launch at login point at the extracted folder, so keep it in a permanent location. Use the installer for in-app auto-update.
+- **Windows without installing:** `Mesh-client-{version}-win-x64.zip` and `Mesh-client-{version}-win-arm64.zip`. Extract the whole archive, then run `Mesh-client.exe` inside the extracted folder. The app still checks for updates and offers **View Release**; To update, quit the app, extract the new zip, and replace the old folder's contents at the same path. Your data stays in `%APPDATA%` and is shared with an installed copy. Shortcuts, `lxm://` links, and launch at login point at the extracted folder. If you move to a different path, update your shortcuts and re-enable launch at login from the moved copy. Use the installer for in-app auto-update.
 
 **Linux downloads** from GitHub Releases:
 

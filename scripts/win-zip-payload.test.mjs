@@ -125,6 +125,20 @@ describe('extractAndVerifyWinZip', () => {
     expect(() => verify()).toThrow(/must not contain/);
   });
 
+  it('rejects entries hidden by an understated entry count before extracting', () => {
+    const zip = buildZip(['Mesh-client.exe', '../evil.exe']);
+    zip.writeUInt16LE(1, zip.length - 22 + 8);
+    zip.writeUInt16LE(1, zip.length - 22 + 10);
+    writeFileSync(zipPath, zip);
+    expect(() =>
+      verify({
+        extract: () => {
+          throw new Error('extracted');
+        },
+      }),
+    ).toThrow(/central directory is corrupt/);
+  });
+
   it('does not extract an unsafe archive', () => {
     writeFileSync(zipPath, buildZip(['../evil.exe']));
     expect(() =>

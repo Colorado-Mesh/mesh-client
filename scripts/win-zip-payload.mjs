@@ -115,6 +115,8 @@ export function listWinZipEntries(
       entries.push(name);
       pos = nameEnd + dir.readUInt16LE(pos + 30) + dir.readUInt16LE(pos + 32);
     }
+    // An understated count would leave later entries unchecked.
+    if (pos !== dirSize) fail(`Windows zip central directory is corrupt: ${zipPath}`);
     return entries;
   } finally {
     closeSync(fd);

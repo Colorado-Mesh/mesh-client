@@ -81,7 +81,7 @@ These IDs are registered in `src/shared/logMessageIds.ts` and listed in [docs/lo
 
 ### Windows zip copies
 
-electron-updater on Windows can only run the NSIS installer, which would create a separate installed copy. `isWindowsZipCopy()` in `src/main/updater.ts` therefore treats a packaged Windows app as a zip copy when `Uninstall Mesh-client.exe` is missing beside the executable (`ENOENT`). Any other read error keeps auto-update on. Zip copies use `registerGithubReleaseApiHandlers(send, false)`, so they still check for updates and show **View Release**.
+electron-updater on Windows can only run the NSIS installer, which would create a separate installed copy. `isWindowsZipCopy()` in `src/main/updater.ts` therefore treats a packaged Windows app as a zip copy when `Uninstall Mesh-client.exe` is missing beside the executable (`ENOENT`). Any other read error keeps auto-update on. Zip copies use `registerGithubReleaseApiHandlers(send, false, true)`, so they still check for updates and show **View Release**. That path verifies the same signed manifest and watermark as installed copies, offers only the signed version, and links to its `vX.Y.Z` release page. A missing, invalid, or expired manifest produces an update error. The manifest authenticates the release; it does not cover the zip bytes.
 
 An installed copy whose uninstaller was deleted also falls back to manual updates. `test-win-nsis-install.mjs` asserts the uninstaller exists after install, and `win-zip-payload.mjs` asserts zips do not contain it. Keep `WIN_NSIS_UNINSTALLER` in sync in both places.
 
