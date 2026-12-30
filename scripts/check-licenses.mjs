@@ -63,6 +63,8 @@ export const ALLOWED_LICENSE_IDS = Object.freeze([
   'GPL-3.0-or-later',
   // Ratspeak stack sidecar crates (rsReticulum/rsLXMF/rsLXST/rsNomad).
   'AGPL-3.0-or-later',
+  // Bundled quantlinks sidecar and the access crates it links.
+  'AGPL-3.0-only',
   // rsReticulum/rsLXMF 1.4+ declare license-file → Reticulum License (custom MIT-like).
   'LicenseRef-Reticulum',
   // rsLXST 0.3.1+ license-file → Ratspeak non-commercial LXST grant.

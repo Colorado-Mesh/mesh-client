@@ -29,6 +29,7 @@ import { ALLOWED_LICENSE_IDS, isLicenseAllowed } from './check-licenses.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const SIDECAR_DIR = path.join(ROOT, 'reticulum-sidecar');
+export const QUANTLINKS_SIDECAR_DIR = path.join(ROOT, 'quantlinks-sidecar');
 export const RSSTACK_DIR = path.join(ROOT, '.rsstack');
 export const CARGO_METADATA_ARGS = Object.freeze([
   'metadata',
@@ -139,11 +140,29 @@ export function isCargoAvailable(io = {}) {
 }
 
 /**
- * Run `cargo metadata` for the sidecar and return the parsed JSON.
- *
- * @param {{ spawn?: typeof spawnSync, cwd?: string }} [io]
- * @returns {unknown}
+ * Fetch the pinned quantlinks checkout that the sidecar path dependencies need.
  */
+export function provisionQuantlinksCheckout() {
+  const result = spawnSync(
+    process.execPath,
+    [path.join(ROOT, 'scripts', 'quantlinks-sidecar.mjs'), 'fetch'],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+      shell: false,
+    },
+  );
+  if (result.error) {
+    throw new Error(
+      `check:rust-licenses: cannot fetch quantlinks sources: ${result.error.message}`,
+    );
+  }
+  if (result.status !== 0) {
+    const err = String(result.stderr || result.stdout || '').trim();
+    throw new Error(`check:rust-licenses: quantlinks fetch failed (${result.status}): ${err}`);
+  }
+}
+
 export function runCargoMetadata(io = {}) {
   const spawn = io.spawn ?? spawnSync;
   const result = spawn('cargo', [...CARGO_METADATA_ARGS], {
@@ -251,6 +270,8 @@ export function formatRustLicenseCheckReport(evaluation) {
  * @property {() => boolean} [cargoAvailable]
  * @property {() => boolean} [rsstackPresent]
  * @property {() => unknown} [loadMetadata]
+ * @property {() => unknown} [loadQuantlinksMetadata]
+ * @property {() => void} [provisionQuantlinks]
  * @property {{ write: (chunk: string) => unknown }} [stdout]
  * @property {{ write: (chunk: string) => unknown }} [stderr]
  */
@@ -265,6 +286,17 @@ export function runRustLicenseCheck(options = {}) {
   const cargoAvailable = options.cargoAvailable ?? (() => isCargoAvailable());
   const rsstackPresent = options.rsstackPresent ?? (() => fs.existsSync(RSSTACK_DIR));
   const loadMetadata = options.loadMetadata ?? (() => runCargoMetadata());
+  const injectedMetadata = typeof options.loadMetadata === 'function';
+  const provisionQuantlinks =
+    options.provisionQuantlinks ??
+    (injectedMetadata && !options.loadQuantlinksMetadata
+      ? null
+      : () => {
+          provisionQuantlinksCheckout();
+        });
+  const loadQuantlinksMetadata =
+    options.loadQuantlinksMetadata ??
+    (injectedMetadata ? null : () => runCargoMetadata({ cwd: QUANTLINKS_SIDECAR_DIR }));
 
   if (!cargoAvailable()) {
     if (options.requireCargo) {
@@ -285,7 +317,12 @@ export function runRustLicenseCheck(options = {}) {
   }
 
   try {
-    const evaluation = evaluateRustPackages(collectRustPackages(loadMetadata()));
+    const packages = collectRustPackages(loadMetadata());
+    if (provisionQuantlinks && loadQuantlinksMetadata) {
+      provisionQuantlinks();
+      packages.push(...collectRustPackages(loadQuantlinksMetadata()));
+    }
+    const evaluation = evaluateRustPackages(packages);
     const report = formatRustLicenseCheckReport(evaluation);
     if (evaluation.violations.length > 0) {
       stderr.write(report);

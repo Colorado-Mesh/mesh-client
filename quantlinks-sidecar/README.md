@@ -20,9 +20,9 @@ set `MESH_CLIENT_QUANTLINKS_LOCAL=1`. CI and release builds refuse that override
 
 Development builds of mesh-client find `quantlinks-sidecar/target/{debug,release}/`, or the
 binary named by `MESH_CLIENT_QUANTLINKS_SIDECAR`. Packaged builds accept only
-`quantlinks-sidecar/mesh-client-quantlinks` inside their resources. The sidecar is not built
-in CI or included in packages yet. The quantlinks crates are licensed under AGPL-3.0-only,
-which needs sign-off before it is redistributed.
+`quantlinks-sidecar/mesh-client-quantlinks` inside their resources. CI builds and tests the
+sidecar, and release packages bundle it as a separate process. The sidecar and the quantlinks
+crates it links are licensed under AGPL-3.0-only. The Electron app stays GPL-3.0-or-later.
 
 ## Protocol
 

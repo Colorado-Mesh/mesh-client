@@ -26,3 +26,20 @@ runs:
       env:
         SIDECAR_PLATFORM: ${{ inputs.platform }}
       run: node scripts/verify-reticulum-sidecar-staged.mjs --platform "$SIDECAR_PLATFORM"
+    - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+      with:
+        pattern: ci-quantlinks-staged-${{ inputs.platform }}-*
+        path: .quantlinks-sidecar-artifacts
+        merge-multiple: true
+    - name: Restore staged quantlinks sidecars
+      shell: bash
+      run: |
+        mkdir -p resources/quantlinks-sidecar/staged
+        for archive in .quantlinks-sidecar-artifacts/*.tar; do
+          tar -xf "$archive" -C resources/quantlinks-sidecar/staged
+        done
+    - name: Verify staged quantlinks sidecars
+      shell: bash
+      env:
+        SIDECAR_PLATFORM: ${{ inputs.platform }}
+      run: node scripts/verify-quantlinks-sidecar-staged.mjs --platform "$SIDECAR_PLATFORM"

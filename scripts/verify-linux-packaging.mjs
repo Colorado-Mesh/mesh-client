@@ -23,6 +23,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import path from 'path';
 import { assertUpdateYmlArtifacts } from './assert-update-yml-artifacts.mjs';
 import { assertBundledReticulumSidecarInBundle } from './assert-bundled-reticulum-sidecar.mjs';
+import { assertBundledQuantlinksSidecarInBundle } from './assert-bundled-quantlinks-sidecar.mjs';
 import { joinUnderRoot } from './lib/path-under-root.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -598,6 +599,13 @@ function main() {
     }
     assertBundledReticulumSidecarInBundle({
       label: `${label} bundled Reticulum sidecar`,
+      platform: 'linux',
+      bundleRoot,
+      fail,
+      expectedArch: label === 'arm64' ? 'arm64' : 'x64',
+    });
+    assertBundledQuantlinksSidecarInBundle({
+      label: `${label} bundled quantlinks sidecar`,
       platform: 'linux',
       bundleRoot,
       fail,

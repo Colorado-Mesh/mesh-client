@@ -23,8 +23,8 @@ import { joinUnderRoot } from './lib/path-under-root.mjs';
 
 const LABEL = 'quantlinks-sidecar';
 const REPOSITORY = 'https://github.com/quantlinks/quantlinks.git';
-// Branch feat/access-onboarding of quantlinks, until the access crates are released.
-export const QUANTLINKS_PIN = '8b2372ce1509c86b175454be14c728d88d90bd967a2a2920bce5177c90b96f11';
+// quantlinks main, until the access crates are released.
+export const QUANTLINKS_PIN = '17ee21d6c39a3ea01a1c5cd8e69b15ab4397899b9acd97580c789f5619975483';
 
 const CARGO = {
   build: ['build', '--locked'],

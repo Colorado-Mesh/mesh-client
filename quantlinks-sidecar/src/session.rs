@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 mesh-client contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Keys, the installed grant, and long-lived connections.
 
 use std::net::SocketAddr;

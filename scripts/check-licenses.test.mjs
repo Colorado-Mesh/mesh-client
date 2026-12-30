@@ -100,6 +100,7 @@ describe('isLicenseAllowed', () => {
     expect(isLicenseAllowed('GPL-3.0')).toBe(true);
     expect(isLicenseAllowed('GPL-3.0-only')).toBe(true);
     expect(isLicenseAllowed('GPL-3.0-or-later')).toBe(true);
+    expect(isLicenseAllowed('AGPL-3.0-only')).toBe(true);
     expect(ALLOWED_LICENSE_IDS).toEqual(
       expect.arrayContaining(['GPL-3.0', 'GPL-3.0-only', 'GPL-3.0-or-later']),
     );

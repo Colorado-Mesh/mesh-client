@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: 2026 mesh-client contributors
-// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-License-Identifier: AGPL-3.0-only
 //! Quantlinks sidecar for mesh-client. The Electron main process speaks one
 //! bounded JSON object per line over stdin/stdout. Replies carry the request
 //! `id`; unsolicited lines carry an `event`. Keys, grants, and device

@@ -34,6 +34,7 @@ import {
   assertBundledReticulumSidecarInBundle,
   resolveBundledSidecarPath,
 } from './assert-bundled-reticulum-sidecar.mjs';
+import { assertBundledQuantlinksSidecarInBundle } from './assert-bundled-quantlinks-sidecar.mjs';
 import {
   MACOS_DMG_NOTICE_NAME,
   stageMacosInstallNoticeReleaseAsset,
@@ -636,6 +637,13 @@ function validateAppBundle(bundleRoot, sourceLabel, expectedArch, signatureOptio
   assertBundleMatchesExpectedArch(bundleRoot, label, expectedArch);
   assertBundledReticulumSidecarInBundle({
     label: `bundled Reticulum sidecar in ${label}`,
+    platform: 'darwin',
+    bundleRoot,
+    fail,
+    expectedArch,
+  });
+  assertBundledQuantlinksSidecarInBundle({
+    label: `bundled quantlinks sidecar in ${label}`,
     platform: 'darwin',
     bundleRoot,
     fail,

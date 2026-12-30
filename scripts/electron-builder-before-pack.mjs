@@ -13,6 +13,11 @@ import {
   packSidecarResourcePath,
   resolveStagedSidecarPathForPackContext,
 } from './reticulum-sidecar-staging.mjs';
+import {
+  MIN_QUANTLINKS_SIDECAR_BYTES,
+  packQuantlinksSidecarResourcePath,
+  resolveStagedQuantlinksSidecarPathForPackContext,
+} from './quantlinks-sidecar-staging.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
@@ -73,6 +78,27 @@ export default async function beforePack(context) {
   mkdirSync(path.dirname(destPath), { recursive: true });
   copyFileSync(stagedPath, destPath);
   console.debug(`[beforePack] Reticulum sidecar: ${stagedPath} → ${destPath}`);
+
+  const quantlinksStaged = resolveStagedQuantlinksSidecarPathForPackContext(
+    projectRoot,
+    platform,
+    context.arch,
+  );
+  if (!existsSync(quantlinksStaged)) {
+    throw new Error(
+      `[beforePack] Staged quantlinks sidecar missing for ${platform} arch ${context.arch}: ${quantlinksStaged}. Run node scripts/build-quantlinks-sidecar-release.mjs --platform ${platform} --arch <arch> before dist.`,
+    );
+  }
+  const quantlinksSize = statSync(quantlinksStaged).size;
+  if (quantlinksSize < MIN_QUANTLINKS_SIDECAR_BYTES) {
+    throw new Error(
+      `[beforePack] Staged quantlinks sidecar too small (${quantlinksSize} bytes): ${quantlinksStaged}`,
+    );
+  }
+  const quantlinksDest = packQuantlinksSidecarResourcePath(projectRoot, platform);
+  mkdirSync(path.dirname(quantlinksDest), { recursive: true });
+  copyFileSync(quantlinksStaged, quantlinksDest);
+  console.debug(`[beforePack] quantlinks sidecar: ${quantlinksStaged} → ${quantlinksDest}`);
 
   if (existsSync(SCHEMA_UPGRADE_TXT)) {
     const config = context.packager.config;

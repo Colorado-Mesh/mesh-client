@@ -41,7 +41,7 @@ describe('packaging sidecar workflow gates', () => {
     expect(cache).toBeGreaterThan(toolchain);
     expect(build).toBeGreaterThan(cache);
     expect(steps[cache].with).toMatchObject({
-      workspaces: 'reticulum-sidecar -> target',
+      workspaces: 'reticulum-sidecar -> target\nquantlinks-sidecar -> target\n',
       key: 'packaging-${{ matrix.target }}',
       'cache-bin': false,
       'cache-workspace-crates': false,
@@ -150,6 +150,10 @@ describe('packaging sidecar workflow gates', () => {
     expect(download).not.toMatch(/run-id:|github-token:|repository:|continue-on-error:/);
     expect(download).toContain(
       'node scripts/verify-reticulum-sidecar-staged.mjs --platform "$SIDECAR_PLATFORM"',
+    );
+    expect(download).toContain('pattern: ci-quantlinks-staged-${{ inputs.platform }}-*');
+    expect(download).toContain(
+      'node scripts/verify-quantlinks-sidecar-staged.mjs --platform "$SIDECAR_PLATFORM"',
     );
     expect(sidecars).toContain('if-no-files-found: error');
     expect(sidecars).toContain('name: Stage Reticulum ${{ matrix.platform }} ${{ matrix.arch }}');
