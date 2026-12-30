@@ -26,6 +26,7 @@ import { chatViewKeyForMessage, resolveChatNotificationType } from '../lib/chatU
 import { fireNotification } from '../lib/desktopNotification';
 import { isMecpMessage } from '../lib/mecp/mecpMessages';
 import { buildMeshtasticReplyParentIndex } from '../lib/replyPreview';
+import { remapPersistedReticulumDmMutes } from '../lib/reticulum/remapPersistedReticulumDmMutes';
 import { useToast } from './Toast';
 
 const EMPTY_OWN_IDS = new Set<number>();
@@ -130,6 +131,7 @@ export function InactiveProtocolNotifier({
       // When switching away from a protocol, do not immediately toast messages that arrived before switch.
       const isInactiveProtocol = protocol !== activeProtocol;
       const own = ownNodeIdsByProtocol?.[protocol] ?? EMPTY_OWN_IDS;
+      remapPersistedReticulumDmMutes();
       const mutedViews = loadMutedViews(protocol);
       const globallyMuted = localStorage.getItem(CHAT_NOTIF_MUTED_STORAGE_KEY) === '1';
 

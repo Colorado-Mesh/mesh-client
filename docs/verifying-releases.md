@@ -90,8 +90,10 @@ gh attestation verify Mesh-client-X.Y.Z.AppImage \
 attestation to this repository's release workflow at the exact commit you resolved for the tag,
 rather than accepting provenance from another build or repository.
 
-The Linux Electron packages are not separately GPG-signed; their integrity for normal use comes
-from the HTTPS download, the provenance attestation, and the signed update manifest.
+Linux Electron packages are not separately GPG-signed. AppImage, deb, and rpm integrity for
+normal use comes from the HTTPS download, the provenance attestation, and the signed update
+manifest. Linux ZIP integrity can be checked with the provenance attestation; those archives
+are outside the signed update manifest.
 
 ## Flatpak
 

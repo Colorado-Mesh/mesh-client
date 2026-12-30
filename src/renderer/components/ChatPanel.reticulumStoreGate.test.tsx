@@ -1,6 +1,9 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useRemapPersistedReticulumDmMutes } from '../hooks/useRemapPersistedReticulumDmMutes';
+import { loadMutedViews } from '../lib/chatPanelProtocolStorage';
+import { saveConversationMutes } from '../lib/conversationMuteStorage';
 import {
   clearReticulumHashRegistry,
   registerReticulumDestinationHash,
@@ -11,6 +14,7 @@ import { LXST_TELEPHONY_ASPECT } from '../lib/reticulumVoiceCapability';
 import type { ChatMessage, MeshNode, MeshProtocol } from '../lib/types';
 import { REGISTERED_MESH_PROTOCOLS } from '../lib/types';
 import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityActivityStore';
+import { useReticulumIdentityStore } from '../stores/reticulumIdentityStore';
 import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import ChatPanel, { type ChatPanelProps } from './ChatPanel';
 import { ToastProvider } from './Toast';
@@ -81,6 +85,7 @@ beforeEach(() => {
   localStorage.clear();
   clearReticulumHashRegistry();
   useReticulumIdentityActivityStore.setState({ byDestination: new Map() });
+  useReticulumIdentityStore.getState().setIdentity(null);
   useReticulumPeerStore.setState({
     peers: new Map(),
     contacts: new Map(),
@@ -173,13 +178,82 @@ describe('ChatPanel Reticulum store gate', () => {
     });
   });
 
-  it('still remaps active Reticulum Chat when peersRevision bumps', async () => {
+  it('migrates a parked telephony mute onto the LXMF key without remapping dismissed tabs', async () => {
     const telephony = 'ab'.repeat(16);
     const lxmf = 'cd'.repeat(16);
     const identity = 'ef'.repeat(16);
     const telephonyId = reticulumHashToNodeId(telephony);
     const lxmfId = reticulumHashToNodeId(lxmf);
     registerReticulumDestinationHash(telephonyId, telephony);
+    registerReticulumDestinationHash(lxmfId, lxmf);
+    useReticulumIdentityStore.getState().setIdentity({
+      configured: true,
+      identity_hash: '1'.repeat(32),
+      lxmf_hash: '2'.repeat(32),
+    });
+    expect(saveConversationMutes('reticulum', new Set(), new Set([`dm:${telephonyId}`]))).toBe(
+      true,
+    );
+    localStorage.setItem(
+      'mesh-client:dismissedDmTabs:reticulum',
+      JSON.stringify({ [telephonyId]: 1 }),
+    );
+
+    function ParkedChatWithMuteRemap() {
+      useRemapPersistedReticulumDmMutes();
+      return <ChatPanel {...props('reticulum', { isActive: false })} />;
+    }
+
+    render(
+      <ToastProvider>
+        <ParkedChatWithMuteRemap />
+      </ToastProvider>,
+    );
+    await screen.findByRole('textbox', { name: 'Destination address' });
+    const parkedCalls = virtualizerCalls;
+
+    act(() => {
+      useReticulumIdentityActivityStore.setState({
+        byDestination: new Map([
+          [
+            telephony,
+            [
+              {
+                destination_hash: telephony,
+                aspect: LXST_TELEPHONY_ASPECT,
+                identity_hash: identity,
+                last_seen: 1,
+              },
+            ],
+          ],
+          [
+            lxmf,
+            [
+              {
+                destination_hash: lxmf,
+                aspect: LXMF_DELIVERY_ASPECT,
+                identity_hash: identity,
+                last_seen: 2,
+              },
+            ],
+          ],
+        ]),
+      });
+      useReticulumPeerStore.setState((state) => ({ peersRevision: state.peersRevision + 1 }));
+    });
+    expect(virtualizerCalls).toBe(parkedCalls);
+    expect(loadMutedViews('reticulum')).toEqual(new Set([`dm:${lxmfId}`]));
+    expect(localStorage.getItem('mesh-client:dismissedDmTabs:reticulum')).toBe(
+      JSON.stringify({ [telephonyId]: 1 }),
+    );
+  });
+
+  it('still remaps active Reticulum Chat when peersRevision bumps', async () => {
+    const telephony = 'ab'.repeat(16);
+    const lxmf = 'cd'.repeat(16);
+    const identity = 'ef'.repeat(16);
+    const telephonyId = reticulumHashToNodeId(telephony);
+    const lxmfId = reticulumHashToNodeId(lxmf);
     localStorage.setItem(
       'mesh-client:dismissedDmTabs:reticulum',
       JSON.stringify({ [telephonyId]: 1 }),
@@ -218,7 +292,13 @@ describe('ChatPanel Reticulum store gate', () => {
     );
     await screen.findByRole('textbox', { name: 'Destination address' });
     act(() => {
+      registerReticulumDestinationHash(telephonyId, telephony);
       registerReticulumDestinationHash(lxmfId, lxmf);
+    });
+    expect(localStorage.getItem('mesh-client:dismissedDmTabs:reticulum')).toBe(
+      JSON.stringify({ [telephonyId]: 1 }),
+    );
+    act(() => {
       useReticulumPeerStore.setState((state) => ({ peersRevision: state.peersRevision + 1 }));
     });
     await waitFor(() => {

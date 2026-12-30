@@ -128,6 +128,7 @@ Cold identity hydrate loads the newest `IDENTITY_HYDRATION_INITIAL_NODE_LIMIT` (
 - `src/renderer/hooks/useProtocolChatMessages.ts` — per-protocol store→UI pipeline
 - `src/renderer/components/ChatSurface.tsx` — freezes `messages` while parked so memo can skip ChatPanel
 - `src/renderer/components/ChatPanel.tsx` — Reticulum `byDestination` / `peersRevision` / appearance subscriptions run only while Reticulum Chat is active
+- `src/renderer/lib/reticulum/remapPersistedReticulumDmMutes.ts` — telephony DM mutes fold onto the canonical LXMF key on announce even while Reticulum Chat is parked
 - `src/renderer/components/MapPanel.tsx` — freezes node/marker prep while `active` is false
 - `src/renderer/hooks/useHasSendingMessage.ts` / `useMessageCount.ts` — scalar store selectors
 - `src/renderer/lib/dbHydrationRevision.ts` — NodeList DM-peer IPC refresh token

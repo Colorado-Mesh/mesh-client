@@ -21,6 +21,7 @@ import {
   REQUIRED_ICON_SIZES,
   desktopIntegrationViolations,
   isLinuxPortableZipName,
+  linuxPortableZipNameWithoutRunStamp,
   parseDesktopEntry,
   parseVerifyArgs,
   readElectronBuilderLinuxIdentity,
@@ -216,6 +217,11 @@ describe('Linux packaging config', () => {
     expect(pkg.scripts['dist:linux:publish']).toContain('rename-linux-zip-artifacts.mjs');
     expect(isLinuxPortableZipName('Mesh-client-6.18.0-linux-x64.zip')).toBe(true);
     expect(isLinuxPortableZipName('Mesh-client-6.18.0-linux-arm64.zip')).toBe(true);
+    expect(isLinuxPortableZipName('Mesh-client-6.18.0-linux-x64-run214.zip')).toBe(true);
+    expect(isLinuxPortableZipName('Mesh-client-6.18.0-linux-run214-arm64.zip')).toBe(true);
+    expect(linuxPortableZipNameWithoutRunStamp('Mesh-client-6.18.0-linux-run214-arm64.zip')).toBe(
+      'Mesh-client-6.18.0-linux-arm64.zip',
+    );
     expect(isLinuxPortableZipName('Mesh-client-6.18.0-mac.zip')).toBe(false);
   });
 

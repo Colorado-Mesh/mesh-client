@@ -8,7 +8,7 @@
  * AppImage/deb/rpm. This script runs after `electron-builder --linux` and
  * before `verify-linux-packaging.mjs`.
  */
-import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, renameSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -64,26 +64,39 @@ export function renameLinuxZipArtifacts(releaseDir, version) {
   const renamed = [];
   for (const arch of /** @type {const} */ (['x64', 'arm64'])) {
     const hits = found[arch];
-    if (hits.length !== 1) {
+    const toName = canonical[arch];
+    const builderHits = hits.filter((name) => name !== toName);
+    if (builderHits.length > 1) {
       throw new Error(
-        `Expected exactly one ${arch} Linux zip for ${version}, found ${hits.length}: ${
-          hits.join(', ') || '(none)'
-        }`,
+        `Expected at most one ${arch} Linux builder zip for ${version}, found ${
+          builderHits.length
+        }: ${builderHits.join(', ')}`,
       );
     }
-    const fromName = hits[0];
-    const toName = canonical[arch];
-    if (fromName === toName) {
+    if (builderHits.length === 1) {
+      const fromName = builderHits[0];
+      const fromPath = path.join(releaseDir, fromName);
+      const toPath = path.join(releaseDir, toName);
+      try {
+        unlinkSync(toPath);
+      } catch (error) {
+        if (!(error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')) {
+          throw error;
+        }
+      }
+      renameSync(fromPath, toPath);
       renamed.push(toName);
       continue;
     }
-    const fromPath = path.join(releaseDir, fromName);
-    const toPath = path.join(releaseDir, toName);
-    if (existsSync(toPath)) {
-      throw new Error(`Cannot rename ${fromName} to ${toName}: destination already exists`);
+    if (hits.includes(toName)) {
+      renamed.push(toName);
+      continue;
     }
-    renameSync(fromPath, toPath);
-    renamed.push(toName);
+    throw new Error(
+      `Expected exactly one ${arch} Linux zip for ${version}, found ${hits.length}: ${
+        hits.join(', ') || '(none)'
+      }`,
+    );
   }
   return renamed;
 }

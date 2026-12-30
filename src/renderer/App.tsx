@@ -186,6 +186,7 @@ import {
   resolveDisconnectedChatChannels,
   resolveDisconnectedConfiguredChannelIndices,
 } from '@/renderer/lib/resolveDisconnectedChatChannels';
+import { remapPersistedReticulumDmMutes } from '@/renderer/lib/reticulum/remapPersistedReticulumDmMutes';
 import { requestReticulumAdminBluetoothFocus } from '@/renderer/lib/reticulum/reticulumAdminBluetoothFocus';
 import { useReticulumRawPacketPoll } from '@/renderer/lib/reticulum/useReticulumRawPacketPoll';
 import { persistReticulumSelfLxmfHash } from '@/renderer/lib/reticulumLastSelfLxmfHash';
@@ -295,6 +296,7 @@ import { useProtocolChatMessages } from './hooks/useProtocolChatMessages';
 import { useProtocolConnect, useProtocolDisconnect } from './hooks/useProtocolConnection';
 import { useProtocolFacade } from './hooks/useProtocolFacade';
 import { useRefreshPositionOnProtocolSwitch } from './hooks/useRefreshPositionOnProtocolSwitch';
+import { useRemapPersistedReticulumDmMutes } from './hooks/useRemapPersistedReticulumDmMutes';
 import { useRendererHeartbeat } from './hooks/useRendererHeartbeat';
 import type { useReticulumPanelActions } from './hooks/useReticulumPanelActions';
 import { useRrcStartupAutoConnect } from './hooks/useRrcStartupAutoConnect';
@@ -1444,6 +1446,7 @@ function AppContent() {
   useConnectionDiagnosticsRecorder();
   useFirstRunWizardLauncher();
   useConversationMuteMqttIdentity();
+  useRemapPersistedReticulumDmMutes();
   useEffect(() => {
     registerStoreMemoryGauges();
     return startCoiMemorySampler();
@@ -6074,6 +6077,7 @@ function AppContent() {
       !isAppWindowInactive();
     const newMsgs = diffInactiveProtocolMessages(currentMessages, prevReticulumMsgKeysRef);
     if (count > prevReticulumMsgCountRef.current && !isActiveAndChatOpen) {
+      remapPersistedReticulumDmMutes();
       const ownNodes = reticulumOwnNodeIdSetRef.current;
       const ownSenderId = [...ownNodes][0] ?? 0;
       const notification = resolveInactiveChatNotification({

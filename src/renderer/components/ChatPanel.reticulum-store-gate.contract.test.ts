@@ -26,4 +26,13 @@ describe('ChatPanel Reticulum store gate (source contract)', () => {
     expect(SOURCE).not.toContain('useReticulumPeerStore((s) => s.peersRevision)');
     expect(SOURCE).not.toContain('useReticulumPeerStore((s) => s.peerAppearanceByHash)');
   });
+
+  it('keeps parked Chat mute migration off ChatPanel announce subscriptions', () => {
+    const app = readFileSync(join(TEST_DIR, '..', 'App.tsx'), 'utf-8');
+    const notifier = readFileSync(join(TEST_DIR, 'InactiveProtocolNotifier.tsx'), 'utf-8');
+    expect(app).toContain('useRemapPersistedReticulumDmMutes()');
+    expect(app).toContain('remapPersistedReticulumDmMutes()');
+    expect(notifier).toContain('remapPersistedReticulumDmMutes();');
+    expect(SOURCE).not.toContain('remapPersistedReticulumDmMutes');
+  });
 });

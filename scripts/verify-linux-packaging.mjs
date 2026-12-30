@@ -467,13 +467,23 @@ function isX64Name(name) {
   );
 }
 
+/**
+ * Test-build stamps insert `-run{N}` before `.zip` or before `-arm64.zip`.
+ * Match architecture on the unstamped name; keep the original filename for I/O.
+ * @param {string} name
+ */
+export function linuxPortableZipNameWithoutRunStamp(name) {
+  return typeof name === 'string' ? name.replace(/-run\d+(?=-arm64\.zip$|\.zip$)/i, '') : name;
+}
+
 /** @param {string} name */
 export function isLinuxPortableZipName(name) {
+  const normalized = linuxPortableZipNameWithoutRunStamp(name);
   return (
-    typeof name === 'string' &&
-    name.endsWith('.zip') &&
-    !name.endsWith('-mac.zip') &&
-    (name.includes('-linux-x64') || name.includes('-linux-arm64'))
+    typeof normalized === 'string' &&
+    normalized.endsWith('.zip') &&
+    !normalized.endsWith('-mac.zip') &&
+    (normalized.includes('-linux-x64') || normalized.includes('-linux-arm64'))
   );
 }
 
@@ -664,8 +674,12 @@ function main() {
   const arm64Deb = pickOne('arm64 deb', debs, isArm64Name);
   const x64Rpm = pickOne('x64 rpm', rpms, isX64Name);
   const arm64Rpm = pickOne('arm64 rpm', rpms, isArm64Name);
-  const x64Zip = pickOne('x64 Linux zip', linuxZips, (name) => name.includes('-linux-x64'));
-  const arm64Zip = pickOne('arm64 Linux zip', linuxZips, (name) => name.includes('-linux-arm64'));
+  const x64Zip = pickOne('x64 Linux zip', linuxZips, (name) =>
+    linuxPortableZipNameWithoutRunStamp(name).includes('-linux-x64'),
+  );
+  const arm64Zip = pickOne('arm64 Linux zip', linuxZips, (name) =>
+    linuxPortableZipNameWithoutRunStamp(name).includes('-linux-arm64'),
+  );
 
   for (const name of [x64AppImage, arm64AppImage]) {
     const filePath = path.join(releaseDir, name);
