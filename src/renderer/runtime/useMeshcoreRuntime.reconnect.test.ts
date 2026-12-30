@@ -952,7 +952,7 @@ describe('useMeshcoreRuntime prepareRfConnect driver teardown (regression)', () 
     );
     const connectBody = extractUseCallbackBody(RUNTIME_SOURCE, 'connect');
     expect(connectBody).toMatch(
-      /await prepareRfConnect\(type\);[\s\S]*?meshcoreConnectionParamsRef\.current = \{[\s\S]*?rfType: type,/,
+      /await prepareRfConnect\(type, opts\);[\s\S]*?meshcoreConnectionParamsRef\.current = \{[\s\S]*?rfType: type,/,
     );
   });
 

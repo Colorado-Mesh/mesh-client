@@ -5,6 +5,7 @@ import { MESHCORE_CONFIGURE_STALL_MS, MESHCORE_OPENHOP_SEND_TIMEOUT_MS } from '.
 import {
   clearMeshcoreOpenHopPendingUserTx,
   decideOpenHopUserTxAfterEnsureFailure,
+  forgetMeshcoreTcpUserTxSends,
   hasMeshcoreOpenHopPendingUserTx,
   isMeshcoreTcpBurstDeadBridge,
   isMeshcoreTcpOpenHopDeadAccepted,
@@ -316,7 +317,7 @@ describe('a parked OpenHop op that the radio never answers', () => {
     ).toMatchObject({ action: 'throw' });
   });
 
-  it('is not waited for by the next connect', async () => {
+  it('is not waited for once the next connect has closed the link', async () => {
     const ended = run(
       setMeshcoreOpenHopPendingUserTx(() => {
         const send = new Promise<void>(() => {});
@@ -324,8 +325,9 @@ describe('a parked OpenHop op that the radio never answers', () => {
         return send;
       }),
     );
-    await vi.advanceTimersByTimeAsync(MESHCORE_OPENHOP_SEND_TIMEOUT_MS);
-    expect(ended.run).toBe('failed');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ended.run).toBe('pending');
+    forgetMeshcoreTcpUserTxSends();
 
     let waited = false;
     void yieldToMeshcoreTcpUserTxSends().then(() => (waited = true));

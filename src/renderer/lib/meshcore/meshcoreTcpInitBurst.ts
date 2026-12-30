@@ -139,6 +139,14 @@ export function trackMeshcoreTcpUserTxSend(sendPromise: Promise<unknown>): void 
 }
 
 /**
+ * For a new connect, once it has closed the previous link: a send still waiting there gets no answer,
+ * and the setup would wait for it forever in {@link yieldToMeshcoreTcpUserTxSends}.
+ */
+export function forgetMeshcoreTcpUserTxSends(): void {
+  inFlightUserTxSends = [];
+}
+
+/**
  * After notifying live waiters, yield microtasks then await any tracked user sends.
  * OpenHop companions often FIN immediately after getContacts — send must finish first.
  *
@@ -250,9 +258,6 @@ export function setMeshcoreOpenHopPendingUserTx<T>(
           : withTimeout(op(), MESHCORE_OPENHOP_SEND_TIMEOUT_MS, 'MeshCore OpenHop send'));
         resolve(value);
       } catch (e: unknown) {
-        // The connect closes this link next, so a send still waiting on it gets no answer. The next
-        // connect waits for every tracked send and must not wait for that one.
-        inFlightUserTxSends = [];
         reject(e);
         throw e;
       }

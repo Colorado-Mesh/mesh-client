@@ -618,6 +618,110 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
       expect(result.current.isRadioLinkClosed()).toBe(false);
     });
 
+    /** The user disconnects while the send still waits for its reply. */
+    async function disconnectDuringSend(result: Awaited<ReturnType<typeof connectOpenHop>>) {
+      rpc.answersSends = false;
+      const send = await start(() => result.current.sendMessage('lost', 0));
+      await runFor(10, () => rpc.sends.length === 1);
+      await act(async () => {
+        await result.current.disconnect();
+      });
+      expect(result.current.state.status).toBe('disconnected');
+      return send;
+    }
+
+    it('stays disconnected when the user disconnects meanwhile', async () => {
+      const result = await connectOpenHop();
+      const send = await disconnectDuringSend(result);
+
+      await runFor(60, () => false);
+
+      expect(send()).not.toMatch(/pending|done/);
+      expect(result.current.state.status).toBe('disconnected');
+      expect(isMeshcoreTcpOpenHopDeadAccepted()).toBe(false);
+      expect({ sends: rpc.sends.length, opens: radio.opens }).toEqual({ sends: 1, opens: 2 });
+    });
+
+    it('leaves a connect made right after that disconnect alone', async () => {
+      const result = await connectOpenHop();
+      await disconnectDuringSend(result);
+
+      rpc.getContacts = () => Promise.resolve([]);
+      const connect = await start(() => result.current.connect('tcp', '10.0.0.8:5000'));
+      await runFor(20, () => connect() !== 'pending');
+      const state = () => ({
+        connect: connect(),
+        status: result.current.state.status,
+        // Read from the radio by a full setup only; the disconnect cleared it.
+        radio: result.current.selfInfo?.name,
+        linkClosed: result.current.isRadioLinkClosed(),
+      });
+      const live = {
+        connect: 'done',
+        status: 'configured',
+        radio: 'TCP test radio',
+        linkClosed: false,
+      };
+      expect(state()).toEqual(live);
+
+      await runFor(60, () => false);
+      expect(state()).toEqual(live);
+    });
+
+    // A saved radio can be picked while another one is connected, with no disconnect first.
+    it.each([
+      ['before the send reopens the link', 0],
+      ['while the send waits for its reply', 1],
+    ])('stays on the radio the user switches to %s', async (_name, sent) => {
+      const result = await connectOpenHop();
+      rpc.answersSends = false;
+      const send = await start(() => result.current.sendMessage('lost', 0));
+      await runFor(sent === 0 ? 1 : 10, () => sent > 0 && rpc.sends.length === sent);
+      expect(rpc.sends).toHaveLength(sent);
+
+      rpc.getContacts = () => Promise.resolve([]);
+      const connect = await start(() => result.current.connect('tcp', '10.0.0.8:5000'));
+      await runFor(60, () => false);
+
+      expect(send()).not.toMatch(/pending|done/);
+      expect({
+        connect: connect(),
+        status: result.current.state.status,
+        linkClosed: result.current.isRadioLinkClosed(),
+        address: vi.mocked(window.electronAPI.meshcore.tcp.connect).mock.lastCall?.[0],
+        sends: rpc.sends.length,
+      }).toEqual({
+        connect: 'done',
+        status: 'configured',
+        linkClosed: false,
+        address: '10.0.0.8',
+        sends: sent,
+      });
+    });
+
+    it('does not disturb a send of the next session when its time limit ends', async () => {
+      const result = await connectOpenHop();
+      await disconnectDuringSend(result);
+      const limitEnds = Date.now() + MESHCORE_OPENHOP_SEND_TIMEOUT_MS;
+      rpc.getContacts = () => {
+        radio.close();
+        return Promise.resolve([]);
+      };
+      const connect = await start(() => result.current.connect('tcp', '10.0.0.7:5000'));
+      await runFor(20, () => connect() !== 'pending');
+      expect(connect()).toBe('done');
+      expect(result.current.isRadioLinkClosed()).toBe(true);
+      await runFor(60, () => Date.now() >= limitEnds - 2_000);
+
+      // The limit ends while this send waits for its own reopen.
+      rpc.answersSends = true;
+      const next = await start(() => result.current.sendMessage('next', 0));
+      await runFor(60, () => next() !== 'pending');
+
+      expect(next()).toBe('done');
+      expect(rpc.sends).toHaveLength(2);
+    });
+
     it('does not cut off a long read of the waiting messages', async () => {
       const result = await connectOpenHop();
       let read = false;
