@@ -7,12 +7,25 @@
  * files but drop the main exe; split installers avoid arch-selection in NSIS.
  * Fallback: hard fail before publish so a broken Windows release never ships.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'fs';
+import { tmpdir } from 'os';
 import { fileURLToPath, pathToFileURL } from 'url';
 import path from 'path';
 import { assertBundledReticulumSidecarInBundle } from './assert-bundled-reticulum-sidecar.mjs';
 import { assertUpdateYmlArtifacts } from './assert-update-yml-artifacts.mjs';
+import { joinUnderRoot } from './lib/path-under-root.mjs';
+import { findWinZip } from './rename-win-zip-artifacts.mjs';
 import { collectWinSetupInstallers } from './win-setup-installer-names.mjs';
+import { extractAndVerifyWinZip } from './win-zip-payload.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, '..');
@@ -93,6 +106,21 @@ function collectSetupInstallers(version) {
   }
 }
 
+/** @param {string} version @returns {string[]} */
+function verifyWinZips(version) {
+  const names = readdirSync(releaseDir);
+  return /** @type {const} */ (['x64', 'arm64']).map((arch) => {
+    const destDir = mkdtempSync(joinUnderRoot(tmpdir(), 'mesh-win-zip-verify-'));
+    try {
+      const name = findWinZip(version, arch, names);
+      extractAndVerifyWinZip({ zipPath: joinUnderRoot(releaseDir, name), destDir, arch });
+      return name;
+    } finally {
+      rmSync(destDir, { recursive: true, force: true, maxRetries: 5 });
+    }
+  });
+}
+
 function main() {
   const version = readVersion();
   let uploadManifestPath;
@@ -144,9 +172,18 @@ function main() {
     fail(e instanceof Error ? e.message : String(e));
   }
 
+  // Zips ship beside the installers but stay out of latest.yml.
+  /** @type {string[]} */
+  let zips = [];
+  try {
+    zips = verifyWinZips(version);
+  } catch (e) {
+    fail(e instanceof Error ? e.message : String(e));
+  }
+
   if (uploadManifestPath) {
     mkdirSync(path.dirname(path.resolve(uploadManifestPath)), { recursive: true });
-    const verifiedUploadFiles = [...verifiedUploadNames, 'latest.yml'].map((name) =>
+    const verifiedUploadFiles = [...verifiedUploadNames, ...zips, 'latest.yml'].map((name) =>
       path.join(releaseDir, name),
     );
     writeFileSync(uploadManifestPath, `${verifiedUploadFiles.join('\n')}\n`, 'utf-8');
@@ -156,7 +193,7 @@ function main() {
   }
 
   console.debug(
-    `[verify-win-packaging] OK — ${APP_EXE} in win-unpacked + win-arm64-unpacked; installers: ${installers.x64}, ${installers.arm64}`,
+    `[verify-win-packaging] OK — ${APP_EXE} in win-unpacked + win-arm64-unpacked; installers: ${installers.x64}, ${installers.arm64}; zips: ${zips.join(', ')}`,
   );
 }
 

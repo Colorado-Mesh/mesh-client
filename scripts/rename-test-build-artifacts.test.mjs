@@ -58,6 +58,15 @@ describe('stampedInstallerName', () => {
     );
   });
 
+  it('stamps portable Windows zip archives', () => {
+    expect(stampedInstallerName('Mesh-client-5.26.0-win-x64.zip', 214)).toBe(
+      'Mesh-client-5.26.0-win-x64-run214.zip',
+    );
+    expect(stampedInstallerName('Mesh-client-5.26.0-win-arm64.zip', 214)).toBe(
+      'Mesh-client-5.26.0-win-run214-arm64.zip',
+    );
+  });
+
   it('stamps deb/rpm arch markers', () => {
     expect(stampedInstallerName('mesh-client_5.26.0_amd64.deb', 7)).toBe(
       'mesh-client_5.26.0-run7_amd64.deb',

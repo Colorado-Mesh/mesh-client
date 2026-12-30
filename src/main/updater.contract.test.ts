@@ -1,4 +1,5 @@
 // @vitest-environment node
+import type * as FsMod from 'node:fs';
 import { createRequire } from 'node:module';
 
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
@@ -73,9 +74,29 @@ const harness = vi.hoisted(() => {
     isPackaged: true,
     isOnline: true,
     electronUpdaterMissing: false,
+    uninstallerError: null as string | null,
     appSettings,
     getDatabase,
   };
+});
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof FsMod>();
+  const nodePath = await import('node:path');
+  const uninstaller = nodePath.join(
+    nodePath.dirname(process.execPath),
+    'Uninstall Mesh-client.exe',
+  );
+  const statSync = ((target: FsMod.PathLike, ...rest: unknown[]) => {
+    if (target !== uninstaller) {
+      return (actual.statSync as (...args: unknown[]) => unknown)(target, ...rest);
+    }
+    if (harness.uninstallerError) {
+      throw Object.assign(new Error(harness.uninstallerError), { code: harness.uninstallerError });
+    }
+    return actual.statSync(process.execPath);
+  }) as typeof actual.statSync;
+  return { ...actual, default: { ...actual, statSync }, statSync };
 });
 
 vi.mock('electron', () => ({
@@ -295,6 +316,7 @@ beforeEach(() => {
   harness.isPackaged = true;
   harness.isOnline = true;
   harness.electronUpdaterMissing = false;
+  harness.uninstallerError = null;
   harness.appSettings.clear();
   harness.getDatabase.mockClear();
   manifestHarness.loadVerifiedUpdateManifest
@@ -986,6 +1008,33 @@ describe('updater behavior (GitHub Releases API fallback)', () => {
     expect(harness.fetchAllGithubReleases).not.toHaveBeenCalled();
   });
 
+  it.each(['failure', 'success'] as const)(
+    'ignores a superseded check that ends in %s after a newer check',
+    async (outcome) => {
+      let settleStale: () => void = () => {};
+      harness.fetchAllGithubReleases
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve, reject) => {
+              settleStale = () => {
+                if (outcome === 'failure') reject(new Error('HTTP 503'));
+                else resolve([]);
+              };
+            }),
+        )
+        .mockResolvedValueOnce([NEWER_RELEASE_ROW]);
+      setup('win32');
+      const stale = handler('update:check')(trustedEvent);
+      await handler('update:check')(trustedEvent);
+      harness.send.mockClear();
+      settleStale();
+      await stale;
+      expect(harness.send).not.toHaveBeenCalled();
+      await handler('update:download')(trustedEvent);
+      expect(harness.openExternal).toHaveBeenCalledWith(NEWER_RELEASE_ROW.html_url);
+    },
+  );
+
   it('keeps update:download and update:install inert in dev (not packaged)', async () => {
     harness.isPackaged = false;
     harness.fetchAllGithubReleases.mockResolvedValue([NEWER_RELEASE_ROW]);
@@ -1001,6 +1050,140 @@ describe('updater behavior (GitHub Releases API fallback)', () => {
 
     handler('update:install')(trustedEvent);
     expect(harness.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+  });
+});
+
+describe('updater behavior (Windows zip copies)', () => {
+  async function expectAutoUpdate(): Promise<void> {
+    harness.autoUpdater.checkForUpdates.mockResolvedValueOnce({
+      isUpdateAvailable: true,
+      updateInfo: { version: '9.9.9' },
+    });
+    await handler('update:check')(trustedEvent);
+    expect(harness.autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
+    expect(harness.send).toHaveBeenCalledWith(
+      'update:available',
+      expect.objectContaining({ isPackaged: true }),
+    );
+  }
+
+  it('keeps auto-update for an installed Windows copy', async () => {
+    setup('win32');
+    await expectAutoUpdate();
+  });
+
+  it('offers the release page and never runs the installer for a zip copy', async () => {
+    harness.uninstallerError = 'ENOENT';
+    harness.fetchAllGithubReleases.mockResolvedValue([
+      {
+        ...NEWER_RELEASE_ROW,
+        tag_name: 'untagged-abc',
+        name: '999.0.0',
+        html_url: 'https://github.com/Colorado-Mesh/mesh-client/releases/tag/untagged-abc',
+      },
+    ]);
+    setup('win32');
+    await handler('update:check')(trustedEvent);
+    expect(harness.send).toHaveBeenCalledWith('update:available', {
+      version: '9.9.9',
+      releaseUrl: NEWER_RELEASE_ROW.html_url,
+      isPackaged: false,
+      isMac: false,
+    });
+    await handler('update:download')(trustedEvent);
+    await handler('update:install')(trustedEvent);
+    expect(manifestHarness.loadVerifiedUpdateManifest).toHaveBeenCalledTimes(1);
+    expect(harness.appSettings.has('updateManifestState')).toBe(true);
+    expect(harness.fetchAllGithubReleases).not.toHaveBeenCalled();
+    expect(harness.autoUpdater.checkForUpdates).not.toHaveBeenCalled();
+    expect(harness.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
+    expect(harness.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+  });
+
+  it('reports not-available when the signed release is not newer', async () => {
+    harness.uninstallerError = 'ENOENT';
+    harness.fetchAllGithubReleases.mockResolvedValue([NEWER_RELEASE_ROW]);
+    manifestHarness.loadVerifiedUpdateManifest.mockResolvedValueOnce({
+      ...manifestHarness.verified,
+      manifest: { ...manifestHarness.manifest, releaseVersion: '5.32.0', releaseTag: 'v5.32.0' },
+    });
+    setup('win32');
+    await handler('update:check')(trustedEvent);
+    expect(harness.send).toHaveBeenCalledWith('update:not-available');
+    expect(harness.send).not.toHaveBeenCalledWith('update:available', expect.anything());
+  });
+
+  it('fails closed when the signed manifest is invalid', async () => {
+    harness.uninstallerError = 'ENOENT';
+    harness.fetchAllGithubReleases.mockResolvedValue([NEWER_RELEASE_ROW]);
+    manifestHarness.loadVerifiedUpdateManifest.mockRejectedValueOnce(
+      new manifestHarness.UpdateManifestError(
+        'MANIFEST_SIGNATURE_INVALID',
+        'Update manifest signature is invalid',
+      ),
+    );
+    setup('win32');
+    await handler('update:check')(trustedEvent);
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Update manifest signature is invalid',
+      code: 'MANIFEST_SIGNATURE_INVALID',
+    });
+    expect(harness.send).not.toHaveBeenCalledWith('update:available', expect.anything());
+    expect(harness.fetchAllGithubReleases).not.toHaveBeenCalled();
+  });
+
+  it('rejects a replayed manifest older than the stored watermark', async () => {
+    harness.uninstallerError = 'ENOENT';
+    harness.appSettings.set(
+      'updateManifestState',
+      JSON.stringify({ revision: 43, digest: 'c'.repeat(64), releaseVersion: '9.9.10' }),
+    );
+    setup('win32');
+    await handler('update:check')(trustedEvent);
+    expect(harness.send).toHaveBeenCalledWith(
+      'update:error',
+      expect.objectContaining({ code: 'MANIFEST_ROLLBACK' }),
+    );
+    expect(harness.send).not.toHaveBeenCalledWith('update:available', expect.anything());
+  });
+
+  it('ignores a superseded signed-manifest check', async () => {
+    harness.uninstallerError = 'ENOENT';
+    let failStale: (error: Error) => void = () => {};
+    manifestHarness.loadVerifiedUpdateManifest.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          failStale = reject;
+        }),
+    );
+    setup('win32');
+    const stale = handler('update:check')(trustedEvent);
+    await handler('update:check')(trustedEvent);
+    expect(harness.send).toHaveBeenCalledWith('update:available', expect.anything());
+    harness.send.mockClear();
+    failStale(new manifestHarness.UpdateManifestError('MANIFEST_EXPIRED', 'expired'));
+    await stale;
+    expect(harness.send).not.toHaveBeenCalled();
+  });
+
+  it('keeps auto-update when the uninstaller check fails unexpectedly', async () => {
+    harness.uninstallerError = 'EACCES';
+    setup('win32');
+    await expectAutoUpdate();
+  });
+
+  it.each(['darwin', 'linux'] as const)('ignores a missing uninstaller on %s', async (platform) => {
+    harness.uninstallerError = 'ENOENT';
+    setup(platform);
+    await expectAutoUpdate();
+  });
+
+  it('looks for the same uninstaller the packaging smoke tests check', () => {
+    const source = readFileSync(
+      join(__dirname, '..', '..', 'scripts', 'win-zip-payload.mjs'),
+      'utf-8',
+    );
+    expect(source).toContain("WIN_NSIS_UNINSTALLER = 'Uninstall Mesh-client.exe'");
   });
 });
 

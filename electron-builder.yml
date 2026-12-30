@@ -134,6 +134,12 @@ win:
       arch:
         - x64
         - arm64
+    # No-install archives. rename-win-zip-artifacts.mjs turns the default names into
+    # Mesh-client-{version}-win-{arch}.zip; win.artifactName would rename the installers.
+    - target: zip
+      arch:
+        - x64
+        - arm64
   icon: resources/icons/win/colorado-mesh.ico
 nsis:
   buildUniversalInstaller: false

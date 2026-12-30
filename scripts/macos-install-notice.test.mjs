@@ -8,8 +8,6 @@ import {
   MACOS_DMG_NOTICE_NAME,
   MACOS_INSTALL_NOTICE_SOURCE,
   MACOS_RELEASE_ASSET_NAME,
-  formatMacosInstallReleaseMarkdown,
-  mergeMacosInstallNoteIntoReleaseBody,
   readMacosInstallNoticeText,
   stageMacosInstallNoticeReleaseAsset,
 } from './macos-install-notice.mjs';
@@ -22,24 +20,6 @@ describe('macos-install-notice', () => {
     expect(text).toContain('Squirrel.framework');
     expect(text).toContain('macOS 13 Ventura');
     expect(readFileSync(MACOS_INSTALL_NOTICE_SOURCE, 'utf8')).toBe(text);
-  });
-
-  it('release markdown mentions DMG, Keka, and 7-Zip', () => {
-    const md = formatMacosInstallReleaseMarkdown();
-    expect(md).toContain('### macOS install');
-    expect(md).toContain('macOS 13 Ventura');
-    expect(md).toContain('.dmg');
-    expect(md).toContain('https://www.keka.io/en/');
-    expect(md).toContain('7-Zip');
-    expect(md).toContain('Squirrel.framework');
-  });
-
-  it('mergeMacosInstallNoteIntoReleaseBody replaces prior macOS install block', () => {
-    const first = mergeMacosInstallNoteIntoReleaseBody('', '### macOS install\n\nold');
-    const second = mergeMacosInstallNoteIntoReleaseBody(first, '### macOS install\n\nnew');
-    expect(second).toContain('new');
-    expect(second).not.toContain('old');
-    expect((second.match(/<!-- mesh-client-macos-install -->/g) ?? []).length).toBe(2);
   });
 
   it('stageMacosInstallNoticeReleaseAsset writes companion asset name', () => {

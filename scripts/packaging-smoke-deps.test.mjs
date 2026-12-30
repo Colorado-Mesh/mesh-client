@@ -19,6 +19,7 @@ const SMOKE_ENTRY_SCRIPTS = [
   'scripts/test-linux-appimage-reticulum-sidecar.mjs',
   'scripts/test-linux-appimage-launch.mjs',
   'scripts/test-win-nsis-install.mjs',
+  'scripts/test-win-zip-launch.mjs',
   'scripts/test-mac-app-launch.mjs',
   'scripts/write-smoke-artifact-digests.mjs',
 ];

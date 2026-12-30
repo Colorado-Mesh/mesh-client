@@ -683,6 +683,35 @@ describe('CI workflow contracts', () => {
     );
   });
 
+  it.each([
+    ['build.yaml', 'build'],
+    ['release.yaml', 'release'],
+  ])('%s carries Windows zips to the smoke jobs and launches them', (file, job) => {
+    const workflow = load(read(`.github/workflows/${file}`));
+    const steps = workflow.jobs[job].steps;
+    const meta = steps.find((step) => step.name?.startsWith('Upload Windows meta'));
+    expect(meta?.with?.path).toContain('release/*-win-*.zip');
+    const summary = steps.find((step) => step.name === 'Summarize Windows download links');
+    expect(summary?.run).toContain('no-install zips');
+
+    const rows = workflow.jobs['packaging-smoke'].strategy.matrix.include.filter(
+      (row) => row.artifact_mode === 'windows-split',
+    );
+    expect(rows).toHaveLength(2);
+    for (const arch of ['x64', 'arm64']) {
+      const row = rows.find((r) =>
+        r.smoke_run.includes(`test-win-nsis-install.mjs --arch ${arch}`),
+      );
+      expect(row?.smoke_run).toContain(
+        `--launch && node scripts/test-win-zip-launch.mjs --arch ${arch}`,
+      );
+    }
+  });
+
+  it('downloads Windows zips for release attestation', () => {
+    expect(read('.github/workflows/release.yaml')).toContain("--pattern '*-win-*.zip'");
+  });
+
   it('requires macOS signing and notarization for every release path', () => {
     const workflow = load(read('.github/workflows/release.yaml'));
     const releaseSteps = workflow.jobs.release.steps;

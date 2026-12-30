@@ -532,13 +532,14 @@ Architecture and API: [docs/reticulum.md](docs/reticulum.md). Games wire parity:
 | Platform    | Minimum                                                                             |
 | ----------- | ----------------------------------------------------------------------------------- |
 | **macOS**   | **13 Ventura** or later (Monterey is not supported)                                 |
-| **Windows** | Windows 10 version **1809+** or Windows 11 (x64 and arm64 installers)               |
+| **Windows** | Windows 10 version **1809+** or Windows 11 (x64 and arm64 installers or `.zip`)     |
 | **Linux**   | x86_64 or aarch64; portable `.zip`, AppImage, `.deb`, `.rpm`, Flatpak, or Nix flake |
 
 **Pre-built binaries** for **macOS**, **Linux**, and **Windows** are available in the [GitHub Releases](https://github.com/Colorado-Mesh/mesh-client/releases) area. Download the installer or archive for your platform; no Node.js or build tools required. To check signatures and build provenance, see [Verify a release](docs/verifying-releases.md).
 
 - **Windows (Intel/AMD x64):** `Mesh-client-Setup-{version}.exe`
 - **Windows 11 on ARM (Snapdragon, etc.):** `Mesh-client-Setup-{version}-arm64.exe` — do not use the x64 installer on native ARM hardware.
+- **Windows without installing:** `Mesh-client-{version}-win-x64.zip` and `Mesh-client-{version}-win-arm64.zip`. Extract the whole archive, then run `Mesh-client.exe` inside the extracted folder. The app still checks for updates and offers **View Release**. To update, quit the app, extract the new zip, and replace the old folder's contents at the same path. Your data stays in `%APPDATA%` and is shared with an installed copy. Shortcuts and `lxm://` links point at the extracted folder. If you move to a different path, update your shortcuts, including any you added to the Windows Startup folder (`shell:startup`), and start the moved copy once so `lxm://` links follow it. Use the installer for in-app auto-update.
 
 **Linux downloads** from GitHub Releases:
 

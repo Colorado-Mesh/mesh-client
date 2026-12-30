@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createEd25519SigningKey,
   decodePrivateSigningKey,
-  isUpdateArtifactFileName,
+  isAttestedReleaseArtifactFileName,
   serializeUpdateManifest,
   selectUpdateArtifactAssets,
   signUpdateManifestBytes,
@@ -98,7 +98,7 @@ function seedContent(assets, contentByUrl) {
 function writeSmokeDigests(dir, assets, contentByUrl) {
   mkdirSync(dir, { recursive: true });
   const artifacts = assets
-    .filter((asset) => isUpdateArtifactFileName(asset.name))
+    .filter((asset) => isAttestedReleaseArtifactFileName(asset.name))
     .map((asset) => {
       const bytes = contentByUrl.get(asset.url);
       if (!bytes) throw new Error(`Missing fixture content for ${asset.name}`);
@@ -206,7 +206,14 @@ describe('release asset hashing and manifest publishing', () => {
     const key = createEd25519SigningKey();
     const keyConfigPath = path.join(tempDir, 'keys.json');
     writeFileSync(keyConfigPath, JSON.stringify({ schemaVersion: 1, keys: [key.publicKeyEntry] }));
-    const release = makeRelease();
+    // Smoke-tested portable zips are allowed on the draft but stay out of the manifest.
+    const portableZips = ['win-x64', 'win-arm64', 'linux-x64'].map((suffix, index) => ({
+      id: 200 + index,
+      name: `Mesh-client-${VERSION}-${suffix}.zip`,
+      size: 1,
+      url: RELEASE_ASSET_URL(200 + index),
+    }));
+    const release = makeRelease(portableZips);
     const contentByUrl = new Map();
     seedContent(release.assets, contentByUrl);
     const smokeDigestsDir = path.join(tempDir, 'smoke-digests');
@@ -247,6 +254,8 @@ describe('release asset hashing and manifest publishing', () => {
     });
 
     expect(result.artifactCount).toBe(baseArtifactAssets().length);
+    const signedNames = result.manifest.artifacts.map((entry) => entry.name);
+    for (const zip of portableZips) expect(signedNames).not.toContain(zip.name);
     expect(result.keyId).toBe(key.publicKeyEntry.keyId);
     expect(result.manifest.releaseVersion).toBe(VERSION);
     expect(result.manifest.manifestRevision).toBe(4200);

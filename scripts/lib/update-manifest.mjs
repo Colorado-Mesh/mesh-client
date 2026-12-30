@@ -201,13 +201,13 @@ export function isUpdateArtifactFileName(name) {
 }
 
 /**
- * Portable Linux zip archives (`Mesh-client-{version}-linux-{arch}.zip`).
+ * Portable Linux and Windows zip archives (`Mesh-client-{version}-{linux|win}-{arch}.zip`).
  * These ship on GitHub Releases and get provenance, but they are not in-app update artifacts.
  * Test builds may stamp `-run{N}` before `.zip`.
  * @param {string} name
  * @returns {boolean}
  */
-export function isLinuxPortableZipFileName(name) {
+export function isPortableZipFileName(name) {
   if (
     typeof name !== 'string' ||
     name.length === 0 ||
@@ -222,17 +222,17 @@ export function isLinuxPortableZipFileName(name) {
   const lower = name.toLowerCase();
   if (!lower.endsWith('.zip')) return false;
   const withoutRun = lower.replace(/-run\d+(?=-arm64\.zip$|\.zip$)/, '');
-  return withoutRun.endsWith('-linux-x64.zip') || withoutRun.endsWith('-linux-arm64.zip');
+  return /-(?:linux|win)-(?:x64|arm64)\.zip$/.test(withoutRun);
 }
 
 /**
  * Installers hashed by packaging-smoke and attested on the release.
- * Includes signed-update artifacts plus Linux portable zips.
+ * Includes signed-update artifacts plus portable zips.
  * @param {string} name
  * @returns {boolean}
  */
 export function isAttestedReleaseArtifactFileName(name) {
-  return isUpdateArtifactFileName(name) || isLinuxPortableZipFileName(name);
+  return isUpdateArtifactFileName(name) || isPortableZipFileName(name);
 }
 
 /**

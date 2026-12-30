@@ -29,6 +29,8 @@ describe('writeSmokeArtifactDigests', () => {
       `Mesh-client-Setup-${VERSION}.exe`,
       `Mesh-client-${VERSION}-mac.zip`,
       `Mesh-client-${VERSION}-linux-x64.zip`,
+      `Mesh-client-${VERSION}-win-x64.zip`,
+      `Mesh-client-${VERSION}-win-arm64.zip`,
       path.join('nested', `Mesh-client-${VERSION}.AppImage`),
     ];
     const files = names.map((name) => {

@@ -23,7 +23,7 @@ Documentation deploys separately: [`docs.yml`](../.github/workflows/docs.yml) ru
 
 `CURRENT_SCHEMA_VERSION` in [`src/main/db-schema-sync.ts`](../src/main/db-schema-sync.ts) is the on-disk SQLite `user_version` this build supports. Schema upgrades are **one-way**:
 
-- **CI:** `schema-release-compare` (Build Binaries, Build Flatpak, and Release) warns when this build’s schema is newer than the last published release. Test builds also upload a `READ-ME-FIRST-*.md` artifact with the download set.
+- **CI:** `schema-release-compare` (Build Binaries, Build Flatpak, and Release) warns when this build’s schema is newer than the last published release. Test builds also upload a `READ-ME-FIRST-*.md` artifact with the download set. Draft GitHub releases get a one-line schema note in the **Downloads** guide at the top.
 - **Installers:** when bumped, Windows NSIS shows an advisory MessageBox; macOS/Linux/Flatpak packages may include `SCHEMA-UPGRADE.txt` in app resources.
 - **App launch:** if an existing database’s `user_version` is behind this build, Mesh-Client shows a blocking **Quit / Upgrade** dialog **before** running `runSchemaUpgrade`. Quit leaves the database unchanged. Set `MESH_CLIENT_ACCEPT_SCHEMA_UPGRADE=1` to auto-accept (E2E / automation only).
 - **Too new:** opening a database upgraded by a newer app with an older build still fails with the existing schema-too-new fatal dialog.
@@ -197,8 +197,9 @@ When the owner enables Windows signing, use this checklist to verify that work:
       do not sign or otherwise modify an installer after updater metadata is generated.
 
 The current `verify-win-packaging.mjs` checks executable presence/size, bundled sidecar presence,
-per-architecture installers, and updater metadata. `test-win-nsis-install.mjs` checks installed
-payloads on x64 and arm64. Neither currently verifies Authenticode signatures, publisher identity,
+per-architecture installers and zips, and updater metadata. `test-win-nsis-install.mjs` checks
+installed payloads on x64 and arm64, and `test-win-zip-launch.mjs` checks the extracted zips.
+None of these currently verifies Authenticode signatures, publisher identity,
 or trusted timestamps. A green packaging job therefore proves packaging readiness only; it does
 not establish that Windows artifacts are signed. The signing follow-up remains separate from
 approval of the next unsigned Windows release.
@@ -252,7 +253,7 @@ Matrix build jobs:
 
 - **`macos-latest`** → `pnpm run dist:mac` then `ci-upload-release-assets.mjs`
 - **`ubuntu-latest`** → `pnpm run dist:linux` (x64 + arm64 `.zip`, AppImage, `.deb`, `.rpm`) then upload
-- **`windows-latest`** → `pnpm run dist:win` (x64 + arm64 NSIS installers) then upload
+- **`windows-latest`** → `pnpm run dist:win` (x64 + arm64 NSIS installers and no-install `.zip` archives) then upload
 
 **`sign-update-manifest`** then runs in the protected **`release-manifest`** environment after packaging smoke tests pass. It hashes the final draft artifacts, signs `update-manifest.json`, uploads `update-manifest.json` + `update-manifest.json.sig`, and re-downloads them to verify coverage. In-app updates trust this signature rather than GitHub-hosted `latest*.yml` hashes. Its required environment secret is **`UPDATE_MANIFEST_SIGNING_KEY`**; see [Signed update manifests](release-process.md#signed-update-manifests). The workflow fails closed when the key is missing or does not match a committed public key.
 
@@ -262,8 +263,8 @@ After builds finish, **`packaging-smoke`** runs on:
 
 - macOS — `verify-mac-packaging.mjs` (includes bundled Reticulum sidecar in `.app`)
 - Linux — `verify-linux-packaging.mjs` plus `test-linux-appimage-reticulum-sidecar.mjs` (extracts x64/arm64 AppImages and asserts the Reticulum sidecar **and** that each AppImage’s embedded `app.asar` / `X-AppImage-Version` match `package.json`, so a mislabeled About version cannot ship). **`verify-linux-packaging.mjs`** also asserts each `.deb` **Description** field is ASCII-only (no mojibake `??`) via `dpkg-deb -f` — non-ASCII control metadata breaks some package managers and mirrors.
-- Windows x64 — NSIS install smoke test (`test-win-nsis-install.mjs`, asserts sidecar after install)
-- **`windows-11-vs2026-arm`** — arm64 NSIS install smoke test with 7z probe (asserts sidecar inside installer payload and after install). Uses GitHub's advance-testing WoA runner ahead of the Sept 2026 VS 2026 rollout on `windows-11-arm`.
+- Windows x64 — NSIS install smoke test (`test-win-nsis-install.mjs`, asserts sidecar and uninstaller after install), then zip launch smoke test (`test-win-zip-launch.mjs`)
+- **`windows-11-vs2026-arm`** — arm64 NSIS install smoke test with 7z probe (asserts sidecar inside installer payload and after install), then zip launch smoke test (`test-win-zip-launch.mjs`). Uses GitHub's advance-testing WoA runner ahead of the Sept 2026 VS 2026 rollout on `windows-11-arm`.
 
 Build jobs also run `verify-reticulum-sidecar-staged.mjs` after staging sidecars and before `electron-builder`.
 
@@ -298,11 +299,11 @@ Both tag-triggered workflows must complete before the release is fully populated
 | macOS           | `.dmg` and `.zip` (x64 and arm64)                                                                                                                |
 | Linux           | portable `.zip`, `.AppImage`, `.deb`, `.rpm` (x64 and arm64)                                                                                     |
 | Linux Flatpak   | `org.coloradomesh.MeshClient-x86_64.flatpak`, `org.coloradomesh.MeshClient-aarch64.flatpak`, and `mesh-client-flatpak-attestation.sigstore.json` |
-| Electron builds | `mesh-client-electron-attestation.sigstore.json` covering the smoke-tested macOS, Linux, and Windows installers                                  |
-| Windows x64     | `Mesh-client-Setup-{version}.exe`                                                                                                                |
-| Windows arm64   | `Mesh-client-Setup-{version}-arm64.exe` (Windows 11 on ARM — not the x64 installer)                                                              |
+| Electron builds | `mesh-client-electron-attestation.sigstore.json` covering the smoke-tested macOS, Linux, and Windows installers and zips                         |
+| Windows x64     | `Mesh-client-Setup-{version}.exe` and `Mesh-client-{version}-win-x64.zip`                                                                        |
+| Windows arm64   | `Mesh-client-Setup-{version}-arm64.exe` and `Mesh-client-{version}-win-arm64.zip` (Windows 11 on ARM — not the x64 installer)                    |
 
-1. Paste or edit release notes (use the block printed by `pnpm run release`, or GitHub’s generated notes). Keep them human-readable, call out upgrade/known-issue details, and explicitly list any fixed security vulnerabilities and credited reporters (unless a reporter asked not to be named).
+1. Paste or edit release notes **below** the generated **Downloads** guide (use the block printed by `pnpm run release`, or GitHub’s generated notes). Keep the guide and its hidden `<!-- mesh-client-release-guide -->` markers; rerunning the prepare job replaces only that block. Keep them human-readable, call out upgrade/known-issue details, and explicitly list any fixed security vulnerabilities and credited reporters (unless a reporter asked not to be named).
 2. Optionally smoke-test downloads on one platform per family
 
 Until you click **Publish release**, the tag exists but the release stays hidden from the public Releases page.
