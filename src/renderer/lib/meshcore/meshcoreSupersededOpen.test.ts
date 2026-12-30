@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Connection } from '@liamcottle/meshcore.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createElectronAPIMock } from '@/renderer/vitest.electronApiMock';
+import {
+  MESH_PROFILE_DEFAULT_ID,
+  meshProfileMtMcIdentityIds,
+} from '@/shared/meshProfileIdentityIds';
 
 vi.mock('../protocols/meshcore/MeshCoreTransport', async (importOriginal) => ({
   ...(await importOriginal<typeof MeshCoreTransportModule>()),
@@ -9,8 +14,11 @@ vi.mock('../protocols/meshcore/MeshCoreTransport', async (importOriginal) => ({
 }));
 
 import { connectionDriver } from '../drivers/ConnectionDriver';
+import { ensureMeshProfileIdentitiesForProfile } from '../meshProfiles/ensureMeshProfileIdentities';
+import { setMeshProfileState } from '../meshProfiles/meshProfileStore';
 import type * as MeshCoreTransportModule from '../protocols/meshcore/MeshCoreTransport';
 import { retireMeshcoreConnectionInbound } from '../protocols/meshcore/MeshCoreTransport';
+import { meshcoreProtocol } from '../protocols/MeshCoreProtocol';
 import {
   getSerialOpenHold,
   publishSerialOpenHold,
@@ -43,7 +51,10 @@ describe('retireSupersededMeshcoreOpen', () => {
       true,
     );
 
-    expect(retire).toHaveBeenCalledWith('t-stale', { sharedSession: true });
+    expect(retire).toHaveBeenCalledWith(
+      't-stale',
+      expect.objectContaining({ sharedSession: true }),
+    );
     expect(retireInboundMock).toHaveBeenCalledWith(staleConn);
     expect(tcpDisconnect).not.toHaveBeenCalled();
   });
@@ -79,7 +90,10 @@ describe('retireSupersededMeshcoreOpen', () => {
       retireSupersededMeshcoreOpen('t-stale', 'serial', stalePort, { kind: 'serial-conn' }),
     ).resolves.toBe(true);
 
-    expect(retire).toHaveBeenCalledWith('t-stale', { sharedSession: false });
+    expect(retire).toHaveBeenCalledWith(
+      't-stale',
+      expect.objectContaining({ sharedSession: false }),
+    );
     expect(getSerialOpenHold('meshcore')).toBe(stalePort);
     expect(tcpDisconnect).not.toHaveBeenCalled();
   });
@@ -137,7 +151,10 @@ describe('releaseMeshcoreReconnectOpen', () => {
 
     await releaseMeshcoreReconnectOpen(opened, own, wanted);
 
-    expect(driver.retire).toHaveBeenCalledWith('t-reconnect', { sharedSession: true });
+    expect(driver.retire).toHaveBeenCalledWith(
+      't-reconnect',
+      expect.objectContaining({ sharedSession: true }),
+    );
     expect(retireInboundMock).toHaveBeenCalledWith(opened.conn);
     expect(driver.disconnectTransport).not.toHaveBeenCalled();
     expect(driver.disconnect).not.toHaveBeenCalled();
@@ -169,8 +186,67 @@ describe('releaseMeshcoreReconnectOpen', () => {
 
     await releaseMeshcoreReconnectOpen({ transportId: 't-reconnect', conn: { port } }, serial, tcp);
 
-    expect(driver.retire).toHaveBeenCalledWith('t-reconnect', { sharedSession: false });
+    expect(driver.retire).toHaveBeenCalledWith(
+      't-reconnect',
+      expect.objectContaining({ sharedSession: false }),
+    );
     expect(getSerialOpenHold('meshcore')).toBeNull();
     expect(window.electronAPI.meshcore.tcp.disconnect).not.toHaveBeenCalled();
+  });
+
+  describe('when the newer connect is serial too', () => {
+    beforeEach(() => {
+      // With a mesh profile loaded, both radios get the profile's one MeshCore identity.
+      setMeshProfileState({
+        profiles: [{ id: MESH_PROFILE_DEFAULT_ID, name: 'Home', createdAt: 1 }],
+        activeProfileId: MESH_PROFILE_DEFAULT_ID,
+        loaded: true,
+      });
+      ensureMeshProfileIdentitiesForProfile(MESH_PROFILE_DEFAULT_ID);
+      vi.spyOn(meshcoreProtocol, 'subscribe').mockReturnValue(() => {});
+      vi.spyOn(meshcoreProtocol, 'discoverSelf').mockResolvedValue({
+        publicKey: new Uint8Array(32).fill(7),
+      });
+    });
+
+    afterEach(async () => {
+      await connectionDriver.disconnect(
+        meshProfileMtMcIdentityIds(MESH_PROFILE_DEFAULT_ID).meshcore,
+      );
+      setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
+    });
+
+    async function openSerial(port: SerialPort) {
+      const conn = { port, close: vi.fn().mockResolvedValue(undefined) };
+      vi.spyOn(meshcoreProtocol, 'createDevice').mockResolvedValueOnce(
+        conn as unknown as Connection,
+      );
+      const ids = await connectionDriver.connect('meshcore', { type: 'serial' });
+      return { ...ids, conn };
+    }
+
+    function serialPort(): SerialPort {
+      return { close: vi.fn().mockResolvedValue(undefined) } as unknown as SerialPort;
+    }
+
+    it.each([
+      ['closes its own port when the newer connect uses another one', false],
+      ['leaves the port open when the newer connect uses the same one', true],
+    ])('%s', async (_name, samePort) => {
+      const ownPort = serialPort();
+      const newerPort = samePort ? ownPort : serialPort();
+      const own = await openSerial(ownPort);
+      const newer = await openSerial(newerPort);
+      expect(newer.identityId).toBe(own.identityId);
+      publishSerialOpenHold('meshcore', newerPort);
+
+      await releaseMeshcoreReconnectOpen(own, serial, serial);
+
+      expect(own.conn.close).toHaveBeenCalledTimes(samePort ? 0 : 1);
+      expect(newer.conn.close).not.toHaveBeenCalled();
+      expect(connectionDriver.getSlot(own.transportId)).toBeUndefined();
+      expect(connectionDriver.getHandle(newer.identityId)).toBe(newer.conn);
+      expect(getSerialOpenHold('meshcore')).toBe(newerPort);
+    });
   });
 });

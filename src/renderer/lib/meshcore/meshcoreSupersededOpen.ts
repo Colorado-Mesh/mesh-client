@@ -31,6 +31,7 @@ export async function retireSupersededMeshcoreOpen(
 ): Promise<boolean> {
   const { liveSibling, samePortSibling } = await connectionDriver.retireOpenTransport(transportId, {
     sharedSession: type !== 'serial',
+    serialPortOf: getSerialPortFromMeshcoreConnection,
   });
   if (liveSibling) {
     retireMeshcoreConnectionInbound(staleConn);

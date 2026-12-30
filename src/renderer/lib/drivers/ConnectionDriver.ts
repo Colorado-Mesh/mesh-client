@@ -387,14 +387,15 @@ class ConnectionDriver {
    *
    * `sharedSession` also treats a different identity on the same protocol as a live owner
    * (BLE/TCP/HTTP keep one main-process session), so the older open never closes it. Serial is
-   * exclusive: only a sibling on the same port keeps the device open.
+   * exclusive: only a sibling on the same port keeps the device open. `serialPortOf` tells ports
+   * apart: every radio of a mesh profile has the same identity, whatever port it is on.
    *
    * @returns liveSibling true when another RF slot was preserved (do not close a shared socket);
    * samePortSibling true when a serial sibling still owns this port (do not release its hold).
    */
   async retireOpenTransport(
     transportId: string,
-    opts: { sharedSession?: boolean } = {},
+    opts: { sharedSession?: boolean; serialPortOf?: (handle: unknown) => SerialPort | null } = {},
   ): Promise<{ liveSibling: boolean; samePortSibling: boolean }> {
     return this.withLifecycle(async () => {
       const slot = this.slots.get(transportId);
@@ -403,15 +404,21 @@ class ConnectionDriver {
         const anyRf = [...this.slots.values()].some((s) => s.type !== 'mqtt');
         return { liveSibling: anyRf, samePortSibling: false };
       }
-      // A radio has one serial port, so a serial sibling on the same identity is the same
+      // Unless both ports are known to differ, a serial sibling on the same identity is the same
       // port. BLE/TCP/HTTP siblings must not keep an exclusive serial device open.
+      const port = opts.serialPortOf?.(slot.handle) ?? null;
+      const usesAnotherPort = (other: TransportSlot): boolean => {
+        const otherPort = opts.serialPortOf?.(other.handle) ?? null;
+        return port !== null && otherPort !== null && port !== otherPort;
+      };
       const samePortSibling =
         slot.type === 'serial' &&
         [...this.slots.values()].some(
           (s) =>
             s.transportId !== transportId &&
             s.type === 'serial' &&
-            s.identityId === slot.identityId,
+            s.identityId === slot.identityId &&
+            !usesAnotherPort(s),
         );
       const liveSibling =
         slot.type === 'serial'
