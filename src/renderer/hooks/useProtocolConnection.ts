@@ -107,6 +107,7 @@ export function useProtocolConnect(): (
         httpAddress,
         blePeripheralId,
       );
+      if (attemptGeneration === null) return;
       let driverIdentityId: string | undefined;
       try {
         const { identityId, transportId } = await driverConnect('meshtastic', params);

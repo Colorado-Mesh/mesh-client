@@ -798,12 +798,12 @@ export function useMeshtasticRuntime() {
   const meshtasticBleReconnectExhaustedRef = useRef(createBleReconnectExhaustLatch());
   /** True while reconnect open+configure owns the session (single-flight; blocks overlapping opens). */
   const reconnectConnectInFlightRef = useRef(false);
+  /** Only counts up, so that a number is never given out twice (the controller's count is lower). */
   const reconnectGenerationRef = useRef<number>(0);
   /**
    * Generation of the newest connect. Unlike `reconnectGenerationRef`, a cancel, a link loss or a
    * power suspend does not change it: a connect that fails after one of those still has to clean up.
-   * Null once a wake reconnect has taken the session over. Not a generation, as those can repeat:
-   * a link loss sets them to the reconnect controller's own count.
+   * Null once a wake reconnect has taken the session over.
    */
   const newestConnectGenerationRef = useRef<number | null>(0);
   /** Cleanup for post-exhaustion serial port rediscovery poll. */
@@ -2766,7 +2766,7 @@ export function useMeshtasticRuntime() {
     // await disconnect (MeshCore n7eal TCP parity / #792–#796).
     const wasReconnecting = isReconnectingRef.current;
     const linkLost = meshtasticRfReconnectRef.current.onLinkLost();
-    reconnectGenerationRef.current = linkLost.generation;
+    reconnectGenerationRef.current += 1;
     if (!linkLost.shouldStartOwner) {
       meshtasticDeferredReconnectRef.current = true;
     }
@@ -2811,13 +2811,9 @@ export function useMeshtasticRuntime() {
       pushMqttChannelKeys();
       meshtasticDriverConnectedRef.current = false;
       meshtasticPendingDriverIdentityRef.current = null;
-      if (staleDevice) {
-        await safeDisconnect(staleDevice).catch((e: unknown) => {
-          console.debug(
-            '[useMeshtasticRuntime] handleConnectionLost safeDisconnect ' + errLikeToLogString(e),
-          );
-        });
-      }
+      // Close through the driver only, and before anything is awaited. It opens and closes one at a
+      // time, so a radio the user picks meanwhile opens after this. A later close would end that one:
+      // it is on the same identity, and main has one session per kind of link.
       if (driverIdentity) {
         await connectionDriver.disconnect(driverIdentity).catch((e: unknown) => {
           console.debug(
@@ -2825,9 +2821,17 @@ export function useMeshtasticRuntime() {
               errLikeToLogString(e),
           );
         });
+      } else if (staleDevice) {
+        await safeDisconnect(staleDevice).catch((e: unknown) => {
+          console.debug(
+            '[useMeshtasticRuntime] handleConnectionLost safeDisconnect ' + errLikeToLogString(e),
+          );
+        });
       }
       // After disconnect: detach wire effects / loss-watch (restores toDevice; never deletes).
       cleanupSubscriptions();
+      // A newer connect or a cancel ended this reconnect cycle while the link was closing.
+      if (!isReconnectingRef.current) return;
       // Owner (attempt finally / delay-abort) schedules follow-ups. Lost-handler must not
       // schedule when a cycle was already active — even if inFlight cleared during await.
       if (!linkLost.shouldStartOwner) {
@@ -3001,7 +3005,7 @@ export function useMeshtasticRuntime() {
               reconnectAttemptRef.current = 0;
               // Re-enter through the controller after markExhausted (idle → owner).
               const linkLost = meshtasticRfReconnectRef.current.onLinkLost();
-              reconnectGenerationRef.current = linkLost.generation;
+              reconnectGenerationRef.current += 1;
               if (linkLost.shouldStartOwner) {
                 scheduleMeshtasticReconnectAttemptRef.current();
               } else {
@@ -3310,10 +3314,10 @@ export function useMeshtasticRuntime() {
         console.debug(
           '[useMeshtasticRuntime] abort reconnect schedule — RNode bond recovery holds the adapter',
         );
-        // cancel() bumps controller generation; sync reconnectGenerationRef so an in-flight
-        // runOpenAndAttach sees supersession (endAttempt alone leaves generation unchanged).
+        // Bump reconnectGenerationRef too so an in-flight runOpenAndAttach sees supersession
+        // (endAttempt alone leaves generation unchanged).
         meshtasticRfReconnectRef.current.cancel();
-        reconnectGenerationRef.current = meshtasticRfReconnectRef.current.generation;
+        reconnectGenerationRef.current += 1;
         isReconnectingRef.current = false;
         meshtasticDeferredReconnectRef.current = false;
         return;
@@ -3339,25 +3343,19 @@ export function useMeshtasticRuntime() {
       httpAddress?: string,
       blePeripheralId?: string,
       lastSerialPortId?: string | null,
-    ): Promise<number> => {
+    ): Promise<number | null> => {
       clearConfigureTimeout();
       clearPostCommitRebootRecovery();
       deviceConfiguredRef.current = false;
+      let replacedIdentity: string | null = null;
       if (deviceRef.current || meshtasticDriverConnectedRef.current) {
         cleanupSubscriptions();
         stopWatchdog();
-        const driverIdentity =
+        replacedIdentity =
           meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
         deviceRef.current = null;
         meshtasticDriverConnectedRef.current = false;
         meshtasticPendingDriverIdentityRef.current = null;
-        if (driverIdentity) {
-          await connectionDriver.disconnect(driverIdentity).catch((e: unknown) => {
-            console.debug(
-              '[useMeshtasticRuntime] prepareRfConnect driver disconnect ' + errLikeToLogString(e),
-            );
-          });
-        }
       }
       const resolvedSerialPortId =
         type === 'serial' ? (lastSerialPortId ?? loadLastSerialPortId()) : undefined;
@@ -3384,9 +3382,6 @@ export function useMeshtasticRuntime() {
       meshtasticBleReconnectExhaustedRef.current.clear();
       // Also clears the flag of a BLE attempt this connect replaces: that one leaves it alone now.
       bleConnectInProgressRef.current = type === 'ble';
-      if (type === 'ble') {
-        meshtasticDeferredReconnectRef.current = false;
-      }
       // Drop prior-radio metadata so firmware-gated sends (e.g. set_fixed_position) use the
       // unknown-firmware fallback until this device's metadata arrives.
       firmwareVersionRef.current = undefined;
@@ -3400,6 +3395,30 @@ export function useMeshtasticRuntime() {
         batteryCharging: undefined,
         firmwareVersion: undefined,
       }));
+      // Everything above claims the session, so do not wait before it: closing can take seconds, and
+      // the user can cancel or pick another radio meanwhile.
+      if (replacedIdentity) {
+        await connectionDriver.disconnect(replacedIdentity).catch((e: unknown) => {
+          console.debug(
+            '[useMeshtasticRuntime] prepareRfConnect driver disconnect ' + errLikeToLogString(e),
+          );
+        });
+        if (
+          newestConnectGenerationRef.current !== attemptGeneration ||
+          meshtasticExplicitDisconnectRef.current
+        ) {
+          console.debug(
+            '[useMeshtasticRuntime] connect replaced while the older radio was closing',
+          );
+          // Until the reconnect after a wake opens, the flag is still this connect's.
+          if (newestConnectGenerationRef.current === null) bleConnectInProgressRef.current = false;
+          return null;
+        }
+      }
+      // Also a loss reported for the Bluetooth link that was just closed.
+      if (type === 'ble') {
+        meshtasticDeferredReconnectRef.current = false;
+      }
       return attemptGeneration;
     },
     [
@@ -3729,6 +3748,7 @@ export function useMeshtasticRuntime() {
         blePeripheralId,
         serialPortId,
       );
+      if (attemptGeneration === null) return;
       let opened: Awaited<ReturnType<typeof openMeshtasticTransport>> | undefined;
       let connectSucceeded = false;
       // handleRfConnectFailure bumps reconnectGenerationRef — do not use generation equality
@@ -3806,6 +3826,7 @@ export function useMeshtasticRuntime() {
         blePeripheralId,
         lastSerialPortId,
       );
+      if (attemptGeneration === null) return;
       let opened: Awaited<ReturnType<typeof openMeshtasticTransport>> | undefined;
       let connectSucceeded = false;
       let settleBleSideEffects = true;

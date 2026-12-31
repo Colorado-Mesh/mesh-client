@@ -299,6 +299,8 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
   }[];
   let bleClosed: Set<(sessionId: string) => void>;
   let tcpClosed: Set<() => void>;
+  /** Pending while the app is still closing a link. */
+  let closing: ReturnType<typeof pendingStep>;
   let spies: MockInstance[];
   let driverConnect: MockInstance<typeof connectionDriver.connect>;
   let app: App;
@@ -351,6 +353,8 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
     opens = [];
     bleClosed = new Set();
     tcpClosed = new Set();
+    closing = pendingStep();
+    closing.succeed();
     const api = window.electronAPI;
     vi.mocked(connection.createConnection).mockImplementation((type, host) =>
       open(type as LinkType, host ?? ''),
@@ -359,6 +363,7 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
     vi.mocked(connection.safeDisconnect)
       .mockReset()
       .mockImplementation(async (device) => {
+        await closing.promise;
         await (device.transport as { disconnect?: () => Promise<void> }).disconnect?.();
       });
     spies = [
@@ -399,7 +404,8 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
   });
 
   afterEach(async () => {
-    // The driver's lifecycle gate is app-wide: an open that never ends would hold it for good.
+    // The driver's lifecycle gate is app-wide: an open or close that never ends would hold it.
+    closing.succeed();
     for (let i = 0; i < 5; i++) {
       for (const entry of opens) if (!entry.settled) entry.fail();
       await act(async () => {
@@ -484,21 +490,39 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
     });
   }
 
-  /** The radio at `address` is in use, loses its link, and the app starts to open it again. */
-  async function reconnectOpening(
-    type: LinkType,
-    address: string,
-  ): Promise<(typeof opens)[number]> {
+  /** The first radio the user picks is in use. */
+  async function inUse(type: LinkType, address: string): Promise<LinkedRadio> {
     const first = await pick(type, address);
-    (await openNumber(1, address)).succeed();
+    const linked = (await openNumber(1, address)).succeed();
     await runUntil(() => first() !== 'pending');
     expect(app.current.runtime.state.status).toBe('configured');
+    return linked;
+  }
+
+  function loseLink(type: LinkType): void {
     links[type] = null;
     act(() => {
       if (type === 'ble') for (const cb of [...bleClosed]) cb('meshtastic');
       else for (const cb of [...tcpClosed]) cb();
     });
+  }
+
+  /** The radio at `address` is in use, loses its link, and the app starts to open it again. */
+  async function reconnectOpening(
+    type: LinkType,
+    address: string,
+  ): Promise<(typeof opens)[number]> {
+    await inUse(type, address);
+    loseLink(type);
     return openNumber(2, address);
+  }
+
+  /** Chat takes the oldest link of the radio's identity, so a dead one left behind gets it all. */
+  function isUsedForSending(linked: LinkedRadio): boolean {
+    const slot = connectionDriver.getSlot(
+      connectionDriver.findTransportIdForHandle(linked.device) ?? '',
+    );
+    return slot !== undefined && connectionDriver.getHandle(slot.identityId) === linked.device;
   }
 
   /** `radio` is set up, is the only link main has open, is what the app listens to, and stays so. */
@@ -513,14 +537,14 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
       connect: settled(),
       status: app.current.runtime.state.status,
       links,
-      hasSlot: connectionDriver.findTransportIdForHandle(linked.device) !== null,
+      getsMessages: isUsedForSending(linked),
       setUps: linked.configure.mock.calls.length,
     });
     const expected = {
       connect: 'connected',
       status: 'configured',
       links: { tcp: null, http: null, ble: null, ...link },
-      hasSlot: true,
+      getsMessages: true,
       setUps: 1,
     };
     expect(state()).toEqual(expected);
@@ -676,6 +700,168 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
       await expectOnlyLink(() => 'connected', again, { tcp: '10.0.0.7' });
     });
   });
+
+  describe('a lost link that takes long to close', () => {
+    const newer = [
+      { oldType: 'tcp', newType: 'tcp', newAddress: '10.0.0.8' },
+      { oldType: 'tcp', newType: 'ble', newAddress: 'bb:bb' },
+      { oldType: 'ble', newType: 'tcp', newAddress: '10.0.0.8' },
+      { oldType: 'ble', newType: 'ble', newAddress: 'bb:bb' },
+    ] as const;
+
+    it.each(
+      newer.flatMap((radios) => [
+        { ...radios, order: 'before' },
+        { ...radios, order: 'after' },
+      ]),
+    )(
+      'leaves the newer $newType radio alone when the old $oldType one closed $order it opened',
+      async ({ oldType, newType, newAddress, order }) => {
+        await inUse(oldType, oldType === 'ble' ? 'aa:aa' : '10.0.0.7');
+        closing = pendingStep();
+        loseLink(oldType);
+        const second = await pick(newType, newAddress);
+        await advance(500);
+
+        // Only an app that does not wait for the old link has asked for the new one already.
+        const early = order === 'after' ? opens.at(1)?.succeed() : undefined;
+        await advance(500);
+        closing.succeed();
+        const linked = early ?? (await openNumber(2, newAddress)).succeed();
+
+        await expectOnlyLink(second, linked, { [newType]: newAddress });
+      },
+    );
+
+    it('is closed for good after a cancel', async () => {
+      const lost = await inUse('tcp', '10.0.0.7');
+      closing = pendingStep();
+      loseLink('tcp');
+      await cancel();
+
+      closing.succeed();
+      await advance(20_000);
+
+      expect(connectionDriver.findTransportIdForHandle(lost.device)).toBeNull();
+      expect(opens).toHaveLength(1);
+      expect(app.current.runtime.state.status).toBe('disconnected');
+    });
+
+    it('starts no reconnect to a newer radio that then fails', async () => {
+      const older = (await reconnectOpening('tcp', '10.0.0.7')).succeed();
+      older.configure.mockReturnValue(new Promise(() => {}));
+      await runUntil(() => older.configure.mock.calls.length > 0);
+      closing = pendingStep();
+      loseLink('tcp');
+      const second = await pick('ble', 'bb:bb', 'a direct connect');
+
+      closing.succeed();
+      (await openNumber(3, 'bb:bb')).fail();
+      await runUntil(() => second() !== 'pending');
+      await advance(20_000);
+
+      expect(app.current.runtime.state.status).toBe('disconnected');
+      expect(opens).toHaveLength(3);
+    });
+  });
+
+  describe('a connect that still waits for the older radio to close', () => {
+    it.each(paths)('does not replace the one the user picked after a cancel: %s', async (via) => {
+      await inUse('tcp', '10.0.0.6');
+      closing = pendingStep();
+      const cancelled = await pick('tcp', '10.0.0.7', via);
+      await cancel();
+      const second = await pick('tcp', '10.0.0.8');
+
+      closing.succeed();
+      await runUntil(() => opens.length > 1);
+      expect(opens.map((o) => o.address)).toEqual(['10.0.0.6', '10.0.0.8']);
+      const linked = (await openNumber(2, '10.0.0.8')).succeed();
+
+      await expectOnlyLink(second, linked, { tcp: '10.0.0.8' });
+      expect(cancelled()).not.toBe('pending');
+    });
+
+    it.each(paths)('does not replace a newer pick: %s', async (via) => {
+      await inUse('tcp', '10.0.0.6');
+      closing = pendingStep();
+      await pick('tcp', '10.0.0.7', via);
+      const second = await pick('tcp', '10.0.0.8');
+
+      closing.succeed();
+      await runUntil(() => opens.length > 1);
+      expect(opens.map((o) => o.address)).toEqual(['10.0.0.6', '10.0.0.8']);
+      const linked = (await openNumber(2, '10.0.0.8')).succeed();
+
+      await expectOnlyLink(second, linked, { tcp: '10.0.0.8' });
+    });
+
+    it.each(paths)('does not connect after a cancel: %s', async (via) => {
+      await inUse('tcp', '10.0.0.6');
+      closing = pendingStep();
+      const cancelled = await pick('tcp', '10.0.0.7', via);
+      await cancel();
+
+      closing.succeed();
+      await advance(20_000);
+
+      expect(opens.map((o) => o.address)).toEqual(['10.0.0.6']);
+      expect(cancelled()).not.toBe('pending');
+      expect({ links, status: app.current.runtime.state.status }).toEqual({
+        links: { tcp: null, http: null, ble: null },
+        status: 'disconnected',
+      });
+    });
+
+    it.each(paths)('leaves its radio to the reconnect after a sleep: %s', async (via) => {
+      await inUse('tcp', '10.0.0.6');
+      closing = pendingStep();
+      await pick('tcp', '10.0.0.7', via);
+      await sleepAndWake();
+
+      closing.succeed();
+      const woken = (await openNumber(2, '10.0.0.7')).succeed();
+
+      await expectOnlyLink(() => 'connected', woken, { tcp: '10.0.0.7' });
+    });
+  });
+
+  // Each failed connect and each sleep moves the app's own count of connects by another amount.
+  describe.each([1, 2, 3, 4])(
+    'a connect from before a sleep, after %i failed ones,',
+    (failures) => {
+      async function olderThroughSleep(): Promise<(typeof opens)[number]> {
+        for (let nth = 1; nth <= failures; nth++) {
+          const failed = await pick('tcp', '10.0.0.6');
+          (await openNumber(nth, '10.0.0.6')).fail();
+          await runUntil(() => failed() !== 'pending');
+        }
+        await pick('tcp', '10.0.0.7');
+        const older = await openNumber(failures + 1, '10.0.0.7');
+        await sleepAndWake();
+        return older;
+      }
+
+      it.each(['fail', 'succeed'] as const)('that %ss late keeps the newer radio', async (end) => {
+        const older = await olderThroughSleep();
+        const second = await pick('tcp', '10.0.0.8');
+
+        older[end]();
+        const linked = (await openNumber(failures + 2, '10.0.0.8')).succeed();
+
+        await expectOnlyLink(second, linked, { tcp: '10.0.0.8' });
+      });
+
+      it('that succeeds late leaves the radio to the reconnect', async () => {
+        const older = await olderThroughSleep();
+
+        older.succeed();
+        const woken = (await openNumber(failures + 2, '10.0.0.7')).succeed();
+
+        await expectOnlyLink(() => 'connected', woken, { tcp: '10.0.0.7' });
+      });
+    },
+  );
 
   it.each(paths)('a switch from Bluetooth to TCP ignores the closed link: %s', async (via) => {
     const first = await pick('ble', 'aa:aa', via);
@@ -854,6 +1040,21 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
         await expectRetryAfterAdapterRelease(2);
       },
     );
+
+    it('a connect from before the sleep that waited for an older radio to close does not block it', async () => {
+      await inUse('tcp', '10.0.0.6');
+      closing = pendingStep();
+      const first = await pick('ble', 'aa:aa');
+      await sleepAndWake();
+      await runUntil(() => pairState.mock.calls.length > 0);
+      await advance(1_000);
+
+      closing.succeed();
+      await runUntil(() => first() !== 'pending');
+      expect(opens).toHaveLength(1);
+
+      await expectRetryAfterAdapterRelease(2);
+    });
 
     describe('while a connect from before the sleep is still opening', () => {
       /** After a disconnect the wake reconnect does not wait for the older open. */
