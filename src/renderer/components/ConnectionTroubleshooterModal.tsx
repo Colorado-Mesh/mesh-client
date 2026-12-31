@@ -100,7 +100,8 @@ export function ConnectionTroubleshooterModal({
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const { capture, failed: captureFailed, start: startCapture } = useConnectionDebugCapture();
   const [runId, setRunId] = useState(0);
-  const [host, setHost] = useState<ConnectionHostContext | null>(null);
+  const [checkedHost, setHost] = useState<ConnectionHostContext | null>(null);
+  const host = checkedHost?.protocol === protocol ? checkedHost : null;
   const [actionFailed, setActionFailed] = useState(false);
   const actions = useTroubleshooterActions(protocol);
 
@@ -177,7 +178,7 @@ export function ConnectionTroubleshooterModal({
       if (!handler) return;
       setActionFailed(false);
       try {
-        await handler(actionDetail(finding));
+        await handler(actionDetail(finding), finding.peripheralId);
       } catch (err) {
         console.debug('[renderer/components/ConnectionTroubleshooterModal] action failed:', err);
         setActionFailed(true);

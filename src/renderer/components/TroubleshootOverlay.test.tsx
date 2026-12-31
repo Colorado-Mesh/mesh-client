@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-i18next', () => ({
@@ -8,7 +8,9 @@ vi.mock('@/renderer/lib/connectionHostContext', () => ({
   collectConnectionHostContext: vi.fn().mockResolvedValue(null),
 }));
 vi.mock('@/renderer/components/ConnectionFindingAction', () => ({
-  ConnectionFindingAction: () => <div data-testid="finding-action" />,
+  ConnectionFindingAction: ({ onRun }: { onRun: () => void }) => (
+    <button type="button" data-testid="finding-action" onClick={onRun} />
+  ),
 }));
 vi.mock('@/renderer/components/HelpAiEnableNudge', () => ({
   HelpAiEnableNudge: ({ variant }: { variant: string }) => (
@@ -21,6 +23,11 @@ vi.mock('@/renderer/components/HelpTopicDocsLink', () => ({
   ),
 }));
 
+import {
+  collectConnectionHostContext,
+  type ConnectionHostContext,
+} from '@/renderer/lib/connectionHostContext';
+import { registerTroubleshooterActions } from '@/renderer/lib/connectionTroubleshooterActions';
 import { logAnalyzeSummaryKey } from '@/renderer/lib/logAnalysisAiMessages';
 import { TROUBLESHOOT_GUIDE_FAMILIES } from '@/renderer/lib/troubleshootGuideFamilies';
 import { useAiSummaryStore } from '@/renderer/stores/aiSummaryStore';
@@ -86,6 +93,39 @@ describe('TroubleshootOverlay', () => {
     const { container: reopened } = render(<TroubleshootOverlay />);
     fireEvent.mouseDown(reopened.firstElementChild!);
     expect(useTroubleshootStore.getState().open).toBe(false);
+  });
+
+  it('repairs the radio that was checked, and forgets it for another protocol', async () => {
+    const collect = vi.mocked(collectConnectionHostContext);
+    collect.mockResolvedValueOnce({
+      protocol: 'meshtastic',
+      windowsPairState: 'unpaired',
+      windowsPairStatePeripheralId: 'id of Radio A',
+      serialHolders: [],
+      logCategoryIds: [],
+      mcLSamples: [],
+      previousMcLSamples: [],
+      snapshotWarningCodes: [],
+    } as unknown as ConnectionHostContext);
+    const repair = vi.fn();
+    const off = registerTroubleshooterActions('meshtastic', { repair_device: repair });
+    try {
+      render(<TroubleshootOverlay />);
+
+      fireEvent.click(await screen.findByTestId('finding-action'));
+
+      await waitFor(() => {
+        expect(repair.mock.calls).toEqual([['unpaired', 'id of Radio A']]);
+      });
+
+      act(() => {
+        useTroubleshootStore.setState({ protocol: 'meshcore' });
+      });
+
+      expect(screen.queryByTestId('finding-action')).toBeNull();
+    } finally {
+      off();
+    }
   });
 
   it('switches tabs, filters browse topics, and walks the guide pick/results flow', () => {

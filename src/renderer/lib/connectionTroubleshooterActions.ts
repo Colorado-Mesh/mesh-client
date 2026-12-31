@@ -30,8 +30,14 @@ export const TROUBLESHOOTER_ACTION_LABEL_KEYS: Record<TroubleshooterActionId, st
   open_mqtt_settings: 'connectionTroubleshooter.actions.openMqttSettings',
 };
 
-/** `detail` is the finding's short technical detail (a port number or a protocol id). */
-export type TroubleshooterActionHandler = (detail?: string) => void | Promise<void>;
+/**
+ * `detail` is the finding's short technical detail (a port number or a protocol id), `peripheralId`
+ * the Bluetooth radio that was checked.
+ */
+export type TroubleshooterActionHandler = (
+  detail?: string,
+  peripheralId?: string,
+) => void | Promise<void>;
 
 export type TroubleshooterActionHandlers = Partial<
   Record<TroubleshooterActionId, TroubleshooterActionHandler>

@@ -15,12 +15,16 @@ import { getWindowsBlePairState } from './windowsBlePairing';
  * fails leaves its field at the "unknown" value so one bad IPC never hides the other causes.
  */
 export interface ConnectionHostContext {
+  /** The protocol that was checked. Facts of another one must not be used after a tab switch. */
+  protocol: MeshProtocol;
   /** Other protocols in this app that hold (or are claiming) the USB serial port. */
   serialHolders: MeshProtocol[];
   /** Current BLE scan owner (null when the adapter is free or the target is not BLE). */
   bleScanOwner: string | null;
   /** Windows WinRT pair state of the target peripheral; null when not applicable/unknown. */
   windowsPairState: 'paired' | 'unpaired' | 'blocked' | null;
+  /** The peripheral that `windowsPairState` was read for. Not for the exported summary. */
+  windowsPairStatePeripheralId: string | null;
   /** Reticulum only: a system `rnsd` that may own the shared instance or the serial port. */
   externalRnsd: { running: boolean; serialPorts: string[] } | null;
   /** Reticulum only: live sidecar status sampled for the summary (no raw error text). */
@@ -52,11 +56,13 @@ const HOST_MCL_SAMPLE_CAP = 8;
 
 const MCL_TOKEN_RE = /\bmcL\d{4,}\b/g;
 
-function emptyConnectionHostContext(): ConnectionHostContext {
+function emptyConnectionHostContext(protocol: MeshProtocol): ConnectionHostContext {
   return {
+    protocol,
     serialHolders: [],
     bleScanOwner: null,
     windowsPairState: null,
+    windowsPairStatePeripheralId: null,
     externalRnsd: null,
     reticulumSidecar: null,
     dualSerialPorts: false,
@@ -130,8 +136,8 @@ async function probe<T>(label: string, run: () => Promise<T>, fallback: T): Prom
 export async function collectConnectionHostContext(
   input: CollectHostContextInput,
 ): Promise<ConnectionHostContext> {
-  const ctx = emptyConnectionHostContext();
   const { protocol, transport } = input;
+  const ctx = emptyConnectionHostContext(protocol);
 
   if (transport === 'serial') {
     ctx.serialHolders = listAnyInAppSerialHolders(protocol);
@@ -157,6 +163,7 @@ export async function collectConnectionHostContext(
     );
     if (input.platform === 'win32' && input.peripheralId) {
       const peripheralId = input.peripheralId;
+      ctx.windowsPairStatePeripheralId = peripheralId;
       ctx.windowsPairState = await probe(
         'windows pair state',
         async () => {

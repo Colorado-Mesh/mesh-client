@@ -92,7 +92,8 @@ export default function TroubleshootOverlay() {
     selectProtocolConnectionDiagnostics(s, protocol),
   );
   const actions = useTroubleshooterActions(protocol);
-  const [host, setHost] = useState<ConnectionHostContext | null>(null);
+  const [checkedHost, setHost] = useState<ConnectionHostContext | null>(null);
+  const host = checkedHost?.protocol === protocol ? checkedHost : null;
   const [logEntries, setLogEntries] = useState<LogEntry[]>([]);
   const [logSnapshotReady, setLogSnapshotReady] = useState(false);
   const [browseQuery, setBrowseQuery] = useState('');
@@ -235,7 +236,7 @@ export default function TroubleshootOverlay() {
       const visit = visitRef.current;
       actionVisitRef.current = visit;
       try {
-        await handler(actionDetail(finding));
+        await handler(actionDetail(finding), finding.peripheralId);
       } catch (err) {
         console.debug('[renderer/components/TroubleshootOverlay] action failed:', err);
         if (actionVisitRef.current === visitRef.current) setActionFailed(true);

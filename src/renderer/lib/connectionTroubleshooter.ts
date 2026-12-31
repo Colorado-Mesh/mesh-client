@@ -184,6 +184,8 @@ export interface TroubleshooterFinding {
   source: 'trace' | 'reconnect' | 'preflight' | 'host';
   /** Short technical detail (port numbers, `dialout`/`flatpak`). Never user input. */
   detail?: string;
+  /** The Bluetooth radio that was checked, for the action. The saved one can change meanwhile. */
+  peripheralId?: string;
 }
 
 export interface DiagnoseConnectionInput {
@@ -305,7 +307,12 @@ export function diagnoseConnection(input: DiagnoseConnectionInput): Troubleshoot
       add(causeFinding('serial_held_by_other_protocol', 'host', host.serialHolders.join(', ')));
     }
     if (host.windowsPairState === 'unpaired' || host.windowsPairState === 'blocked') {
-      add(causeFinding('ble_pairing_required', 'host', host.windowsPairState));
+      add({
+        ...causeFinding('ble_pairing_required', 'host', host.windowsPairState),
+        ...(host.windowsPairStatePeripheralId
+          ? { peripheralId: host.windowsPairStatePeripheralId }
+          : {}),
+      });
     }
     if (host.bleScanOwner) add(causeFinding('ble_scan_busy', 'host', host.bleScanOwner));
     if (host.dualSerialPorts) add(causeFinding('serial_dual_port', 'host'));

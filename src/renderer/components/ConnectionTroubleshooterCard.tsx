@@ -53,7 +53,8 @@ export function ConnectionTroubleshooterCard({
   );
   const actions = useTroubleshooterActions(protocol);
   const [open, setOpen] = useState(false);
-  const [host, setHost] = useState<ConnectionHostContext | null>(null);
+  const [checkedHost, setHost] = useState<ConnectionHostContext | null>(null);
+  const host = checkedHost?.protocol === protocol ? checkedHost : null;
   const [actionFailed, setActionFailed] = useState(false);
 
   useEffect(() => {
@@ -109,7 +110,7 @@ export function ConnectionTroubleshooterCard({
     if (!handler) return;
     setActionFailed(false);
     try {
-      await handler(actionDetail(top));
+      await handler(actionDetail(top), top.peripheralId);
     } catch (err) {
       console.debug('[renderer/components/ConnectionTroubleshooterCard] action failed:', err);
       setActionFailed(true);
