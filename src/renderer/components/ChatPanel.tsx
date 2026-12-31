@@ -1632,6 +1632,8 @@ function ChatPanel({
   const autoReadHoldRef = useRef(false);
   /** Mounted/view-switched with an empty async message list; position at unread once it hydrates. */
   const pendingInitialUnreadScrollRef = useRef(false);
+  /** Set by wheel/touch/scroll-key input so programmatic scroll events cannot clear the read hold. */
+  const userScrollIntentRef = useRef(false);
   /** Distinguishes a tab return (isActive false→true) from a view switch while already active. */
   const wasActiveRef = useRef(isActive);
   /** Latest isActive for async handlers (e.g. reaction reject after leaving Chat). */
@@ -3040,8 +3042,8 @@ function ChatPanel({
     if (distFromBottom == null) return undefined;
     // React's scroll handler can run before the virtualizer updates its cached offset.
     const atEnd = distFromBottom <= CHAT_SCROLL_END_THRESHOLD;
-    isPinnedToBottomRef.current = atEnd;
-    setShowScrollButton(!atEnd);
+    isPinnedToBottomRef.current = atEnd && !autoReadHoldRef.current;
+    setShowScrollButton(!atEnd || autoReadHoldRef.current);
     return distFromBottom;
   }, [outerScrollMetricsRootRef]);
 
@@ -3056,9 +3058,10 @@ function ChatPanel({
         if (!markCurrentViewRead(reason)) return;
         autoReadHoldRef.current = false;
         setUnreadDividerTimestamp(0); // hide divider once user has read to bottom
+        updateScrollButtonVisibility();
       }
     },
-    [markCurrentViewRead],
+    [markCurrentViewRead, updateScrollButtonVisibility],
   );
 
   // Mark active view read when new inbound traffic arrives for the open conversation.
@@ -3152,9 +3155,46 @@ function ChatPanel({
     weatherHideInChannels,
   ]);
 
+  // Track real user scroll intent (wheel/touch/scroll keys) so programmatic scrolls while a
+  // read-hold is active cannot advance the watermark.
+  useEffect(() => {
+    if (!isActive) return;
+    const targets = [scrollContainerRef.current, outerScrollMetricsRootRef?.current].filter(
+      (target): target is HTMLElement => target != null,
+    );
+    const markScrollIntent = () => {
+      userScrollIntentRef.current = true;
+    };
+    const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (scrollKeys.has(event.key)) markScrollIntent();
+    };
+    for (const target of targets) {
+      target.addEventListener('wheel', markScrollIntent, { passive: true });
+      target.addEventListener('touchmove', markScrollIntent, { passive: true });
+      target.addEventListener('pointerdown', markScrollIntent, { passive: true });
+    }
+    window.addEventListener('keydown', onKeyDown, { passive: true });
+    return () => {
+      for (const target of targets) {
+        target.removeEventListener('wheel', markScrollIntent);
+        target.removeEventListener('touchmove', markScrollIntent);
+        target.removeEventListener('pointerdown', markScrollIntent);
+      }
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isActive, outerScrollMetricsRootRef, viewKey]);
+
   // Scroll tracking for scroll-to-bottom button + mark-as-read when at bottom
   const handleScroll = useCallback(() => {
-    if (unreadStartIndex >= 0 && unreadDividerRef.current && scrollContainerRef.current) {
+    const userScroll = userScrollIntentRef.current;
+    userScrollIntentRef.current = false;
+    if (
+      unreadStartIndex >= 0 &&
+      unreadDividerRef.current &&
+      scrollContainerRef.current &&
+      (userScroll || !autoReadHoldRef.current)
+    ) {
       const container = scrollContainerRef.current;
       const divider = unreadDividerRef.current;
       const containerRect = container.getBoundingClientRect();
@@ -3165,7 +3205,7 @@ function ChatPanel({
     }
     const distFromBottom = updateScrollButtonVisibility();
     if (distFromBottom === undefined) return;
-    applyNearBottomReadState(distFromBottom, 'scroll');
+    applyNearBottomReadState(distFromBottom, userScroll ? 'scroll' : 'near-bottom');
   }, [applyNearBottomReadState, unreadStartIndex, updateScrollButtonVisibility]);
 
   // Initialize scroll button visibility on mount — critical for async message loading (e.g., meshcore SQLite load)
@@ -3183,7 +3223,13 @@ function ChatPanel({
     const onFocus = () => {
       requestAnimationFrame(() => {
         const dist = updateScrollButtonVisibility();
-        if (dist === undefined || hasUnreadInCurrentViewRef.current) return;
+        if (dist === undefined) return;
+        if (hasUnreadInCurrentViewRef.current) {
+          autoReadHoldRef.current = true;
+          isPinnedToBottomRef.current = false;
+          updateScrollButtonVisibility();
+          return;
+        }
         applyNearBottomReadState(dist, 'window-focus');
       });
     };
@@ -3226,8 +3272,10 @@ function ChatPanel({
     const root = outerScrollMetricsRootRef?.current;
     if (!root) return;
     const onOuterScroll = () => {
+      const userScroll = userScrollIntentRef.current;
+      userScrollIntentRef.current = false;
       const dist = updateScrollButtonVisibility();
-      if (dist !== undefined) applyNearBottomReadState(dist, 'scroll');
+      if (dist !== undefined) applyNearBottomReadState(dist, userScroll ? 'scroll' : 'near-bottom');
     };
     root.addEventListener('scroll', onOuterScroll, { passive: true });
     return () => {
@@ -3329,6 +3377,7 @@ function ChatPanel({
 
   const scrollToUnreadOrBottom = useCallback(() => {
     const el = scrollContainerRef.current;
+    autoReadHoldRef.current = false;
     if (unreadStartIndex >= 0) {
       isPinnedToBottomRef.current = false;
       if (el) {
@@ -3346,6 +3395,14 @@ function ChatPanel({
       messageVirtualizerRef.current.scrollToIndex(unreadStartIndex, {
         align: 'start',
         behavior: 'smooth',
+      });
+      requestAnimationFrame(() => {
+        const dist = getDistFromChatBottom(
+          el,
+          messagesEndRef.current,
+          outerScrollMetricsRootRef?.current ?? null,
+        );
+        if (dist !== null && dist < 50) applyNearBottomReadState(dist, 'scroll');
       });
     } else {
       messageVirtualizerRef.current.scrollToEnd({ behavior: 'smooth' });

@@ -9,7 +9,8 @@ describe('buildRendererPerfSeries', () => {
         at: 1_000,
         gauges: {
           'perf.cpuPercent': 40,
-          'perf.eventLoopLagMsMax': 12,
+          'perf.eventLoopLagMsLast': 12,
+          'perf.eventLoopLagMsMax': 120,
           'perf.longTaskMs': 500,
           'perf.appRenders': 100,
           'perf.chatRenders': 50,
@@ -19,7 +20,8 @@ describe('buildRendererPerfSeries', () => {
         at: 61_000,
         gauges: {
           'perf.cpuPercent': 55,
-          'perf.eventLoopLagMsMax': 80,
+          'perf.eventLoopLagMsLast': 8,
+          'perf.eventLoopLagMsMax': 120,
           'perf.longTaskMs': 900,
           'perf.appRenders': 140,
           'perf.chatRenders': 55,
@@ -38,7 +40,7 @@ describe('buildRendererPerfSeries', () => {
       {
         at: 61_000,
         cpuPercent: 55,
-        eventLoopLagMs: 80,
+        eventLoopLagMs: 8,
         longTaskMs: 400,
         appRendersDelta: 40,
         chatRendersDelta: 5,

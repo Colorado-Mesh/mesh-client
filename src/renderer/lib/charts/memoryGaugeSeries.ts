@@ -16,7 +16,9 @@ export interface MemoryGaugeSeries {
 }
 
 /** Max gauge lines drawn at once; more would be unreadable. */
-const MEMORY_GAUGE_SERIES_LIMIT = 8;
+const MEMORY_GAUGE_SERIES_LIMIT = 10;
+/** Reserve room for non-core movers so core keys cannot starve them. */
+const MEMORY_GAUGE_MOVER_RESERVE = 2;
 
 /**
  * Core store metrics always charted (even when flat) so the trend shows the important stores
@@ -77,7 +79,9 @@ export function buildMemoryGaugeSeries(
     )
     .map(([key]) => key);
 
-  const keys = [...coreKeys, ...movers].slice(0, Math.max(0, limit));
+  const coreBudget = Math.max(0, limit - Math.min(MEMORY_GAUGE_MOVER_RESERVE, movers.length));
+  const selectedCore = coreKeys.slice(0, coreBudget);
+  const keys = [...selectedCore, ...movers].slice(0, Math.max(0, limit));
 
   if (keys.length === 0) return { keys: [], rows: [] };
 

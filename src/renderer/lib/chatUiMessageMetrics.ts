@@ -22,7 +22,6 @@ export function recordChatUiMessages(protocol: string, messages: readonly unknow
   lastByProtocol.set(protocol, messages);
   createdCount += 1;
   if (typeof WeakRef !== 'function') return;
-  pruneDeadRefs();
   if (liveRefs.size >= MAX_TRACKED_LIVE_ARRAYS) {
     const oldest = liveRefs.values().next().value;
     if (oldest) liveRefs.delete(oldest);

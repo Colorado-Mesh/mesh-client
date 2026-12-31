@@ -689,7 +689,7 @@ function deviceConnectionStatusLabel(
       return t('app.deviceStatus.reconnecting');
     default: {
       const _x: never = status;
-      return _x;
+      throw new Error(`Unhandled device status: ${String(_x)}`);
     }
   }
 }

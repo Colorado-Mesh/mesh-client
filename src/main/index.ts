@@ -3668,7 +3668,7 @@ const forwardMeshcoreTokenRefresh = (event: MeshcoreMqttTokenRefreshEvent): void
 meshcoreMqttPool.on('proactiveTokenRefresh', forwardMeshcoreTokenRefresh);
 meshcoreMqttPool.on('tokenRefreshNeeded', forwardMeshcoreTokenRefresh);
 
-meshcoreMqttPool.setDuplicateFeedWarningHandler((message: string) => {
+meshcoreMqttPool.setDuplicateFeedWarningHandler((message) => {
   if (mainWindow)
     mainWindow.webContents.send('mqtt:warning', { warning: message, protocol: 'meshcore' });
 });

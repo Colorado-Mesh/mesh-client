@@ -114,7 +114,8 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
       );
       return;
     }
-    const bytes = rendererProcessMemoryBytes(deps.getAppMetrics(), pid);
+    const appMetrics = deps.getAppMetrics();
+    const bytes = rendererProcessMemoryBytes(appMetrics, pid);
     if (bytes === undefined) {
       console.debug('[mem-sampler] no working-set metric');
       return;
@@ -139,7 +140,7 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
       }
     }
     if (win.isDestroyed()) return;
-    const cpuPercent = rendererProcessCpuPercent(deps.getAppMetrics(), pid);
+    const cpuPercent = rendererProcessCpuPercent(appMetrics, pid);
     const payload: RendererMemoryAutoSamplePayload = {
       capturedAt,
       bytes,

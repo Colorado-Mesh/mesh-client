@@ -84,12 +84,12 @@ describe('RendererPerformanceTrendChart', () => {
     const { container } = render(
       <RendererPerformanceTrendChart
         samples={[
-          { at: 1_000, gauges: { 'perf.cpuPercent': 25, 'perf.eventLoopLagMsMax': 10 } },
+          { at: 1_000, gauges: { 'perf.cpuPercent': 25, 'perf.eventLoopLagMsLast': 10 } },
           {
             at: 61_000,
             gauges: {
               'perf.cpuPercent': 60,
-              'perf.eventLoopLagMsMax': 120,
+              'perf.eventLoopLagMsLast': 120,
               'perf.longTaskMs': 500,
             },
           },

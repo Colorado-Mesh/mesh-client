@@ -2705,6 +2705,7 @@ describe('ChatPanel unread watermarks', () => {
         expect(stored()['ch:0']).toBe(ts);
 
         stream.scrollTop = 1600;
+        fireEvent.wheel(stream);
         fireEvent.scroll(stream);
         await waitFor(() => {
           expect(selected).toHaveAttribute('data-channel-unread', '0');
@@ -3187,6 +3188,14 @@ describe('ChatPanel unread watermarks', () => {
         '1',
       );
       expect(mockScrollToEnd).not.toHaveBeenCalled();
+      const jump = await screen.findByRole('button', { name: 'Jump to Unread' });
+      fireEvent.click(jump);
+      await waitFor(() => {
+        const updated = JSON.parse(
+          localStorage.getItem(lastReadStorageKey(protocol)) ?? '{}',
+        ) as Record<string, number>;
+        expect(updated['ch:0']).toBe(newMsg.timestamp);
+      });
     },
   );
 
@@ -3794,6 +3803,18 @@ describe('ChatPanel unread watermarks', () => {
           clientHeight: { value: 400, configurable: true },
           scrollTop: { value: 1600, writable: true, configurable: true },
         });
+        // A programmatic scroll event while the focus hold is active must not clear unread.
+        fireEvent.scroll(stream);
+        await act(async () => {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => {
+              resolve();
+            }),
+          );
+        });
+        expect(readStored()[`dm:${peerId}`]).toBe(ts);
+        expect(totalUnreadCount(withSecond, readStored(), new Set([selfId]), protocol)).toBe(1);
+        fireEvent.wheel(stream);
         fireEvent.scroll(stream);
         await waitFor(() => {
           expect(readStored()[`dm:${peerId}`]).toBe(secondTs);

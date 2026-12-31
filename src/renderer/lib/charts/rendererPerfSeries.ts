@@ -37,7 +37,7 @@ export function buildRendererPerfSeries(
     rows.push({
       at: sample.at,
       cpuPercent: gauge(sample, 'perf.cpuPercent'),
-      eventLoopLagMs: gauge(sample, 'perf.eventLoopLagMsMax'),
+      eventLoopLagMs: gauge(sample, 'perf.eventLoopLagMsLast'),
       longTaskMs: delta(longTaskMs, prevLongTaskMs),
       appRendersDelta: delta(appRenders, prevAppRenders),
       chatRendersDelta: delta(chatRenders, prevChatRenders),

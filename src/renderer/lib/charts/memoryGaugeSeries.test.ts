@@ -41,6 +41,25 @@ describe('buildMemoryGaugeSeries', () => {
     expect(series.keys).toEqual(['node.total', 'msg.total', 'noisy']);
   });
 
+  it('reserves room for movers when all core keys are present', () => {
+    const base: Record<string, number> = {
+      'node.total': 1,
+      'msg.total': 1,
+      'raw.device': 1,
+      'rns.peers': 1,
+      'rnsActivity.rows': 1,
+      'meshcore.contacts': 1,
+      'path.records': 1,
+      'ui.msgArrayLive': 1,
+      'msg.payloadChars': 100,
+    };
+    const series = buildMemoryGaugeSeries([
+      { at: 1, gauges: base },
+      { at: 2, gauges: { ...base, 'msg.payloadChars': 500 } },
+    ]);
+    expect(series.keys).toContain('msg.payloadChars');
+  });
+
   it('aligns values by key and leaves gaps as null', () => {
     const series = buildMemoryGaugeSeries([
       { at: 1, gauges: { 'node.total': 3 } },
