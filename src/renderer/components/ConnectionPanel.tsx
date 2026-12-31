@@ -605,10 +605,13 @@ function shortenClientKey(hex: string): string {
   return hex.length > 40 ? `${hex.slice(0, 16)}…${hex.slice(-20)}` : hex;
 }
 
+/** `RfConnectFn` and `RfConnectAutomaticFn` without their rules for the arguments. */
+type OpenAnyRadio = (...args: unknown[]) => Promise<void>;
+
 function LoraConnectionPanelImpl({
   state,
-  onConnect,
-  onAutoConnect,
+  onConnect: openRadio,
+  onAutoConnect: openRadioAutomatically,
   onDisconnect,
   mqttStatus,
   mqttConnectionLoss = false,
@@ -1624,6 +1627,38 @@ function LoraConnectionPanelImpl({
     },
     [protocol],
   );
+
+  /**
+   * A connect can end without an error and without opening a radio: the app ignores it while it
+   * still switches the protocol. No status change follows, so close the progress view here.
+   */
+  const closeViewUnlessOpened = useCallback(
+    async (connect: Promise<void>): Promise<void> => {
+      const ownership = connectOwnershipRef.current[protocol];
+      await connect;
+      if (
+        displayedProtocolRef.current !== protocol ||
+        connectOwnershipRef.current[protocol] !== ownership ||
+        deviceStateRef.current.status !== 'disconnected'
+      ) {
+        return;
+      }
+      isAutoConnectingRef.current = false;
+      setIsAutoConnecting(false);
+      setConnecting(false);
+      setConnectionStage('');
+    },
+    [protocol],
+  );
+  const onConnect = useCallback(
+    (...args: unknown[]) => closeViewUnlessOpened((openRadio as OpenAnyRadio)(...args)),
+    [closeViewUnlessOpened, openRadio],
+  ) as RfConnectFn;
+  const onAutoConnect = useCallback(
+    (...args: unknown[]) =>
+      closeViewUnlessOpened((openRadioAutomatically as OpenAnyRadio)(...args)),
+    [closeViewUnlessOpened, openRadioAutomatically],
+  ) as RfConnectAutomaticFn;
 
   const clearMeshcoreBleSelectionOnMissingServices = useCallback(
     (err: unknown, failedEndpoint: LastConnection) => {

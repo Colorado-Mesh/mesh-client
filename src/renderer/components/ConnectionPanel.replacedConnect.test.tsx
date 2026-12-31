@@ -75,7 +75,11 @@ const OTHER = { meshtastic: 'meshcore', meshcore: 'meshcom', meshcom: 'meshtasti
 /** A connect can fail long after the user cancelled it and picked another radio. */
 describe('ConnectionPanel when a cancelled connect fails late', () => {
   /** The connects the panel started, in order. */
-  let connects: { type: ConnectionType; fail: (message: string) => Promise<void> }[];
+  let connects: {
+    type: ConnectionType;
+    fail: (message: string) => Promise<void>;
+    end: () => Promise<void>;
+  }[];
   let view: RenderResult;
   /** The panel listens for found radios, and so does the search for a saved one. */
   let discovered: Set<(device: GattBleDevice) => void>;
@@ -97,9 +101,14 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
   });
 
   function startConnect(type: ConnectionType): Promise<void> {
-    return new Promise((_resolve, reject) => {
+    return new Promise((resolve, reject) => {
       connects.push({
         type,
+        end: () =>
+          act(async () => {
+            resolve();
+            await Promise.resolve();
+          }),
         fail: (message) =>
           act(async () => {
             reject(new Error(message));
@@ -301,6 +310,78 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
       await expectOnlyNewerConnectShown();
     },
   );
+
+  /** The app ignores a connect while it still switches the protocol. */
+  describe('when a connect ends without opening a radio', () => {
+    async function expectClosedView(): Promise<void> {
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+      await connects[0].end();
+      expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+      expect(within(radioCard()).getByRole('button', { name: 'Connect' })).toBeEnabled();
+      expect(alerts()).toEqual([]);
+    }
+
+    it.each(MANUAL)('the $protocol $option view closes', async ({ protocol, option }) => {
+      renderPanel(protocol);
+      connectByHand(option);
+
+      await expectClosedView();
+    });
+
+    it.each(SAVED)('the $protocol view of a saved $type radio closes', async (saved) => {
+      saveDevice(saved.protocol, saved.type, 'Radio A', 7);
+      renderPanel(saved.protocol);
+      reconnect('Radio A');
+
+      await expectClosedView();
+      reconnect('Radio A');
+      expect(connects).toHaveLength(2);
+    });
+
+    it.each(BLUETOOTH)('the $protocol Bluetooth view closes on $platform', async (radio) => {
+      mockBluetooth(radio.platform);
+      renderPanel(radio.protocol);
+      await pickBluetoothRadio();
+
+      await expectClosedView();
+    });
+
+    it('the view of a newer connect stays', async () => {
+      saveDevice('meshtastic', 'http', 'Radio B', 8);
+      renderPanel('meshtastic');
+      connectByHand('WiFi/HTTP');
+      cancel();
+      reconnect('Radio B');
+      const before = progress();
+
+      await connects[0].end();
+
+      expect(progress()).toEqual(before);
+    });
+
+    it('the view of another protocol stays', async () => {
+      renderPanel('meshcom');
+      connectByHand('KISS/TCP');
+      show('meshcore');
+      connectByHand('TCP/IP');
+      const before = progress();
+
+      await connects[0].end();
+
+      expect(progress()).toEqual(before);
+    });
+  });
+
+  it('the view stays when a connect has opened the radio and still loads from it', async () => {
+    renderPanel('meshtastic');
+    connectByHand('WiFi/HTTP');
+    show('meshtastic', 'connecting', 'http');
+    const before = progress();
+
+    await connects[0].end();
+
+    expect(progress()).toEqual(before);
+  });
 
   it('shows nothing when no newer connect was made', async () => {
     renderPanel('meshtastic');
