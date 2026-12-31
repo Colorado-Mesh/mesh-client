@@ -1538,8 +1538,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     // the one in use, or the one the user has just picked.
     const closedOlder = await connectionDriver.runQueuedDisconnects('meshcom');
     const pickedAnother =
-      connectOpeningGenerationRef.current === rfOpenGenerationRef.current &&
-      lastRfTransportIdRef.current !== null;
+      connectOpeningGenerationRef.current !== null && lastRfTransportIdRef.current !== null;
     if (closedOlder || pickedAnother || hasLeftSerial()) {
       const port = getSerialOpenHold('meshcom');
       if (port) await closeMeshcomSerialConnection(port);

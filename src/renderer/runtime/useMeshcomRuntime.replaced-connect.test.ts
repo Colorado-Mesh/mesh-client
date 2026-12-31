@@ -1026,6 +1026,39 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       });
     });
 
+    it('a USB radio that was just disconnected stays so when another protocol takes its port', async () => {
+      await connectPortA();
+      const other = otherProtocolConnects('meshtastic', portA as unknown as SerialPort);
+      await cancel();
+
+      const claimed = other.claim();
+      await advance(60_000);
+
+      expect(await claimed).toBe(true);
+      expect({ a: portA.isOpen, status: app.current.state.status }).toEqual({
+        a: false,
+        status: 'disconnected',
+      });
+    });
+
+    it('another protocol can take the port when a wake comes after another USB radio is picked', async () => {
+      await connectPortA();
+      const other = otherProtocolConnects('meshtastic', portA as unknown as SerialPort);
+      saveLastConnection('meshcom', { type: 'serial', serialPortId: 'port-b' });
+      const settled = await pick('serial', '');
+      act(() => {
+        app.current.onPowerResume?.();
+      });
+      await advance(10_000);
+
+      const claimed = other.claim();
+      await advance(10_000);
+
+      expect(await claimed).toBe(true);
+      await expectOnlyLink(settled, {});
+      expect({ a: portA.isOpen, b: portB.isOpen }).toEqual({ a: false, b: true });
+    });
+
     // The other protocol's turn in the driver comes before the newer connect may open its link.
     describe.each([
       'right away',
