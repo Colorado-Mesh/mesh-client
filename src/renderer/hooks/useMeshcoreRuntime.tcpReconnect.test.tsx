@@ -16,6 +16,10 @@ import {
 } from '../lib/meshcore/meshcoreTcpInitBurst';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
 import { mockConsoleWarn } from '../lib/vitestConsoleMock';
+import {
+  resetMeshcoreObserverStoreForTests,
+  useMeshcoreObserverStore,
+} from '../stores/meshcoreObserverStore';
 
 const SELF_PUBKEY = new Uint8Array(32).fill(0x5a);
 
@@ -107,6 +111,7 @@ vi.mock('@liamcottle/meshcore.js', () => {
 
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
 import { resetMeshcoreRuntimeElectronMocks } from '../vitestClearHelpers';
+import { useMeshcoreObserver } from './useMeshcoreObserver';
 
 const PUBLIC_CHANNEL = [{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }];
 
@@ -205,6 +210,7 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
     vi.useRealTimers();
     for (const spy of spies) spy.mockRestore();
     setMeshcoreTcpOpenHopDeadAccepted(false);
+    resetMeshcoreObserverStoreForTests();
   });
 
   async function connectRadio() {
@@ -452,6 +458,46 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
         await expectClosedAndLeftAlone(result);
       });
     });
+  });
+
+  it('tells the Observer at once when a WebSocket companion closes a healthy link', async () => {
+    const address = 'ws://10.0.0.7:8765';
+    const rendered = renderHook(() => {
+      const runtime = useMeshcoreRuntime();
+      useMeshcoreObserver(runtime);
+      return runtime;
+    });
+    unmount = rendered.unmount;
+    const { result } = rendered;
+    const linkSeenByObserver = () => useMeshcoreObserverStore.getState().radio?.isLinkClosed();
+    await act(async () => {
+      await result.current.connect('tcp', address);
+    });
+    expect(result.current.state.status).toBe('configured');
+    expect(linkSeenByObserver()).toBe(false);
+
+    // The Observer looks again as soon as this view of the radio is replaced.
+    const viewBefore = useMeshcoreObserverStore.getState().radio;
+    act(() => {
+      radio.closeWebSocket();
+    });
+
+    expect(useMeshcoreObserverStore.getState().radio).not.toBe(viewBefore);
+    expect(linkSeenByObserver()).toBe(true);
+    expect({ opens: radio.opens, status: result.current.state.status }).toEqual({
+      opens: 1,
+      status: 'configured',
+    });
+
+    await act(async () => {
+      await result.current.connect('tcp', address);
+    });
+
+    expect({ opens: radio.opens, status: result.current.state.status }).toEqual({
+      opens: 2,
+      status: 'configured',
+    });
+    expect(linkSeenByObserver()).toBe(false);
   });
 
   it('counts an OpenHop link as closed again once a send has reopened it', async () => {

@@ -1771,11 +1771,17 @@ export function useMeshcoreRuntime() {
    * stalled contacts dump sets `meshcoreTcpBridgeDeadRef` on an open socket, to cut the setup short.
    */
   const meshcoreTcpSocketOpenRef = useRef(false);
+  /**
+   * The WebSocket companion closed the link. That starts no reconnect, so the session stays
+   * configured. State, so that the Observer gets a new `isRadioLinkClosed` and looks at once.
+   */
+  const [webSocketClosed, setWebSocketClosed] = useState(false);
   const isRadioLinkClosed = useCallback(
     () =>
-      meshcoreTcpBridgeDeadRef.current &&
-      (isMeshcoreTcpOpenHopDeadAccepted() || !meshcoreTcpSocketOpenRef.current),
-    [],
+      webSocketClosed ||
+      (meshcoreTcpBridgeDeadRef.current &&
+        (isMeshcoreTcpOpenHopDeadAccepted() || !meshcoreTcpSocketOpenRef.current)),
+    [webSocketClosed],
   );
   /**
    * TCP: set once getSelfInfo + getContacts have resolved (contact payload held). OpenHop/pyMC often
@@ -4901,6 +4907,7 @@ export function useMeshcoreRuntime() {
       // BLE/serial opens do not inherit a stale "accepted dead bridge" TX path.
       meshcoreTcpBridgeDeadRef.current = false;
       meshcoreTcpSocketOpenRef.current = type === 'tcp';
+      setWebSocketClosed(false);
       setMeshcoreTcpOpenHopDeadAccepted(false);
       if (type === 'tcp') {
         meshcoreTcpInitBurstCapturedRef.current = false;
@@ -12614,6 +12621,7 @@ export function useMeshcoreRuntime() {
     // A WebSocket companion's close is only noted here. It does not start a reconnect.
     const unsubWs = window.electronAPI.meshcore.ws.onDisconnected(() => {
       meshcoreTcpSocketOpenRef.current = false;
+      setWebSocketClosed(true);
     });
     return () => {
       setMeshcoreTcpWriteDeadListener(null);
