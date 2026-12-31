@@ -5737,18 +5737,23 @@ export function useMeshcoreRuntime() {
     void (async () => {
       const driverIdentity =
         meshcoreIdentityIdRef.current ?? meshcorePendingDriverIdentityRef.current;
-      await teardownMeshcoreConnEventListeners({ driverDisconnect: true });
+      // Ask the driver for every close before anything is awaited. It opens and closes one at a
+      // time, so a radio the user picks meanwhile opens after these. A later close would end that
+      // one, as it is on the same identity.
+      const teardown = teardownMeshcoreConnEventListeners({ driverDisconnect: true });
+      const driverClose = driverIdentity
+        ? connectionDriver.disconnect(driverIdentity).catch((e: unknown) => {
+            console.debug(
+              '[useMeshcoreRuntime] handleMeshcoreConnectionLost driver disconnect ' +
+                errLikeToLogString(e),
+            );
+          })
+        : undefined;
       connRef.current = null;
       meshcoreDriverConnectedRef.current = false;
       meshcorePendingDriverIdentityRef.current = null;
-      if (driverIdentity) {
-        await connectionDriver.disconnect(driverIdentity).catch((e: unknown) => {
-          console.debug(
-            '[useMeshcoreRuntime] handleMeshcoreConnectionLost driver disconnect ' +
-              errLikeToLogString(e),
-          );
-        });
-      }
+      await teardown;
+      await driverClose;
       // Owner (attempt finally / delay-abort) schedules follow-ups. Lost-handler must not
       // schedule when a cycle was already active — even if inFlight cleared during await.
       if (!linkLost.shouldStartOwner) {

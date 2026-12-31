@@ -365,6 +365,33 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
     expect(tcp.opens).toEqual(['10.0.0.7']);
   });
 
+  it.each([
+    { oldType: 'tcp', newType: 'tcp', address: '10.0.0.8' },
+    { oldType: 'tcp', newType: 'ble', address: 'bb:bb' },
+    { oldType: 'ble', newType: 'tcp', address: '10.0.0.8' },
+    { oldType: 'ble', newType: 'ble', address: 'bb:bb' },
+  ] as const)(
+    'a lost $oldType link that takes long to close leaves the newer $newType radio alone',
+    async ({ oldType, newType, address }) => {
+      await connectTo(oldType, oldType === 'ble' ? 'aa:aa' : '10.0.0.7');
+      const session = oldType === 'ble' ? ble : tcp;
+      // Only the close of the lost link is slow, not the ones the newer connect asks for.
+      const close = session.close.bind(session);
+      vi.spyOn(session, 'close').mockImplementationOnce(async () => {
+        await sleep(3_000);
+        await close();
+      });
+      act(() => {
+        session.lose();
+      });
+      await advance(500);
+
+      const second = await pick(newType, address);
+
+      await expectOnlyLink(second, { [newType]: address });
+    },
+  );
+
   it('closes its own BLE link, not the newer TCP one', async () => {
     await connectTo('ble', 'aa:aa');
     ble.openMs = (nth) => (nth === 2 ? 5_000 : 20);
