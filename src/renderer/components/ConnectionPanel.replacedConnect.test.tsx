@@ -97,6 +97,7 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
     warn.restore();
     localStorage.clear();
     resetWindowsBleReconnectSkipState();
+    vi.mocked(window.electronAPI.gattSubmitPairPin).mockReset();
     vi.mocked(window.electronAPI.getPlatform).mockReset().mockReturnValue('darwin');
   });
 
@@ -698,6 +699,90 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
         show(protocol, 'configured', 'http');
 
         expect(alerts()).toHaveLength(1);
+      },
+    );
+
+    it.each(BLUETOOTH.filter(({ platform }) => platform !== 'darwin'))(
+      'Disconnect ends the pairing of a $protocol radio on $platform',
+      async ({ protocol, platform }) => {
+        mockBluetooth(platform);
+        const { gattPair, gattPairState, gattSubmitPairPin } = window.electronAPI;
+        vi.mocked(gattSubmitPairPin).mockResolvedValue({ ok: true });
+        vi.mocked(gattPairState).mockResolvedValue({ ok: true, paired: false });
+        let paired: () => void = () => {};
+        vi.mocked(gattPair).mockReturnValue(
+          new Promise((resolve) => {
+            paired = () => {
+              vi.mocked(gattPairState).mockResolvedValue({ ok: true, paired: true });
+              resolve({ ok: true });
+            };
+          }),
+        );
+        saveDevice(protocol, 'ble', 'Radio B', 8);
+        renderPanel(protocol, 'configured', 'http');
+        reconnect('Radio B');
+        fireEvent.change(await screen.findByPlaceholderText('PIN'), {
+          target: { value: '123456' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+        await waitFor(() => {
+          expect(gattPair).toHaveBeenCalled();
+        });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+        show(protocol, 'disconnected');
+        await act(async () => {
+          paired();
+          await new Promise((r) => setTimeout(r, 0));
+        });
+
+        expect(connects).toEqual([]);
+        expect(screen.queryByPlaceholderText('PIN')).not.toBeInTheDocument();
+        expect(alerts()).toEqual([]);
+        expect(within(radioCard()).getByRole('button', { name: 'Connect' })).toBeInTheDocument();
+      },
+    );
+
+    it.each(
+      (['meshtastic', 'meshcore', 'meshcom'] as const).flatMap((protocol) =>
+        (['ble', 'http'] as const).map((older) => ({ protocol, older })),
+      ),
+    )(
+      'a $protocol radio that Windows blocks still shows why when the older $older one is back',
+      async ({ protocol, older }) => {
+        mockBluetooth('win32');
+        vi.mocked(window.electronAPI.gattPairState).mockResolvedValue({
+          ok: false,
+          code: 'connect_timeout',
+          error: 'pair state timed out',
+        });
+        saveLastConnection(protocol, { type: 'ble', bleDeviceId: 'aa:bb:cc:dd:ee:07' });
+        saveDevice(protocol, 'ble', 'Radio B', 8);
+        renderPanel(protocol, 'reconnecting', older);
+        reconnect('Radio B');
+        await waitFor(() => {
+          expect(alerts()).toHaveLength(1);
+        });
+
+        show(protocol, 'configured', older);
+
+        expect(alerts()).toHaveLength(1);
+        expect(screen.getByRole('button', { name: /Re-pair/ })).toBeInTheDocument();
+      },
+    );
+
+    it.each(['linux', 'win32'] as const)(
+      'the error of a radio is gone once that radio has connected on %s',
+      async (platform) => {
+        mockBluetooth(platform);
+        renderPanel('meshtastic');
+        await pickBluetoothRadio('Radio A');
+        await connects[0].fail('pairing_required: not paired');
+        expect(alerts()).toHaveLength(1);
+
+        show('meshtastic', 'configured', 'ble');
+
+        expect(alerts()).toEqual([]);
       },
     );
 

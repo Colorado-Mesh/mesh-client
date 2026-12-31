@@ -1615,6 +1615,9 @@ function LoraConnectionPanelImpl({
   useEffect(() => {
     if (attemptTargetKey) setConnectionAttemptTarget(protocol, attemptTargetKey);
   }, [protocol, attemptTargetKey]);
+  /** The configure effect stays status-keyed but needs the radio the re-pair button is for. */
+  const rePairDeviceIdRef = useRef(rePairDeviceId);
+  rePairDeviceIdRef.current = rePairDeviceId;
   /** Latest radio name; the configure effect stays status-keyed but captures the current name. */
   const myNodeNameRef = useRef(myNodeName);
   myNodeNameRef.current = myNodeName;
@@ -1927,7 +1930,15 @@ function LoraConnectionPanelImpl({
       // While a radio stays up (stale is only quiet), this is a connect to another one, which has
       // just started.
       if (becameConfigured && prevStoreStatusRef.current !== 'stale') {
-        if (!protocolChanged) setError(null);
+        // Another radio can have failed to pair meanwhile: its error stays, with its re-pair button.
+        const openedBleId =
+          state.connectionType === 'ble'
+            ? (loadLastBleDevice(protocol) ?? lastConnectionRef.current?.bleDeviceId)
+            : null;
+        const toRePair = rePairDeviceIdRef.current;
+        const isOtherRadioToRePair =
+          toRePair != null && !(openedBleId && bleIdsMatch(toRePair, openedBleId));
+        if (!protocolChanged && !isOtherRadioToRePair) setError(null);
         if (!windowsReconnectAttemptRef.current) {
           setConnectionStage('');
           setConnecting(false);
@@ -3428,15 +3439,15 @@ function LoraConnectionPanelImpl({
       clearTimeout(autoConnectTimeoutRef.current);
       autoConnectTimeoutRef.current = null;
     }
-    setConnecting(false);
-    setConnectionStage('');
+    // A radio that is being paired must not open after this.
+    handlePinCancel();
     setShowBlePicker(false);
     setShowSerialPicker(false);
     manualBleScanAttemptRef.current = 0;
     onDisconnect().catch((err: unknown) => {
       console.warn('mcL0415 [ConnectionPanel] radio disconnect failed: ' + errLikeToLogString(err));
     });
-  }, [protocol, onDisconnect, takeConnectOwnership]);
+  }, [protocol, onDisconnect, takeConnectOwnership, handlePinCancel]);
 
   const isConnected =
     state.status === 'connected' ||
