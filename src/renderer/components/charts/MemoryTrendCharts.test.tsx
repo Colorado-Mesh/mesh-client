@@ -8,6 +8,7 @@ import { hydrateAxeThemeColors } from '@/renderer/lib/a11yTestHelpers';
 
 import { MemoryGaugeTrendChart } from './MemoryGaugeTrendChart';
 import { RendererMemoryTrendChart } from './RendererMemoryTrendChart';
+import { RendererPerformanceTrendChart } from './RendererPerformanceTrendChart';
 
 vi.mock('recharts', async (importOriginal) => {
   const actual = await importOriginal<typeof Recharts>();
@@ -64,6 +65,41 @@ describe('MemoryGaugeTrendChart', () => {
     );
     expect(screen.getByRole('img', { name: 'Renderer store metrics trend' })).toBeInTheDocument();
     expect(screen.getByText('Store metrics (% change from first sample)')).toBeInTheDocument();
+    hydrateAxeThemeColors(container);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('RendererPerformanceTrendChart', () => {
+  it('renders nothing with fewer than two samples', () => {
+    const { container } = render(
+      <RendererPerformanceTrendChart
+        samples={[{ at: 1_000, gauges: { 'perf.cpuPercent': 42 } }]}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('renders CPU and lag trends without axe violations', async () => {
+    const { container } = render(
+      <RendererPerformanceTrendChart
+        samples={[
+          { at: 1_000, gauges: { 'perf.cpuPercent': 25, 'perf.eventLoopLagMsMax': 10 } },
+          {
+            at: 61_000,
+            gauges: {
+              'perf.cpuPercent': 60,
+              'perf.eventLoopLagMsMax': 120,
+              'perf.longTaskMs': 500,
+            },
+          },
+        ]}
+      />,
+    );
+    expect(
+      screen.getByRole('img', { name: 'Renderer CPU, event-loop lag, and long-task time' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Renderer activity')).toBeInTheDocument();
     hydrateAxeThemeColors(container);
     expect(await axe(container)).toHaveNoViolations();
   });

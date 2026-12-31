@@ -47,7 +47,14 @@ describe('createRendererMemoryAutoSampler', () => {
     const sampler = createRendererMemoryAutoSampler({
       getWindow: () => win as never,
       getDb: () => db,
-      getAppMetrics: () => [{ pid: 42, type: 'Tab', memory: { workingSetSize: 2048 } }],
+      getAppMetrics: () => [
+        {
+          pid: 42,
+          type: 'Tab',
+          memory: { workingSetSize: 2048 },
+          cpu: { percentCPUUsage: 37.4 },
+        },
+      ],
       getAppVersion: () => '9.9.9',
       now: () => capturedAt,
       random: () => 0.5,
@@ -79,6 +86,7 @@ describe('createRendererMemoryAutoSampler', () => {
       capturedAt,
       bytes: 2048 * 1024,
       source: 'renderer-process',
+      cpuPercent: 37.4,
     });
     expect(summarizeRendererMemorySamples(db)).toMatchObject({
       count: 1,

@@ -593,7 +593,8 @@
     "unitsAutoHint": "La modification de n'importe quelle unité passe le système à Custom.",
     "gpsSourceAdvert": "Position radio annoncée: {{coords}}",
     "chatKeywordAlertsHeading": "Alertes de messages de mots-clés et de regex",
-    "emergencySection": "Urgens et SAR"
+    "emergencySection": "Urgens et SAR",
+    "rendererActivityTitle": "Activité de rendu & rétention"
   },
   "aria": {
     "closeDialog": "Fermer la boîte de dialogue",
@@ -10718,7 +10719,12 @@
     "rendererMemoryAria": "Renderer working set et JS s'assisse dans le temps",
     "rendererMemoryWorkingSet": "Groupe de travail",
     "rendererMemoryJsHeap": "JS tasse",
-    "memoryGaugeAbsolute": "{{name}} (absolu)"
+    "memoryGaugeAbsolute": "{{name}} (absolu)",
+    "rendererPerfTitle": "Activité de rendu",
+    "rendererPerfAria": "Processeur de rendu, décalage événement-boucle et temps de longue tâche",
+    "rendererPerfCpu": "CPU %",
+    "rendererPerfLag": "Lag événement-boucle (ms)",
+    "rendererPerfLongTask": "Longues tâches (ms/échantillon)"
   },
   "sarneg": {
     "section": {

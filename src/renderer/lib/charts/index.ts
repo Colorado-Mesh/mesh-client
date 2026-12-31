@@ -37,6 +37,7 @@ export {
 } from './packetStatsBars';
 export { pathLatencyBars, pathReliabilityBars } from './pathChartBars';
 export { rankBySnr, type SnrBar } from './rankBySnr';
+export { buildRendererPerfSeries, type RendererPerfSeriesSample } from './rendererPerfSeries';
 export { pushCappedSample, type RingSample } from './ringBuffer';
 export { siteRangeBars, type SiteRangeInput } from './siteRangeBars';
 export { useChartTheme } from './useChartTheme';

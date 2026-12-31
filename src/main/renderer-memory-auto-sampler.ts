@@ -8,7 +8,7 @@ import {
 import { MS_PER_MINUTE, RENDERER_MEMORY_AUTO_SAMPLE_INTERVAL_MS } from '../shared/timeConstants';
 import type { NodeSqliteDB } from './db-compat';
 import { insertRendererMemorySample } from './renderer-memory-samples';
-import { rendererProcessMemoryBytes } from './rendererProcessMemory';
+import { rendererProcessCpuPercent, rendererProcessMemoryBytes } from './rendererProcessMemory';
 import { sanitizeLogMessage } from './sanitize-log-message';
 
 /** Unit interval in [0, 1) for sampler jitter — crypto random, not Math.random. */
@@ -139,10 +139,12 @@ export function createRendererMemoryAutoSampler(deps: RendererMemoryAutoSamplerD
       }
     }
     if (win.isDestroyed()) return;
+    const cpuPercent = rendererProcessCpuPercent(deps.getAppMetrics(), pid);
     const payload: RendererMemoryAutoSamplePayload = {
       capturedAt,
       bytes,
       source: 'renderer-process',
+      ...(cpuPercent === undefined ? {} : { cpuPercent }),
     };
     try {
       win.webContents.send(RENDERER_MEMORY_AUTO_SAMPLE_CHANNEL, payload);

@@ -591,7 +591,8 @@
     "unitsResetToSystem": "匹配我的系统",
     "unitsAutoHint": "将任何设备将系统切换到自定义。",
     "chatKeywordAlertsHeading": "关键词和 regex 消息提醒",
-    "emergencySection": "应急与特别行政区"
+    "emergencySection": "应急与特别行政区",
+    "rendererActivityTitle": "渲染器活动与留存"
   },
   "aria": {
     "closeDialog": "关闭对话框",
@@ -10713,7 +10714,12 @@
     "rendererMemoryAria": "渲染器工作集和JS 堆叠时间",
     "rendererMemoryWorkingSet": "工作集",
     "rendererMemoryJsHeap": "JS堆",
-    "memoryGaugeAbsolute": "{{name}}(绝对)"
+    "memoryGaugeAbsolute": "{{name}}(绝对)",
+    "rendererPerfTitle": "渲染器活动",
+    "rendererPerfAria": "渲染器CPU、事件循环延迟和长任务时间",
+    "rendererPerfCpu": "CPU %",
+    "rendererPerfLag": "事件循环延迟(ms)",
+    "rendererPerfLongTask": "长任务(ms/sample)"
   },
   "sarneg": {
     "section": {

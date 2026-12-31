@@ -29,6 +29,8 @@ const CORE_MEMORY_GAUGE_KEYS = [
   'rns.peers',
   'rnsActivity.rows',
   'meshcore.contacts',
+  'path.records',
+  'ui.msgArrayLive',
 ] as const;
 
 interface MemoryGaugeStat {

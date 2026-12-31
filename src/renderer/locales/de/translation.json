@@ -593,7 +593,8 @@
     "unitsAutoHint": "Das Ändern einer beliebigen Einheit schaltet das System auf Custom.",
     "gpsSourceAdvert": "Radio beworbene Position: {{coords}}",
     "chatKeywordAlertsHeading": "Keyword- und Regex-Nachrichtenalarme",
-    "emergencySection": "Notfall & SAR"
+    "emergencySection": "Notfall & SAR",
+    "rendererActivityTitle": "Renderer Aktivität & Retention"
   },
   "aria": {
     "closeDialog": "Schließen Dialog",
@@ -10717,7 +10718,12 @@
     "rendererMemoryAria": "Renderer Arbeitsset und JS heap im Laufe der Zeit",
     "rendererMemoryWorkingSet": "Arbeitsset",
     "rendererMemoryJsHeap": "JS heap",
-    "memoryGaugeAbsolute": "{{name}} (absolut)"
+    "memoryGaugeAbsolute": "{{name}} (absolut)",
+    "rendererPerfTitle": "Renderer Aktivität",
+    "rendererPerfAria": "Renderer CPU, Ereignisschleifenverzögerung und Long-Task-Zeit",
+    "rendererPerfCpu": "CPU %",
+    "rendererPerfLag": "Event-Loop-Lag (ms)",
+    "rendererPerfLongTask": "Lange Aufgaben (ms/sample)"
   },
   "sarneg": {
     "section": {

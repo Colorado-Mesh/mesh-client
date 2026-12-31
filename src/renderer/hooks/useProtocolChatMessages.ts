@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { MESHCORE_ROOM_STALE_SENDING_MS } from '@/shared/meshcoreContactHwLabels';
 
+import { recordChatUiMessages } from '../lib/chatUiMessageMetrics';
 import { isChatMessageSenderBlocked } from '../lib/loraBlocklist';
 import { meshcoreChatMessagesForDisplay } from '../lib/meshcoreChannelText';
 import { repairMeshcoreHydratedMessages } from '../lib/meshcoreDbCacheHydration';
@@ -144,7 +145,7 @@ export function useProtocolChatMessages(
 
   // Rows from blocked senders are hidden, not deleted, so unblocking brings them back. Own rows
   // are never hidden, and nothing is filtered while the blocklist is empty or not yet loaded.
-  return useMemo(() => {
+  const visibleMessages = useMemo(() => {
     // Correlation revisions are not read for the predicate; they invalidate this memo
     // when identity-activity or peer maps change after the first render.
     if (reticulumPeerRevision < 0 || reticulumActivity === null) return chatMessages;
@@ -152,4 +153,6 @@ export function useProtocolChatMessages(
     const selfNodeId = identityId ? (getConnection(identityId)?.myNodeNum ?? 0) : 0;
     return chatMessages.filter((m) => !isChatMessageSenderBlocked(protocol, m, selfNodeId));
   }, [chatMessages, blockedHashes, identityId, protocol, reticulumPeerRevision, reticulumActivity]);
+  recordChatUiMessages(protocol, visibleMessages);
+  return visibleMessages;
 }

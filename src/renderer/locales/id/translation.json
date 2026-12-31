@@ -593,7 +593,8 @@
     "unitsAutoHint": "Mengubah unit apa pun mengubah sistem menjadi Custom.",
     "gpsSourceAdvert": "Radio diiklankan posisi: {{coords}}",
     "chatKeywordAlertsHeading": "Peringatan pesan kata kunci dan regex",
-    "emergencySection": "Darurat & SAR"
+    "emergencySection": "Darurat & SAR",
+    "rendererActivityTitle": "Aktivitas & retensi Renderer"
   },
   "aria": {
     "closeDialog": "Tutup dialog",
@@ -10724,7 +10725,12 @@
     "rendererMemoryAria": "Renderer bekerja set dan JS tumpukan dari waktu ke waktu",
     "rendererMemoryWorkingSet": "Set kerja",
     "rendererMemoryJsHeap": "JS tumpukan",
-    "memoryGaugeAbsolute": "{{name}} (benar-benar)"
+    "memoryGaugeAbsolute": "{{name}} (benar-benar)",
+    "rendererPerfTitle": "Aktivitas Renderer",
+    "rendererPerfAria": "Renderer CPU, lag event-loop, dan waktu long-task",
+    "rendererPerfCpu": "CPU %",
+    "rendererPerfLag": "Event-loop lag (ms)",
+    "rendererPerfLongTask": "Tugas panjang (ms/sampel)"
   },
   "sarneg": {
     "section": {

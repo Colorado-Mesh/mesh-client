@@ -611,7 +611,8 @@
     "unitsAutoHint": "Изменение любого устройства переключает систему на пользовательские.",
     "gpsSourceAdvert": "Радио рекламируемая позиция: {{coords}}",
     "chatKeywordAlertsHeading": "Предупреждение о ключевых словах и сообщениях регекс",
-    "emergencySection": "Чрезвычайная ситуация и SAR"
+    "emergencySection": "Чрезвычайная ситуация и SAR",
+    "rendererActivityTitle": "Деятельность и удержание редерера"
   },
   "aria": {
     "closeDialog": "Закрыть диалог",
@@ -10878,7 +10879,12 @@
     "rendererMemoryAria": "Рабочий набор Renderer и JS куча с течением времени",
     "rendererMemoryWorkingSet": "Рабочее набор",
     "rendererMemoryJsHeap": "Дж.С. ку.",
-    "memoryGaugeAbsolute": "{{name}} (абсолютный)"
+    "memoryGaugeAbsolute": "{{name}} (абсолютный)",
+    "rendererPerfTitle": "Деятельность редерена",
+    "rendererPerfAria": "Рендерер CPU, запаздок событий и долгосрочное время",
+    "rendererPerfCpu": "ЦП %",
+    "rendererPerfLag": "Лаг событийной петли (ms)",
+    "rendererPerfLongTask": "Длинные задачи (мс/сампл)"
   },
   "sarneg": {
     "section": {

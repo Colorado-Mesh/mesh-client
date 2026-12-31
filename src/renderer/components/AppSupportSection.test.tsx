@@ -163,6 +163,53 @@ describe('App Support memory diagnostics', () => {
     expect(screen.getByRole('button', { name: 'Sample now' })).toBeEnabled();
   });
 
+  it('shows renderer activity and retention gauges with deltas', () => {
+    memory.snapshot = {
+      ...memory.snapshot,
+      samples: [
+        {
+          at: 1_000,
+          bytes: 10_000_000,
+          gauges: {
+            'perf.cpuPercent': 40,
+            'perf.eventLoopLagMsMax': 20,
+            'perf.appRenders': 100,
+            'perf.chatRenders': 50,
+            'ui.msgArrayCreated': 10,
+            'ui.msgArrayLive': 5,
+            'path.records': 2,
+            'path.nodes': 1,
+          },
+        },
+        {
+          at: 2_000,
+          bytes: 11_000_000,
+          gauges: {
+            'perf.cpuPercent': 55,
+            'perf.eventLoopLagMsMax': 80,
+            'perf.appRenders': 140,
+            'perf.chatRenders': 55,
+            'ui.msgArrayCreated': 18,
+            'ui.msgArrayLive': 3,
+            'path.records': 4,
+            'path.nodes': 2,
+          },
+        },
+      ],
+    };
+    const { container } = render(
+      <>
+        <AppSupportSection exporting={null} onExport={vi.fn()} />
+        <AppRendererMemorySection />
+      </>,
+    );
+    openMemoryDetails(container);
+    expect(screen.getByText('Renderer activity & retention')).toBeInTheDocument();
+    expect(screen.getAllByText('perf.cpuPercent: 55 (Δ +15)')).toHaveLength(2);
+    expect(screen.getAllByText('ui.msgArrayCreated: 18 (Δ +8)')).toHaveLength(2);
+    expect(screen.getAllByText('path.records: 4 (Δ +2)')).toHaveLength(2);
+  });
+
   it('explains recovery mode when not isolated', () => {
     memory.snapshot = { ...memory.snapshot, crossOriginIsolated: false, supported: true };
     const { container } = render(

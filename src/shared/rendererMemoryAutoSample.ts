@@ -5,4 +5,5 @@ export interface RendererMemoryAutoSamplePayload {
   capturedAt: number;
   bytes: number;
   source: 'renderer-process';
+  cpuPercent?: number;
 }

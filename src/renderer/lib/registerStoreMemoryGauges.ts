@@ -1,11 +1,16 @@
+import { useCayenneTelemetryStore } from '../stores/cayenneTelemetryStore';
 import { useDeviceStore } from '../stores/deviceStore';
 import { useDiagnosticsStore } from '../stores/diagnosticsStore';
 import { useEnvironmentTelemetryStore } from '../stores/environmentTelemetryStore';
 import { useIdentityStore } from '../stores/identityStore';
+import { useMeshcoreChannelDataStore } from '../stores/meshcoreChannelDataStore';
 import { useMessageStore } from '../stores/messageStore';
 import { useNodeStore } from '../stores/nodeStore';
+import { useNoiseFloorHistoryStore } from '../stores/noiseFloorHistoryStore';
 import { useNomadNetworkStore } from '../stores/nomadNetworkStore';
+import { usePathHistoryStore } from '../stores/pathHistoryStore';
 import { usePositionHistoryStore } from '../stores/positionHistoryStore';
+import { useRepeaterSignalStore } from '../stores/repeaterSignalStore';
 import { useReticulumAttachmentSendStore } from '../stores/reticulumAttachmentSendStore';
 import { useReticulumDiscoveryMapStore } from '../stores/reticulumDiscoveryMapStore';
 import { useReticulumGamesStore } from '../stores/reticulumGamesStore';
@@ -20,9 +25,14 @@ import {
 import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import { useReticulumPropagationStore } from '../stores/reticulumPropagationStore';
 import { useReticulumRemoteAddressStore } from '../stores/reticulumRemoteAddressStore';
+import { useReticulumStampActivityStore } from '../stores/reticulumStampActivityStore';
 import { useReticulumVoiceMemoStore } from '../stores/reticulumVoiceMemoStore';
 import { useRncpTransferStore } from '../stores/rncpTransferStore';
 import { useRrcSessionStore } from '../stores/rrcSessionStore';
+import { useTakContactStore } from '../stores/takContactStore';
+import { useTakTrackerStore } from '../stores/takTrackerStore';
+import { useWardriveStore } from '../stores/wardriveStore';
+import { getChatUiMessageGauges } from './chatUiMessageMetrics';
 import { getCoalescedMeshcoreMessageWritePendingCount } from './ingest/coalescedMeshcoreMessageWrites';
 import { getCoalescedNodeWritePendingCount } from './ingest/coalescedNodeWrites';
 import {
@@ -33,6 +43,7 @@ import {
   sumStringChars,
 } from './memoryGaugeRegistry';
 import { getMeshcoreRuntimeMemorySnapshot } from './meshcoreRuntimeMemoryGauges';
+import { getRendererPerfGauges } from './rendererPerfTelemetry';
 import type { MeshProtocol } from './types';
 
 /** Total entries and largest per-identity bucket for an `identity → record` map. */
@@ -307,6 +318,87 @@ export function registerStoreMemoryGauges(): void {
   registerMemoryGaugeProvider('ingestQueues', () => ({
     'coalesce.nodePending': getCoalescedNodeWritePendingCount(),
     'coalesce.meshcoreMsgPending': getCoalescedMeshcoreMessageWritePendingCount(),
+  }));
+
+  registerMemoryGaugeProvider('pathHistoryStore', () => {
+    const records = usePathHistoryStore.getState().records;
+    let total = 0;
+    let pathBytes = 0;
+    let maxNodeRecords = 0;
+    for (const list of records.values()) {
+      total += list.length;
+      if (list.length > maxNodeRecords) maxNodeRecords = list.length;
+      for (const record of list) pathBytes += record.pathBytes.length;
+    }
+    return {
+      'path.nodes': records.size,
+      'path.records': total,
+      'path.pathBytes': pathBytes,
+      'path.maxNodeRecords': maxNodeRecords,
+    };
+  });
+
+  registerMemoryGaugeProvider('meshcoreChannelDataStore', () => {
+    let entries = 0;
+    let dataHexChars = 0;
+    let pathBytes = 0;
+    for (const list of Object.values(useMeshcoreChannelDataStore.getState().byIdentity)) {
+      entries += list.length;
+      for (const entry of list) {
+        dataHexChars += entry.dataHex.length;
+        pathBytes += entry.pathBytes.length;
+      }
+    }
+    return {
+      'mcChannelData.entries': entries,
+      'mcChannelData.dataHexChars': dataHexChars,
+      'mcChannelData.pathBytes': pathBytes,
+    };
+  });
+
+  registerMemoryGaugeProvider('repeaterSignalStore', () => {
+    const history = useRepeaterSignalStore.getState().history;
+    return {
+      'repeaterSignal.nodes': history.size,
+      'repeaterSignal.points': sumLengths(history.values()),
+    };
+  });
+
+  registerMemoryGaugeProvider('noiseFloorHistoryStore', () => {
+    const history = useNoiseFloorHistoryStore.getState().history;
+    return { 'noiseFloor.nodes': history.size, 'noiseFloor.points': sumLengths(history.values()) };
+  });
+
+  registerMemoryGaugeProvider('cayenneTelemetryStore', () => {
+    let nodes = 0;
+    let series = 0;
+    let points = 0;
+    for (const byNode of Object.values(useCayenneTelemetryStore.getState().byIdentity)) {
+      nodes += byNode.size;
+      for (const node of byNode.values()) {
+        series += node.series.size;
+        for (const s of node.series.values()) points += s.points.length;
+      }
+    }
+    return { 'cayenne.nodes': nodes, 'cayenne.series': series, 'cayenne.points': points };
+  });
+
+  registerMemoryGaugeProvider('takWardriveStores', () => {
+    const wardrive = useWardriveStore.getState();
+    const stamp = useReticulumStampActivityStore.getState();
+    return {
+      'wardrive.sessions': wardrive.sessions.length,
+      'wardrive.trackPoints': wardrive.trackPoints.length,
+      'tak.trackers': Object.keys(useTakTrackerStore.getState().fixes).length,
+      'tak.contacts': useTakContactStore.getState().contacts.size,
+      'rnsStamp.active': Object.keys(stamp.active).length,
+      'rnsStamp.recent': stamp.recent.length,
+    };
+  });
+
+  registerMemoryGaugeProvider('rendererPerf', () => ({
+    ...getRendererPerfGauges(),
+    ...getChatUiMessageGauges(),
   }));
 }
 

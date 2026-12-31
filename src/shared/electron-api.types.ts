@@ -503,6 +503,8 @@ export interface RendererLivenessSnapshot {
   heapUsed: number;
   /** Physical RAM for the requesting renderer process; distinct from main rss/heapUsed. */
   rendererProcessMemoryBytes?: number;
+  /** Renderer CPU percentage from Electron process metrics when available. */
+  rendererCpuPercent?: number;
 }
 
 // ─── ElectronAPI interface ────────────────────────────────────────────────────

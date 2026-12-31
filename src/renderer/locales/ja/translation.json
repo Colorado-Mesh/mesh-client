@@ -592,7 +592,8 @@
     "unitsResetToSystem": "私のシステムにマッチして",
     "unitsAutoHint": "任意のユニットを変更すると、システムがカスタムに切り替わる。",
     "chatKeywordAlertsHeading": "キーワードおよびレジェックス メッセージアラート",
-    "emergencySection": "緊急対応および特別対応"
+    "emergencySection": "緊急対応および特別対応",
+    "rendererActivityTitle": "レンダリングのアクティビティと保持"
   },
   "aria": {
     "closeDialog": "ダイアログを閉じる",
@@ -10715,7 +10716,12 @@
     "rendererMemoryAria": "Rendererの動作セットとJSのヒープが時間の経過とともに",
     "rendererMemoryWorkingSet": "作業セット",
     "rendererMemoryJsHeap": "JSBヒープ",
-    "memoryGaugeAbsolute": "{{name}}(絶対)"
+    "memoryGaugeAbsolute": "{{name}}(絶対)",
+    "rendererPerfTitle": "Rendererのアクティビティ",
+    "rendererPerfAria": "RendererのCPU、イベントループの遅延、および長いタスク時間",
+    "rendererPerfCpu": "CPU %",
+    "rendererPerfLag": "イベントループ遅延(ms)",
+    "rendererPerfLongTask": "長いタスク(ms/sample)"
   },
   "sarneg": {
     "section": {

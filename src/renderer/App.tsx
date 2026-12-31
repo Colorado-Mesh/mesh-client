@@ -587,6 +587,11 @@ import { useRadioProvider } from './lib/radio/providerFactory';
 import { usableRadioLongName } from './lib/radioSelfName';
 import type { MeshcomRawPacketEntry, ReticulumRawPacketEntry } from './lib/rawPacketLogConstants';
 import { registerStoreMemoryGauges } from './lib/registerStoreMemoryGauges';
+import {
+  recordRendererAppRender,
+  startRendererPerfTelemetry,
+  stopRendererPerfTelemetry,
+} from './lib/rendererPerfTelemetry';
 import { buildResendArgs } from './lib/reticulum/buildResendArgs';
 import { reticulumHashToNodeId } from './lib/reticulum/destHash';
 import {
@@ -1449,8 +1454,16 @@ function AppContent() {
   useRemapPersistedReticulumDmMutes();
   useEffect(() => {
     registerStoreMemoryGauges();
-    return startCoiMemorySampler();
+    startRendererPerfTelemetry();
+    const stopSampler = startCoiMemorySampler();
+    return () => {
+      stopSampler();
+      stopRendererPerfTelemetry();
+    };
   }, []);
+  useEffect(() => {
+    recordRendererAppRender();
+  });
   useWeatherForecastIngest();
   const serviceAnnouncements = useServiceAnnouncements();
   useSerialServiceListeners();
@@ -2752,8 +2765,8 @@ function AppContent() {
         return isMeshcoreDmExcludedHwModel(node?.hw_model) || isMeshcoreLocalTerminalNode(node);
       },
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
-    [meshcoreUiNodes],
+
+    [],
   );
   const meshcoreOwnNodeIdSetRef = useRef(meshcoreOwnNodeIdSet);
   const meshcoreChatUnreadDmOptionsRef = useRef<ChatUnreadDmOptions>(meshcoreChatUnreadDmOptions);
@@ -5982,7 +5995,7 @@ function AppContent() {
 
   // ─── Track Meshtastic messages arriving while inactive ──────────
   useEffect(() => {
-    const currentMessages = meshtasticUiMessages;
+    const currentMessages = latest_meshtasticUiMessagesRef.current;
     const count = currentMessages.length;
     if (isMeshtasticInitialRef.current) {
       prevMeshtasticMsgCountRef.current = count;
@@ -6022,7 +6035,7 @@ function AppContent() {
 
   // ─── Track MeshCore messages arriving while inactive ─────────────
   useEffect(() => {
-    const currentMessages = meshcoreUiMessages;
+    const currentMessages = latest_meshcoreUiMessagesRef.current;
     const count = currentMessages.length;
     if (isMeshcoreInitialRef.current) {
       prevMeshcoreMsgCountRef.current = count;
@@ -6063,7 +6076,7 @@ function AppContent() {
 
   // ─── Track Reticulum LXMF Chat messages arriving while inactive ──
   useEffect(() => {
-    const currentMessages = reticulumUiMessages;
+    const currentMessages = latest_reticulumUiMessagesRef.current;
     const count = currentMessages.length;
     if (isReticulumInitialRef.current) {
       prevReticulumMsgCountRef.current = count;
