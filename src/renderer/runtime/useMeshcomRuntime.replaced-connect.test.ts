@@ -16,6 +16,7 @@ import { saveLastConnection } from '../lib/lastConnectionStorage';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
 import type { MeshComDeviceHandle } from '../lib/protocols/MeshComProtocol';
 import { ensureMeshcomProtocolLoaded } from '../lib/protocols/meshcomProtocolLoader';
+import type { Protocol } from '../lib/protocols/Protocol';
 import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
 import { releaseConflictingSerialSessionsUnlocked } from '../lib/serialPortClaim';
 import { getMeshcomSession } from '../lib/sessions/meshcomSession';
@@ -101,6 +102,7 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
   /** Pending while main is still closing a Bluetooth link. */
   let bleClose: Promise<void>;
   let finishBleClose: () => void;
+  let endOther: () => void;
   let spies: MockInstance[];
   let driverConnect: MockInstance<typeof connectionDriver.connect>;
   let app: { current: ReturnType<typeof useMeshcomRuntime> };
@@ -166,6 +168,7 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     infoReply = null;
     bleClose = Promise.resolve();
     finishBleClose = () => {};
+    endOther = () => {};
     tcpData = new Set();
     const api = window.electronAPI;
     const { tcp, udp } = api.meshcom;
@@ -225,6 +228,7 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
   afterEach(async () => {
     // The driver's lifecycle gate is app-wide: an open or close that never ends would hold it.
     finishBleClose();
+    endOther();
     for (let i = 0; i < 5; i++) {
       for (const entry of opens) if (!entry.settled) entry.fail();
       await advance(4_000);
@@ -484,6 +488,31 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     );
   });
 
+  /** Another protocol waits its turn in the driver, and then holds it until the test ends that. */
+  function queueOtherProtocol(): () => void {
+    const [identityId] = Object.entries(useIdentityStore.getState().identities).find(
+      ([, identity]) => identity.protocol.type === 'meshtastic',
+    )!;
+    const handle = {};
+    const protocol = {
+      type: 'meshtastic',
+      identitySignature: () => null,
+      destroyDevice: () => new Promise<void>((resolve) => (endOther = resolve)),
+    } as unknown as Protocol;
+    connectionDriver.registerExternalTransport(
+      identityId,
+      protocol,
+      handle,
+      'http',
+      { type: 'http', host: '10.0.0.9' },
+      () => {},
+    );
+    void connectionDriver.disconnectTransport(connectionDriver.findTransportIdForHandle(handle)!);
+    return () => {
+      endOther();
+    };
+  }
+
   /** The user sends a chat message, the way the chat panel does. */
   async function chat(text: string): Promise<void> {
     const identityId = useIdentityStore.getState().activeIdentityId ?? '';
@@ -493,22 +522,57 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     });
   }
 
-  it('a connect cancelled while the link it replaces is closing stays cancelled', async () => {
-    await connectTo('ble', '10.0.0.7', 1);
-    bleClose = new Promise((resolve) => (finishBleClose = resolve));
-    const second = await pick('tcp', '10.0.0.8');
-    (await openNumber(2, '10.0.0.8')).succeed();
-    await runUntil(() => links.ble === null);
-    expect({ connect: second(), tcp: links.tcp }).toEqual({ connect: 'pending', tcp: '10.0.0.8' });
+  describe('while the Bluetooth link it replaced is still closing', () => {
+    async function pickNewer(type: Exclude<ConnectType, 'serial'>): Promise<() => string> {
+      await connectTo('ble', '10.0.0.7', 1);
+      bleClose = new Promise((resolve) => (finishBleClose = resolve));
+      const second = await pick(type, '10.0.0.8');
+      (await openNumber(2, '10.0.0.8')).succeed();
+      await runUntil(() => links.ble === null);
+      return second;
+    }
 
-    await cancel();
-    finishBleClose();
-    await runUntil(() => second() !== 'pending');
-    await advance(20_000);
+    const network = [
+      { type: 'tcp', kind: 'tcp' },
+      { type: 'http', kind: 'tcp' },
+      { type: 'netconsole', kind: 'tcp' },
+      { type: 'udp', kind: 'udp' },
+    ] as const;
 
-    expect({ links, status: app.current.state.status }).toEqual({
-      links: { tcp: null, udp: null, ble: null },
-      status: 'disconnected',
+    it.each(network)('a newer $type radio is already in use', async ({ type, kind }) => {
+      const second = await pickNewer(type);
+
+      expect({ connect: second(), status: app.current.state.status }).toEqual({
+        connect: 'done',
+        status: 'configured',
+      });
+      finishBleClose();
+      await expectOnlyLink(second, { [kind]: '10.0.0.8' });
+    });
+
+    it.each(network)('a newer $type radio that drops is opened again', async ({ type, kind }) => {
+      const second = await pickNewer(type);
+
+      loseLink(kind);
+      finishBleClose();
+      (await openNumber(3, '10.0.0.8')).succeed();
+      await runUntil(() => app.current.state.status === 'configured');
+
+      await expectOnlyLink(second, { [kind]: '10.0.0.8' });
+    });
+
+    it('a cancelled connect stays cancelled', async () => {
+      const second = await pickNewer('tcp');
+
+      await cancel();
+      finishBleClose();
+      await runUntil(() => second() !== 'pending');
+      await advance(20_000);
+
+      expect({ links, status: app.current.state.status }).toEqual({
+        links: { tcp: null, udp: null, ble: null },
+        status: 'disconnected',
+      });
     });
   });
 
@@ -721,6 +785,26 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
           sent: expect.stringContaining(wire) as string,
         });
       });
+    });
+
+    it('a chat message reaches the port opened again while another protocol connects', async () => {
+      await connectPortA();
+      portA.hold = true;
+      await dropPortA();
+      await runUntil(() => portA.opening);
+      const otherConnectEnds = queueOtherProtocol();
+      portA.succeed();
+      await runUntil(() => portA.isOpen);
+      await advance(5_000);
+      const before = portA.written.length;
+
+      await chat('hello');
+
+      expect({
+        status: app.current.state.status,
+        sent: portA.written.slice(before).join(''),
+      }).toEqual({ status: 'configured', sent: expect.stringContaining('hello') as string });
+      otherConnectEnds();
     });
 
     describe('the port is free for another protocol after a newer tcp connect', () => {

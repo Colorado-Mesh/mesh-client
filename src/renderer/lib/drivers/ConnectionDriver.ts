@@ -85,6 +85,8 @@ function transportTypeToConnectionType(type: TransportType): ConnectionType | nu
  */
 class ConnectionDriver {
   private slots = new Map<string, TransportSlot>();
+  /** Links that wait for their turn to be retired. */
+  private retiring = new Set<string>();
   /** transport-key → identityId; persists identity across reconnects of the same physical device. */
   private transportKeyMap = new Map<string, IdentityId>();
   /** Serializes connect/disconnect so teardown cannot interleave with GATT setup. */
@@ -391,6 +393,7 @@ class ConnectionDriver {
       sessionOf?: (type: TransportType) => string;
     } = {},
   ): Promise<{ liveSibling: boolean; samePortSibling: boolean }> {
+    this.retiring.add(transportId);
     return this.withLifecycle(async () => {
       const slot = this.slots.get(transportId);
       if (!slot) {
@@ -433,7 +436,7 @@ class ConnectionDriver {
       }
       await this.destroySlot(slot);
       return { liveSibling: false, samePortSibling };
-    });
+    }).finally(() => this.retiring.delete(transportId));
   }
 
   private async removeSlotWithoutDestroy(slot: TransportSlot): Promise<void> {
@@ -621,11 +624,15 @@ class ConnectionDriver {
     };
   }
 
-  /** Returns any live handle for the identity (first non-MQTT transport). Action hooks call this. */
+  /**
+   * Returns any live handle for the identity (first non-MQTT transport). Action hooks call this.
+   * A link that is being retired is only used when there is no other.
+   */
   getHandle(identityId: IdentityId): unknown {
-    const slot = [...this.slots.values()].find(
+    const slots = [...this.slots.values()].filter(
       (s) => s.identityId === identityId && s.type !== 'mqtt',
     );
+    const slot = slots.find((s) => !this.retiring.has(s.transportId)) ?? slots.at(0);
     return slot?.handle ?? null;
   }
 

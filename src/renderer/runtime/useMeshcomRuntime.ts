@@ -307,23 +307,23 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
 
   /**
    * Makes a newly opened link the radio in use and lets go of the one it replaces. Chat and other
-   * senders outside this hook take the first link the driver lists, which is the older one.
+   * senders outside this hook would take the older one, which the driver lists first.
    *
-   * @returns false when a cancel or a newer connect came first. The new link is closed then.
+   * Attach the new link right after this, without waiting for the older one to close: another
+   * protocol's connect can hold the driver for long, and until then nobody hears the new link drop.
    */
   const takeOverRfTransport = useCallback(
-    async (transportId: string, type: MeshcomRfTransportType): Promise<boolean> => {
-      const generation = rfOpenGenerationRef.current;
+    (transportId: string, type: MeshcomRfTransportType): void => {
       const replaced = lastRfTransportIdRef.current;
       lastRfTransportIdRef.current = transportId;
-      if (!replaced) return true;
+      if (!replaced) return;
       // A serial link that dropped no longer knows its port, but MeshCom still holds it.
       const heldPort = type === 'serial' ? null : getSerialOpenHold('meshcom');
-      await releaseMeshcomOpen(replaced);
-      await releasePublishedSerialOpenHoldIfMatch('meshcom', heldPort);
-      if (rfOpenGenerationRef.current === generation) return true;
-      await releaseMeshcomOpen(transportId);
-      return false;
+      void releaseMeshcomOpen(replaced)
+        .then(() => releasePublishedSerialOpenHoldIfMatch('meshcom', heldPort))
+        .catch((e: unknown) => {
+          console.debug('[useMeshcomRuntime] replaced link release ' + errLikeToLogString(e));
+        });
     },
     [],
   );
@@ -1014,7 +1014,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         };
         lastOpenedSerialPortRef.current =
           type === 'serial' ? openedMeshcomSerialPort(opened.handle) : null;
-        if (!(await takeOverRfTransport(opened.transportId, type))) return;
+        takeOverRfTransport(opened.transportId, type);
         await attachRfSession(opened.driverIdentityId, type);
       } catch (err) {
         if (openGen !== rfOpenGenerationRef.current) {
@@ -1077,7 +1077,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             serialPortId: persistOpenedMeshcomSerialPort(opened.handle, lastSerialPortId),
           };
           lastOpenedSerialPortRef.current = openedMeshcomSerialPort(opened.handle);
-          if (!(await takeOverRfTransport(opened.transportId, 'serial'))) return;
+          takeOverRfTransport(opened.transportId, 'serial');
           await attachRfSession(opened.driverIdentityId, 'serial');
         } catch (err) {
           if (openGen !== rfOpenGenerationRef.current) {
@@ -1331,9 +1331,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           };
           lastOpenedSerialPortRef.current = openedMeshcomSerialPort(opened.handle);
         }
-        if (!(await takeOverRfTransport(opened.transportId, params.rfType))) {
-          throw new Error('MeshCom reconnect superseded before attach');
-        }
+        takeOverRfTransport(opened.transportId, params.rfType);
         await attachRfSession(opened.driverIdentityId, params.rfType);
         if (rfOpenGenerationRef.current !== generation || !attemptActive()) {
           await lateTransport.cleanup(opened.driverIdentityId);

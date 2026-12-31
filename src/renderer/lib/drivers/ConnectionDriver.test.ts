@@ -413,6 +413,60 @@ describe('ConnectionDriver', () => {
     expect(connectionDriver.getHandle(firstOpen.identityId)).toBe(second);
   });
 
+  it('getHandle passes over a link that waits to be retired', async () => {
+    const register = (identityId: string, handle: object, host: string): string => {
+      if (!getIdentity(identityId)) {
+        addIdentity({
+          id: identityId,
+          protocol: meshtasticProtocol,
+          signature: `meshtastic:test:${identityId}`,
+          transports: [],
+          createdAt: Date.now(),
+          lastSeenAt: Date.now(),
+        });
+      }
+      connectionDriver.registerExternalTransport(
+        identityId,
+        meshtasticProtocol,
+        handle,
+        'http',
+        { type: 'http', host },
+        () => {},
+      );
+      return connectionDriver.findTransportIdForHandle(handle)!;
+    };
+    let endBusy = (): void => {};
+    const destroy = vi
+      .spyOn(meshtasticProtocol, 'destroyDevice')
+      .mockImplementationOnce(() => new Promise((resolve) => (endBusy = resolve)))
+      .mockResolvedValue(undefined);
+    const identityId = `retiring-${Date.now()}`;
+    const older = { kind: 'older' };
+    const newer = { kind: 'newer' };
+    const olderId = register(identityId, older, '10.0.0.2');
+
+    // Another radio is closing, so the older link has to wait for its turn.
+    const closing = connectionDriver.disconnectTransport(
+      register(`busy-${Date.now()}`, { kind: 'busy' }, '10.0.0.1'),
+    );
+    const retired = connectionDriver.retireOpenTransport(olderId, { sharedSession: false });
+    try {
+      await vi.waitFor(() => {
+        expect(destroy).toHaveBeenCalledOnce();
+      });
+      expect(connectionDriver.getHandle(identityId)).toBe(older);
+
+      register(identityId, newer, '10.0.0.3');
+      expect(connectionDriver.getSlot(olderId)).toBeDefined();
+      expect(connectionDriver.getHandle(identityId)).toBe(newer);
+    } finally {
+      endBusy();
+      await Promise.all([closing, retired]);
+    }
+    expect(connectionDriver.getSlot(olderId)).toBeUndefined();
+    expect(connectionDriver.getHandle(identityId)).toBe(newer);
+  });
+
   it('retireOpenTransport keeps a different identity on a shared session', async () => {
     const firstParams: TransportParams = {
       type: 'ble',
