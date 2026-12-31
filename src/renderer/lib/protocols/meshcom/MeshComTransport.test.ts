@@ -459,6 +459,31 @@ describe('MeshComTransport', () => {
     onDataCb?.(new TextEncoder().encode('OK\n'));
   });
 
+  it.each(['tcp', 'netconsole'] as const)(
+    'closes the shared TCP socket only from the connection that opened it last: %s',
+    async (transport) => {
+      const { tcp } = window.electronAPI.meshcom;
+      // The radio lets everyone in as soon as someone listens.
+      vi.mocked(tcp.onData).mockImplementation((cb) => {
+        setTimeout(() => {
+          cb(new TextEncoder().encode('OK\n'));
+        }, 1);
+        return () => {};
+      });
+      vi.mocked(tcp.onDisconnected).mockReturnValue(() => {});
+      const disconnect = vi.mocked(tcp.disconnect);
+      const older = await createMeshComConnection({ transport: 'tcp', host: '10.0.0.5:8001' });
+      const newer = await createMeshComConnection({ transport, host: '10.0.0.6' });
+      disconnect.mockClear();
+
+      await older.close();
+      expect(disconnect).not.toHaveBeenCalled();
+
+      await newer.close();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('drops TCP listeners and queued bytes without disconnecting the shared socket', async () => {
     let onDataCb: ((bytes: Uint8Array) => void) | undefined;
     const offData = vi.fn();

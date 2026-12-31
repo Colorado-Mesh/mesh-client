@@ -150,7 +150,8 @@ describe('useMeshcomRuntime BLE reconnect latch (regression)', () => {
     );
     const failure = extractUseCallbackBody(RUNTIME_SOURCE, 'handleRfConnectFailure');
     expect(failure).not.toContain('driverIdentityId ?? driverIdentityIdRef.current');
-    expect(failure).toContain('connectionDriver.getHandle(retained)');
+    // A connect made while the failed one was closing owns the session.
+    expect(failure).toContain('rfOpenGenerationRef.current !== openGen');
     expect(failure).toContain('disconnectTransport(failedTransportId)');
     // The shared runner owns generation capture: each attempt reads rfOpenGenerationRef, and a
     // newer connect or power resume makes the attempt's open superseded.

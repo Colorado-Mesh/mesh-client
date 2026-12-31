@@ -67,7 +67,10 @@ import {
   consumeProtocolSerialAutoConnectOpenGuard,
   isProtocolSerialAutoConnectOpenRejected,
 } from '../lib/protocolRfAutoConnectGate';
-import { isMeshcomSerialNeedsReselectError } from '../lib/protocols/meshcom/MeshComTransport';
+import {
+  closeMeshcomSerialConnection,
+  isMeshcomSerialNeedsReselectError,
+} from '../lib/protocols/meshcom/MeshComTransport';
 import type { MeshComDeviceHandle } from '../lib/protocols/MeshComProtocol';
 import { ensureMeshcomProtocolLoaded } from '../lib/protocols/meshcomProtocolLoader';
 import { readRadioSelfPosition } from '../lib/radioSelfPosition';
@@ -282,6 +285,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const scheduleMeshcomReconnectAttemptRef = useRef<() => void>(() => {});
   /** Live RF transport slot to retire on BLE reconnect before opening a replacement. */
   const lastRfTransportIdRef = useRef<string | null>(null);
+  /** The generation of the connect the user or the app started, until its link is open. */
+  const connectOpeningGenerationRef = useRef<number | null>(null);
   const serialNeedsReselectRef = useRef(false);
   /** Bumped to invalidate in-flight opens so a failed open cannot tear down a newer session. */
   const rfOpenGenerationRef = useRef(0);
@@ -306,6 +311,40 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   }, [resolveIdentityId]);
 
   /**
+   * Lets go of the older link, whose place a newer one of type `next` takes, if any.
+   *
+   * Its USB port is closed at once: the driver can be busy with another protocol's connect, and
+   * that connect may be waiting for this very port.
+   */
+  const letGoOfRfTransport = useCallback(
+    (transportId: string, next: MeshcomRfTransportType | null): void => {
+      // A serial link that dropped no longer knows its port, but MeshCom still holds it.
+      const port =
+        openedMeshcomSerialPort(connectionDriver.getSlot(transportId)?.handle) ??
+        (next === 'serial' ? null : getSerialOpenHold('meshcom'));
+      void (async () => {
+        if (port) await closeMeshcomSerialConnection(port);
+        await releasePublishedSerialOpenHoldIfMatch('meshcom', port);
+      })().catch((e: unknown) => {
+        console.debug('[useMeshcomRuntime] replaced port release ' + errLikeToLogString(e));
+      });
+      void releaseMeshcomOpen(transportId);
+    },
+    [],
+  );
+
+  /** The open of connect `openGen` succeeded or failed. */
+  const endConnectOpening = (openGen: number): void => {
+    if (connectOpeningGenerationRef.current === openGen) connectOpeningGenerationRef.current = null;
+  };
+
+  /** The user has left the USB radio, or is leaving it, for one that is not on a USB port. */
+  const hasLeftSerial = (): boolean => {
+    const rfType = connectionParamsRef.current?.rfType;
+    return rfType !== undefined && rfType !== 'serial';
+  };
+
+  /**
    * Makes a newly opened link the radio in use and lets go of the one it replaces. Chat and other
    * senders outside this hook would take the older one, which the driver lists first.
    *
@@ -316,16 +355,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     (transportId: string, type: MeshcomRfTransportType): void => {
       const replaced = lastRfTransportIdRef.current;
       lastRfTransportIdRef.current = transportId;
-      if (!replaced) return;
-      // A serial link that dropped no longer knows its port, but MeshCom still holds it.
-      const heldPort = type === 'serial' ? null : getSerialOpenHold('meshcom');
-      void releaseMeshcomOpen(replaced)
-        .then(() => releasePublishedSerialOpenHoldIfMatch('meshcom', heldPort))
-        .catch((e: unknown) => {
-          console.debug('[useMeshcomRuntime] replaced link release ' + errLikeToLogString(e));
-        });
+      if (replaced) letGoOfRfTransport(replaced, type);
     },
-    [],
+    [letGoOfRfTransport],
   );
 
   const detachIngest = useCallback(() => {
@@ -568,6 +600,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       failedDriverIdentityId?: string,
       failedTransportId?: string,
     ) => {
+      const openGen = rfOpenGenerationRef.current;
       // Prefer slot-scoped teardown so a failed open cannot kill a concurrent live session
       // that reuses the same MeshCom identity.
       if (failedTransportId) {
@@ -579,13 +612,13 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           console.debug('[useMeshcomRuntime] connect failure teardown ' + errLikeToLogString(e));
         });
       }
-      // Protect a genuinely live concurrent session. If the retained id has no live transport
-      // (stale post-loss latch), fall through and publish disconnected so status is not stuck
-      // at connecting after a failed open that never returned an identity.
-      const retained = driverIdentityIdRef.current;
-      if (retained && retained !== failedDriverIdentityId) {
-        if (connectionDriver.getHandle(retained)) return;
-      }
+      // Closing can take long. A connect made since then owns the session.
+      if (rfOpenGenerationRef.current !== openGen) return;
+      // The user has left the older radio for this one. The other protocols close it before they
+      // open the next one. Here it is still open, or main has already given its socket away.
+      const older = lastRfTransportIdRef.current;
+      lastRfTransportIdRef.current = null;
+      if (older) letGoOfRfTransport(older, null);
       driverIdentityIdRef.current = null;
       detachIngest();
       setState((prev) => ({
@@ -600,7 +633,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         connectionLoss: true,
       });
     },
-    [detachIngest, resolveIdentityId],
+    [detachIngest, letGoOfRfTransport, resolveIdentityId],
   );
 
   const maybeAutoSettime = useCallback(
@@ -990,11 +1023,22 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
       if (openGen !== rfOpenGenerationRef.current) return;
       let opened: Awaited<ReturnType<typeof openMeshComTransport>> | undefined;
+      connectOpeningGenerationRef.current = openGen;
       try {
+        // Main has one Bluetooth session. It reports when that ends, and the new connect would take
+        // the end of the older link for its own.
+        const older = lastRfTransportIdRef.current;
+        if (type === 'ble' && older && connectionDriver.getSlot(older)?.type === 'ble') {
+          lastRfTransportIdRef.current = null;
+          await releaseMeshcomOpen(older);
+          if (openGen !== rfOpenGenerationRef.current) return;
+        }
         opened = await openMeshComTransport(type, {
           blePeripheralId,
           host: resolvedHttp,
           portSignature: meshcomSerialPortId,
+        }).finally(() => {
+          endConnectOpening(openGen);
         });
         if (openGen !== rfOpenGenerationRef.current) {
           await releaseMeshcomOpen(opened.transportId);
@@ -1056,11 +1100,14 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
         if (openGen !== rfOpenGenerationRef.current) return;
         let opened: Awaited<ReturnType<typeof openMeshComTransport>> | undefined;
+        connectOpeningGenerationRef.current = openGen;
         try {
           // Auto-connect has no user gesture — never fall back to requestPort().
           opened = await openMeshComTransport('serial', {
             portSignature: lastSerialPortId,
             allowPortPicker: false,
+          }).finally(() => {
+            endConnectOpening(openGen);
           });
           // 30s abort or a newer connect rejects this guard while open() is in flight.
           // explicitDisconnectRef is cleared by other connect paths; the guard is not.
@@ -1412,6 +1459,11 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       console.debug('[useMeshcomRuntime] skip reconnect (user disconnect)');
       return;
     }
+    // The older link ended, or this open did, which then fails by itself.
+    if (connectOpeningGenerationRef.current === rfOpenGenerationRef.current) {
+      console.debug('[useMeshcomRuntime] skip reconnect (connect open in flight)');
+      return;
+    }
     if (!connectionParamsRef.current) {
       const rehydrated = rehydrateMeshcomConnectionParamsFromStorage();
       if (!rehydrated) {
@@ -1482,6 +1534,13 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
 
   const releaseSerialHoldRef = useRef<() => Promise<void>>(async () => {});
   releaseSerialHoldRef.current = async () => {
+    if (hasLeftSerial()) {
+      // Only the older USB radio is on that port. The newer one is no reason to keep it.
+      const port = getSerialOpenHold('meshcom');
+      if (port) await closeMeshcomSerialConnection(port);
+      await releasePublishedSerialOpenHoldIfMatch('meshcom', port);
+      return;
+    }
     if (!explicitDisconnectRef.current) {
       explicitDisconnectRef.current = true;
     }

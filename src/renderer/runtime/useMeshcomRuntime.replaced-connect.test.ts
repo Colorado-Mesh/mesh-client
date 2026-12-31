@@ -18,6 +18,7 @@ import type { MeshComDeviceHandle } from '../lib/protocols/MeshComProtocol';
 import { ensureMeshcomProtocolLoaded } from '../lib/protocols/meshcomProtocolLoader';
 import type { Protocol } from '../lib/protocols/Protocol';
 import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
+import { routeSerialServiceDisconnect } from '../lib/serialDisconnectRouter';
 import { releaseConflictingSerialSessionsUnlocked } from '../lib/serialPortClaim';
 import { getMeshcomSession } from '../lib/sessions/meshcomSession';
 import { useIdentityStore } from '../stores/identityStore';
@@ -29,13 +30,17 @@ type ConnectType = 'tcp' | 'http' | 'netconsole' | 'udp' | 'ble' | 'serial';
 /** KISS (`http`, `tcp`) and NET Console are two uses of main's one MeshCom TCP socket. */
 const LINK_OF = { tcp: 'tcp', http: 'tcp', netconsole: 'tcp', udp: 'udp', ble: 'ble' } as const;
 
-/** A serial port that opens when the test says so. */
+/**
+ * A serial port that opens when the test says so. Like a real one, it does not open twice, and
+ * does not close while something still reads or writes it.
+ */
 class FakePort extends EventTarget {
   readable: ReadableStream<Uint8Array> | null = null;
   writable: WritableStream<Uint8Array> | null = null;
   private waiting: (() => void)[] = [];
   hold = false;
   unplugged = false;
+  closeMs = 0;
   /** What was written since the port last opened. */
   written: string[] = [];
 
@@ -49,6 +54,7 @@ class FakePort extends EventTarget {
 
   async open(): Promise<void> {
     if (this.unplugged) throw new Error('Failed to open serial port');
+    if (this.isOpen) throw new DOMException('The port is already open.', 'InvalidStateError');
     if (this.hold) await new Promise<void>((resolve) => this.waiting.push(resolve));
     const written: string[] = [];
     this.written = written;
@@ -73,10 +79,13 @@ class FakePort extends EventTarget {
     return Promise.resolve();
   }
 
-  close(): Promise<void> {
+  async close(): Promise<void> {
+    if (this.readable?.locked || this.writable?.locked) {
+      throw new TypeError('Cannot cancel a locked stream');
+    }
+    if (this.closeMs > 0) await new Promise((resolve) => setTimeout(resolve, this.closeMs));
     this.readable = null;
     this.writable = null;
-    return Promise.resolve();
   }
 
   get isOpen(): boolean {
@@ -207,9 +216,11 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
         return { ok: true };
       }),
       vi.spyOn(api, 'gattToRadio').mockImplementation(() => write('ble')),
-      vi.spyOn(api, 'disconnectGatt').mockImplementation(() => {
+      vi.spyOn(api, 'disconnectGatt').mockImplementation(async () => {
         endBle();
-        return bleClose;
+        // Main reports the end of the link before it answers.
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        await bleClose;
       }),
       vi.spyOn(api, 'onGattDisconnected').mockImplementation((cb) =>
         listen('ble')(() => {
@@ -576,6 +587,134 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     });
   });
 
+  it('a Bluetooth radio is replaced by the Bluetooth radio the user picks next', async () => {
+    await connectTo('ble', 'aa:aa', 1);
+    const second = await pick('ble', 'bb:bb');
+    await advance(500);
+    (await openNumber(2, 'bb:bb')).succeed();
+
+    await expectOnlyLink(second, { ble: 'bb:bb' });
+  });
+
+  it.each([...otherKind, { oldType: 'udp', newType: 'udp', kind: 'udp' } as const])(
+    'the older $oldType radio drops while the picked $newType radio is opening',
+    async ({ oldType, newType, kind }) => {
+      await connectTo(oldType, '10.0.0.7', 1);
+      const second = await pick(newType, '10.0.0.8');
+      const newer = await openNumber(2, '10.0.0.8');
+
+      loseLink(LINK_OF[oldType]);
+      await advance(10_000);
+
+      expect({ status: app.current.state.status, opens: opens.length }).toEqual({
+        status: 'connecting',
+        opens: 2,
+      });
+      newer.succeed();
+      await expectOnlyLink(second, { [kind]: '10.0.0.8' });
+    },
+  );
+
+  it('a failed connect that ends late does not end the one the user made since', async () => {
+    await connectTo('tcp', '10.0.0.7', 1);
+    const [failed] = await driverOpens();
+    const otherConnectEnds = queueOtherProtocol();
+    let ended = false;
+    act(() => {
+      void getMeshcomSession()
+        .handleRfConnectFailure('tcp', failed.identityId)
+        .then(() => (ended = true));
+    });
+    const second = await pick('udp', '10.0.0.8');
+
+    otherConnectEnds();
+    const newer = await openNumber(2, '10.0.0.8');
+    expect({ ended, status: app.current.state.status }).toEqual({
+      ended: true,
+      status: 'connecting',
+    });
+    newer.succeed();
+    await expectOnlyLink(second, { udp: '10.0.0.8' });
+  });
+
+  it('the radio in use drops after a second pick has replaced the first', async () => {
+    await connectTo('tcp', '10.0.0.7', 1);
+    await pick('udp', '10.0.0.8');
+    const first = await openNumber(2, '10.0.0.8');
+    const second = await pick('ble', '10.0.0.9');
+    first.fail();
+    const newer = await openNumber(3, '10.0.0.9');
+
+    loseLink('tcp');
+    await advance(10_000);
+
+    expect({ status: app.current.state.status, opens: opens.length }).toEqual({
+      status: 'connecting',
+      opens: 3,
+    });
+    newer.succeed();
+    await expectOnlyLink(second, { ble: '10.0.0.9' });
+  });
+
+  describe('a picked radio that cannot be opened', () => {
+    it.each([
+      ...sameKind,
+      ...otherKind,
+      { oldType: 'ble', newType: 'udp' } as const,
+      { oldType: 'ble', newType: 'ble' } as const,
+    ])('leaves nothing connected: $newType instead of $oldType', async ({ oldType, newType }) => {
+      await connectTo(oldType, '10.0.0.7', 1);
+      const second = await pick(newType, '10.0.0.8');
+
+      (await openNumber(2, '10.0.0.8')).fail();
+      await runUntil(() => second() !== 'pending');
+      await advance(5_000);
+
+      expect({ status: app.current.state.status, links }).toEqual({
+        status: 'disconnected',
+        links: { tcp: null, udp: null, ble: null },
+      });
+    });
+
+    it('leaves the radio alone that the user picks while the older one is still closing', async () => {
+      await connectTo('ble', 'aa:aa', 1);
+      bleClose = new Promise((resolve) => (finishBleClose = resolve));
+      const second = await pick('udp', '10.0.0.8');
+      (await openNumber(2, '10.0.0.8')).fail();
+      await runUntil(() => second() !== 'pending');
+      const third = await pick('tcp', '10.0.0.9');
+      await advance(1_000);
+
+      finishBleClose();
+      (await openNumber(3, '10.0.0.9')).succeed();
+      await expectOnlyLink(third, { tcp: '10.0.0.9' });
+    });
+  });
+
+  it('a message the older KISS radio never confirms does not close the newer one', async () => {
+    await connectTo('http', '10.0.0.7', 1);
+    act(() => {
+      const handle = connectionDriver.getHandle(
+        useIdentityStore.getState().activeIdentityId ?? '',
+      ) as MeshComDeviceHandle;
+      handle.operatorCallsign = 'N0CALL-1';
+    });
+    writes = [];
+    await chat('hello');
+    expect(writes).toEqual(['tcp 10.0.0.7']);
+    const second = await pick('http', '10.0.0.8');
+    const newer = await openNumber(2, '10.0.0.8');
+    const otherConnectEnds = queueOtherProtocol();
+    newer.succeed();
+    await runUntil(() => second() !== 'pending');
+
+    await advance(10_000);
+
+    expect({ connect: second(), tcp: links.tcp }).toEqual({ connect: 'done', tcp: '10.0.0.8' });
+    otherConnectEnds();
+    await expectOnlyLink(second, { tcp: '10.0.0.8' });
+  });
+
   describe('a chat message', () => {
     it.each([
       { oldType: 'udp', newType: 'ble', kind: 'ble' },
@@ -742,6 +881,117 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       await advance(100);
       expect(portA.isOpen).toBe(false);
     }
+
+    it('is opened again when it drops after the app connected it by itself', async () => {
+      const settled = await pickAutomatic(portA);
+      await runUntil(() => settled() !== 'pending');
+      expect({ settled: settled(), a: portA.isOpen }).toEqual({ settled: 'done', a: true });
+
+      await dropPortA();
+
+      await runUntil(() => portA.isOpen && app.current.state.status === 'configured');
+    });
+
+    it('is opened again after a wake that its USB link survived', async () => {
+      await connectPortA();
+      const { written } = portA;
+
+      act(() => {
+        app.current.onPowerResume?.();
+      });
+      await runUntil(() => app.current.state.status === 'configured', 120);
+
+      // Opened anew, not the link from before.
+      expect({ a: portA.isOpen, anew: portA.written !== written }).toEqual({ a: true, anew: true });
+      await advance(60_000);
+      expect({ a: portA.isOpen, status: app.current.state.status }).toEqual({
+        a: true,
+        status: 'configured',
+      });
+    });
+
+    it('is opened again when the user picks the radio in use once more', async () => {
+      await connectPortA();
+
+      const second = await pick('serial', '');
+      await runUntil(() => second() !== 'pending');
+      await advance(60_000);
+
+      expect({ second: second(), a: portA.isOpen, status: app.current.state.status }).toEqual({
+        second: 'done',
+        a: true,
+        status: 'configured',
+      });
+      await cancel();
+      await advance(5_000);
+      expect(portA.isOpen).toBe(false);
+    });
+
+    it('a USB radio in use is closed when the picked network radio cannot be opened', async () => {
+      await connectPortA();
+      const second = await pick('tcp', '10.0.0.8');
+
+      (await openNumber(1, '10.0.0.8')).fail();
+      await runUntil(() => second() !== 'pending');
+      await advance(5_000);
+
+      expect({ a: portA.isOpen, status: app.current.state.status }).toEqual({
+        a: false,
+        status: 'disconnected',
+      });
+    });
+
+    describe.each(['is opening', 'has just opened'] as const)(
+      'while the network radio that replaces a USB radio %s',
+      (when) => {
+        /** Another protocol's connect holds the driver, so the older link is not released yet. */
+        async function replacePortA() {
+          await connectPortA();
+          const settled = await pick('tcp', '10.0.0.8');
+          const newer = await openNumber(1, '10.0.0.8');
+          const otherConnectEnds = queueOtherProtocol();
+          if (when === 'has just opened') {
+            newer.succeed();
+            await runUntil(() => settled() !== 'pending');
+          }
+          return {
+            finish: async () => {
+              newer.succeed();
+              otherConnectEnds();
+              await expectOnlyLink(settled, { tcp: '10.0.0.8' });
+              expect({ a: portA.isOpen, opens: opens.length }).toEqual({ a: false, opens: 1 });
+            },
+          };
+        }
+
+        it('unplugging the USB radio changes nothing', async () => {
+          const { finish } = await replacePortA();
+
+          act(() => {
+            portA.dispatchEvent(new Event('disconnect'));
+            routeSerialServiceDisconnect(portA as unknown as SerialPort);
+          });
+          await advance(10_000);
+
+          await finish();
+        });
+
+        it('another protocol can take the USB port', async () => {
+          portA.closeMs = 2_000;
+          const { finish } = await replacePortA();
+
+          let freeWhenClaimed: boolean | undefined;
+          void releaseConflictingSerialSessionsUnlocked(
+            'meshtastic',
+            portA as unknown as SerialPort,
+          ).then(() => (freeWhenClaimed = !portA.isOpen));
+          await advance(5_000);
+
+          expect(freeWhenClaimed).toBe(true);
+          await finish();
+        });
+      },
+    );
 
     describe('after the radio dropped and the app opened it again', () => {
       beforeEach(async () => {
