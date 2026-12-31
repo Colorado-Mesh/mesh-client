@@ -107,6 +107,16 @@ vi.mock('@liamcottle/meshcore.js', () => {
       rpc.sends.push(answer);
       if (rpc.answersSends) answer();
     };
+    /** How reactions are sent. Like the library, it ends with the next Ok. */
+    sendChannelTextMessage = async () => {
+      const ok = new Promise<void>((resolve) => {
+        this.once(0, () => {
+          resolve();
+        });
+      });
+      await this.sendCommandSendChannelTxtMsg();
+      await ok;
+    };
     // No indexed channel reads: the init falls back to getChannels() above.
     sendToRadioFrame = vi
       .fn()
@@ -709,6 +719,71 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
         await vi.advanceTimersByTimeAsync(1_000);
       });
       expect(first()).not.toBe('pending');
+    });
+
+    describe('a reaction picked while another one reopens the link', () => {
+      /** Two reactions to one message. The first is with the radio, the second waits its turn. */
+      async function reactTwice(result: Awaited<ReturnType<typeof connectOpenHop>>) {
+        const message = await start(() => result.current.sendMessage('hello', 0));
+        await runFor(10, () => message() !== 'pending');
+        const target = result.current.messages.at(-1);
+        expect(target?.payload).toBe('hello');
+        const react = (glyph: string) =>
+          start(() => result.current.sendReaction(glyph, target?.timestamp ?? 0, 0));
+        // The link of the first send closes when it is done.
+        await runFor(3, () => false);
+        rpc.answersSends = false;
+        const sent = rpc.sends.length;
+        const first = await react('👍');
+        await vi.waitFor(() => {
+          expect(getMeshcoreSession().isOpenHopReopening?.()).toBe(true);
+        });
+        const second = await react('🎉');
+        await runFor(10, () => rpc.sends.length > sent);
+        expect(second()).toBe('pending');
+        return { first, second, sent };
+      }
+
+      it('is sent after it', async () => {
+        const result = await connectOpenHop();
+        const { first, second, sent } = await reactTwice(result);
+
+        rpc.answersSends = true;
+        await act(async () => {
+          rpc.sends[sent]();
+          await vi.advanceTimersByTimeAsync(1_000);
+        });
+        await runFor(15, () => second() !== 'pending');
+
+        expect({ first: first(), second: second(), sends: rpc.sends.length - sent }).toEqual({
+          first: 'done',
+          second: 'done',
+          sends: 2,
+        });
+      });
+
+      it.each([
+        [
+          'the user disconnects',
+          (result: Awaited<ReturnType<typeof connectOpenHop>>) => result.current.disconnect(),
+        ],
+        [
+          'the user picks another radio',
+          (result: Awaited<ReturnType<typeof connectOpenHop>>) =>
+            result.current.connect('tcp', '10.0.0.8:5000'),
+        ],
+      ])('is not sent when %s first', async (_name, leave) => {
+        const result = await connectOpenHop();
+        const { second, sent } = await reactTwice(result);
+
+        rpc.answersSends = true;
+        rpc.getContacts = () => Promise.resolve([]);
+        await start(() => leave(result));
+        await runFor(60, () => second() !== 'pending');
+
+        expect(second()).toMatch(/radio changed/);
+        expect(rpc.sends).toHaveLength(sent + 1);
+      });
     });
 
     it('does not hold up the next full connect', async () => {

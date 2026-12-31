@@ -1845,6 +1845,8 @@ export function useMeshcoreRuntime() {
    * nothing replaced the attempt (link lost, power suspend).
    */
   const meshcoreConnectRequestRef = useRef(0);
+  /** Changes with every connect and disconnect, but not when an OpenHop send reopens its link. */
+  const meshcoreRadioSessionRef = useRef(0);
   /** The request of the newest such connect. Equal to the one above only while it prepares. */
   const meshcoreWaitingConnectRequestRef = useRef<number | null>(null);
   // Map pubKeyPrefix (6-byte hex) → nodeId for DM routing
@@ -4851,6 +4853,7 @@ export function useMeshcoreRuntime() {
       // (BLE auto-connect vs manual TCP race — openMeshCoreTransport can leave a live
       // meshcore:tcp socket before attachRfSession sets driverConnected).
       meshcoreSetupGenerationRef.current += 1;
+      if (!opts?.openHopUserTxReopen) meshcoreRadioSessionRef.current += 1;
       if (!opts?.preserveReconnectState) {
         meshcoreConnectRequestRef.current += 1;
         // An OpenHop send may still be reopening the old link. It must not wait for this one, and
@@ -5178,6 +5181,7 @@ export function useMeshcoreRuntime() {
     async (opts?: { disconnectDriver?: boolean }) => {
       const disconnectDriver = opts?.disconnectDriver !== false;
       meshcoreExplicitDisconnectRef.current = true;
+      meshcoreRadioSessionRef.current += 1;
       // Ends a connect that still waits for the older radio to close.
       meshcoreConnectRequestRef.current += 1;
       serialRediscoveryStopRef.current?.();
@@ -11881,8 +11885,7 @@ export function useMeshcoreRuntime() {
       ) {
         throw new Error('Not connected to radio');
       }
-      const entryConn = connRef.current;
-      const entryIdentityId = meshcoreIdentityIdRef.current;
+      const entrySession = meshcoreRadioSessionRef.current;
       const parsed = reactionGlyphFromPicker(glyph);
       if (!parsed) {
         throw new Error('Invalid reaction emoji');
@@ -12012,7 +12015,7 @@ export function useMeshcoreRuntime() {
       };
 
       const sendReactionNow = async (): Promise<void> => {
-        if (connRef.current !== entryConn || meshcoreIdentityIdRef.current !== entryIdentityId) {
+        if (meshcoreRadioSessionRef.current !== entrySession) {
           throw new Error('MeshCore radio changed while preparing the reaction');
         }
         if (reactedTo.to != null) {
