@@ -307,6 +307,7 @@ import {
   MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS,
   type MeshcoreUserTxOptions,
   notifyMeshcoreTcpLiveForUserTx,
+  pauseMeshcoreTcpLiveDeadline,
   rejectMeshcoreTcpLiveForUserTx,
   runMeshcoreOpenHopPendingUserTx,
   runWithMeshcoreTcpDeadWriteRetry,
@@ -3913,7 +3914,12 @@ export function useMeshcoreRuntime() {
           try {
             const bridgeDeadBefore = meshcoreTcpBridgeDeadRef.current;
             // The user can disconnect, or connect elsewhere, while the send waits for its reply.
-            await awaitUnlessMeshcoreSetupCancelled(setupGen, runMeshcoreOpenHopPendingUserTx());
+            const resumeDeadline = pauseMeshcoreTcpLiveDeadline();
+            try {
+              await awaitUnlessMeshcoreSetupCancelled(setupGen, runMeshcoreOpenHopPendingUserTx());
+            } finally {
+              resumeDeadline();
+            }
             // meshcore.js may resolve Ok while peer FIN latches write-dead — reject so OpenHop
             // retry runs (do not notify live on this path).
             throwIfMeshcoreTcpBridgeDiedDuringOpenHopOp(
@@ -12769,11 +12775,16 @@ export function useMeshcoreRuntime() {
     const reconnecting =
       meshcoreIsReconnectingRef.current &&
       meshcoreWaitingConnectRequestRef.current !== meshcoreConnectRequestRef.current;
+    const connectRequest = meshcoreConnectRequestRef.current;
     const closed = await connectionDriver.runQueuedDisconnects('meshcore');
-    const closedOlder = closed && !reconnecting;
-    if (!closedOlder && !hasLeftSerial()) latchExplicitDisconnect();
+    // The user can pick another radio during each of these waits.
+    const keepsSession = (): boolean =>
+      (closed && !reconnecting) ||
+      hasLeftSerial() ||
+      meshcoreConnectRequestRef.current !== connectRequest;
+    if (!keepsSession()) latchExplicitDisconnect();
     await releasePublishedSerialOpenHold('meshcore');
-    if (closedOlder || hasLeftSerial()) return;
+    if (keepsSession()) return;
     await finalizeDriverDisconnect({ disconnectDriver: true });
   };
 

@@ -99,10 +99,12 @@ vi.mock('@liamcottle/meshcore.js', () => {
 
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
 import {
+  closeSlowly,
   fakeUsbPort,
   leaveUsbPortOpen,
   otherProtocolConnects,
 } from '../lib/serialClaimTestHelpers';
+import { getRegisteredSerialDisconnectTargets } from '../lib/serialDisconnectRouter';
 import { getSerialOpenHold } from '../lib/serialPortClaim';
 import { BLE_RECONNECT_ATTEMPT_BUDGET_MS } from '../lib/timeConstants';
 import { mockConsoleWarn } from '../lib/vitestConsoleMock';
@@ -573,6 +575,43 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
       expect(usbPorts.map((port) => port.readable !== null)).toEqual([false, true]);
     });
 
+    const late = ['for a reconnect', 'for the other protocol'] as const;
+    it.each(
+      [...picks, { type: 'serial', address: '' } as const].flatMap((radio) =>
+        late.map((closed) => ({ ...radio, closed })),
+      ),
+    )(
+      'gets it, and the $type radio picked while the port is closed $closed connects',
+      async ({ type, address, closed }) => {
+        await connectTo('serial', '');
+        const other = otherProtocolConnects('meshtastic', usbPorts[0]);
+        if (closed === 'for a reconnect') {
+          act(() => {
+            runtime.current.onPowerResume();
+          });
+          await advance(10_000);
+        }
+        closeSlowly(usbPorts[0], 3_000);
+
+        const claimed = other.claim();
+        await advance(1_000);
+        const settled = await pick(type, address);
+        await advance(20_000);
+
+        expect(await claimed).toBe(true);
+        await expectOnlyLink(settled, type === 'serial' ? {} : { [type]: address });
+        expect(usbPorts.map((port) => port.readable !== null)).toEqual(
+          type === 'serial' ? [false, true] : [false],
+        );
+        // The user did not disconnect, so a lost link still comes back.
+        act(() => {
+          getRegisteredSerialDisconnectTargets().get('meshcore')?.onDisconnected();
+        });
+        await advance(500);
+        expect(runtime.current.state.status).toBe('reconnecting');
+      },
+    );
+
     it('gets it, and the USB radio in use on it is disconnected for good', async () => {
       await connectTo('serial', '');
       const other = otherProtocolConnects('meshtastic', usbPorts[0]);
@@ -585,21 +624,45 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
       expect(usbPorts.map((port) => port.readable !== null)).toEqual([false]);
     });
 
-    it('gets it, and the USB radio in use on it does not take it back after a wake', async () => {
-      await connectTo('serial', '');
-      const other = otherProtocolConnects('meshtastic', usbPorts[0]);
-      act(() => {
-        runtime.current.onPowerResume();
-      });
-      await advance(10_000);
+    it.each([
+      'before the claim',
+      'while its port is closed',
+      'while the app closes its port for a reconnect',
+    ])(
+      'gets it, and the USB radio in use on it does not take it back after a wake %s',
+      async (woken) => {
+        await connectTo('serial', '');
+        const other = otherProtocolConnects('meshtastic', usbPorts[0]);
+        const wake = (): void => {
+          act(() => {
+            runtime.current.onPowerResume();
+          });
+        };
+        if (woken === 'before the claim') {
+          wake();
+          await advance(10_000);
+        } else {
+          if (woken === 'while the app closes its port for a reconnect') {
+            act(() => {
+              getRegisteredSerialDisconnectTargets().get('meshcore')?.onDisconnected();
+            });
+            await advance(5_000);
+          }
+          closeSlowly(usbPorts[0], 3_000);
+        }
 
-      const claimed = other.claim();
-      await advance(60_000);
+        const claimed = other.claim();
+        if (woken !== 'before the claim') {
+          await advance(1_000);
+          wake();
+        }
+        await advance(60_000);
 
-      expect(await claimed).toBe(true);
-      expect(runtime.current.state.status).toBe('disconnected');
-      expect(usbPorts.map((port) => port.readable !== null)).toEqual([false]);
-    });
+        expect(await claimed).toBe(true);
+        expect(runtime.current.state.status).toBe('disconnected');
+        expect(usbPorts.map((port) => port.readable !== null)).toEqual([false]);
+      },
+    );
 
     it('gets it, and the USB radio that was just disconnected stays disconnected', async () => {
       await connectTo('serial', '');

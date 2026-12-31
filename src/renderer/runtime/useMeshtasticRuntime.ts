@@ -5975,15 +5975,21 @@ export function useMeshtasticRuntime() {
     };
     // Unless it is the app that closes that radio, to open it again.
     const reconnecting = isReconnectingRef.current;
+    const newestConnect = newestConnectGenerationRef.current;
     const closed = await connectionDriver.runQueuedDisconnects('meshtastic');
-    const closedOlder = closed && !reconnecting;
-    if (!closedOlder && !hasLeftSerial()) {
+    // The user can pick another radio during each of these waits. A wake (null) is no such pick.
+    const isReplaced = (): boolean =>
+      newestConnectGenerationRef.current !== null &&
+      newestConnectGenerationRef.current !== newestConnect;
+    const keepsSession = (): boolean =>
+      (closed && !reconnecting) || hasLeftSerial() || isReplaced();
+    if (!keepsSession()) {
       serialRediscoveryStopRef.current?.();
       serialRediscoveryStopRef.current = null;
       latchExplicitDisconnect();
     }
     await releasePublishedSerialOpenHold('meshtastic');
-    if (closedOlder || hasLeftSerial()) return;
+    if (keepsSession()) return;
     await finalizeDriverDisconnect({ disconnectDriver: true });
   };
 

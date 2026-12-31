@@ -80,6 +80,7 @@ interface TcpLiveWaiter {
 }
 
 let tcpLiveWaiters: TcpLiveWaiter[] = [];
+let tcpLiveDeadlinePauses = 0;
 let inFlightUserTxSends: Promise<unknown>[] = [];
 
 /** Chat send waits here until initConn releases the OpenHop live window (post-getSelfInfo). */
@@ -87,13 +88,19 @@ export function waitForMeshcoreTcpLiveForUserTx(
   timeoutMs: number = MESHCORE_TCP_USER_TX_LIVE_TIMEOUT_MS,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    const startTimer = (): TcpLiveWaiter['timer'] =>
+      setTimeout(() => {
+        if (tcpLiveDeadlinePauses > 0) {
+          waiter.timer = startTimer();
+          return;
+        }
+        tcpLiveWaiters = tcpLiveWaiters.filter((w) => w !== waiter);
+        reject(new Error('MeshCore TCP live window timed out'));
+      }, timeoutMs);
     const waiter: TcpLiveWaiter = {
       resolve: () => {},
       reject: () => {},
-      timer: setTimeout(() => {
-        tcpLiveWaiters = tcpLiveWaiters.filter((w) => w !== waiter);
-        reject(new Error('MeshCore TCP live window timed out'));
-      }, timeoutMs),
+      timer: startTimer(),
     };
     waiter.resolve = () => {
       clearTimeout(waiter.timer);
@@ -105,6 +112,18 @@ export function waitForMeshcoreTcpLiveForUserTx(
     };
     tcpLiveWaiters.push(waiter);
   });
+}
+
+/**
+ * The time limit above is for the link to open. While an open link runs the parked commands, those
+ * have their own limits, and a waiter that gave up would clear the ones still parked behind it.
+ * @returns ends the pause. A waiter that is still there then has the full time again.
+ */
+export function pauseMeshcoreTcpLiveDeadline(): () => void {
+  tcpLiveDeadlinePauses += 1;
+  return () => {
+    tcpLiveDeadlinePauses -= 1;
+  };
 }
 
 /** initConn: unblock OpenHop user-TX waiters while the TCP socket is still live. */

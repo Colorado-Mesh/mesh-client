@@ -28,6 +28,15 @@ export function fakeUsbPort(): SerialPort {
   return port as unknown as SerialPort;
 }
 
+/** Closing `port` takes a moment, as it does with a real one. */
+export function closeSlowly(port: SerialPort, ms: number): void {
+  const close = port.close.bind(port);
+  port.close = async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    await close();
+  };
+}
+
 export interface FakeUsbLink {
   readonly port: SerialPort;
   disconnect: () => Promise<void>;

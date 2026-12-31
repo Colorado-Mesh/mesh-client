@@ -12,6 +12,7 @@ import {
   MESHCORE_TCP_OPENHOP_BRIDGE_DIED_DURING_OP,
   notifyMeshcoreTcpLiveForUserTx,
   notifyMeshcoreTcpWriteDead,
+  pauseMeshcoreTcpLiveDeadline,
   rejectMeshcoreTcpLiveForUserTx,
   runMeshcoreOpenHopPendingUserTx,
   runWithMeshcoreTcpDeadWriteRetry,
@@ -445,5 +446,30 @@ describe('notifyMeshcoreTcpWriteDead', () => {
     expect(() => {
       notifyMeshcoreTcpWriteDead();
     }).not.toThrow();
+  });
+});
+
+describe('pauseMeshcoreTcpLiveDeadline', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps a waiter during the pause, and gives it the full time once after that', async () => {
+    let outcome = 'waiting';
+    waitForMeshcoreTcpLiveForUserTx(5_000).then(
+      () => (outcome = 'live'),
+      (e: unknown) => (outcome = String(e)),
+    );
+    const resume = pauseMeshcoreTcpLiveDeadline();
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(outcome).toBe('waiting');
+
+    resume();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(outcome).toBe('Error: MeshCore TCP live window timed out');
   });
 });

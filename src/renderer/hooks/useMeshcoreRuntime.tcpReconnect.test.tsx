@@ -653,6 +653,38 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
       expect(getMeshcoreSession().isOpenHopReopening?.()).toBe(false);
     });
 
+    it('sends one after reading many waiting messages over the same link', async () => {
+      const result = await connectOpenHop();
+      let endReading: (() => void) | undefined;
+      rpc.getWaitingMessages = () =>
+        new Promise((resolve) => {
+          endReading = () => {
+            resolve([]);
+          };
+        });
+      const reading = await start(() => result.current.syncWaitingMessages());
+      await runFor(10, () => endReading !== undefined);
+
+      const sending = await start(() => result.current.sendMessage('hello', 0));
+      // Longer than a link may take to open.
+      await runFor(30, () => false);
+      expect({ reading: reading(), sending: sending() }).toEqual({
+        reading: 'pending',
+        sending: 'pending',
+      });
+      await act(async () => {
+        endReading?.();
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+
+      expect({ reading: reading(), sending: sending(), sends: rpc.sends.length }).toEqual({
+        reading: 'done',
+        sending: 'done',
+        sends: 1,
+      });
+      expect(radio.opens).toBe(2);
+    });
+
     it('lets a reaction through while the link reopens', async () => {
       const result = await connectOpenHop();
       rpc.answersSends = false;

@@ -16,12 +16,14 @@ import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentitie
 import { BLE_ADAPTER_LEASE_RELEASED_EVENT } from '../lib/reticulum/reticulumBleAdapterLease';
 import { setReticulumBleBondDesyncActive } from '../lib/reticulum/reticulumBleBondDesync';
 import {
+  closeSlowly,
   type FakeUsbLink,
   fakeUsbLink,
   fakeUsbPort,
   leaveUsbPortOpen,
   otherProtocolConnects,
 } from '../lib/serialClaimTestHelpers';
+import { getRegisteredSerialDisconnectTargets } from '../lib/serialDisconnectRouter';
 import { getSerialOpenHold, publishSerialOpenHold } from '../lib/serialPortClaim';
 import { TransportHttpIpc } from '../lib/transportHttpIpc';
 import { TransportSidecarGatt } from '../lib/transportSidecarGatt';
@@ -966,6 +968,47 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
       expect(usbRadios.filter(({ port }) => port.readable !== null)).toEqual([]);
     });
 
+    const late = ['for a reconnect', 'for the other protocol'] as const;
+    it.each(
+      [...picks, { type: 'serial', address: '' } as const].flatMap((radio) =>
+        late.map((closed) => ({ ...radio, closed })),
+      ),
+    )(
+      'gets it, and the $type radio picked while the port is closed $closed connects',
+      async ({ type, address, closed }) => {
+        const first = await pick('serial', '');
+        await runUntil(() => first() !== 'pending');
+        const other = otherProtocolConnects('meshcore', usbRadios[0].port);
+        if (closed === 'for a reconnect') {
+          act(() => {
+            app.current.runtime.onPowerResume();
+          });
+          await advance(10_000);
+        }
+        closeSlowly(usbRadios[0].port, 3_000);
+
+        const claimed = other.claim();
+        await advance(1_000);
+        const settled = await pick(type, address);
+        await advance(20_000);
+
+        expect(await claimed).toBe(true);
+        if (type === 'serial') {
+          await runUntil(() => usbRadios.length === 2);
+          await expectOnlyLink(settled, usbRadios[1].linked, {});
+        } else {
+          await runUntil(() => opens.at(-1)?.address === address);
+          await expectOnlyLink(settled, opens.at(-1)!.succeed(), { [type]: address });
+        }
+        // The user did not disconnect, so a lost link still comes back.
+        act(() => {
+          getRegisteredSerialDisconnectTargets().get('meshtastic')?.onDisconnected();
+        });
+        await advance(500);
+        expect(app.current.runtime.state.status).toBe('reconnecting');
+      },
+    );
+
     it('gets it, and the USB radio in use on it is disconnected for good', async () => {
       const first = await pick('serial', '');
       await runUntil(() => first() !== 'pending');
@@ -979,22 +1022,46 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
       expect(usbRadios).toHaveLength(1);
     });
 
-    it('gets it, and the USB radio in use on it does not take it back after a wake', async () => {
-      const first = await pick('serial', '');
-      await runUntil(() => first() !== 'pending');
-      const other = otherProtocolConnects('meshcore', usbRadios[0].port);
-      act(() => {
-        app.current.runtime.onPowerResume();
-      });
-      await advance(10_000);
+    it.each([
+      'before the claim',
+      'while its port is closed',
+      'while the app closes its port for a reconnect',
+    ])(
+      'gets it, and the USB radio in use on it does not take it back after a wake %s',
+      async (woken) => {
+        const first = await pick('serial', '');
+        await runUntil(() => first() !== 'pending');
+        const other = otherProtocolConnects('meshcore', usbRadios[0].port);
+        const wake = (): void => {
+          act(() => {
+            app.current.runtime.onPowerResume();
+          });
+        };
+        if (woken === 'before the claim') {
+          wake();
+          await advance(10_000);
+        } else {
+          if (woken === 'while the app closes its port for a reconnect') {
+            act(() => {
+              getRegisteredSerialDisconnectTargets().get('meshtastic')?.onDisconnected();
+            });
+            await advance(5_000);
+          }
+          closeSlowly(usbRadios[0].port, 3_000);
+        }
 
-      const claimed = other.claim();
-      await advance(60_000);
+        const claimed = other.claim();
+        if (woken !== 'before the claim') {
+          await advance(1_000);
+          wake();
+        }
+        await advance(60_000);
 
-      expect(await claimed).toBe(true);
-      expect(app.current.runtime.state.status).toBe('disconnected');
-      expect(usbRadios).toHaveLength(1);
-    });
+        expect(await claimed).toBe(true);
+        expect(app.current.runtime.state.status).toBe('disconnected');
+        expect(usbRadios).toHaveLength(1);
+      },
+    );
 
     it('gets it, and the USB radio that was just disconnected stays disconnected', async () => {
       const first = await pick('serial', '');
