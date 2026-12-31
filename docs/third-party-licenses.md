@@ -80,7 +80,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | emoji-picker-element-data             | Apache-2.0      | ^1.9.0          | 1.9.0             | git+https://github.com/nolanlawson/emoji-picker-element-data.git                      |
 | esbuild                               | MIT             | ^0.28.2         | 0.28.2            | git+https://github.com/evanw/esbuild.git                                              |
 | eslint                                | MIT             | ^10.17.0        | 10.17.0           | git+https://github.com/eslint/eslint.git                                              |
-| eslint-config-prettier                | MIT             | ^10.2.0         | 10.2.0            | https://registry.npmjs.org/eslint-config-prettier/-/eslint-config-prettier-10.2.0.tgz |
+| eslint-config-prettier                | MIT             | ^10.2.0         | 10.2.0            | https://registry.npmjs.org/eslint-config-prettier/-/eslint-config-prettier-10.3.0.tgz |
 | eslint-plugin-electron                | ISC             | ^7.0.0          | 7.0.0             | https://registry.npmjs.org/eslint-plugin-electron/-/eslint-plugin-electron-7.0.0.tgz  |
 | eslint-plugin-import                  | MIT             | ^2.32.0         | 2.32.0            | git+https://github.com/import-js/eslint-plugin-import.git                             |
 | eslint-plugin-jsx-a11y                | MIT             | ^6.10.2         | 6.10.2            | git+https://github.com/jsx-eslint/eslint-plugin-jsx-a11y.git                          |
