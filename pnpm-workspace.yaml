@@ -109,15 +109,17 @@ overrides:
   # electron: track latest stable major; Flatpak sync + native rebuild after bumps.
   # minimatch: GHSA-g3hv-75wg-m249 — floor >=11.0.1 (eslint / electron-builder /
   # @electron/asar / typescript-eslint still resolve 3.x–10.x without an override).
-  # glob: GHSA-3g3m-2fjr-6pw4 (>=9.0.0 <=14.0.1) — scoped floor >=14.0.2 so glob@7
-  # (rimraf@2 via electron-winstaller) stays on the unpatched major outside the range.
+  # glob: GHSA-3g3m-2fjr-6pw4 (>=9.0.0 <=14.0.1) and
+  # GHSA-w4g8-mp59-hhc3 / GHSA-ph72-6qx5-m2gq (fixed in 15.0.14) — scoped floor
+  # >=15.0.14 so glob@7 (rimraf@2 via electron-winstaller) stays on the unpatched
+  # major outside the range.
   app-builder-lib: ^26.18.0
   baseline-browser-mapping: ^2.11.0
   brace-expansion: ^5.0.9
   builder-util-runtime: ^9.7.0
   electron: ^45.5.0
   fast-uri@<3.1.6: ^3.1.6
-  'glob@>=9.0.0 <14.0.2': ^14.0.3
+  'glob@>=9.0.0 <15.0.14': ^15.0.14
   ip-address: ^10.7.4
   js-yaml@<4.3.2: ^4.3.2
   katex@<0.18.2: '>=0.18.2'
