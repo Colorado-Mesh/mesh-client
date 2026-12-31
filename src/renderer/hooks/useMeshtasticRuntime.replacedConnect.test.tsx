@@ -975,6 +975,25 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
     });
   }
 
+  it.each(paths)(
+    'a connect that loses its link during its setup leaves the display to the reconnect: %s',
+    async (via) => {
+      const first = await pick('tcp', '10.0.0.7', via);
+      const linked = (await openNumber(1, '10.0.0.7')).succeed();
+      const setup = pendingStep();
+      linked.configure.mockReturnValue(setup.promise);
+      await runUntil(() => linked.configure.mock.calls.length > 0);
+      loseLink('tcp');
+
+      setup.fail(new Error('link closed'));
+      await runUntil(() => first() !== 'pending');
+
+      expect(app.current.runtime.state.status).toBe('reconnecting');
+      const again = (await openNumber(2, '10.0.0.7')).succeed();
+      await expectOnlyLink(() => 'connected', again, { tcp: '10.0.0.7' });
+    },
+  );
+
   describe('a connect still pending from before a sleep', () => {
     it.each([
       ['', 0],
@@ -1010,6 +1029,48 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
       await runUntil(() => first() !== 'pending');
 
       expect(app.current.runtime.state.status).toBe('disconnected');
+    });
+
+    it.each(paths)(
+      'is no longer shown as connecting when it opens after a wake that started no reconnect: %s',
+      async (via) => {
+        const first = await pick('ble', 'aa:aa', via);
+        const pending = await openNumber(1, 'aa:aa');
+        setReticulumBleBondDesyncActive(true);
+        try {
+          await sleepAndWake();
+          pending.succeed();
+          await runUntil(() => first() !== 'pending');
+          await advance(1000);
+        } finally {
+          setReticulumBleBondDesyncActive(false);
+        }
+
+        expect(links.ble).toBeNull();
+        expect(app.current.runtime.state.status).toBe('disconnected');
+
+        // Reticulum has let go of the adapter, so the app tries again.
+        act(() => {
+          window.dispatchEvent(new Event(BLE_ADAPTER_LEASE_RELEASED_EVENT));
+        });
+        await openNumber(2, 'aa:aa');
+      },
+    );
+
+    it('stays cancelled when it opens after the cancel', async () => {
+      const first = await pick('ble', 'aa:aa');
+      const pending = await openNumber(1, 'aa:aa');
+      await act(async () => {
+        await app.current.panelDisconnect('meshtastic');
+      });
+      pending.succeed();
+      await runUntil(() => first() !== 'pending');
+      await advance(60_000);
+
+      expect({ opens: opens.length, status: app.current.runtime.state.status }).toEqual({
+        opens: 1,
+        status: 'disconnected',
+      });
     });
   });
 

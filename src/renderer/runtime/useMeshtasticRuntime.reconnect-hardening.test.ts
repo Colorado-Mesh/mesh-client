@@ -233,7 +233,7 @@ describe('useMeshtasticRuntime reconnect hardening (regression)', () => {
     const reconnectBody = extractUseCallbackBody(SOURCE, 'attemptReconnect');
     // By transport, not by identity: the connect that replaced the attempt can share its identity.
     expect(reconnectBody).not.toContain('connectionDriver.disconnect(');
-    expect(reconnectBody).toContain('releaseMeshtasticOpen(transportId');
+    expect(reconnectBody).toContain('disconnectIdentity: releaseMeshtasticOpen');
     expect(reconnectBody).toMatch(
       /lateTransport\.cleanup\(transportId\);\s*throw new Error\('Reconnect superseded after open'\)/,
     );

@@ -2949,8 +2949,7 @@ export function useMeshtasticRuntime() {
           : undefined,
       overlapCheck: 'beforeOpening',
       // Keyed by transport: the identity can already hold the slot of the connect that replaced us.
-      disconnectIdentity: (transportId) =>
-        releaseMeshtasticOpen(transportId, connectionParamsRef.current?.type ?? null),
+      disconnectIdentity: releaseMeshtasticOpen,
       onMissingParams: () => {
         setState((s) => ({
           ...s,
@@ -3447,13 +3446,18 @@ export function useMeshtasticRuntime() {
     }
     const transportId = connectionDriver.findTransportIdForHandle(attemptDevice);
     if (!transportId) return;
-    await releaseMeshtasticOpen(transportId, connectionParamsRef.current?.type ?? null).catch(
-      (e: unknown) => {
-        console.debug(
-          '[useMeshtasticRuntime] superseded attach attempt cleanup ' + errLikeToLogString(e),
-        );
-      },
-    );
+    await releaseMeshtasticOpen(transportId).catch((e: unknown) => {
+      console.debug(
+        '[useMeshtasticRuntime] superseded attach attempt cleanup ' + errLikeToLogString(e),
+      );
+    });
+  }, []);
+
+  /** Only a sleep ended this connect, and the wake started no reconnect. Nothing else shows it. */
+  const showConnectEndedBySleep = useCallback((generation: number) => {
+    if (newestConnectGenerationRef.current !== generation || isReconnectingRef.current) return;
+    bleConnectInProgressRef.current = false;
+    setState((s) => ({ ...s, status: 'disconnected', myNodeNum: 0, connectionType: null }));
   }, []);
 
   const attachRfSession = useCallback(
@@ -3478,6 +3482,7 @@ export function useMeshtasticRuntime() {
       if (reconnectGenerationRef.current !== generation) {
         // Retire only this attempt's local transport — never identity-wide driver disconnect.
         await cleanupSupersededAttachAttempt(activeDevice);
+        showConnectEndedBySleep(generation);
         throw new Error(MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE);
       }
       deviceRef.current = activeDevice;
@@ -3575,6 +3580,7 @@ export function useMeshtasticRuntime() {
           attachConfigureFailureAction(reconnectGenerationRef.current, generation) === 'superseded'
         ) {
           await cleanupSupersededAttachAttempt(activeDevice);
+          showConnectEndedBySleep(generation);
           throw new Error(MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE);
         }
         throw err;
@@ -3582,10 +3588,17 @@ export function useMeshtasticRuntime() {
 
       if (reconnectGenerationRef.current !== generation) {
         await cleanupSupersededAttachAttempt(activeDevice);
+        showConnectEndedBySleep(generation);
         throw new Error(MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE);
       }
     },
-    [applyMeshtasticNodesToUi, cleanupSupersededAttachAttempt, markPacketSeen, wireSubscriptions],
+    [
+      applyMeshtasticNodesToUi,
+      cleanupSupersededAttachAttempt,
+      markPacketSeen,
+      showConnectEndedBySleep,
+      wireSubscriptions,
+    ],
   );
 
   const handleRfConnectFailure = useCallback(
