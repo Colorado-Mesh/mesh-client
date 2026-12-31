@@ -12757,13 +12757,18 @@ export function useMeshcoreRuntime() {
 
   const releaseSerialHoldRef = useRef<() => Promise<void>>(async () => {});
   releaseSerialHoldRef.current = async () => {
-    const connectRequest = meshcoreConnectRequestRef.current;
-    const connectWaiting = meshcoreWaitingConnectRequestRef.current === connectRequest;
-    latchExplicitDisconnect();
+    // Another protocol takes the port. If only an older radio is on it, that is no reason to give up
+    // the one in use, or the one the user has just picked.
+    const hasLeftSerial = (): boolean => meshcoreConnectTypeRef.current !== 'serial';
+    // Unless it is the app that closes that radio, to open it again.
+    const reconnecting =
+      meshcoreIsReconnectingRef.current &&
+      meshcoreWaitingConnectRequestRef.current !== meshcoreConnectRequestRef.current;
+    const closed = await connectionDriver.runQueuedDisconnects('meshcore');
+    const closedOlder = closed && !reconnecting;
+    if (!closedOlder && !hasLeftSerial()) latchExplicitDisconnect();
     await releasePublishedSerialOpenHold('meshcore');
-    // Another protocol takes the port. That is no reason to give up a connect to another radio,
-    // which ends the older session itself, and may own this one by the time the port is closed.
-    if (connectWaiting || meshcoreConnectRequestRef.current !== connectRequest) return;
+    if (closedOlder || hasLeftSerial()) return;
     await finalizeDriverDisconnect({ disconnectDriver: true });
   };
 

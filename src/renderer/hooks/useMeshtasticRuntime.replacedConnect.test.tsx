@@ -15,6 +15,14 @@ import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
 import { BLE_ADAPTER_LEASE_RELEASED_EVENT } from '../lib/reticulum/reticulumBleAdapterLease';
 import { setReticulumBleBondDesyncActive } from '../lib/reticulum/reticulumBleBondDesync';
+import {
+  type FakeUsbLink,
+  fakeUsbLink,
+  fakeUsbPort,
+  leaveUsbPortOpen,
+  otherProtocolConnects,
+} from '../lib/serialClaimTestHelpers';
+import { getSerialOpenHold, publishSerialOpenHold } from '../lib/serialPortClaim';
 import { TransportHttpIpc } from '../lib/transportHttpIpc';
 import { TransportSidecarGatt } from '../lib/transportSidecarGatt';
 import { TransportTcpIpc } from '../lib/transportTcpIpc';
@@ -262,11 +270,12 @@ class LinkedRadio {
   readonly complete = vi.fn();
   readonly heartbeat = vi.fn(() => Promise.resolve(0));
   readonly getConfig = vi.fn(() => Promise.resolve(0));
-  readonly transport: TransportHttpIpc | TransportSidecarGatt | TransportTcpIpc;
+  readonly transport: FakeUsbLink | TransportHttpIpc | TransportSidecarGatt | TransportTcpIpc;
   readonly events: MeshDevice['events'];
 
-  constructor(type: LinkType, address: string) {
-    if (type === 'ble') this.transport = new TransportSidecarGatt('meshtastic');
+  constructor(type: LinkType | SerialPort, address: string) {
+    if (typeof type === 'object') this.transport = fakeUsbLink(type);
+    else if (type === 'ble') this.transport = new TransportSidecarGatt('meshtastic');
     else if (type === 'http') this.transport = new TransportHttpIpc(address, false);
     else this.transport = new TransportTcpIpc(address, 4403);
     this.events = new Proxy({} as MeshDevice['events'], {
@@ -350,7 +359,19 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
     });
   }
 
+  /** USB radios open at once, each on its own port. */
+  let usbRadios: { port: SerialPort; linked: LinkedRadio }[];
+  async function openUsb(): Promise<MeshDevice> {
+    const port = fakeUsbPort();
+    await port.open({ baudRate: 115200 });
+    publishSerialOpenHold('meshtastic', port);
+    const linked = new LinkedRadio(port, '');
+    usbRadios.push({ port, linked });
+    return linked.device;
+  }
+
   beforeEach(() => {
+    usbRadios = [];
     links = { tcp: null, http: null, ble: null };
     opens = [];
     bleClosed = new Set();
@@ -359,7 +380,7 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
     closing.succeed();
     const api = window.electronAPI;
     vi.mocked(connection.createConnection).mockImplementation((type, host) =>
-      open(type as LinkType, host ?? ''),
+      type === 'serial' ? openUsb() : open(type as LinkType, host ?? ''),
     );
     vi.mocked(connection.createBleConnection).mockImplementation((id) => open('ble', id ?? ''));
     vi.mocked(connection.safeDisconnect)
@@ -445,20 +466,20 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
   }
 
   const connectVia = {
-    'the connection panel': (type: LinkType, address: string) =>
+    'the connection panel': (type: LinkType | 'serial', address: string) =>
       app.current.panelConnect(
         'meshtastic',
         type,
         type === 'ble' ? undefined : address,
         type === 'ble' ? address : undefined,
       ),
-    'a direct connect': (type: LinkType, address: string) =>
+    'a direct connect': (type: LinkType | 'serial', address: string) =>
       app.current.runtime.connect(
         type,
         type === 'ble' ? undefined : address,
         type === 'ble' ? address : undefined,
       ),
-    'an automatic connect': (type: LinkType, address: string) =>
+    'an automatic connect': (type: LinkType | 'serial', address: string) =>
       app.current.runtime.connectAutomatic(
         type,
         type === 'ble' ? undefined : address,
@@ -471,7 +492,7 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
 
   /** The user picks a radio. Returns how the connect has settled so far. */
   async function pick(
-    type: LinkType,
+    type: LinkType | 'serial',
     address: string,
     via: ConnectPath = 'the connection panel',
   ): Promise<() => string> {
@@ -864,6 +885,109 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
       const woken = (await openNumber(2, '10.0.0.7')).succeed();
 
       await expectOnlyLink(() => 'connected', woken, { tcp: '10.0.0.7' });
+    });
+  });
+
+  describe('another protocol that takes the USB port of the older radio', () => {
+    const picks = [
+      { type: 'tcp', address: '10.0.0.8' },
+      { type: 'http', address: '10.0.0.8' },
+      { type: 'ble', address: 'bb:bb' },
+    ] as const;
+    const when = [
+      'right away',
+      'after another one',
+      'after a disconnect',
+      'as a reconnect starts',
+      'during a reconnect',
+    ] as const;
+
+    /** The other protocol's turn in the driver comes before the older radio is closed. */
+    async function takePortWhilePicking(
+      type: LinkType | 'serial',
+      address: string,
+      picked: (typeof when)[number],
+    ): Promise<() => string> {
+      const first = await pick('serial', '');
+      await runUntil(() => first() !== 'pending');
+      expect(app.current.runtime.state.status).toBe('configured');
+      const other = otherProtocolConnects('meshcore', usbRadios[0].port);
+      if (picked === 'after another one') await pick('tcp', '10.0.0.7');
+      if (picked === 'as a reconnect starts' || picked === 'during a reconnect') {
+        act(() => {
+          app.current.runtime.onPowerResume();
+        });
+        await advance(picked === 'during a reconnect' ? 10_000 : 100);
+      }
+      if (picked === 'after a disconnect') {
+        act(() => {
+          void app.current.panelDisconnect('meshtastic');
+        });
+      }
+      const settled = await pick(type, address);
+      const claimed = other.claim();
+      await advance(10_000);
+      expect(await claimed).toBe(true);
+      return settled;
+    }
+
+    it.each(picks.flatMap((radio) => when.map((picked) => ({ ...radio, picked }))))(
+      'gets it, and the $type radio picked meanwhile connects: picked $picked',
+      async ({ type, address, picked }) => {
+        const settled = await takePortWhilePicking(type, address, picked);
+
+        expect(getSerialOpenHold('meshtastic')).toBeNull();
+        await runUntil(() => opens.at(-1)?.address === address);
+        await expectOnlyLink(settled, opens.at(-1)!.succeed(), { [type]: address });
+      },
+    );
+
+    it.each(when)('gets it, and another USB radio connects: picked %s', async (picked) => {
+      const settled = await takePortWhilePicking('serial', '', picked);
+      await runUntil(() => usbRadios.length === 2);
+
+      await expectOnlyLink(settled, usbRadios[1].linked, {});
+    });
+
+    it('gets it, and the USB radio in use on it is disconnected for good', async () => {
+      const first = await pick('serial', '');
+      await runUntil(() => first() !== 'pending');
+      const other = otherProtocolConnects('meshcore', usbRadios[0].port);
+
+      const claimed = other.claim();
+      await advance(60_000);
+
+      expect(await claimed).toBe(true);
+      expect(app.current.runtime.state.status).toBe('disconnected');
+      expect(usbRadios).toHaveLength(1);
+    });
+
+    it('gets it, and the USB radio in use on it does not take it back after a wake', async () => {
+      const first = await pick('serial', '');
+      await runUntil(() => first() !== 'pending');
+      const other = otherProtocolConnects('meshcore', usbRadios[0].port);
+      act(() => {
+        app.current.runtime.onPowerResume();
+      });
+      await advance(10_000);
+
+      const claimed = other.claim();
+      await advance(60_000);
+
+      expect(await claimed).toBe(true);
+      expect(app.current.runtime.state.status).toBe('disconnected');
+      expect(usbRadios).toHaveLength(1);
+    });
+
+    it.each(picks)('gets it, and the $type radio in use stays connected', async (newer) => {
+      const linked = await inUse(newer.type, newer.address);
+      const other = otherProtocolConnects('meshcore', await leaveUsbPortOpen('meshtastic'));
+
+      const claimed = other.claim();
+      await advance(10_000);
+
+      expect(await claimed).toBe(true);
+      await expectOnlyLink(() => 'connected', linked, { [newer.type]: newer.address });
     });
   });
 

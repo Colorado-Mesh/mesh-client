@@ -93,6 +93,8 @@ class ConnectionDriver {
   private lifecycleGate: Promise<unknown> = Promise.resolve();
   /** identity to the teardown still destroying its devices, so a later disconnect can wait. */
   private teardownByIdentity = new Map<IdentityId, Promise<void>>();
+  /** Disconnects that wait for their turn. */
+  private queuedDisconnects = new Set<{ identityId: IdentityId; protocolType?: string }>();
 
   private async withLifecycle<T>(fn: () => Promise<T>): Promise<T> {
     const prev = this.lifecycleGate;
@@ -504,7 +506,23 @@ class ConnectionDriver {
       await this.disconnectSlots(identityId);
       return;
     }
-    await this.withLifecycle(() => this.disconnectSlots(identityId));
+    const queued = { identityId, protocolType };
+    this.queuedDisconnects.add(queued);
+    await this.withLifecycle(() => {
+      this.queuedDisconnects.delete(queued);
+      return this.disconnectSlots(identityId);
+    });
+  }
+
+  /**
+   * For a cross-protocol serial claim that takes a USB port from `protocolType`. Runs the disconnects
+   * that still wait for the claiming connect to end, because their links can be on that port.
+   * @returns whether there were any
+   */
+  async runQueuedDisconnects(protocolType: string): Promise<boolean> {
+    const queued = [...this.queuedDisconnects].filter((q) => q.protocolType === protocolType);
+    for (const { identityId } of queued) await this.disconnectSlots(identityId);
+    return queued.length > 0;
   }
 
   private async disconnectSlots(identityId: IdentityId): Promise<void> {

@@ -5967,10 +5967,23 @@ export function useMeshtasticRuntime() {
 
   const releaseSerialHoldRef = useRef<() => Promise<void>>(async () => {});
   releaseSerialHoldRef.current = async () => {
-    serialRediscoveryStopRef.current?.();
-    serialRediscoveryStopRef.current = null;
-    latchExplicitDisconnect();
+    // Another protocol takes the port. If only an older radio is on it, that is no reason to give up
+    // the one in use, or the one the user has just picked.
+    const hasLeftSerial = (): boolean => {
+      const type = connectionParamsRef.current?.type;
+      return type !== undefined && type !== 'serial';
+    };
+    // Unless it is the app that closes that radio, to open it again.
+    const reconnecting = isReconnectingRef.current;
+    const closed = await connectionDriver.runQueuedDisconnects('meshtastic');
+    const closedOlder = closed && !reconnecting;
+    if (!closedOlder && !hasLeftSerial()) {
+      serialRediscoveryStopRef.current?.();
+      serialRediscoveryStopRef.current = null;
+      latchExplicitDisconnect();
+    }
     await releasePublishedSerialOpenHold('meshtastic');
+    if (closedOlder || hasLeftSerial()) return;
     await finalizeDriverDisconnect({ disconnectDriver: true });
   };
 
