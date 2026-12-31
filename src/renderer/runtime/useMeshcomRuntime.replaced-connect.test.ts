@@ -42,6 +42,8 @@ class FakePort extends EventTarget {
   hold = false;
   unplugged = false;
   closeMs = 0;
+  /** How long the port takes to drop what it still has to send. */
+  abortMs = 0;
   /** What was written since the port last opened. */
   written: string[] = [];
 
@@ -64,6 +66,10 @@ class FakePort extends EventTarget {
       write: (bytes) => {
         written.push(new TextDecoder().decode(bytes));
       },
+      abort: () =>
+        this.abortMs > 0
+          ? new Promise((resolve) => setTimeout(resolve, this.abortMs))
+          : Promise.resolve(),
     });
   }
 
@@ -651,6 +657,32 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     },
   );
 
+  it.each([
+    { inUse: 'tcp', peer: '10.0.0.7' },
+    { inUse: 'ble', peer: 'aa:aa' },
+  ] as const)(
+    'a radio picked after a cancel survives a wake while the cancelled one is still opening ($inUse)',
+    async ({ inUse, peer }) => {
+      await connectTo(inUse, peer, 1);
+      await pick('ble', 'bb:bb');
+      const cancelled = await openNumber(2, 'bb:bb');
+      await cancel();
+      await pick('tcp', '10.0.0.8');
+      act(() => {
+        app.current.onPowerResume?.();
+      });
+      await advance(500);
+
+      cancelled.fail();
+      // The wake replaced the pick itself. Its own reconnect then opens the same radio.
+      (await openNumber(3, '10.0.0.8')).succeed();
+      (await openNumber(4, '10.0.0.8')).succeed();
+      await runUntil(() => app.current.state.status === 'configured');
+
+      await expectOnlyLink(() => 'done', { tcp: '10.0.0.8' });
+    },
+  );
+
   it('a failed connect that ends late does not end the one the user made since', async () => {
     await connectTo('tcp', '10.0.0.7', 1);
     const [failed] = await driverOpens();
@@ -1164,6 +1196,21 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       });
     });
 
+    it('a radio picked while the port closes for another protocol connects', async () => {
+      await connectPortA();
+      const other = otherProtocolConnects('meshtastic', portA as unknown as SerialPort);
+      portA.abortMs = 500;
+      let portFree: boolean | undefined;
+      void other.claim().then((free) => (portFree = free));
+      await advance(100);
+      const settled = await pick('tcp', '10.0.0.8');
+      await advance(5_000);
+
+      (await openNumber(1, '10.0.0.8')).succeed();
+      await expectOnlyLink(settled, { tcp: '10.0.0.8' });
+      expect(portFree).toBe(true);
+    });
+
     it('another protocol can take the port when a wake comes after another USB radio is picked', async () => {
       await connectPortA();
       const other = otherProtocolConnects('meshtastic', portA as unknown as SerialPort);
@@ -1469,6 +1516,14 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       );
     });
 
+    /** Waits for the next scan. Returns what ends it. */
+    async function nextScan(): Promise<() => void> {
+      await runUntil(() => scanEnds !== undefined);
+      const end = scanEnds!;
+      scanEnds = undefined;
+      return end;
+    }
+
     const newer = [
       { type: 'ble', peer: 'bb:bb' },
       { type: 'ble', peer: 'aa:aa' },
@@ -1494,6 +1549,24 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
         await expectOnlyLink(second, { [type]: peer });
       },
     );
+
+    it.each(newer)('opens a newer $type radio at $peer again when it drops', async (radio) => {
+      const { type, peer } = radio;
+      await connectTo('ble', 'aa:aa', 1);
+      loseLink('ble');
+      const endOldScan = await nextScan();
+      await connectTo(type, peer, 2);
+
+      loseLink(type);
+      await advance(1_000);
+      expect(app.current.state.status).toBe('reconnecting');
+      endOldScan();
+      if (type === 'ble') (await nextScan())();
+      (await openNumber(3, peer)).succeed();
+      await runUntil(() => app.current.state.status === 'configured');
+
+      await expectOnlyLink(() => 'done', { [type]: peer });
+    });
 
     it('still opens the radio when nothing replaced it', async () => {
       await connectTo('ble', 'aa:aa', 1);

@@ -272,8 +272,11 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const connectionParamsRef = useRef<MeshcomRfConnectionParams | null>(null);
   const reconnectAttemptRef = useRef(0);
   const isReconnectingRef = useRef(false);
-  /** True while a reconnect attempt is inside openMeshComTransport / attach (shared connectInFlight). */
-  const reconnectOpenInFlightRef = useRef(false);
+  /**
+   * The generation of the reconnect attempt that is inside openMeshComTransport / attach (shared
+   * connectInFlight), else null. A newer connect can replace that attempt while it still scans.
+   */
+  const reconnectOpeningGenerationRef = useRef<number | null>(null);
   /** Reconnect attempt was requested while an open was in flight; flushed when it settles. */
   const deferredReconnectRef = useRef(false);
   /** BLE exhaust latch: cleared by user connect, power resume, or a successful reconnect. */
@@ -490,7 +493,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             return;
           }
           // Match GATT listener: mid-open / HELLO cleanup must not restart the reconnect cycle.
-          if (reconnectOpenInFlightRef.current) {
+          if (reconnectOpeningGenerationRef.current === rfOpenGenerationRef.current) {
             console.debug(
               '[useMeshcomRuntime] device_status disconnected — skip (reconnect open in flight)',
             );
@@ -554,12 +557,16 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const finalizeDriverDisconnect = useCallback(
     async (opts?: { disconnectDriver?: boolean }) => {
       explicitDisconnectRef.current = true;
-      rfOpenGenerationRef.current += 1;
+      const openGen = ++rfOpenGenerationRef.current;
       rfReconnectRef.current.cancel();
       reconnectAttemptRef.current = 0;
       stopSerialRediscovery();
       lastOpenedSerialPortRef.current = null;
       detachIngest();
+      setDeviceOwner(null);
+      setTelemetry([]);
+      setSignalTelemetry([]);
+      setEnvironmentTelemetry([]);
       const driverId = driverIdentityIdRef.current;
       driverIdentityIdRef.current = null;
       connectionParamsRef.current = null;
@@ -569,10 +576,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           console.debug('[useMeshcomRuntime] disconnect ' + errLikeToLogString(e));
         });
       }
-      setDeviceOwner(null);
-      setTelemetry([]);
-      setSignalTelemetry([]);
-      setEnvironmentTelemetry([]);
+      // Closing can take long. A radio picked since then owns the session.
+      if (rfOpenGenerationRef.current !== openGen) return;
       isReconnectingRef.current = false;
       serialNeedsReselectRef.current = false;
       setState({
@@ -1191,9 +1196,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         },
       },
       connectInFlight: {
-        get: () => reconnectOpenInFlightRef.current,
+        get: () => reconnectOpeningGenerationRef.current !== null,
         set: (v) => {
-          reconnectOpenInFlightRef.current = v;
+          reconnectOpeningGenerationRef.current = v ? rfOpenGenerationRef.current : null;
         },
       },
       scheduleAttempt: () => {
@@ -1529,18 +1534,20 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     // Another protocol takes the port. If only an older radio is on it, that is no reason to give up
     // the one in use, or the one the user has just picked.
     const closedOlder = await connectionDriver.runQueuedDisconnects('meshcom');
-    const pickedAnother = connectOpeningGenerationRef.current !== null;
-    if (closedOlder || pickedAnother || hasLeftSerial()) {
-      const port = getSerialOpenHold('meshcom');
-      if (port) await closeMeshcomSerialConnection(port);
-      await releasePublishedSerialOpenHoldIfMatch('meshcom', port);
-      return;
-    }
-    if (!explicitDisconnectRef.current) {
+    const pickedAnother = (): boolean =>
+      connectOpeningGenerationRef.current !== null || hasLeftSerial();
+    const port = getSerialOpenHold('meshcom');
+    if (!closedOlder && !pickedAnother()) {
       explicitDisconnectRef.current = true;
+      await releasePublishedSerialOpenHold('meshcom');
+      // The port can take a while, and the user can pick another radio meanwhile.
+      if (!pickedAnother()) {
+        await finalizeDriverDisconnect({ disconnectDriver: true });
+        return;
+      }
     }
-    await releasePublishedSerialOpenHold('meshcom');
-    await finalizeDriverDisconnect({ disconnectDriver: true });
+    if (port) await closeMeshcomSerialConnection(port);
+    await releasePublishedSerialOpenHoldIfMatch('meshcom', port);
   };
 
   useEffect(() => {
@@ -1584,7 +1591,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       }
       // Reconnect owner tearing down / backing off: this GATT drop is its own disconnectGatt,
       // not a new link loss — re-entering would restart the cycle (Meshtastic #1142 parity).
-      if (isReconnectingRef.current && !reconnectOpenInFlightRef.current) {
+      const reconnectOpening = reconnectOpeningGenerationRef.current !== null;
+      if (isReconnectingRef.current && !reconnectOpening) {
         console.debug(
           '[useMeshcomRuntime] Noble BLE disconnected — skip (reconnect owner teardown in progress)',
         );
@@ -1592,7 +1600,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       }
       // Mid-open drop or owner HELLO/connectGatt cleanup: the open failure path owns retry
       // backoff. Calling handleConnectionLost here would markDirty and restart the cycle.
-      if (reconnectOpenInFlightRef.current) {
+      if (reconnectOpening) {
         console.debug(
           '[useMeshcomRuntime] Noble BLE disconnected — skip (reconnect open in flight)',
         );
