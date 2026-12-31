@@ -403,6 +403,18 @@ function chatPanelIsLinux(): boolean {
 
 /** Last-read key for the Starred list. Distinct from `ch:` / `dm:` thread watermarks. */
 const STARRED_READ_KEY_PREFIX = 'star:';
+/** Idle fallback for user scroll intent when a gesture produces no scroll/scrollend event. */
+const CHAT_SCROLL_INTENT_IDLE_MS = 500;
+
+function isEditableEventTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT'
+  );
+}
 const EMPTY_MESHCORE_CHANNEL_SOURCES: readonly MeshcoreChatChannelSource[] = [];
 /** Stable Zustand sentinels so parked / non-Reticulum Chat does not subscribe to announce churn. */
 const EMPTY_RETICULUM_ACTIVITY_BY_DESTINATION = new Map<string, ReticulumIdentityActivityRow[]>();
@@ -1634,6 +1646,22 @@ function ChatPanel({
   const pendingInitialUnreadScrollRef = useRef(false);
   /** Set by wheel/touch/scroll-key input so programmatic scroll events cannot clear the read hold. */
   const userScrollIntentRef = useRef(false);
+  const scrollIntentTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearUserScrollIntent = useCallback(() => {
+    if (scrollIntentTimeoutRef.current != null) {
+      clearTimeout(scrollIntentTimeoutRef.current);
+      scrollIntentTimeoutRef.current = null;
+    }
+    userScrollIntentRef.current = false;
+  }, []);
+  const markUserScrollIntent = useCallback(() => {
+    userScrollIntentRef.current = true;
+    if (scrollIntentTimeoutRef.current != null) clearTimeout(scrollIntentTimeoutRef.current);
+    scrollIntentTimeoutRef.current = setTimeout(() => {
+      scrollIntentTimeoutRef.current = null;
+      userScrollIntentRef.current = false;
+    }, CHAT_SCROLL_INTENT_IDLE_MS);
+  }, []);
   /** Distinguishes a tab return (isActive false→true) from a view switch while already active. */
   const wasActiveRef = useRef(isActive);
   /** Latest isActive for async handlers (e.g. reaction reject after leaving Chat). */
@@ -2409,6 +2437,8 @@ function ChatPanel({
   const hasUnreadDivider = unreadStartIndex >= 0;
   const unreadStartIndexRef = useRef(unreadStartIndex);
   unreadStartIndexRef.current = unreadStartIndex;
+  const filteredMessageCountRef = useRef(filteredMessages.length);
+  filteredMessageCountRef.current = filteredMessages.length;
 
   const estimateMessageSize = useCallback(
     (index: number) => {
@@ -2878,10 +2908,11 @@ function ChatPanel({
   useEffect(() => {
     autoReadHoldRef.current = false;
     pendingInitialUnreadScrollRef.current = false;
+    clearUserScrollIntent();
     const snapshot = persistedLastReadRef.current[readKey] ?? 0;
     setUnreadDividerTimestamp(snapshot);
     setTriggerScrollToUnread((n) => n + 1);
-  }, [readKey]);
+  }, [clearUserScrollIntent, readKey]);
 
   // Clear sticky action errors when switching channel/DM/starred or leaving Chat (panel stays mounted).
   // viewMode is included because Starred reuses the channel viewKey (`ch:`); it does not keep
@@ -3156,39 +3187,50 @@ function ChatPanel({
   ]);
 
   // Track real user scroll intent (wheel/touch/scroll keys) so programmatic scrolls while a
-  // read-hold is active cannot advance the watermark.
+  // read-hold is active cannot advance the watermark. Intent persists across a scroll gesture
+  // until scrollend or a short idle fallback, and ignores scroll keys inside editable fields.
   useEffect(() => {
+    clearUserScrollIntent();
     if (!isActive) return;
     const targets = [scrollContainerRef.current, outerScrollMetricsRootRef?.current].filter(
       (target): target is HTMLElement => target != null,
     );
     const markScrollIntent = () => {
-      userScrollIntentRef.current = true;
+      markUserScrollIntent();
+    };
+    const clearScrollIntent = () => {
+      clearUserScrollIntent();
     };
     const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isEditableEventTarget(event.target)) return;
       if (scrollKeys.has(event.key)) markScrollIntent();
     };
     for (const target of targets) {
       target.addEventListener('wheel', markScrollIntent, { passive: true });
       target.addEventListener('touchmove', markScrollIntent, { passive: true });
       target.addEventListener('pointerdown', markScrollIntent, { passive: true });
+      target.addEventListener('scrollend', clearScrollIntent);
     }
     window.addEventListener('keydown', onKeyDown, { passive: true });
+    window.addEventListener('blur', clearScrollIntent);
     return () => {
       for (const target of targets) {
         target.removeEventListener('wheel', markScrollIntent);
         target.removeEventListener('touchmove', markScrollIntent);
         target.removeEventListener('pointerdown', markScrollIntent);
+        target.removeEventListener('scrollend', clearScrollIntent);
       }
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('blur', clearScrollIntent);
+      clearUserScrollIntent();
     };
-  }, [isActive, outerScrollMetricsRootRef, viewKey]);
+  }, [clearUserScrollIntent, isActive, markUserScrollIntent, outerScrollMetricsRootRef, viewKey]);
 
   // Scroll tracking for scroll-to-bottom button + mark-as-read when at bottom
   const handleScroll = useCallback(() => {
     const userScroll = userScrollIntentRef.current;
-    userScrollIntentRef.current = false;
+    if (userScroll) markUserScrollIntent();
     if (
       unreadStartIndex >= 0 &&
       unreadDividerRef.current &&
@@ -3206,7 +3248,12 @@ function ChatPanel({
     const distFromBottom = updateScrollButtonVisibility();
     if (distFromBottom === undefined) return;
     applyNearBottomReadState(distFromBottom, userScroll ? 'scroll' : 'near-bottom');
-  }, [applyNearBottomReadState, unreadStartIndex, updateScrollButtonVisibility]);
+  }, [
+    applyNearBottomReadState,
+    markUserScrollIntent,
+    unreadStartIndex,
+    updateScrollButtonVisibility,
+  ]);
 
   // Initialize scroll button visibility on mount — critical for async message loading (e.g., meshcore SQLite load)
   useLayoutEffect(() => {
@@ -3222,6 +3269,21 @@ function ChatPanel({
     if (!isActive) return;
     const onFocus = () => {
       requestAnimationFrame(() => {
+        if (pendingInitialUnreadScrollRef.current && filteredMessageCountRef.current > 0) {
+          pendingInitialUnreadScrollRef.current = false;
+          if (unreadStartIndexRef.current >= 0) {
+            autoReadHoldRef.current = true;
+            isPinnedToBottomRef.current = false;
+            messageVirtualizerRef.current.scrollToIndex(unreadStartIndexRef.current, {
+              align: 'center',
+            });
+            updateScrollButtonVisibility();
+            return;
+          }
+          if (isPinnedToBottomRef.current) {
+            messageVirtualizerRef.current.scrollToEnd();
+          }
+        }
         const dist = updateScrollButtonVisibility();
         if (dist === undefined) return;
         if (hasUnreadInCurrentViewRef.current) {
@@ -3273,7 +3335,7 @@ function ChatPanel({
     if (!root) return;
     const onOuterScroll = () => {
       const userScroll = userScrollIntentRef.current;
-      userScrollIntentRef.current = false;
+      if (userScroll) markUserScrollIntent();
       const dist = updateScrollButtonVisibility();
       if (dist !== undefined) applyNearBottomReadState(dist, userScroll ? 'scroll' : 'near-bottom');
     };
@@ -3281,7 +3343,13 @@ function ChatPanel({
     return () => {
       root.removeEventListener('scroll', onOuterScroll);
     };
-  }, [applyNearBottomReadState, isActive, outerScrollMetricsRootRef, updateScrollButtonVisibility]);
+  }, [
+    applyNearBottomReadState,
+    isActive,
+    markUserScrollIntent,
+    outerScrollMetricsRootRef,
+    updateScrollButtonVisibility,
+  ]);
 
   useEffect(() => {
     if (!isActive) return;
