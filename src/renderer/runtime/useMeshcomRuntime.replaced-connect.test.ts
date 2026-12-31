@@ -18,6 +18,7 @@ import type { MeshComDeviceHandle } from '../lib/protocols/MeshComProtocol';
 import { ensureMeshcomProtocolLoaded } from '../lib/protocols/meshcomProtocolLoader';
 import type { Protocol } from '../lib/protocols/Protocol';
 import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
+import { otherProtocolConnects } from '../lib/serialClaimTestHelpers';
 import { routeSerialServiceDisconnect } from '../lib/serialDisconnectRouter';
 import { releaseConflictingSerialSessionsUnlocked } from '../lib/serialPortClaim';
 import { getMeshcomSession } from '../lib/sessions/meshcomSession';
@@ -989,6 +990,94 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
 
           expect(freeWhenClaimed).toBe(true);
           await finish();
+        });
+      },
+    );
+
+    it('another protocol that takes the port of the USB radio in use ends it for good', async () => {
+      await connectPortA();
+      const other = otherProtocolConnects('meshtastic', portA as unknown as SerialPort);
+
+      const claimed = other.claim();
+      await advance(60_000);
+
+      expect(await claimed).toBe(true);
+      expect({ a: portA.isOpen, status: app.current.state.status }).toEqual({
+        a: false,
+        status: 'disconnected',
+      });
+    });
+
+    it('a USB radio whose port another protocol takes does not take it back after a wake', async () => {
+      await connectPortA();
+      const other = otherProtocolConnects('meshtastic', portA as unknown as SerialPort);
+      act(() => {
+        app.current.onPowerResume?.();
+      });
+      await advance(10_000);
+
+      const claimed = other.claim();
+      await advance(60_000);
+
+      expect(await claimed).toBe(true);
+      expect({ a: portA.isOpen, status: app.current.state.status }).toEqual({
+        a: false,
+        status: 'disconnected',
+      });
+    });
+
+    // The other protocol's turn in the driver comes before the newer connect may open its link.
+    describe.each([
+      'right away',
+      'after another one',
+      'after a disconnect',
+      'as a reconnect starts',
+      'during a reconnect',
+    ] as const)(
+      'another protocol can take the port of the USB radio in use while a connect waits, picked %s',
+      (when) => {
+        async function takePortA(pickNewer: () => Promise<() => string>): Promise<() => string> {
+          await connectPortA();
+          const other = otherProtocolConnects('meshtastic', portA as unknown as SerialPort);
+          if (when === 'after another one') await pick('tcp', '10.0.0.7');
+          if (when === 'after a disconnect') await cancel();
+          if (when === 'as a reconnect starts' || when === 'during a reconnect') {
+            act(() => {
+              app.current.onPowerResume?.();
+            });
+            await advance(when === 'during a reconnect' ? 10_000 : 100);
+          }
+          const settled = await pickNewer();
+
+          const claimed = other.claim();
+          await advance(10_000);
+
+          expect(await claimed).toBe(true);
+          if (when === 'after another one') (await openNumber(1, '10.0.0.7')).succeed();
+          return settled;
+        }
+
+        it.each([
+          { type: 'tcp', kind: 'tcp', peer: '10.0.0.8' },
+          { type: 'udp', kind: 'udp', peer: '10.0.0.8' },
+          { type: 'ble', kind: 'ble', peer: 'bb:bb' },
+        ] as const)('for a $type radio', async ({ type, kind, peer }) => {
+          const settled = await takePortA(() => pick(type, peer));
+
+          await runUntil(() => opens.at(-1)?.peer === peer);
+          opens.at(-1)!.succeed();
+          await expectOnlyLink(settled, { [kind]: peer });
+          expect(portA.isOpen).toBe(false);
+        });
+
+        it('for another USB radio', async () => {
+          const settled = await takePortA(() => {
+            saveLastConnection('meshcom', { type: 'serial', serialPortId: 'port-b' });
+            return pick('serial', '');
+          });
+
+          await expectOnlyLink(settled, {});
+          expect({ a: portA.isOpen, b: portB.isOpen }).toEqual({ a: false, b: true });
         });
       },
     );

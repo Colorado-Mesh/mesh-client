@@ -1534,8 +1534,13 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
 
   const releaseSerialHoldRef = useRef<() => Promise<void>>(async () => {});
   releaseSerialHoldRef.current = async () => {
-    if (hasLeftSerial()) {
-      // Only the older USB radio is on that port. The newer one is no reason to keep it.
+    // Another protocol takes the port. If only an older radio is on it, that is no reason to give up
+    // the one in use, or the one the user has just picked.
+    const closedOlder = await connectionDriver.runQueuedDisconnects('meshcom');
+    const pickedAnother =
+      connectOpeningGenerationRef.current === rfOpenGenerationRef.current &&
+      lastRfTransportIdRef.current !== null;
+    if (closedOlder || pickedAnother || hasLeftSerial()) {
       const port = getSerialOpenHold('meshcom');
       if (port) await closeMeshcomSerialConnection(port);
       await releasePublishedSerialOpenHoldIfMatch('meshcom', port);
