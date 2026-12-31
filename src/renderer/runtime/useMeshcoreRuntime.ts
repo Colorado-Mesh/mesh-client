@@ -1765,7 +1765,24 @@ export function useMeshcoreRuntime() {
    * event arrives a tick before setup-generation bump is observed (Fuzzy OpenHop write storms).
    */
   const meshcoreTcpBridgeDeadRef = useRef(false);
-  const isRadioLinkClosed = useCallback(() => meshcoreTcpBridgeDeadRef.current, []);
+  /**
+   * TCP/WebSocket: no close reported and no failed write since this open began. Main does not
+   * report closes the app makes itself, so `isRadioLinkClosed` checks OpenHop-accepted too. A
+   * stalled contacts dump sets `meshcoreTcpBridgeDeadRef` on an open socket, to cut the setup short.
+   */
+  const meshcoreTcpSocketOpenRef = useRef(false);
+  /**
+   * The WebSocket companion closed the link. That starts no reconnect, so the session stays
+   * configured. State, so that the Observer gets a new `isRadioLinkClosed` and looks at once.
+   */
+  const [webSocketClosed, setWebSocketClosed] = useState(false);
+  const isRadioLinkClosed = useCallback(
+    () =>
+      webSocketClosed ||
+      (meshcoreTcpBridgeDeadRef.current &&
+        (isMeshcoreTcpOpenHopDeadAccepted() || !meshcoreTcpSocketOpenRef.current)),
+    [webSocketClosed],
+  );
   /**
    * TCP: set once getSelfInfo + getContacts have resolved (contact payload held). OpenHop/pyMC often
    * clean-FINs at that moment — after capture we complete configured from the burst and defer
@@ -4889,6 +4906,8 @@ export function useMeshcoreRuntime() {
       // OpenHop dead-bridge latch can outlive a TCP session — clear on every prepare so
       // BLE/serial opens do not inherit a stale "accepted dead bridge" TX path.
       meshcoreTcpBridgeDeadRef.current = false;
+      meshcoreTcpSocketOpenRef.current = type === 'tcp';
+      setWebSocketClosed(false);
       setMeshcoreTcpOpenHopDeadAccepted(false);
       if (type === 'tcp') {
         meshcoreTcpInitBurstCapturedRef.current = false;
@@ -5418,11 +5437,13 @@ export function useMeshcoreRuntime() {
         // loops forever on companions that FIN after every contacts dump (WAN :5054 / OpenHop).
         // OpenHop-accepted: keep configured; background write-dead must not reconnect-loop.
         // Deferred alone does not mean this socket closed: main also reports the close of an earlier
-        // refused try, which lands between tries. bridgeDead is cleared before every open.
+        // refused try, which lands between tries. Nor does bridgeDead, which a stalled contacts
+        // dump sets on an open socket. bridgeDead and the socket-open ref are reset before every open.
         if (
           params.rfType === 'tcp' &&
           meshcoreDeferredReconnectRef.current &&
-          meshcoreTcpBridgeDeadRef.current
+          meshcoreTcpBridgeDeadRef.current &&
+          !meshcoreTcpSocketOpenRef.current
         ) {
           meshcoreDeferredReconnectRef.current = false;
           setMeshcoreTcpOpenHopDeadAccepted(true);
@@ -12533,6 +12554,7 @@ export function useMeshcoreRuntime() {
       const connectingTcp = meshcoreConnectTypeRef.current === 'tcp';
       if (!storedTcp && !connectingTcp) return;
       meshcoreTcpBridgeDeadRef.current = true;
+      meshcoreTcpSocketOpenRef.current = false;
       // Post-configure contacts dump: keep the configured session; do not reconnect-loop.
       if (meshcoreTcpContactsDumpInFlightRef.current) {
         setMeshcoreTcpOpenHopDeadAccepted(true);
@@ -12596,9 +12618,15 @@ export function useMeshcoreRuntime() {
     const unsub = window.electronAPI.meshcore.tcp.onDisconnected(() => {
       latchTcpBridgeDeadForBurst('ipc');
     });
+    // A WebSocket companion's close is only noted here. It does not start a reconnect.
+    const unsubWs = window.electronAPI.meshcore.ws.onDisconnected(() => {
+      meshcoreTcpSocketOpenRef.current = false;
+      setWebSocketClosed(true);
+    });
     return () => {
       setMeshcoreTcpWriteDeadListener(null);
       unsub();
+      unsubWs();
     };
   }, []);
 
