@@ -92,7 +92,8 @@ export default function TroubleshootOverlay() {
     selectProtocolConnectionDiagnostics(s, protocol),
   );
   const actions = useTroubleshooterActions(protocol);
-  const [host, setHost] = useState<ConnectionHostContext | null>(null);
+  const [checkedHost, setHost] = useState<ConnectionHostContext | null>(null);
+  const host = checkedHost?.protocol === protocol ? checkedHost : null;
   const [logEntries, setLogEntries] = useState<LogEntry[]>([]);
   const [logSnapshotReady, setLogSnapshotReady] = useState(false);
   const [browseQuery, setBrowseQuery] = useState('');

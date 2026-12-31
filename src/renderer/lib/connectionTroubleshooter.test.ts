@@ -244,6 +244,7 @@ describe('trace export leaves free text in the app', () => {
 
 describe('host-context findings and one-click actions', () => {
   const host = (patch: Partial<ConnectionHostContext> = {}): ConnectionHostContext => ({
+    protocol: 'meshcore',
     serialHolders: [],
     bleScanOwner: null,
     windowsPairState: null,

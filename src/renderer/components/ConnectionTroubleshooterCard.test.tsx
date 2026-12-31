@@ -334,6 +334,56 @@ describe('ConnectionTroubleshooterCard', () => {
     },
   );
 
+  it.each(['the card', 'the dialog'])(
+    'forgets the radio that was checked for another protocol: %s',
+    async (via) => {
+      window.electronAPI = {
+        ...window.electronAPI,
+        getPlatform: () => 'win32',
+        gattPairState: vi
+          .fn()
+          .mockResolvedValueOnce({ ok: true, paired: false })
+          .mockResolvedValueOnce({ ok: true, paired: false })
+          .mockReturnValue(new Promise(() => {})),
+      };
+      recordGattIssue('meshtastic', 'connect_timeout', 'no answer');
+      const repair = vi.fn();
+      const offs = (['meshtastic', 'meshcore'] as const).map((protocol) =>
+        registerTroubleshooterActions(protocol, { repair_device: repair }),
+      );
+      const name = 'Remove and re-pair this radio';
+      try {
+        const { rerender } = render(
+          <ConnectionTroubleshooterCard
+            protocol="meshtastic"
+            connected={false}
+            target={{ transport: 'ble', peripheralId: 'id of Radio A' }}
+          />,
+        );
+        await screen.findByRole('button', { name });
+        if (via === 'the dialog') {
+          fireEvent.click(screen.getByRole('button', { name: 'Open connection troubleshooter' }));
+          await within(await screen.findByRole('dialog')).findByRole('button', { name });
+        }
+
+        rerender(
+          <ConnectionTroubleshooterCard
+            protocol="meshcore"
+            connected={false}
+            target={{ transport: 'ble', peripheralId: 'id of Radio B' }}
+          />,
+        );
+
+        const shown = via === 'the dialog' ? within(screen.getByRole('dialog')) : screen;
+        expect(shown.queryByRole('button', { name })).not.toBeInTheDocument();
+      } finally {
+        offs.forEach((off) => {
+          off();
+        });
+      }
+    },
+  );
+
   it('tells the user when a one-click fix throws', async () => {
     recordGattIssue('meshcore', 'pairing_required', 'bond needed');
     const off = registerTroubleshooterActions('meshcore', {

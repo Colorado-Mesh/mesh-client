@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-i18next', () => ({
@@ -95,9 +95,10 @@ describe('TroubleshootOverlay', () => {
     expect(useTroubleshootStore.getState().open).toBe(false);
   });
 
-  it('repairs the radio that was checked', async () => {
+  it('repairs the radio that was checked, and forgets it for another protocol', async () => {
     const collect = vi.mocked(collectConnectionHostContext);
-    collect.mockResolvedValue({
+    collect.mockResolvedValueOnce({
+      protocol: 'meshtastic',
       windowsPairState: 'unpaired',
       windowsPairStatePeripheralId: 'id of Radio A',
       serialHolders: [],
@@ -116,9 +117,14 @@ describe('TroubleshootOverlay', () => {
       await waitFor(() => {
         expect(repair.mock.calls).toEqual([['unpaired', 'id of Radio A']]);
       });
+
+      act(() => {
+        useTroubleshootStore.setState({ protocol: 'meshcore' });
+      });
+
+      expect(screen.queryByTestId('finding-action')).toBeNull();
     } finally {
       off();
-      collect.mockResolvedValue(null as unknown as ConnectionHostContext);
     }
   });
 

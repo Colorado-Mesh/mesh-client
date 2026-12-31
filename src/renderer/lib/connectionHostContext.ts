@@ -15,6 +15,8 @@ import { getWindowsBlePairState } from './windowsBlePairing';
  * fails leaves its field at the "unknown" value so one bad IPC never hides the other causes.
  */
 export interface ConnectionHostContext {
+  /** The protocol that was checked. Facts of another one must not be used after a tab switch. */
+  protocol: MeshProtocol;
   /** Other protocols in this app that hold (or are claiming) the USB serial port. */
   serialHolders: MeshProtocol[];
   /** Current BLE scan owner (null when the adapter is free or the target is not BLE). */
@@ -54,8 +56,9 @@ const HOST_MCL_SAMPLE_CAP = 8;
 
 const MCL_TOKEN_RE = /\bmcL\d{4,}\b/g;
 
-function emptyConnectionHostContext(): ConnectionHostContext {
+function emptyConnectionHostContext(protocol: MeshProtocol): ConnectionHostContext {
   return {
+    protocol,
     serialHolders: [],
     bleScanOwner: null,
     windowsPairState: null,
@@ -133,8 +136,8 @@ async function probe<T>(label: string, run: () => Promise<T>, fallback: T): Prom
 export async function collectConnectionHostContext(
   input: CollectHostContextInput,
 ): Promise<ConnectionHostContext> {
-  const ctx = emptyConnectionHostContext();
   const { protocol, transport } = input;
+  const ctx = emptyConnectionHostContext(protocol);
 
   if (transport === 'serial') {
     ctx.serialHolders = listAnyInAppSerialHolders(protocol);
