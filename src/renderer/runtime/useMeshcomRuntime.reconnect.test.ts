@@ -139,9 +139,13 @@ describe('useMeshcomRuntime BLE reconnect latch (regression)', () => {
     const powerResume = extractUseCallbackBody(RUNTIME_SOURCE, 'onPowerResume');
     expect(powerResume).toContain('rfOpenGenerationRef.current += 1');
     const connect = extractUseCallbackBody(RUNTIME_SOURCE, 'connect');
-    // openGen must be captured before prepareRfConnect / import awaits.
-    expect(connect.indexOf('const openGen = ++rfOpenGenerationRef.current')).toBeLessThan(
-      connect.indexOf('await prepareRfConnect'),
+    // openGen must be captured before prepareRfConnect / import awaits, which prepareOpen runs.
+    expect(connect).toMatch(
+      /const openGen = \+\+rfOpenGenerationRef\.current;[\s\S]*?await prepareOpen\(type, openGen/,
+    );
+    const prepareOpen = extractUseCallbackBody(RUNTIME_SOURCE, 'prepareOpen');
+    expect(prepareOpen).toMatch(
+      /await prepareRfConnect\(type\)[\s\S]*?openGen !== rfOpenGenerationRef\.current\) return null[\s\S]*?await import\([\s\S]*?openGen !== rfOpenGenerationRef\.current\) return null/,
     );
     expect(connect).toMatch(/openGen !== rfOpenGenerationRef\.current/);
     expect(connect).toContain('releaseMeshcomOpen(opened.transportId)');

@@ -1000,12 +1000,34 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     await refreshSettingsRef.current();
   }, [state.connectionType]);
 
+  /**
+   * The steps of a connect before it opens its link. The radio counts as picked from the first one
+   * on. Null when a newer connect, a disconnect or a wake came in between.
+   */
+  const prepareOpen = useCallback(
+    async (type: MeshcomRfTransportType, openGen: number, onPrepared?: () => void) => {
+      connectOpeningGenerationRef.current = openGen;
+      let ready = false;
+      try {
+        await prepareRfConnect(type);
+        onPrepared?.();
+        if (openGen !== rfOpenGenerationRef.current) return null;
+        const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
+        if (openGen !== rfOpenGenerationRef.current) return null;
+        ready = true;
+        return openMeshComTransport;
+      } finally {
+        if (!ready) endConnectOpening(openGen);
+      }
+    },
+    [prepareRfConnect],
+  );
+
   const connect = useCallback(
     async (type: MeshcomRfTransportType, httpAddress?: string, blePeripheralId?: string) => {
       // Capture before any await so power-resume can supersede during prepareRfConnect / import.
       // prepareRfConnect does not bump rfOpenGenerationRef.
       const openGen = ++rfOpenGenerationRef.current;
-      await prepareRfConnect(type);
       // Provisional reconnect target before open/attach — MeshCore parity. Without this, a
       // failed first BLE open leaves connectionLoss=true (banner Reconnect) but no peripheral
       // id in connectionParamsRef, and banner reconnect then depends solely on localStorage.
@@ -1015,20 +1037,19 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         type === 'udp' || type === 'tcp' || type === 'http' || type === 'netconsole'
           ? resolveHost(httpAddress)
           : undefined;
-      if (type === 'ble' && blePeripheralId) {
-        saveLastConnection('meshcom', { type: 'ble', bleDeviceId: blePeripheralId });
-      }
-      connectionParamsRef.current = {
-        rfType: type,
-        httpAddress: resolvedHttp,
-        blePeripheralId: type === 'ble' ? blePeripheralId : undefined,
-        serialPortId: type === 'serial' ? meshcomSerialPortId : undefined,
-      };
-      if (openGen !== rfOpenGenerationRef.current) return;
-      const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
-      if (openGen !== rfOpenGenerationRef.current) return;
+      const openMeshComTransport = await prepareOpen(type, openGen, () => {
+        if (type === 'ble' && blePeripheralId) {
+          saveLastConnection('meshcom', { type: 'ble', bleDeviceId: blePeripheralId });
+        }
+        connectionParamsRef.current = {
+          rfType: type,
+          httpAddress: resolvedHttp,
+          blePeripheralId: type === 'ble' ? blePeripheralId : undefined,
+          serialPortId: type === 'serial' ? meshcomSerialPortId : undefined,
+        };
+      });
+      if (!openMeshComTransport) return;
       let opened: Awaited<ReturnType<typeof openMeshComTransport>> | undefined;
-      connectOpeningGenerationRef.current = openGen;
       try {
         opened = await openMeshComTransport(type, {
           blePeripheralId,
@@ -1072,7 +1093,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         throw err;
       }
     },
-    [attachRfSession, handleRfConnectFailure, prepareRfConnect, takeOverRfTransport],
+    [attachRfSession, handleRfConnectFailure, prepareOpen, takeOverRfTransport],
   );
 
   const connectAutomatic = useCallback(
@@ -1092,12 +1113,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         // Take the armed guard before prepareRfConnect, which clears explicitDisconnect.
         const serialOpenGuard = consumeProtocolSerialAutoConnectOpenGuard('meshcom');
         const openGen = ++rfOpenGenerationRef.current;
-        await prepareRfConnect('serial');
-        if (openGen !== rfOpenGenerationRef.current) return;
-        const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
-        if (openGen !== rfOpenGenerationRef.current) return;
+        const openMeshComTransport = await prepareOpen('serial', openGen);
+        if (!openMeshComTransport) return;
         let opened: Awaited<ReturnType<typeof openMeshComTransport>> | undefined;
-        connectOpeningGenerationRef.current = openGen;
         try {
           // Auto-connect has no user gesture — never fall back to requestPort().
           opened = await openMeshComTransport('serial', {
@@ -1149,7 +1167,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       connect,
       handleRfConnectFailure,
       markSerialNeedsReselectExhausted,
-      prepareRfConnect,
+      prepareOpen,
       takeOverRfTransport,
     ],
   );

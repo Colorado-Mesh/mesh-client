@@ -1196,6 +1196,79 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       });
     });
 
+    describe('another protocol takes the port of the USB radio in use at the same moment', () => {
+      /** `start` and the claim run in one go, before the connect gets to open anything. */
+      async function claimPortAWith(start: () => void): Promise<void> {
+        await connectPortA();
+        const other = otherProtocolConnects('meshtastic', portA as unknown as SerialPort);
+        saveLastConnection('meshcom', { type: 'serial', serialPortId: 'port-b' });
+        let portFree: boolean | undefined;
+        await act(async () => {
+          start();
+          void other.claim().then((free) => (portFree = free));
+          await vi.advanceTimersByTimeAsync(0);
+        });
+        await advance(20_000);
+        expect(portFree).toBe(true);
+      }
+
+      describe.each([0, 5])('and closing it takes %i ms', (abortMs) => {
+        it.each(['user', 'app'] as const)(
+          'the USB radio that the %s picks connects, and is opened again when it drops',
+          async (who) => {
+            portA.abortMs = abortMs;
+            let settled = 'pending';
+            await claimPortAWith(() => {
+              const connect =
+                who === 'user'
+                  ? getMeshcomSession().connect('serial')
+                  : getMeshcomSession().connectAutomatic('serial', undefined, 'port-b');
+              void connect.then(
+                () => (settled = 'done'),
+                (e: unknown) => (settled = `failed: ${String(e)}`),
+              );
+            });
+            const state = () => ({
+              settled,
+              a: portA.isOpen,
+              b: portB.isOpen,
+              status: app.current.state.status,
+            });
+            const inUse = { settled: 'done', a: false, b: true, status: 'configured' };
+            expect(state()).toEqual(inUse);
+
+            act(() => {
+              portB.dispatchEvent(new Event('disconnect'));
+            });
+            await advance(100);
+            expect(portB.isOpen).toBe(false);
+            await advance(60_000);
+            expect(state()).toEqual(inUse);
+          },
+        );
+      });
+
+      it('after a wake ended the connect just picked, the port stays free', async () => {
+        await connectPortA();
+        await act(async () => {
+          void getMeshcomSession().connect('serial');
+          app.current.onPowerResume?.();
+          await vi.advanceTimersByTimeAsync(0);
+        });
+        await runUntil(() => app.current.state.status === 'configured', 120);
+        const other = otherProtocolConnects('meshtastic', portA as unknown as SerialPort);
+
+        const claimed = other.claim();
+        await advance(60_000);
+
+        expect(await claimed).toBe(true);
+        expect({ a: portA.isOpen, status: app.current.state.status }).toEqual({
+          a: false,
+          status: 'disconnected',
+        });
+      });
+    });
+
     it('a radio picked while the port closes for another protocol connects', async () => {
       await connectPortA();
       const other = otherProtocolConnects('meshtastic', portA as unknown as SerialPort);

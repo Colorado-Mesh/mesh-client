@@ -183,12 +183,16 @@ class ConnectionDriver {
     params: TransportParams,
     opts?: { skipDiscoverSelf?: boolean },
   ): Promise<ConnectionDriverConnectResult> {
+    let applyStoredMeshcomOperatorCallsign:
+      ((handle: unknown, identityId: string) => void) | undefined;
     if (protocolType === 'meshcom') {
       // Dynamic import: a static edge to meshcomProtocolLoader pulled ConnectionDriver +
       // MeshCore/Meshtastic protocols into the meshcom-runtime Rolldown group (mis-attributed
       // log sourceIds). Keep MeshCom registration lazy and out of the shared driver chunk.
       const { ensureMeshcomProtocolLoaded } = await import('../protocols/meshcomProtocolLoader');
       await ensureMeshcomProtocolLoaded();
+      // Not between open and subscribe, where a link that drops meanwhile would go unnoticed.
+      ({ applyStoredMeshcomOperatorCallsign } = await import('../meshcom/meshcomOperatorCallsign'));
     }
     const protocol = getProtocolForType(protocolType);
     if (!protocol) throw new Error(`Unknown protocol: ${protocolType}`);
@@ -284,11 +288,7 @@ class ConnectionDriver {
         };
         // protocol-specific: MeshCom KISS/NET Console replays bytes queued before onData.
         // Destination matching needs the stored operator callsign already on the handle.
-        if (protocol.type === 'meshcom') {
-          const { applyStoredMeshcomOperatorCallsign } =
-            await import('../meshcom/meshcomOperatorCallsign');
-          applyStoredMeshcomOperatorCallsign(handle, resolvedIdentityId);
-        }
+        applyStoredMeshcomOperatorCallsign?.(handle, resolvedIdentityId);
         teardown = protocol.subscribe(
           handle,
           (event) => {
