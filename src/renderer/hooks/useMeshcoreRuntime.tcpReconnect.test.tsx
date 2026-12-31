@@ -10,11 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 
 import { touch } from '@/shared/touch';
 
+import { connectionDriver } from '../lib/drivers/ConnectionDriver';
 import {
   isMeshcoreTcpOpenHopDeadAccepted,
   setMeshcoreTcpOpenHopDeadAccepted,
 } from '../lib/meshcore/meshcoreTcpInitBurst';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
+import { MESHCORE_OPENHOP_SEND_TIMEOUT_MS } from '../lib/timeConstants';
 import { mockConsoleWarn } from '../lib/vitestConsoleMock';
 import {
   resetMeshcoreObserverStoreForTests,
@@ -26,10 +28,15 @@ const SELF_PUBKEY = new Uint8Array(32).fill(0x5a);
 const rpc = vi.hoisted(() => ({
   getChannels: (): Promise<unknown> => Promise.resolve([]),
   getContacts: (): Promise<unknown> => Promise.resolve([]),
+  getWaitingMessages: (): Promise<unknown> => Promise.resolve([]),
   syncDeviceTime: (): Promise<unknown> => Promise.resolve(),
   syncNextMessage: (): Promise<unknown> => Promise.resolve(null),
   /** The radio stops answering `getSelfInfo`, which is also what the idle-link probe asks. */
   silent: false,
+  /** Answer each channel message with Ok at once. Otherwise a test does it through `sends`. */
+  answersSends: true,
+  /** One entry for each channel message the radio was given: answers it with Ok. */
+  sends: [] as (() => void)[],
 }));
 
 vi.mock('@liamcottle/meshcore.js', () => {
@@ -88,12 +95,16 @@ vi.mock('@liamcottle/meshcore.js', () => {
     getChannels = () => rpc.getChannels();
     syncDeviceTime = () => rpc.syncDeviceTime();
     syncNextMessage = () => rpc.syncNextMessage();
-    getWaitingMessages = vi.fn().mockResolvedValue([]);
+    getWaitingMessages = () => rpc.getWaitingMessages();
     getBatteryVoltage = vi.fn().mockResolvedValue({ batteryMilliVolts: 4200 });
     sendFloodAdvert = vi.fn().mockResolvedValue(undefined);
     sendCommandSendChannelTxtMsg = async () => {
       await Promise.resolve();
-      this.emit(0); // ResponseCodes.Ok
+      const answer = () => {
+        this.emit(0); // ResponseCodes.Ok
+      };
+      rpc.sends.push(answer);
+      if (rpc.answersSends) answer();
     };
     // No indexed channel reads: the init falls back to getChannels() above.
     sendToRadioFrame = vi
@@ -188,9 +199,12 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
     setMeshcoreTcpOpenHopDeadAccepted(false);
     rpc.getChannels = () => Promise.resolve(PUBLIC_CHANNEL);
     rpc.getContacts = () => Promise.resolve([]);
+    rpc.getWaitingMessages = () => Promise.resolve([]);
     rpc.syncDeviceTime = () => Promise.resolve();
     rpc.syncNextMessage = () => Promise.resolve(null);
     rpc.silent = false;
+    rpc.answersSends = true;
+    rpc.sends = [];
     radio = new TcpRadio();
     radio.install();
     spies = [
@@ -500,13 +514,19 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
     expect(linkSeenByObserver()).toBe(false);
   });
 
-  it('counts an OpenHop link as closed again once a send has reopened it', async () => {
+  /** Connect to an OpenHop companion, which closes the socket itself during the contact list. */
+  async function connectOpenHop() {
     rpc.getContacts = () => {
       radio.close();
       return new Promise(() => {});
     };
     const result = await connectWithStalledContacts();
     expect(result.current.isRadioLinkClosed()).toBe(true);
+    return result;
+  }
+
+  it('counts an OpenHop link as closed again once a send has reopened it', async () => {
+    const result = await connectOpenHop();
 
     // The app reopens the socket for the send, then closes it itself, which main never reports.
     let send = 'pending';
@@ -523,5 +543,259 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
     expect(send).toBe('sent');
     expect(radio.opens).toBe(2);
     expect(result.current.isRadioLinkClosed()).toBe(true);
+  });
+
+  describe('when the reply to an OpenHop send is lost', () => {
+    let activity: MockInstance;
+
+    beforeEach(() => {
+      // Other frames keep arriving, so the link never looks stalled.
+      activity = vi
+        .spyOn(connectionDriver, 'getLastDataAtForIdentity')
+        .mockImplementation(() => Date.now());
+    });
+
+    afterEach(() => {
+      activity.mockRestore();
+    });
+
+    /** Start `work` and report how it ended, or 'pending'. */
+    async function start(work: () => Promise<unknown>): Promise<() => string> {
+      let ended = 'pending';
+      await act(async () => {
+        void work().then(
+          () => (ended = 'done'),
+          (e: unknown) => (ended = String(e)),
+        );
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      return () => ended;
+    }
+
+    async function loseReply(result: Awaited<ReturnType<typeof connectOpenHop>>) {
+      rpc.answersSends = false;
+      const send = await start(() => result.current.sendMessage('lost', 0));
+      await runFor(5 * 60, () => send() !== 'pending');
+      expect(send()).toMatch(/timed out/);
+      // The reopen closes its own socket right after the send.
+      await runFor(1, () => false);
+      expect({ sends: rpc.sends.length, opens: radio.opens }).toEqual({ sends: 1, opens: 2 });
+    }
+
+    it('fails that send once and lets the next one through, whatever arrives late', async () => {
+      const result = await connectOpenHop();
+      await loseReply(result);
+      expect(result.current.state.status).toBe('configured');
+      expect(result.current.isRadioLinkClosed()).toBe(true);
+
+      const next = await start(() => result.current.sendMessage('next', 0));
+      await runFor(10, () => rpc.sends.length === 2);
+      const [answerLost, answerNext] = rpc.sends;
+      await act(async () => {
+        answerLost();
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect(next()).toBe('pending');
+      await act(async () => {
+        answerNext();
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+
+      expect(next()).toBe('done');
+      expect({ sends: rpc.sends.length, opens: radio.opens }).toEqual({ sends: 2, opens: 3 });
+    });
+
+    it('does not hold up the next full connect', async () => {
+      const result = await connectOpenHop();
+      await loseReply(result);
+
+      rpc.getContacts = () => Promise.resolve([]);
+      const connect = await start(() => result.current.connect('tcp', '10.0.0.7:5000'));
+      await runFor(60, () => connect() !== 'pending');
+
+      expect(connect()).toBe('done');
+      expect(result.current.state.status).toBe('configured');
+      expect(result.current.isRadioLinkClosed()).toBe(false);
+    });
+
+    /** The user disconnects while the send still waits for its reply. */
+    async function disconnectDuringSend(result: Awaited<ReturnType<typeof connectOpenHop>>) {
+      rpc.answersSends = false;
+      const send = await start(() => result.current.sendMessage('lost', 0));
+      await runFor(10, () => rpc.sends.length === 1);
+      await act(async () => {
+        await result.current.disconnect();
+      });
+      expect(result.current.state.status).toBe('disconnected');
+      return send;
+    }
+
+    it('stays disconnected when the user disconnects meanwhile', async () => {
+      const result = await connectOpenHop();
+      const send = await disconnectDuringSend(result);
+
+      await runFor(60, () => false);
+
+      expect(send()).not.toMatch(/pending|done/);
+      expect(result.current.state.status).toBe('disconnected');
+      expect(isMeshcoreTcpOpenHopDeadAccepted()).toBe(false);
+      expect({ sends: rpc.sends.length, opens: radio.opens }).toEqual({ sends: 1, opens: 2 });
+    });
+
+    it('fails the send at once when the user disconnects while the older link is closing', async () => {
+      const result = await connectOpenHop();
+      let closed = (): void => {};
+      vi.mocked(window.electronAPI.meshcore.tcp.disconnect).mockImplementationOnce(
+        () => new Promise((resolve) => (closed = resolve)),
+      );
+      const closes = vi.mocked(window.electronAPI.meshcore.tcp.disconnect).mock.calls.length;
+      const send = await start(() => result.current.sendMessage('lost', 0));
+      await runFor(
+        10,
+        () => vi.mocked(window.electronAPI.meshcore.tcp.disconnect).mock.calls.length > closes,
+      );
+
+      await act(async () => {
+        void result.current.disconnect();
+        await vi.advanceTimersByTimeAsync(0);
+        closed();
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+
+      expect(send()).not.toMatch(/pending|done/);
+      expect({ sends: rpc.sends.length, opens: radio.opens }).toEqual({ sends: 0, opens: 1 });
+    });
+
+    // The older link can take long to close: another protocol's connect may be ahead of it.
+    it.each([1, 5])(
+      'does not touch the radio picked while the older link takes %s s to close',
+      async (seconds) => {
+        const result = await connectOpenHop();
+        let closed = (): void => {};
+        vi.mocked(window.electronAPI.meshcore.tcp.disconnect).mockImplementationOnce(
+          () => new Promise((resolve) => (closed = resolve)),
+        );
+        rpc.getContacts = () => Promise.resolve([]);
+        const connect = await start(() => result.current.connect('tcp', '10.0.0.8:5000'));
+        const send = await start(() => result.current.sendMessage('for the older radio', 0));
+        await runFor(seconds, () => false);
+        closed();
+        await runFor(60, () => false);
+
+        expect(send()).not.toMatch(/pending|done/);
+        expect({
+          connect: connect(),
+          status: result.current.state.status,
+          linkClosed: result.current.isRadioLinkClosed(),
+          address: vi.mocked(window.electronAPI.meshcore.tcp.connect).mock.lastCall?.[0],
+          sends: rpc.sends.length,
+          opens: radio.opens,
+        }).toEqual({
+          connect: 'done',
+          status: 'configured',
+          linkClosed: false,
+          address: '10.0.0.8',
+          sends: 0,
+          opens: 2,
+        });
+      },
+    );
+
+    it('leaves a connect made right after that disconnect alone', async () => {
+      const result = await connectOpenHop();
+      await disconnectDuringSend(result);
+
+      rpc.getContacts = () => Promise.resolve([]);
+      const connect = await start(() => result.current.connect('tcp', '10.0.0.8:5000'));
+      await runFor(20, () => connect() !== 'pending');
+      const state = () => ({
+        connect: connect(),
+        status: result.current.state.status,
+        // Read from the radio by a full setup only; the disconnect cleared it.
+        radio: result.current.selfInfo?.name,
+        linkClosed: result.current.isRadioLinkClosed(),
+      });
+      const live = {
+        connect: 'done',
+        status: 'configured',
+        radio: 'TCP test radio',
+        linkClosed: false,
+      };
+      expect(state()).toEqual(live);
+
+      await runFor(60, () => false);
+      expect(state()).toEqual(live);
+    });
+
+    // A saved radio can be picked while another one is connected, with no disconnect first.
+    it.each([
+      ['before the send reopens the link', 0],
+      ['while the send waits for its reply', 1],
+    ])('stays on the radio the user switches to %s', async (_name, sent) => {
+      const result = await connectOpenHop();
+      rpc.answersSends = false;
+      const send = await start(() => result.current.sendMessage('lost', 0));
+      await runFor(sent === 0 ? 1 : 10, () => sent > 0 && rpc.sends.length === sent);
+      expect(rpc.sends).toHaveLength(sent);
+
+      rpc.getContacts = () => Promise.resolve([]);
+      const connect = await start(() => result.current.connect('tcp', '10.0.0.8:5000'));
+      await runFor(60, () => false);
+
+      expect(send()).not.toMatch(/pending|done/);
+      expect({
+        connect: connect(),
+        status: result.current.state.status,
+        linkClosed: result.current.isRadioLinkClosed(),
+        address: vi.mocked(window.electronAPI.meshcore.tcp.connect).mock.lastCall?.[0],
+        sends: rpc.sends.length,
+      }).toEqual({
+        connect: 'done',
+        status: 'configured',
+        linkClosed: false,
+        address: '10.0.0.8',
+        sends: sent,
+      });
+    });
+
+    it('does not disturb a send of the next session when its time limit ends', async () => {
+      const result = await connectOpenHop();
+      await disconnectDuringSend(result);
+      const limitEnds = Date.now() + MESHCORE_OPENHOP_SEND_TIMEOUT_MS;
+      rpc.getContacts = () => {
+        radio.close();
+        return Promise.resolve([]);
+      };
+      const connect = await start(() => result.current.connect('tcp', '10.0.0.7:5000'));
+      await runFor(20, () => connect() !== 'pending');
+      expect(connect()).toBe('done');
+      expect(result.current.isRadioLinkClosed()).toBe(true);
+      await runFor(60, () => Date.now() >= limitEnds - 2_000);
+
+      // The limit ends while this send waits for its own reopen.
+      rpc.answersSends = true;
+      const next = await start(() => result.current.sendMessage('next', 0));
+      await runFor(60, () => next() !== 'pending');
+
+      expect(next()).toBe('done');
+      expect(rpc.sends).toHaveLength(2);
+    });
+
+    it('does not cut off a long read of the waiting messages', async () => {
+      const result = await connectOpenHop();
+      let read = false;
+      rpc.getWaitingMessages = () =>
+        new Promise((resolve) => {
+          setTimeout(() => {
+            read = true;
+            resolve([]);
+          }, MESHCORE_OPENHOP_SEND_TIMEOUT_MS + 10_000);
+        });
+
+      const drain = await start(() => result.current.syncWaitingMessages());
+      await runFor(120, () => drain() !== 'pending');
+
+      expect({ drain: drain(), read }).toEqual({ drain: 'done', read: true });
+    });
   });
 });

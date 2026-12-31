@@ -337,6 +337,20 @@ export const MESHCORE_CONFIGURE_STALL_MS = 60 * MS_PER_SECOND;
 export const MESHCORE_LINK_WATCHDOG_CHECK_MS = 10 * MS_PER_SECOND;
 
 /**
+ * Give up on a message or channel change that OpenHop runs first on a reopened link, when the radio
+ * never answers it. Shorter than the stall watchdog, which would drop the link without saying so.
+ */
+export const MESHCORE_OPENHOP_SEND_TIMEOUT_MS = 30 * MS_PER_SECOND;
+
+/**
+ * Give up on one `initConn` reply that never comes while other frames keep arriving, which the
+ * stall watchdog does not see. Longer than the watchdog takes, so a link that is already silent
+ * reconnects instead of finishing its setup unanswered.
+ */
+export const MESHCORE_SETUP_REPLY_TIMEOUT_MS =
+  MESHCORE_CONFIGURE_STALL_MS + 2 * MESHCORE_LINK_WATCHDOG_CHECK_MS;
+
+/**
  * Configured BLE/TCP link silent this long (no inbound bytes) triggers one `getSelfInfo` probe.
  * Well above {@link MESHCORE_STATS_POLL_MS}: a healthy link answers stats polls and never idles.
  */
@@ -483,6 +497,12 @@ export const MESHCORE_DUAL_NOBLE_BLE_POLL_MS = 200;
 
 /** Cap meshcore.js deviceQuery during Noble IPC handshake (onConnected otherwise hangs until outer timeout). */
 export const MESHCORE_BLE_DEVICE_QUERY_TIMEOUT_MS = 8_000;
+
+/**
+ * Cap the meshcore.js handshake once a TCP socket is open (it waits for the first reply without a
+ * limit). Opening the socket has its own limit in main.
+ */
+export const MESHCORE_TCP_HANDSHAKE_TIMEOUT_MS = 12 * MS_PER_SECOND;
 
 /** Exponential backoff cap for RF auto-reconnect (2s × 2^attempt, max this value). */
 export const MESHCORE_MAX_RECONNECT_DELAY_MS = 32_000;

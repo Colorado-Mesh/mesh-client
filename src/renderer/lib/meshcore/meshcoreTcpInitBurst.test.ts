@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { isMeshcoreTcpTransportDeadError } from '../bleConnectErrors';
+import { MESHCORE_CONFIGURE_STALL_MS, MESHCORE_OPENHOP_SEND_TIMEOUT_MS } from '../timeConstants';
 import {
   clearMeshcoreOpenHopPendingUserTx,
   decideOpenHopUserTxAfterEnsureFailure,
+  forgetMeshcoreTcpUserTxSends,
   hasMeshcoreOpenHopPendingUserTx,
   isMeshcoreTcpBurstDeadBridge,
   isMeshcoreTcpOpenHopDeadAccepted,
@@ -267,6 +269,91 @@ describe('OpenHop pending user TX slot', () => {
     await expect(first).rejects.toThrow('aborted');
     await expect(second).rejects.toThrow('aborted');
     expect(hasMeshcoreOpenHopPendingUserTx()).toBe(false);
+  });
+});
+
+describe('a parked OpenHop op that the radio never answers', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    clearMeshcoreOpenHopPendingUserTx();
+  });
+
+  /** Run the parked op and report how the run and its result ended, or 'pending'. */
+  function run(result: Promise<unknown>) {
+    const ended = { run: 'pending', result: 'pending' };
+    void runMeshcoreOpenHopPendingUserTx().then(
+      () => (ended.run = 'done'),
+      () => (ended.run = 'failed'),
+    );
+    void result.then(
+      () => (ended.result = 'done'),
+      () => (ended.result = 'failed'),
+    );
+    return ended;
+  }
+
+  it('gives up before the stall watchdog would drop the link', () => {
+    expect(MESHCORE_OPENHOP_SEND_TIMEOUT_MS).toBeLessThan(MESHCORE_CONFIGURE_STALL_MS);
+  });
+
+  it('fails without a retry, and counts from the run, not from when it was parked', async () => {
+    const result = setMeshcoreOpenHopPendingUserTx(() => new Promise(() => {}));
+    await vi.advanceTimersByTimeAsync(MESHCORE_OPENHOP_SEND_TIMEOUT_MS);
+    const ended = run(result);
+    await vi.advanceTimersByTimeAsync(MESHCORE_OPENHOP_SEND_TIMEOUT_MS - 1);
+    expect(ended).toEqual({ run: 'pending', result: 'pending' });
+
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(ended).toEqual({ run: 'failed', result: 'failed' });
+    expect(
+      decideOpenHopUserTxAfterEnsureFailure({
+        opSettlement: await settleOpenHopPendingResult(result),
+      }),
+    ).toMatchObject({ action: 'throw' });
+  });
+
+  it('is not waited for once the next connect has closed the link', async () => {
+    const ended = run(
+      setMeshcoreOpenHopPendingUserTx(() => {
+        const send = new Promise<void>(() => {});
+        trackMeshcoreTcpUserTxSend(send);
+        return send;
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ended.run).toBe('pending');
+    forgetMeshcoreTcpUserTxSends();
+
+    let waited = false;
+    void yieldToMeshcoreTcpUserTxSends().then(() => (waited = true));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(waited).toBe(true);
+  });
+
+  it('has no limit when the caller opts out', async () => {
+    let answer!: () => void;
+    const ended = run(
+      setMeshcoreOpenHopPendingUserTx(
+        () =>
+          new Promise<void>((resolve) => {
+            answer = resolve;
+          }),
+        { noTimeLimit: true },
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(10 * MESHCORE_OPENHOP_SEND_TIMEOUT_MS);
+    expect(ended).toEqual({ run: 'pending', result: 'pending' });
+
+    answer();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(ended).toEqual({ run: 'done', result: 'done' });
   });
 });
 

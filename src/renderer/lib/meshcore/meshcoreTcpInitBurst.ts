@@ -4,7 +4,9 @@
  */
 
 import { isMeshcoreTcpTransportDeadError } from '@/renderer/lib/bleConnectErrors';
+import { MESHCORE_OPENHOP_SEND_TIMEOUT_MS } from '@/renderer/lib/timeConstants';
 import { MS_PER_SECOND } from '@/shared/timeConstants';
+import { withTimeout } from '@/shared/withTimeout';
 
 export function isMeshcoreTcpBurstDeadBridge(opts: {
   transportType: string;
@@ -137,6 +139,14 @@ export function trackMeshcoreTcpUserTxSend(sendPromise: Promise<unknown>): void 
 }
 
 /**
+ * For a new connect, once it has closed the previous link: a send still waiting there gets no answer,
+ * and the setup would wait for it forever in {@link yieldToMeshcoreTcpUserTxSends}.
+ */
+export function forgetMeshcoreTcpUserTxSends(): void {
+  inFlightUserTxSends = [];
+}
+
+/**
  * After notifying live waiters, yield microtasks then await any tracked user sends.
  * OpenHop companions often FIN immediately after getContacts — send must finish first.
  *
@@ -206,6 +216,11 @@ export async function runWithMeshcoreTcpDeadWriteRetry<T>(
   throw lastErr;
 }
 
+export interface MeshcoreUserTxOptions {
+  /** For reading waiting messages: that takes as long as the radio has messages. */
+  noTimeLimit?: boolean;
+}
+
 interface OpenHopPendingUserTx {
   run: () => Promise<void>;
   reject: (reason?: unknown) => void;
@@ -216,9 +231,13 @@ const openHopPendingUserTxQueue: OpenHopPendingUserTx[] = [];
 
 /**
  * Park a OpenHop user command so OpenHop `initConn` can run it (FIFO) as companion RPC(s)
- * before getSelfInfo / contacts. Returns a promise that settles when that run completes.
+ * before getSelfInfo / contacts. Returns a promise that settles when that run completes, or rejects
+ * when the radio leaves it unanswered: the connect waits for the run, so it cannot be open-ended.
  */
-export function setMeshcoreOpenHopPendingUserTx<T>(op: () => Promise<T>): Promise<T> {
+export function setMeshcoreOpenHopPendingUserTx<T>(
+  op: () => Promise<T>,
+  opts?: MeshcoreUserTxOptions,
+): Promise<T> {
   let resolve!: (value: T) => void;
   let reject!: (reason?: unknown) => void;
   const resultPromise = new Promise<T>((res, rej) => {
@@ -234,7 +253,9 @@ export function setMeshcoreOpenHopPendingUserTx<T>(op: () => Promise<T>): Promis
     reject,
     run: async () => {
       try {
-        const value = await op();
+        const value = await (opts?.noTimeLimit
+          ? op()
+          : withTimeout(op(), MESHCORE_OPENHOP_SEND_TIMEOUT_MS, 'MeshCore OpenHop send'));
         resolve(value);
       } catch (e: unknown) {
         reject(e);

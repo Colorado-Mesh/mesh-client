@@ -13,7 +13,8 @@ export interface MeshcoreSessionApi {
     httpAddress?: string,
     blePeripheralId?: string,
   ) => Promise<void>;
-  prepareRfConnect: (type: MeshcoreRfTransportType) => Promise<void>;
+  /** Resolves to false when a cancel or a newer connect came first. The caller must stop then. */
+  prepareRfConnect: (type: MeshcoreRfTransportType) => Promise<boolean>;
   attachRfSession: (driverIdentityId: string, type: MeshcoreRfTransportType) => Promise<void>;
   handleRfConnectFailure: (
     type: MeshcoreRfTransportType,
