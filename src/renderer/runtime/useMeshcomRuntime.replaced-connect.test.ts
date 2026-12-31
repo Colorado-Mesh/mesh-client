@@ -1041,6 +1041,43 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       });
     });
 
+    describe('another protocol takes the port of the USB radio in use while a newer one is picked', () => {
+      async function pickWhileClosing(pickNewer: () => Promise<() => string>) {
+        await connectPortA();
+        const other = otherProtocolConnects('meshtastic', portA as unknown as SerialPort);
+        portA.closeMs = 3_000;
+        const claimed = other.claim();
+        await advance(1_000);
+        const settled = await pickNewer();
+        await advance(20_000);
+        expect(await claimed).toBe(true);
+        expect(portA.isOpen).toBe(false);
+        return settled;
+      }
+
+      it.each([
+        { type: 'tcp', kind: 'tcp', peer: '10.0.0.8' },
+        { type: 'udp', kind: 'udp', peer: '10.0.0.8' },
+        { type: 'ble', kind: 'ble', peer: 'bb:bb' },
+      ] as const)('a $type radio connects', async ({ type, kind, peer }) => {
+        const settled = await pickWhileClosing(() => pick(type, peer));
+
+        await runUntil(() => opens.at(-1)?.peer === peer);
+        opens.at(-1)!.succeed();
+        await expectOnlyLink(settled, { [kind]: peer });
+      });
+
+      it('another USB radio connects', async () => {
+        const settled = await pickWhileClosing(() => {
+          saveLastConnection('meshcom', { type: 'serial', serialPortId: 'port-b' });
+          return pick('serial', '');
+        });
+
+        await expectOnlyLink(settled, {});
+        expect(portB.isOpen).toBe(true);
+      });
+    });
+
     it('another protocol can take the port when a wake comes after another USB radio is picked', async () => {
       await connectPortA();
       const other = otherProtocolConnects('meshtastic', portA as unknown as SerialPort);
