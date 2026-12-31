@@ -3173,12 +3173,17 @@ function LoraConnectionPanelImpl({
             }
           }
           setConnectionStage('connectionPanel.stageConnecting');
+          let firstTryError: Error | null = null;
           try {
             await reconnectBleWithScan(
               protocol,
               bleConnectId,
-              (resolvedId) => {
-                if (windowsReconnectAttemptRef.current !== attempt) return Promise.resolve();
+              async (resolvedId) => {
+                if (windowsReconnectAttemptRef.current !== attempt) {
+                  // The user left while it was searched for again: the first try is what failed.
+                  if (firstTryError) throw firstTryError;
+                  return;
+                }
                 const connectId = resolvedId ?? bleConnectId;
                 lastSelectedBleMacRef.current[protocol] = connectId;
                 const discoveredMac = getBleDeviceMac(connectId);
@@ -3188,7 +3193,12 @@ function LoraConnectionPanelImpl({
                   lastSelectedBleAddressRef.current = null;
                 }
                 saveLastBleDevice(protocol, connectId);
-                return onConnect('ble', undefined, connectId);
+                try {
+                  await onConnect('ble', undefined, connectId);
+                } catch (err: unknown) {
+                  firstTryError = err instanceof Error ? err : new Error(errLikeToLogString(err));
+                  throw err;
+                }
               },
               { matchIds },
             );

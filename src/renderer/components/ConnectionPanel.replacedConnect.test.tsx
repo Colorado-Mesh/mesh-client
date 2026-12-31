@@ -1240,6 +1240,32 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
       },
     );
 
+    it.each(BLUETOOTH)(
+      'the error of a saved $protocol Bluetooth radio is kept when a second search finds it on $platform',
+      async ({ protocol, platform }) => {
+        mockBluetooth(platform);
+        saveDevice(protocol, 'ble', 'Radio A', 7);
+        renderPanel(protocol);
+        reconnect('Radio A');
+        await scanStarted();
+        await scanEnds?.();
+        show(OTHER[protocol]);
+        scanEnds = undefined;
+        await connects[0].fail('connect_timeout: no answer');
+        await scanStarted();
+
+        await find('Radio A', 'aa:bb:cc:dd:ee:07');
+
+        expect(connects).toHaveLength(1);
+        expect(alerts()).toEqual([]);
+
+        show(protocol);
+
+        expect(alerts()).toHaveLength(1);
+        expect(within(radioCard()).getByRole('button', { name: 'Connect' })).toBeInTheDocument();
+      },
+    );
+
     it('Cancel there does not hide the error here', async () => {
       await startBoth(started[0]);
       cancel();
