@@ -297,10 +297,7 @@ import {
   isMeshcoreStatsTimeoutError,
   withMeshcoreStatsTimeout,
 } from '../lib/meshcore/meshcoreStatsRpc';
-import {
-  releaseMeshcoreReconnectOpen,
-  retireSupersededMeshcoreOpen,
-} from '../lib/meshcore/meshcoreSupersededOpen';
+import { releaseMeshcoreOpen } from '../lib/meshcore/meshcoreSupersededOpen';
 import {
   clearMeshcoreOpenHopPendingUserTx,
   decideOpenHopUserTxAfterEnsureFailure,
@@ -5302,7 +5299,6 @@ export function useMeshcoreRuntime() {
 
   const attemptMeshcoreReconnect = useCallback(async () => {
     let opened: Awaited<ReturnType<typeof openMeshCoreTransport>> | undefined;
-    let openedParams: NonNullable<typeof meshcoreConnectionParamsRef.current> | undefined;
     const connectRequest = meshcoreConnectRequestRef.current;
     /** Cancelled, or a connect the user or the app started owns the session, even if preparing. */
     const isReplaced = (): boolean => meshcoreConnectRequestRef.current !== connectRequest;
@@ -5348,6 +5344,8 @@ export function useMeshcoreRuntime() {
       bleConnectInProgress: {
         get: () => bleConnectInProgressRef.current,
         set: (v) => {
+          // The flag belongs to the connect that replaced this attempt.
+          if (isReplaced()) return;
           bleConnectInProgressRef.current = v;
         },
       },
@@ -5392,12 +5390,7 @@ export function useMeshcoreRuntime() {
       overlapCheck: 'afterOpening',
       // Keyed by transport: the identity can already hold the slot of the connect that replaced us.
       disconnectIdentity: async () => {
-        if (!opened || !openedParams) return;
-        await releaseMeshcoreReconnectOpen(
-          opened,
-          openedParams,
-          meshcoreConnectionParamsRef.current,
-        );
+        if (opened) await releaseMeshcoreOpen(opened);
       },
       onExhausted: async (params) => {
         meshcorePlannedRebootRef.current = false;
@@ -5484,7 +5477,6 @@ export function useMeshcoreRuntime() {
           portSignature:
             params.rfType === 'serial' ? (params.serialPortId ?? undefined) : undefined,
         });
-        openedParams = params;
         const { driverIdentityId, transportId } = opened;
         if (isSuperseded()) {
           await lateTransport.cleanup(transportId);
@@ -6030,9 +6022,7 @@ export function useMeshcoreRuntime() {
         meshcorePendingDriverIdentityRef.current = opened.driverIdentityId;
         if (meshcoreSetupGenerationRef.current !== connectSetupGen) {
           meshcorePendingDriverIdentityRef.current = null;
-          const stalePort =
-            type === 'serial' ? getSerialPortFromMeshcoreConnection(opened.conn) : null;
-          await retireSupersededMeshcoreOpen(opened.transportId, type, stalePort, opened.conn);
+          await releaseMeshcoreOpen(opened);
           throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
         }
         await attachRfSession(opened.driverIdentityId, type, opened.transportId);
@@ -6172,13 +6162,7 @@ export function useMeshcoreRuntime() {
             meshcoreSetupGenerationRef.current !== autoConnectSetupGen ||
             isProtocolSerialAutoConnectOpenRejected(serialOpenGuard)
           ) {
-            const stalePort = getSerialPortFromMeshcoreConnection(opened.conn);
-            await retireSupersededMeshcoreOpen(
-              opened.transportId,
-              'serial',
-              stalePort,
-              opened.conn,
-            );
+            await releaseMeshcoreOpen(opened);
             throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
           }
           // prepareRfConnect cleared the params; attachRfSession starts the serial watchdog

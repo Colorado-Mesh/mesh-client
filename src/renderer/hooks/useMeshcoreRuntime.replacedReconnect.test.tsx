@@ -549,6 +549,94 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
     await expectOnlyLink(second, { tcp: '10.0.0.8' });
   });
 
+  it('leaves a Bluetooth loss to the newer connect when the reconnect fails late', async () => {
+    await connectTo('ble', 'aa:aa');
+    ble.openMs = (nth) => (nth === 3 ? 5_000 : 20);
+    vi.mocked(window.electronAPI.connectGatt).mockImplementationOnce(async (_session, id) => {
+      ble.opens.push(id);
+      await sleep(5_000);
+      throw new Error('No such device');
+    });
+    act(() => {
+      ble.lose();
+    });
+    await runUntil(() => ble.opens.length === 2);
+    const second = await pick('ble', 'bb:bb');
+    await runUntil(() => ble.opens.length === 3);
+    await advance(500);
+
+    // The first try of the newer connect drops. That connect tries again by itself.
+    act(() => {
+      ble.lose();
+    });
+
+    await expectOnlyLink(second, { ble: 'bb:bb' });
+  });
+
+  describe('a connect that opens after the user picked another radio', () => {
+    /** The lost link takes 3 s to close, and every open waits for that. */
+    async function loseSlowly(): Promise<void> {
+      await connectTo('tcp', '10.0.0.7');
+      const close = tcp.close.bind(tcp);
+      vi.spyOn(tcp, 'close').mockImplementationOnce(async () => {
+        await sleep(3_000);
+        await close();
+      });
+      act(() => {
+        tcp.lose();
+      });
+      await advance(500);
+    }
+
+    it.each([
+      { older: '10.0.0.8', type: 'ble', address: 'bb:bb', link: { ble: 'bb:bb' } },
+      {
+        older: '10.0.0.8',
+        type: 'tcp',
+        address: 'ws://10.0.0.9:8765',
+        link: { ws: 'ws://10.0.0.9:8765/' },
+      },
+      { older: 'ws://10.0.0.8:8765', type: 'ble', address: 'bb:bb', link: { ble: 'bb:bb' } },
+      { older: 'ws://10.0.0.8:8765', type: 'tcp', address: '10.0.0.9', link: { tcp: '10.0.0.9' } },
+    ] as const)('closes its own link: $older, then $address', async (pair) => {
+      await loseSlowly();
+      const first = await pick('tcp', pair.older);
+      await advance(500);
+
+      const second = await pick(pair.type, pair.address);
+
+      await expectOnlyLink(second, pair.link);
+      expect(first()).not.toBe('pending');
+      expect([...tcp.opens, ...ws.opens].join()).toContain(
+        new URL(`x://${pair.older.replace('ws://', '')}`).hostname,
+      );
+    });
+
+    it('closes its link once, before the newer one opens', async () => {
+      await connectTo('tcp', '10.0.0.7');
+      let answerSelf = (): void => {};
+      vi.mocked(meshcoreProtocol.discoverSelf).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerSelf = () => {
+              resolve({ publicKey: SELF.publicKey });
+            };
+          }),
+      );
+      const first = await pick('tcp', '10.0.0.8');
+      await runUntil(() => tcp.peer === '10.0.0.8');
+      tcp.closeMs = 2_000;
+      tcp.openMs = () => 5_000;
+      const second = await pick('tcp', '10.0.0.9');
+      await advance(100);
+
+      answerSelf();
+
+      await runUntil(() => first() !== 'pending');
+      await expectOnlyLink(second, { tcp: '10.0.0.9' });
+    });
+  });
+
   it('does not close the retry that followed when it opens after its time budget', async () => {
     await connectTo('ble', 'aa:aa');
     // One attempt: a first try that stalls until its 120 s limit, then a slow second one.

@@ -378,7 +378,7 @@ class ConnectionDriver {
    * exclusive: only a sibling on the same port keeps the device open. `serialPortOf` tells ports
    * apart: every radio of a mesh profile has the same identity, whatever port it is on.
    *
-   * `sessionOf` names the main-process session behind a type of link, and replaces `sharedSession`
+   * `sessionOf` names the main-process session behind a link, and replaces `sharedSession`
    * with a stricter rule: only a link opened after this one, on that same session (or port), can
    * have taken it over. An older slot can be a dead link that is still registered.
    *
@@ -390,7 +390,7 @@ class ConnectionDriver {
     opts: {
       sharedSession?: boolean;
       serialPortOf?: (handle: unknown) => SerialPort | null;
-      sessionOf?: (type: TransportType) => string;
+      sessionOf?: (type: TransportType, handle: unknown) => string;
     } = {},
   ): Promise<{ liveSibling: boolean; samePortSibling: boolean }> {
     this.retiring.add(transportId);
@@ -425,7 +425,7 @@ class ConnectionDriver {
           : others.some((s) =>
               sessionOf
                 ? s.protocol.type === slot.protocol.type &&
-                  sessionOf(s.type) === sessionOf(slot.type)
+                  sessionOf(s.type, s.handle) === sessionOf(slot.type, slot.handle)
                 : s.type !== 'mqtt' &&
                   (s.identityId === slot.identityId ||
                     (opts.sharedSession === true && s.protocol.type === slot.protocol.type)),

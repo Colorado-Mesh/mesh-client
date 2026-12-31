@@ -1,94 +1,44 @@
 import { connectionDriver } from '../drivers/ConnectionDriver';
 import { errLikeToLogString } from '../errLikeToLogString';
 import {
-  isMeshcoreWebSocketAddress,
+  isMeshcoreWebSocketConnection,
   retireMeshcoreConnectionInbound,
 } from '../protocols/meshcore/MeshCoreTransport';
 import { releasePublishedSerialOpenHoldIfMatch } from '../serialPortClaim';
+import type { TransportType } from '../types';
 import { getSerialPortFromMeshcoreConnection } from './meshcoreSerialTransportLoss';
 
+/** TCP and WebSocket links have the same type, but main keeps a session for each. */
+function mainSessionOf(type: TransportType, conn: unknown): string {
+  return isMeshcoreWebSocketConnection(conn) ? 'ws' : type;
+}
+
 /**
- * Retire a MeshCore open that lost the setup-generation race.
+ * Release the link a replaced connect or auto-reconnect opened, and nothing else.
  *
- * MeshCore opens converge on one identity, and BLE/TCP share a single main-process session
- * (`disconnectGatt('meshcore')` / `meshcore.tcp.disconnect()`). The live-slot check and the
- * stale-slot teardown run in one ConnectionDriver lifecycle section; when a sibling owns the
- * session the stale slot is only unregistered (no `destroyDevice`, no shared socket close).
+ * All MeshCore radios of a profile share one driver identity, so disconnecting the identity would
+ * also close the connect that replaced this one. Main keeps one GATT session, one TCP socket and
+ * one WebSocket for MeshCore. When a newer link of the same kind is open, main has already swapped
+ * this session for that one, so there is nothing left to close: the old connection only stops
+ * listening. Otherwise this link is still open and has to be closed.
  *
- * Serial is exclusive: a stale serial open is only kept open while a sibling uses the same
- * port, and its published hold is released only when no same-port owner remains.
- *
- * When a sibling keeps the session open, the stale connection's preload listeners are
- * released without calling `close()`, so it stops decoding frames without dropping the winner.
- *
- * @returns true when a live sibling was preserved.
+ * The driver opens and closes one link at a time and closes this one in that queue. Closing the
+ * socket from here as well could hit the newer link, which may open right after.
  */
-export async function retireSupersededMeshcoreOpen(
-  transportId: string,
-  type: 'ble' | 'serial' | 'tcp',
-  stalePort: SerialPort | null = null,
-  staleConn: unknown = null,
-): Promise<boolean> {
+export async function releaseMeshcoreOpen(opened: {
+  transportId: string;
+  conn: unknown;
+}): Promise<void> {
+  const { transportId, conn } = opened;
   const { liveSibling, samePortSibling } = await connectionDriver.retireOpenTransport(transportId, {
-    sharedSession: type !== 'serial',
+    sessionOf: mainSessionOf,
     serialPortOf: getSerialPortFromMeshcoreConnection,
   });
-  if (liveSibling) {
-    retireMeshcoreConnectionInbound(staleConn);
-  }
-  if (type === 'serial' && stalePort && !samePortSibling) {
-    await releasePublishedSerialOpenHoldIfMatch('meshcore', stalePort).catch((e: unknown) => {
+  if (liveSibling) retireMeshcoreConnectionInbound(conn);
+  const port = getSerialPortFromMeshcoreConnection(conn);
+  if (port && !samePortSibling) {
+    await releasePublishedSerialOpenHoldIfMatch('meshcore', port).catch((e: unknown) => {
       console.debug('[meshcoreSupersededOpen] serial hold release ' + errLikeToLogString(e));
     });
   }
-  if (!liveSibling && type === 'tcp') {
-    await window.electronAPI.meshcore.tcp.disconnect().catch((e: unknown) => {
-      console.debug('[meshcoreSupersededOpen] tcp.disconnect ' + errLikeToLogString(e));
-    });
-    await window.electronAPI.meshcore.ws.disconnect().catch((e: unknown) => {
-      console.debug('[meshcoreSupersededOpen] ws.disconnect ' + errLikeToLogString(e));
-    });
-  }
-  return liveSibling;
-}
-
-export interface MeshcoreLinkTarget {
-  rfType: 'ble' | 'serial' | 'tcp';
-  httpAddress?: string;
-}
-
-/** Main keeps one GATT session, one TCP socket and one WebSocket for MeshCore. */
-function meshcoreSessionKind(target: MeshcoreLinkTarget): string {
-  if (target.rfType !== 'tcp') return target.rfType;
-  return isMeshcoreWebSocketAddress(target.httpAddress ?? '') ? 'ws' : 'tcp';
-}
-
-/**
- * Release the link an auto-reconnect attempt opened, and nothing else.
- *
- * All MeshCore radios of a profile share one driver identity, so disconnecting the identity would
- * also close the connect that replaced the attempt. `wanted` is what the app is connecting to now:
- * with the same kind of session, main has already swapped the attempt's session for the newer one,
- * so a live newer slot means there is nothing left to close. With another kind the attempt's
- * session is still open and has to be closed.
- */
-export async function releaseMeshcoreReconnectOpen(
-  opened: { transportId: string; conn: unknown },
-  own: MeshcoreLinkTarget,
-  wanted: MeshcoreLinkTarget | null,
-): Promise<void> {
-  const { transportId, conn } = opened;
-  if (own.rfType === 'serial') {
-    const port = getSerialPortFromMeshcoreConnection(conn);
-    await retireSupersededMeshcoreOpen(transportId, 'serial', port, conn);
-    return;
-  }
-  if (!wanted || meshcoreSessionKind(own) !== meshcoreSessionKind(wanted)) {
-    await connectionDriver.disconnectTransport(transportId);
-    return;
-  }
-  const { liveSibling } = await connectionDriver.retireOpenTransport(transportId, {
-    sharedSession: true,
-  });
-  if (liveSibling) retireMeshcoreConnectionInbound(conn);
 }
