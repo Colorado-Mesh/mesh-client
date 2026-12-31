@@ -1832,6 +1832,8 @@ function LoraConnectionPanelImpl({
     isAutoConnectingRef.current = false;
     setIsAutoConnecting(false);
     setConnecting(false);
+    // The effects below run before the next render does this.
+    connectingRef.current = false;
     setConnectionStage('');
     setBleScanFinished(false);
     setShowBlePicker(false);
@@ -1975,8 +1977,7 @@ function LoraConnectionPanelImpl({
         prevStatus === 'connected' ||
         prevStatus === 'configured' ||
         prevStatus === 'stale' ||
-        prevStatus === 'reconnecting' ||
-        state.connectionType !== null;
+        prevStatus === 'reconnecting';
       // The auto-reconnect gave up while a saved radio the user picked is still searched for.
       const pickedSavedRadio =
         prevStatus === 'reconnecting' && windowsReconnectAttemptRef.current !== null;

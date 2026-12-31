@@ -77,13 +77,14 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
   /** The connects the panel started, in order. */
   let connects: { type: ConnectionType; fail: (message: string) => Promise<void> }[];
   let view: RenderResult;
-  let discovered: ((device: GattBleDevice) => void) | undefined;
+  /** The panel listens for found radios, and so does the search for a saved one. */
+  let discovered: Set<(device: GattBleDevice) => void>;
   let scanEnds: (() => Promise<void>) | undefined;
   let warn: ConsoleWarnMock;
 
   beforeEach(() => {
     connects = [];
-    discovered = undefined;
+    discovered = new Set();
     scanEnds = undefined;
     warn = mockConsoleWarn();
   });
@@ -125,9 +126,13 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
     localStorage.setItem(key, JSON.stringify(saved));
   }
 
-  function panel(protocol: PanelProtocol, status: DeviceState['status']) {
+  function panel(
+    protocol: PanelProtocol,
+    status: DeviceState['status'],
+    connectionType: DeviceState['connectionType'] = null,
+  ) {
     const props: ComponentProps<typeof ConnectionPanel> = {
-      state: { ...disconnectedState, status },
+      state: { ...disconnectedState, status, connectionType },
       onConnect: startConnect,
       onAutoConnect: startConnect,
       onDisconnect: () => Promise.resolve(),
@@ -140,13 +145,18 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
   function renderPanel(
     protocol: PanelProtocol,
     status: DeviceState['status'] = 'disconnected',
+    connectionType?: DeviceState['connectionType'],
   ): void {
-    view = render(panel(protocol, status));
+    view = render(panel(protocol, status, connectionType));
   }
 
   /** The user looks at another protocol, or the status of the one shown changes. */
-  function show(protocol: PanelProtocol, status: DeviceState['status'] = 'disconnected'): void {
-    view.rerender(panel(protocol, status));
+  function show(
+    protocol: PanelProtocol,
+    status: DeviceState['status'] = 'disconnected',
+    connectionType?: DeviceState['connectionType'],
+  ): void {
+    view.rerender(panel(protocol, status, connectionType));
   }
 
   function radioCard(): HTMLElement {
@@ -194,8 +204,8 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
         }),
     );
     vi.mocked(api.onGattDeviceDiscovered).mockImplementation((cb) => {
-      discovered = cb;
-      return () => {};
+      discovered.add(cb);
+      return () => discovered.delete(cb);
     });
   }
 
@@ -205,12 +215,18 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
     });
   }
 
-  async function chooseBluetoothRadio(name: string): Promise<void> {
-    connectByHand('Bluetooth');
-    await act(async () => {
-      discovered?.({ deviceId: `id of ${name}`, deviceName: name, rssi: -60 });
+  function find(name: string): Promise<void> {
+    return act(async () => {
+      for (const cb of [...discovered]) {
+        cb({ deviceId: `id of ${name}`, deviceName: name, rssi: -60 });
+      }
       await Promise.resolve();
     });
+  }
+
+  async function chooseBluetoothRadio(name: string): Promise<void> {
+    connectByHand('Bluetooth');
+    await find(name);
     fireEvent.click(await screen.findByRole('button', { name: (text) => text.startsWith(name) }));
   }
 
@@ -327,16 +343,22 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
     );
   });
 
-  it.each(BLUETOOTH)(
-    'a saved $protocol radio still opens when the auto-reconnect gives up on $platform',
-    async ({ protocol, platform }) => {
+  // The runtimes keep the type of the older link in some of these states, and clear it in others.
+  const leftover = BLUETOOTH.flatMap((where) =>
+    ([null, 'ble', 'serial'] as const).map((older) => ({ ...where, older })),
+  );
+
+  it.each(leftover)(
+    'a saved $protocol radio still opens when the auto-reconnect gives up on $platform: $older',
+    async ({ protocol, platform, older }) => {
       mockBluetooth(platform);
       saveDevice(protocol, 'ble', 'Radio B', 8);
-      renderPanel(protocol, 'reconnecting');
+      renderPanel(protocol, 'reconnecting', older);
       reconnect('Radio B');
       await scanStarted();
 
-      show(protocol, 'disconnected');
+      show(protocol, 'disconnected', older);
+      await find('Radio C');
 
       expect(progress().alerts).toEqual([]);
 
@@ -345,6 +367,46 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
       expect(connects.map((connect) => connect.type)).toEqual(['ble']);
     },
   );
+
+  describe('after an older connect that ended', () => {
+    it.each(leftover)(
+      'a saved $protocol Bluetooth radio opens on $platform: $older',
+      async ({ protocol, platform, older }) => {
+        mockBluetooth(platform);
+        saveDevice(protocol, 'ble', 'Radio B', 8);
+        renderPanel(protocol, 'disconnected', older);
+        reconnect('Radio B');
+        await scanStarted();
+        await find('Radio C');
+
+        expect(progress().alerts).toEqual([]);
+
+        await scanEnds?.();
+
+        expect(connects.map((connect) => connect.type)).toEqual(['ble']);
+      },
+    );
+
+    it.each(leftover)(
+      'a $protocol radio can be picked from the Bluetooth list on $platform: $older',
+      async ({ protocol, platform, older }) => {
+        mockBluetooth(platform);
+        renderPanel(protocol, 'disconnected', older);
+        connectByHand('Bluetooth');
+        await scanStarted();
+        await find('Radio B');
+        await scanEnds?.();
+
+        fireEvent.click(
+          await screen.findByRole('button', { name: (text) => text.startsWith('Radio B') }),
+        );
+
+        await waitFor(() => {
+          expect(connects.map((connect) => connect.type)).toEqual(['ble']);
+        });
+      },
+    );
+  });
 
   it.each(BLUETOOTH)(
     'the progress view closes when the saved $protocol radio itself fails on $platform',
@@ -598,6 +660,22 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
         await scanEnds?.();
 
         expect(connects.map((connect) => connect.type)).toEqual(['ble']);
+      },
+    );
+
+    it.each(late)(
+      'the result is shown when the user leaves another connect to look at $protocol: $result',
+      async ({ protocol, result }) => {
+        useSavedRadio(protocol);
+        saveDevice(OTHER[protocol], 'http', 'Radio C', 9);
+        renderPanel(OTHER[protocol]);
+        await startAutoReconnect()(result);
+        reconnect('Radio C');
+
+        show(protocol);
+
+        if (result === 'blocked') expect(alerts()).toHaveLength(1);
+        else expect(screen.getByPlaceholderText('PIN')).toBeInTheDocument();
       },
     );
 
