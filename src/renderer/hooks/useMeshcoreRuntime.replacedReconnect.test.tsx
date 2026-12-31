@@ -518,6 +518,7 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
       'after a disconnect',
       'as a reconnect starts',
       'during a reconnect',
+      'before a wake',
     ] as const;
 
     /** The other protocol's turn in the driver comes before the older radio is closed. */
@@ -543,6 +544,12 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
         });
       }
       const settled = await pick(type, address);
+      if (picked === 'before a wake') {
+        act(() => {
+          runtime.current.onPowerResume();
+        });
+        await advance(10_000);
+      }
       const claimed = other.claim();
       await advance(10_000);
       expect(await claimed).toBe(true);
@@ -585,6 +592,21 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
         runtime.current.onPowerResume();
       });
       await advance(10_000);
+
+      const claimed = other.claim();
+      await advance(60_000);
+
+      expect(await claimed).toBe(true);
+      expect(runtime.current.state.status).toBe('disconnected');
+      expect(usbPorts.map((port) => port.readable !== null)).toEqual([false]);
+    });
+
+    it('gets it, and the USB radio that was just disconnected stays disconnected', async () => {
+      await connectTo('serial', '');
+      const other = otherProtocolConnects('meshtastic', usbPorts[0]);
+      act(() => {
+        void runtime.current.disconnect();
+      });
 
       const claimed = other.claim();
       await advance(60_000);

@@ -900,6 +900,7 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
       'after a disconnect',
       'as a reconnect starts',
       'during a reconnect',
+      'before a wake',
     ] as const;
 
     /** The other protocol's turn in the driver comes before the older radio is closed. */
@@ -925,6 +926,12 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
         });
       }
       const settled = await pick(type, address);
+      if (picked === 'before a wake') {
+        act(() => {
+          app.current.runtime.onPowerResume();
+        });
+        await advance(10_000);
+      }
       const claimed = other.claim();
       await advance(10_000);
       expect(await claimed).toBe(true);
@@ -942,11 +949,21 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
       },
     );
 
-    it.each(when)('gets it, and another USB radio connects: picked %s', async (picked) => {
+    // After a wake, the app opens the last USB radio again instead, which is the one on that port.
+    const whenUsb = when.filter((picked) => picked !== 'before a wake');
+    it.each(whenUsb)('gets it, and another USB radio connects: picked %s', async (picked) => {
       const settled = await takePortWhilePicking('serial', '', picked);
       await runUntil(() => usbRadios.length === 2);
 
       await expectOnlyLink(settled, usbRadios[1].linked, {});
+    });
+
+    it('gets it, and a USB radio picked before a wake leaves no link open', async () => {
+      await takePortWhilePicking('serial', '', 'before a wake');
+      await advance(60_000);
+
+      expect(app.current.runtime.state.status).toBe('disconnected');
+      expect(usbRadios.filter(({ port }) => port.readable !== null)).toEqual([]);
     });
 
     it('gets it, and the USB radio in use on it is disconnected for good', async () => {
@@ -970,6 +987,22 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
         app.current.runtime.onPowerResume();
       });
       await advance(10_000);
+
+      const claimed = other.claim();
+      await advance(60_000);
+
+      expect(await claimed).toBe(true);
+      expect(app.current.runtime.state.status).toBe('disconnected');
+      expect(usbRadios).toHaveLength(1);
+    });
+
+    it('gets it, and the USB radio that was just disconnected stays disconnected', async () => {
+      const first = await pick('serial', '');
+      await runUntil(() => first() !== 'pending');
+      const other = otherProtocolConnects('meshcore', usbRadios[0].port);
+      act(() => {
+        void app.current.panelDisconnect('meshtastic');
+      });
 
       const claimed = other.claim();
       await advance(60_000);

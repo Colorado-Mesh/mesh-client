@@ -5630,6 +5630,11 @@ export function useMeshcoreRuntime() {
         console.debug('[useMeshcoreRuntime] skip reconnect (user disconnect)');
         return true;
       }
+      // The user picked another radio, and that connect opens its link once the older one is closed.
+      if (meshcoreWaitingConnectRequestRef.current === meshcoreConnectRequestRef.current) {
+        console.debug('[useMeshcoreRuntime] skip reconnect (a connect waits for the older radio)');
+        return true;
+      }
       const isBle = meshcoreConnectionParamsRef.current?.rfType === 'ble';
       if (isBle && getReticulumBleBondDesyncActive()) {
         console.debug(
