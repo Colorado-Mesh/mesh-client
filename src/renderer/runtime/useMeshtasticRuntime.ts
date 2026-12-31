@@ -3456,6 +3456,8 @@ export function useMeshtasticRuntime() {
   /** Only a sleep ended this connect, and the wake started no reconnect. Nothing else shows it. */
   const showConnectEndedBySleep = useCallback((generation: number) => {
     if (newestConnectGenerationRef.current !== generation || isReconnectingRef.current) return;
+    // The link was lost, and a reconnect has opened the radio again since.
+    if (deviceRef.current) return;
     bleConnectInProgressRef.current = false;
     setState((s) => ({ ...s, status: 'disconnected', myNodeNum: 0, connectionType: null }));
   }, []);

@@ -1218,6 +1218,28 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
     },
   );
 
+  it.each(
+    paths.flatMap((via) => (['fails', 'succeeds'] as const).map((end) => [end, via] as const)),
+  )(
+    'a connect whose setup %s after the reconnect has opened that radio leaves it connected: %s',
+    async (end, via) => {
+      const first = await pick('tcp', '10.0.0.7', via);
+      const linked = (await openNumber(1, '10.0.0.7')).succeed();
+      const setup = pendingStep();
+      linked.configure.mockReturnValue(setup.promise);
+      await runUntil(() => linked.configure.mock.calls.length > 0);
+      loseLink('tcp');
+      const again = (await openNumber(2, '10.0.0.7')).succeed();
+      await runUntil(() => app.current.runtime.state.status === 'configured');
+
+      if (end === 'fails') setup.fail(new Error('Packet does not exist'));
+      else setup.succeed();
+      await runUntil(() => first() !== 'pending');
+
+      await expectOnlyLink(() => 'connected', again, { tcp: '10.0.0.7' });
+    },
+  );
+
   describe('a connect still pending from before a sleep', () => {
     it.each([
       ['', 0],
