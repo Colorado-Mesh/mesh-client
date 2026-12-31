@@ -1025,14 +1025,6 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       let opened: Awaited<ReturnType<typeof openMeshComTransport>> | undefined;
       connectOpeningGenerationRef.current = openGen;
       try {
-        // Main has one Bluetooth session. It reports when that ends, and the new connect would take
-        // the end of the older link for its own.
-        const older = lastRfTransportIdRef.current;
-        if (type === 'ble' && older && connectionDriver.getSlot(older)?.type === 'ble') {
-          lastRfTransportIdRef.current = null;
-          await releaseMeshcomOpen(older);
-          if (openGen !== rfOpenGenerationRef.current) return;
-        }
         opened = await openMeshComTransport(type, {
           blePeripheralId,
           host: resolvedHttp,
@@ -1537,8 +1529,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     // Another protocol takes the port. If only an older radio is on it, that is no reason to give up
     // the one in use, or the one the user has just picked.
     const closedOlder = await connectionDriver.runQueuedDisconnects('meshcom');
-    const pickedAnother =
-      connectOpeningGenerationRef.current !== null && lastRfTransportIdRef.current !== null;
+    const pickedAnother = connectOpeningGenerationRef.current !== null;
     if (closedOlder || pickedAnother || hasLeftSerial()) {
       const port = getSerialOpenHold('meshcom');
       if (port) await closeMeshcomSerialConnection(port);

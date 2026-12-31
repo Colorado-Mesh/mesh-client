@@ -419,7 +419,12 @@ class ConnectionDriver {
       const samePortSibling =
         slot.type === 'serial' &&
         others.some(
-          (s) => s.type === 'serial' && s.identityId === slot.identityId && !usesAnotherPort(s),
+          (s) =>
+            s.type === 'serial' &&
+            s.identityId === slot.identityId &&
+            // One that is ending too keeps no port open, and may no longer know which it had.
+            !this.retiring.has(s.transportId) &&
+            !usesAnotherPort(s),
         );
       const liveSibling =
         slot.type === 'serial'

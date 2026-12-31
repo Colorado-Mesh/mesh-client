@@ -723,12 +723,12 @@ describe('MeshComTransport', () => {
     vi.mocked(window.electronAPI.onGattDisconnected).mockReturnValue(offDisc);
     vi.mocked(window.electronAPI.gattToRadio).mockResolvedValue(undefined);
     const disconnectGatt = vi.mocked(window.electronAPI.disconnectGatt);
-    disconnectGatt.mockClear();
 
     const conn = await createMeshComConnection({
       transport: 'ble',
       peripheralId: '11:22:33:44:55:66',
     });
+    disconnectGatt.mockClear();
     onDataCb?.({ sessionId: 'meshcom', bytes: new Uint8Array([1, 2, 3]) });
 
     conn.releaseLocal?.();

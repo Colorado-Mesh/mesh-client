@@ -102,7 +102,13 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
   /** What main has open: one session of each kind for MeshCom, whatever the address. */
   let links: Record<LinkKind, string | null>;
   /** Opens that have started, in order. The driver runs them one at a time. */
-  let opens: { peer: string; settled: boolean; succeed: () => void; fail: () => void }[];
+  let opens: {
+    kind: LinkKind;
+    peer: string;
+    settled: boolean;
+    succeed: () => void;
+    fail: () => void;
+  }[];
   /** Where each write went: the kind of link and the peer it had at that time. */
   let writes: string[];
   let lost: Record<LinkKind, Set<() => void>>;
@@ -133,6 +139,7 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     else links[kind] = null;
     return new Promise((resolve, reject) => {
       const entry = {
+        kind,
         peer,
         settled: false,
         succeed: () => {
@@ -219,6 +226,7 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       vi.spyOn(api, 'gattToRadio').mockImplementation(() => write('ble')),
       vi.spyOn(api, 'disconnectGatt').mockImplementation(async () => {
         endBle();
+        for (const entry of opens) if (entry.kind === 'ble' && !entry.settled) entry.fail();
         // Main reports the end of the link before it answers.
         await new Promise((resolve) => setTimeout(resolve, 1));
         await bleClose;
@@ -595,6 +603,33 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
     (await openNumber(2, 'bb:bb')).succeed();
 
     await expectOnlyLink(second, { ble: 'bb:bb' });
+  });
+
+  describe.each(takeovers)('a Bluetooth radio is picked $how', ({ before }) => {
+    it('while another one is opening', async () => {
+      await pick('ble', 'aa:aa');
+      const first = await openNumber(1, 'aa:aa');
+      await before();
+      const second = await pick('ble', 'bb:bb');
+
+      first.succeed();
+      (await openNumber(2, 'bb:bb')).succeed();
+
+      await expectOnlyLink(second, { ble: 'bb:bb' });
+    });
+
+    it('while a lost one is opened again', async () => {
+      await connectTo('ble', 'aa:aa', 1);
+      loseLink('ble');
+      const reconnect = await openNumber(2, 'aa:aa');
+      await before();
+      const second = await pick('ble', 'bb:bb');
+
+      reconnect.succeed();
+      (await openNumber(3, 'bb:bb')).succeed();
+
+      await expectOnlyLink(second, { ble: 'bb:bb' });
+    });
   });
 
   it.each([...otherKind, { oldType: 'udp', newType: 'udp', kind: 'udp' } as const])(
@@ -1038,6 +1073,57 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       expect({ a: portA.isOpen, status: app.current.state.status }).toEqual({
         a: false,
         status: 'disconnected',
+      });
+    });
+
+    it.each(takeovers)(
+      'a USB radio that opens late is closed when another one was picked twice, $how',
+      async ({ before }) => {
+        const pickPort = (port: FakePort) => {
+          saveLastConnection('meshcom', { type: 'serial', serialPortId: port.portId });
+          return pick('serial', '');
+        };
+        portB.hold = true;
+        await pickPort(portB);
+        await runUntil(() => portB.opening);
+        await before();
+        await pickPort(portA);
+        await before();
+        const last = await pickPort(portA);
+
+        portB.succeed();
+        await runUntil(() => last() !== 'pending');
+        await advance(30_000);
+
+        expect({ connect: last(), a: portA.isOpen, b: portB.isOpen }).toEqual({
+          connect: 'done',
+          a: true,
+          b: false,
+        });
+      },
+    );
+
+    it('another protocol that opens another USB radio keeps the one picked during a reconnect', async () => {
+      // MeshCom last used the port that the other protocol opens now.
+      const signature = { usbVendorId: 7, usbProductId: 8 };
+      portB.getInfo = () => signature;
+      localStorage.setItem('mesh-client:lastSerialPortSignature', JSON.stringify(signature));
+      await connectTo('tcp', '10.0.0.7', 1);
+      loseLink('tcp');
+      const reconnect = await openNumber(2, '10.0.0.7');
+      const other = otherProtocolConnects('meshtastic', portB as unknown as SerialPort);
+      saveLastConnection('meshcom', { type: 'serial', serialPortId: 'port-a' });
+      const settled = await pick('serial', '');
+      await advance(500);
+
+      reconnect.succeed();
+      void other.claim();
+      await runUntil(() => settled() !== 'pending');
+      await advance(30_000);
+
+      expect({ a: portA.isOpen, status: app.current.state.status }).toEqual({
+        a: true,
+        status: 'configured',
       });
     });
 

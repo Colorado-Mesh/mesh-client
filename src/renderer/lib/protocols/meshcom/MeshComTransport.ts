@@ -583,6 +583,11 @@ class IpcBleMeshComConnection implements MeshComConnection {
 
   async connect(): Promise<void> {
     const { sessionId } = this;
+    // Main has one MeshCom session, and reports its end before it answers. Listening before that,
+    // this connect would take the end of an older link for its own.
+    await window.electronAPI.disconnectGatt(sessionId).catch((e: unknown) => {
+      console.debug('[renderer/lib/protocols/meshcom/MeshComTransport] catch:', e);
+    });
     const connectAbortState: { disconnected: boolean } = { disconnected: false };
     let rejectOnDisconnect: ((err: Error) => void) | undefined;
     const disconnectAborts = new Promise<never>((_, reject) => {
