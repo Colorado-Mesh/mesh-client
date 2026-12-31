@@ -14,7 +14,10 @@ import { createRfReconnectController } from './rfReconnectController';
 import { loadRendererLibSource } from './sourceContractTestHelpers';
 import { setSystemSuspended } from './systemPowerState';
 import { BLE_RECONNECT_ATTEMPT_BUDGET_MS } from './timeConstants';
-import { resetWindowsBleReconnectSkipState } from './windowsBlePairing';
+import {
+  peekWindowsBleReconnectSkip,
+  resetWindowsBleReconnectSkipState,
+} from './windowsBlePairing';
 
 vi.mock('./bleReconnectHelper', async (importOriginal) => {
   // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- vi.importOriginal needs typeof import()
@@ -326,6 +329,8 @@ describe('runLoraRfReconnectAttempt', () => {
       await promise;
       expect(setDisconnectedUi).not.toHaveBeenCalled();
       expect(runOpenAndAttach).not.toHaveBeenCalled();
+      // The panel shows a remembered result as soon as it can.
+      expect(peekWindowsBleReconnectSkip('aa:bb:cc:dd:ee:ff')).toBeNull();
     },
   );
 

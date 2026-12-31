@@ -668,7 +668,7 @@ describe('ConnectionPanel manual GATT selection', () => {
           resolveBlePairState = resolve;
         }),
       );
-      const onConnect = vi.fn().mockResolvedValue(undefined);
+      const onConnect = vi.fn(() => new Promise<void>(() => {})); // still connecting
       render(
         <ConnectionPanel
           state={disconnectedState}

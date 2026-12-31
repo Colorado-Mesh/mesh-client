@@ -113,14 +113,16 @@ function publishWindowsBleReconnectSkip(detail: WindowsBleReconnectSkipDetail): 
 /**
  * Windows auto-reconnect must not enter a WinRT connect when the bond is missing or the
  * pair-state call itself failed. `paired` and `unknown` still connect. A skip is remembered
- * so the connection panel can show the existing unpaired or blocked state.
+ * so the connection panel can show the existing unpaired or blocked state, but not when a newer
+ * connect or a cancel replaced the reconnect during the check (`isReplaced`).
  */
 export async function windowsBleAutoReconnectSkip(
   peripheralId: string,
+  isReplaced?: () => boolean,
 ): Promise<WindowsBleReconnectSkip | null> {
   if (window.electronAPI.getPlatform() !== 'win32') return null;
   const state = await getWindowsBlePairState(peripheralId);
-  if (state !== 'blocked' && state !== 'unpaired') return null;
+  if ((state !== 'blocked' && state !== 'unpaired') || isReplaced?.()) return null;
   publishWindowsBleReconnectSkip({ peripheralId, state });
   return state;
 }

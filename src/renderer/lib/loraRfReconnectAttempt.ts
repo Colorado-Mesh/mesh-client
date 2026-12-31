@@ -254,12 +254,12 @@ export async function runLoraRfReconnectAttempt<TParams>(
   if (deps.isBle(params)) {
     const peripheralId = deps.getBlePeripheralId?.(params)?.trim() ?? '';
     if (peripheralId.length > 0) {
-      const skip = await windowsBleAutoReconnectSkip(peripheralId);
-      if (
+      const isReplaced = (): boolean =>
         deps.isExplicitDisconnect() ||
         !deps.isReconnecting.get() ||
-        deps.generation.get() !== generation
-      ) {
+        deps.generation.get() !== generation;
+      const skip = await windowsBleAutoReconnectSkip(peripheralId, isReplaced);
+      if (isReplaced()) {
         flushDeferredOrEnd(deps, {
           keepReconnecting: deps.isReconnecting.get(),
           attemptToken,
