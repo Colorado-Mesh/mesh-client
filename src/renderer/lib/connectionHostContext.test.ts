@@ -71,6 +71,7 @@ describe('collectConnectionHostContext', () => {
     });
     expect(win.bleScanOwner).toBe('reticulum');
     expect(win.windowsPairState).toBe('unpaired');
+    expect(win.windowsPairStatePeripheralId).toBe('abc');
     const linux = await collectConnectionHostContext({
       protocol: 'meshcore',
       transport: 'ble',

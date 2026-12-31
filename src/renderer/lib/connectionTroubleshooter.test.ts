@@ -247,6 +247,7 @@ describe('host-context findings and one-click actions', () => {
     serialHolders: [],
     bleScanOwner: null,
     windowsPairState: null,
+    windowsPairStatePeripheralId: null,
     externalRnsd: null,
     reticulumSidecar: null,
     dualSerialPorts: false,
@@ -280,10 +281,32 @@ describe('host-context findings and one-click actions', () => {
     const findings = diagnoseConnection({
       connected: false,
       diagnostics: diagnostics(),
-      host: host({ windowsPairState: state }),
+      host: host({ windowsPairState: state, windowsPairStatePeripheralId: 'id of Radio A' }),
     });
     expect(findings[0]?.id).toBe('ble_pairing_required');
     expect(actionForFinding(findings[0], 'meshcore')).toBe('repair_device');
+    expect(findings[0]?.peripheralId).toBe('id of Radio A');
+  });
+
+  it('keeps the id of the checked radio out of the copied summary', () => {
+    const facts = host({
+      windowsPairState: 'unpaired',
+      windowsPairStatePeripheralId: 'id of Radio A',
+    });
+    const text = buildConnectionDiscordSummary({
+      protocol: 'meshcore',
+      connected: false,
+      diagnostics: diagnostics(),
+      findings: diagnoseConnection({
+        connected: false,
+        diagnostics: diagnostics(),
+        host: facts,
+      }),
+      host: facts,
+      nowMs: 10,
+    });
+    expect(text).toContain('Windows pair state: unpaired');
+    expect(text).not.toContain('Radio A');
   });
 
   it('flags a busy BLE scan owner, dual serial ports, and a running system rnsd', () => {

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -286,6 +286,53 @@ describe('ConnectionTroubleshooterCard', () => {
       off();
     }
   });
+
+  it.each(['the card', 'the dialog'])(
+    'repairs the radio that was checked, also when another one is saved since: %s',
+    async (via) => {
+      const gattPairState = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true, paired: false })
+        .mockResolvedValueOnce({ ok: true, paired: false })
+        .mockReturnValue(new Promise(() => {}));
+      window.electronAPI = {
+        ...window.electronAPI,
+        getPlatform: () => 'win32',
+        gattPairState,
+      };
+      recordGattIssue('meshcore', 'connect_timeout', 'no answer');
+      const repair = vi.fn();
+      const off = registerTroubleshooterActions('meshcore', { repair_device: repair });
+      const card = (peripheralId: string) => (
+        <ConnectionTroubleshooterCard
+          protocol="meshcore"
+          connected={false}
+          target={{ transport: 'ble', peripheralId }}
+        />
+      );
+      try {
+        const { rerender } = render(card('id of Radio A'));
+        const name = 'Remove and re-pair this radio';
+        await screen.findByRole('button', { name });
+        if (via === 'the dialog') {
+          fireEvent.click(screen.getByRole('button', { name: 'Open connection troubleshooter' }));
+          const dialog = await screen.findByRole('dialog', { name: 'Connection troubleshooter' });
+          await within(dialog).findByRole('button', { name });
+        }
+        rerender(card('id of Radio B'));
+
+        const shown = via === 'the dialog' ? within(screen.getByRole('dialog')) : screen;
+        fireEvent.click(shown.getByRole('button', { name }));
+
+        await waitFor(() => {
+          expect(repair.mock.calls).toEqual([['unpaired', 'id of Radio A']]);
+        });
+        expect(gattPairState).toHaveBeenLastCalledWith('id of Radio B');
+      } finally {
+        off();
+      }
+    },
+  );
 
   it('tells the user when a one-click fix throws', async () => {
     recordGattIssue('meshcore', 'pairing_required', 'bond needed');

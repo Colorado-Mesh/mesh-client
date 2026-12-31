@@ -2302,13 +2302,8 @@ function LoraConnectionPanelImpl({
   useEffect(
     () =>
       registerTroubleshooterActions(protocol, {
-        repair_device: (pairState) => {
-          // Only a pair state it read itself is about the last radio that was connected.
-          const checked =
-            pairState === 'unpaired' || pairState === 'blocked'
-              ? resolveTroubleshooterPreflightTarget(protocol)?.peripheralId
-              : undefined;
-          rePair(checked ?? rePairDeviceId);
+        repair_device: (_pairState, checkedId) => {
+          rePair(checkedId ?? rePairDeviceId);
         },
         reselect_serial: () => {
           setConnectionType('serial');
@@ -3184,7 +3179,7 @@ function LoraConnectionPanelImpl({
             }
           }
           setConnectionStage('connectionPanel.stageConnecting');
-          let firstTryError: Error | null = null;
+          const firstTry: { error: Error | null } = { error: null };
           try {
             await reconnectBleWithScan(
               protocol,
@@ -3192,7 +3187,7 @@ function LoraConnectionPanelImpl({
               async (resolvedId) => {
                 if (windowsReconnectAttemptRef.current !== attempt) {
                   // The user left while it was searched for again: the first try is what failed.
-                  if (firstTryError) throw firstTryError;
+                  if (firstTry.error) throw firstTry.error;
                   return;
                 }
                 const connectId = resolvedId ?? bleConnectId;
@@ -3207,7 +3202,7 @@ function LoraConnectionPanelImpl({
                 try {
                   await onConnect('ble', undefined, connectId);
                 } catch (err: unknown) {
-                  firstTryError = err instanceof Error ? err : new Error(errLikeToLogString(err));
+                  firstTry.error = err instanceof Error ? err : new Error(errLikeToLogString(err));
                   throw err;
                 }
               },
@@ -3223,7 +3218,12 @@ function LoraConnectionPanelImpl({
               setConnecting(false);
               setConnectionStage('');
             }
-          } catch (err: unknown) {
+          } catch (lastErr: unknown) {
+            // Also when the search that the user left found no radio.
+            const err =
+              windowsReconnectAttemptRef.current === attempt
+                ? lastErr
+                : (firstTry.error ?? lastErr);
             if (isReplacedConnect(ownership, err)) return;
             console.debug('[ConnectionPanel] saved Bluetooth connect ' + errLikeToLogString(err));
             if (windowsReconnectAttemptRef.current === attempt) {

@@ -235,7 +235,7 @@ export default function TroubleshootOverlay() {
       const visit = visitRef.current;
       actionVisitRef.current = visit;
       try {
-        await handler(actionDetail(finding));
+        await handler(actionDetail(finding), finding.peripheralId);
       } catch (err) {
         console.debug('[renderer/components/TroubleshootOverlay] action failed:', err);
         if (actionVisitRef.current === visitRef.current) setActionFailed(true);

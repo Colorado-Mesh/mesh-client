@@ -21,6 +21,8 @@ export interface ConnectionHostContext {
   bleScanOwner: string | null;
   /** Windows WinRT pair state of the target peripheral; null when not applicable/unknown. */
   windowsPairState: 'paired' | 'unpaired' | 'blocked' | null;
+  /** The peripheral that `windowsPairState` was read for. Not for the exported summary. */
+  windowsPairStatePeripheralId: string | null;
   /** Reticulum only: a system `rnsd` that may own the shared instance or the serial port. */
   externalRnsd: { running: boolean; serialPorts: string[] } | null;
   /** Reticulum only: live sidecar status sampled for the summary (no raw error text). */
@@ -57,6 +59,7 @@ function emptyConnectionHostContext(): ConnectionHostContext {
     serialHolders: [],
     bleScanOwner: null,
     windowsPairState: null,
+    windowsPairStatePeripheralId: null,
     externalRnsd: null,
     reticulumSidecar: null,
     dualSerialPorts: false,
@@ -157,6 +160,7 @@ export async function collectConnectionHostContext(
     );
     if (input.platform === 'win32' && input.peripheralId) {
       const peripheralId = input.peripheralId;
+      ctx.windowsPairStatePeripheralId = peripheralId;
       ctx.windowsPairState = await probe(
         'windows pair state',
         async () => {

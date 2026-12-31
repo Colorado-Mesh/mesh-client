@@ -1145,10 +1145,11 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
       await scanEnds?.();
       await connects[0].fail('radio B is gone');
 
-      // It checked the last radio that was connected, and that one lost its pairing.
+      // It checked Radio A, which has lost its pairing. The last radio is another one since.
+      saveLastConnection('meshtastic', { type: 'ble', bleDeviceId: 'id of Radio C' });
       act(() => {
         const { byProtocol } = useTroubleshooterActionsStore.getState();
-        void byProtocol.meshtastic?.repair_device?.('unpaired');
+        void byProtocol.meshtastic?.repair_device?.('unpaired', 'id of Radio A');
       });
       if (platform === 'linux') {
         const confirm = within(screen.getByRole('alertdialog'));
@@ -1348,6 +1349,30 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
 
         expect(alerts()).toHaveLength(1);
         expect(within(radioCard()).getByRole('button', { name: 'Connect' })).toBeInTheDocument();
+      },
+    );
+
+    it.each(BLUETOOTH)(
+      'the error of a saved $protocol Bluetooth radio is kept when a second search finds nothing on $platform',
+      async ({ protocol, platform }) => {
+        mockBluetooth(platform);
+        saveDevice(protocol, 'ble', 'Radio A', 7);
+        renderPanel(protocol);
+        reconnect('Radio A');
+        const endScan = () => scanEnds?.();
+        await scanStarted();
+        await endScan();
+        show(OTHER[protocol]);
+        scanEnds = undefined;
+        await connects[0].fail('connect_timeout: no answer');
+        await scanStarted();
+        await endScan();
+        await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+
+        show(protocol);
+
+        expect(connects).toHaveLength(1);
+        expect(alerts()).toEqual([expect.stringContaining('Bluetooth connection timed out')]);
       },
     );
 

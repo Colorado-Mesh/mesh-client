@@ -177,7 +177,7 @@ export function ConnectionTroubleshooterModal({
       if (!handler) return;
       setActionFailed(false);
       try {
-        await handler(actionDetail(finding));
+        await handler(actionDetail(finding), finding.peripheralId);
       } catch (err) {
         console.debug('[renderer/components/ConnectionTroubleshooterModal] action failed:', err);
         setActionFailed(true);

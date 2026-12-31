@@ -109,7 +109,7 @@ export function ConnectionTroubleshooterCard({
     if (!handler) return;
     setActionFailed(false);
     try {
-      await handler(actionDetail(top));
+      await handler(actionDetail(top), top.peripheralId);
     } catch (err) {
       console.debug('[renderer/components/ConnectionTroubleshooterCard] action failed:', err);
       setActionFailed(true);
