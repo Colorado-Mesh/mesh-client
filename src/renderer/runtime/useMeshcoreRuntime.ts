@@ -1847,6 +1847,8 @@ export function useMeshcoreRuntime() {
   const meshcoreConnectRequestRef = useRef(0);
   /** Changes with every connect and disconnect, but not when an OpenHop send reopens its link. */
   const meshcoreRadioSessionRef = useRef(0);
+  /** The identity whose link an OpenHop send reopens. There is no live one until that is done. */
+  const meshcoreReopeningIdentityRef = useRef<string | null>(null);
   /** The request of the newest such connect. Equal to the one above only while it prepares. */
   const meshcoreWaitingConnectRequestRef = useRef<number | null>(null);
   // Map pubKeyPrefix (6-byte hex) → nodeId for DM routing
@@ -1892,11 +1894,12 @@ export function useMeshcoreRuntime() {
    * load is per-instance, so it cannot use store emptiness — App hydration fills the same bucket.
    */
   const meshcoreNodesAppliedRef = useRef(false);
-  /** Store bucket for this tab: live identity, pending driver identity, else the offline slot. */
+  /** Store bucket for this tab: live, pending or reopening identity, else the offline slot. */
   const resolveMeshcoreStoreIdentityId = useCallback((): string | null => {
     return (
       meshcoreIdentityIdRef.current ??
       meshcorePendingDriverIdentityRef.current ??
+      meshcoreReopeningIdentityRef.current ??
       getOfflineIdentityIdForProtocol('meshcore')
     );
   }, []);
@@ -4853,7 +4856,14 @@ export function useMeshcoreRuntime() {
       // (BLE auto-connect vs manual TCP race — openMeshCoreTransport can leave a live
       // meshcore:tcp socket before attachRfSession sets driverConnected).
       meshcoreSetupGenerationRef.current += 1;
-      if (!opts?.openHopUserTxReopen) meshcoreRadioSessionRef.current += 1;
+      if (opts?.openHopUserTxReopen) {
+        // Null when the reopen before this one failed. It is still the same session then.
+        meshcoreReopeningIdentityRef.current =
+          meshcoreIdentityIdRef.current ?? meshcoreReopeningIdentityRef.current;
+      } else {
+        meshcoreRadioSessionRef.current += 1;
+        meshcoreReopeningIdentityRef.current = null;
+      }
       if (!opts?.preserveReconnectState) {
         meshcoreConnectRequestRef.current += 1;
         // An OpenHop send may still be reopening the old link. It must not wait for this one, and
@@ -5182,6 +5192,7 @@ export function useMeshcoreRuntime() {
       const disconnectDriver = opts?.disconnectDriver !== false;
       meshcoreExplicitDisconnectRef.current = true;
       meshcoreRadioSessionRef.current += 1;
+      meshcoreReopeningIdentityRef.current = null;
       // Ends a connect that still waits for the older radio to close.
       meshcoreConnectRequestRef.current += 1;
       serialRediscoveryStopRef.current?.();

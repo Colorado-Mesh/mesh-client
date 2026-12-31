@@ -8,13 +8,18 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
+import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 import { touch } from '@/shared/touch';
 
 import { connectionDriver } from '../lib/drivers/ConnectionDriver';
+import { getIdentityChatMessages } from '../lib/identityStoreReads';
 import {
   isMeshcoreTcpOpenHopDeadAccepted,
   setMeshcoreTcpOpenHopDeadAccepted,
 } from '../lib/meshcore/meshcoreTcpInitBurst';
+import { ensureMeshProfileIdentitiesForProfile } from '../lib/meshProfiles/ensureMeshProfileIdentities';
+import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
+import { getOfflineIdentityIdForProtocol } from '../lib/offlineProtocolIdentities';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
 import { getMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import { MESHCORE_OPENHOP_SEND_TIMEOUT_MS } from '../lib/timeConstants';
@@ -722,8 +727,16 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
     });
 
     describe('a reaction picked while another one reopens the link', () => {
+      afterEach(() => {
+        setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
+      });
+
       /** Two reactions to one message. The first is with the radio, the second waits its turn. */
-      async function reactTwice(result: Awaited<ReturnType<typeof connectOpenHop>>) {
+      async function reactTwice(
+        result: Awaited<ReturnType<typeof connectOpenHop>>,
+        when: 'before' | 'after' = 'after',
+        failsBefore = false,
+      ) {
         const message = await start(() => result.current.sendMessage('hello', 0));
         await runFor(10, () => message() !== 'pending');
         const target = result.current.messages.at(-1);
@@ -732,21 +745,54 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
           start(() => result.current.sendReaction(glyph, target?.timestamp ?? 0, 0));
         // The link of the first send closes when it is done.
         await runFor(3, () => false);
+        if (failsBefore) {
+          radio.reachable = false;
+          const failed = await react('👍');
+          await runFor(60, () => failed() !== 'pending');
+          expect(failed()).toMatch(/Error/);
+          radio.reachable = true;
+        }
         rpc.answersSends = false;
         const sent = rpc.sends.length;
-        const first = await react('👍');
-        await vi.waitFor(() => {
-          expect(getMeshcoreSession().isOpenHopReopening?.()).toBe(true);
+        const openLink = vi.mocked(window.electronAPI.meshcore.tcp.connect);
+        const open = openLink.getMockImplementation();
+        openLink.mockImplementation(async (...args) => {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 2_000);
+          });
+          return open?.(...args);
         });
+        const opened = openLink.mock.calls.length;
+        const first = await react('👍');
+        if (when === 'after') await runFor(10, () => openLink.mock.calls.length > opened);
+        expect(getMeshcoreSession().isOpenHopReopening?.()).toBe(true);
+        expect(openLink.mock.calls.length - opened).toBe(when === 'after' ? 1 : 0);
         const second = await react('🎉');
         await runFor(10, () => rpc.sends.length > sent);
         expect(second()).toBe('pending');
         return { first, second, sent };
       }
 
-      it('is sent after it', async () => {
+      it.each([
+        { when: 'before', profile: null, failsBefore: false },
+        { when: 'after', profile: null, failsBefore: false },
+        { when: 'after', profile: null, failsBefore: true },
+        { when: 'after', profile: 'travel-uuid-1', failsBefore: false },
+      ] as const)('is sent after it: %o', async ({ when, profile, failsBefore }) => {
+        if (profile) {
+          setMeshProfileState({
+            profiles: [{ id: profile, name: 'Travel', createdAt: 2 }],
+            activeProfileId: profile,
+            loaded: true,
+          });
+          ensureMeshProfileIdentitiesForProfile(profile);
+        }
         const result = await connectOpenHop();
-        const { first, second, sent } = await reactTwice(result);
+        const { first, second, sent } = await reactTwice(result, when, failsBefore);
+        if (profile) {
+          const { meshcore } = meshProfileMtMcIdentityIds(profile);
+          expect(getIdentityChatMessages(meshcore).map((m) => m.payload)).toEqual(['hello']);
+        }
 
         rpc.answersSends = true;
         await act(async () => {
@@ -784,6 +830,42 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
         expect(second()).toMatch(/radio changed/);
         expect(rpc.sends).toHaveLength(sent + 1);
       });
+    });
+
+    it.each([
+      [
+        'a disconnect',
+        (result: Awaited<ReturnType<typeof connectOpenHop>>) => result.current.disconnect(),
+      ],
+      [
+        'a connect to another radio',
+        (result: Awaited<ReturnType<typeof connectOpenHop>>) => {
+          vi.mocked(window.electronAPI.meshcore.tcp.connect).mockImplementation(
+            () =>
+              new Promise((_resolve, reject) => {
+                setTimeout(() => {
+                  reject(new Error('connect ETIMEDOUT 10.0.0.8:5000'));
+                }, 10_000);
+              }),
+          );
+          return result.current.connect('tcp', '10.0.0.8:5000');
+        },
+      ],
+    ])('no longer writes to the reopened session after %s', async (_name, leave) => {
+      const result = await connectOpenHop();
+      const send = await start(() => result.current.sendMessage('hello', 0));
+      await runFor(10, () => send() !== 'pending');
+      expect({ send: send(), opens: radio.opens }).toEqual({ send: 'done', opens: 2 });
+
+      const left = await start(() => leave(result));
+      await runFor(5, () => false);
+      await act(() => result.current.deleteNode(0x1234));
+
+      expect(vi.mocked(window.electronAPI.db.deleteMeshcoreContact).mock.lastCall).toEqual([
+        getOfflineIdentityIdForProtocol('meshcore'),
+        0x1234,
+      ]);
+      await runFor(15, () => left() !== 'pending');
     });
 
     it('does not hold up the next full connect', async () => {
