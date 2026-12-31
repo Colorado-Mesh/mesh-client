@@ -5,20 +5,28 @@ import type { ConnectionType } from '../types';
 
 /** RF session lifecycle API registered by the Meshtastic runtime mount ([#375]/[#377]). */
 export interface MeshtasticSessionApi {
-  /** Returns the reconnect generation captured for this connect attempt. */
+  /**
+   * Returns the reconnect generation captured for this connect attempt, or null when a newer
+   * connect or a cancel came while the older radio was closing: then do not open.
+   */
   prepareRfConnect: (
     type: ConnectionType,
     httpAddress?: string,
     blePeripheralId?: string,
     lastSerialPortId?: string | null,
-  ) => Promise<number>;
+  ) => Promise<number | null>;
   attachRfSession: (
     driverIdentityId: string,
     type: ConnectionType,
     device?: MeshDevice,
     attemptGeneration?: number,
   ) => Promise<void>;
-  handleRfConnectFailure: (driverIdentityId?: string, reason?: unknown) => Promise<void>;
+  /** With `attemptGeneration`, does nothing once a newer connect has started. */
+  handleRfConnectFailure: (
+    driverIdentityId?: string,
+    reason?: unknown,
+    attemptGeneration?: number,
+  ) => Promise<void>;
   finalizeDriverDisconnect: (opts?: { disconnectDriver?: boolean }) => Promise<void>;
   /**
    * Latch the user-disconnect flag wake reconnect already checks.

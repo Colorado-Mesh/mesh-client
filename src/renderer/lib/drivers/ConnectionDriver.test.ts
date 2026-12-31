@@ -390,37 +390,6 @@ describe('ConnectionDriver', () => {
     expect(useConnectionStore.getState().connections[identityId]).toBeUndefined();
   });
 
-  it('releaseSlot drops a superseded slot without destroying its device', async () => {
-    const params: TransportParams = { type: 'ble', peripheralId: `release-slot-${Date.now()}` };
-    const first = { kind: 'first-device' } as unknown as MeshDevice;
-    const second = { kind: 'second-device' } as unknown as MeshDevice;
-    const firstTeardown = vi.fn();
-    const secondTeardown = vi.fn();
-    vi.spyOn(meshtasticProtocol, 'createDevice')
-      .mockResolvedValueOnce(first)
-      .mockResolvedValueOnce(second);
-    vi.spyOn(meshtasticProtocol, 'subscribe')
-      .mockReturnValueOnce(firstTeardown)
-      .mockReturnValueOnce(secondTeardown);
-    const destroy = vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
-
-    const firstOpen = await connectionDriver.connect('meshtastic', params);
-    const secondOpen = await connectionDriver.connect('meshtastic', params);
-    expect(firstOpen.identityId).toBe(secondOpen.identityId);
-    expect(connectionDriver.getHandle(firstOpen.identityId)).toBe(first);
-
-    await connectionDriver.releaseSlot(firstOpen.transportId);
-
-    expect(connectionDriver.getSlot(firstOpen.transportId)).toBeUndefined();
-    expect(firstTeardown).toHaveBeenCalledTimes(1);
-    expect(destroy).not.toHaveBeenCalled();
-    expect(connectionDriver.getHandle(firstOpen.identityId)).toBe(second);
-    expect(connectionDriver.findTransportIdForHandle(second)).toBe(secondOpen.transportId);
-    expect(useConnectionStore.getState().connections[firstOpen.identityId].status).not.toBe(
-      'disconnected',
-    );
-  });
-
   it('retireOpenTransport releases a stale slot under the gate when a sibling lives', async () => {
     const params: TransportParams = { type: 'ble', peripheralId: `retire-sibling-${Date.now()}` };
     const first = { kind: 'first-device' } as unknown as MeshDevice;

@@ -1,10 +1,10 @@
 import type { MeshDevice } from '@meshtastic/core';
 
-import { getSerialPortFromMeshTransport, safeDisconnect } from '../connection';
+import { getSerialPortFromMeshTransport } from '../connection';
+import { connectionDriver } from '../drivers/ConnectionDriver';
 import { errLikeToLogString } from '../errLikeToLogString';
-import { TransportHttpIpc } from '../transportHttpIpc';
-import { TransportSidecarGatt } from '../transportSidecarGatt';
-import { TransportTcpIpc } from '../transportTcpIpc';
+import { releasePublishedSerialOpenHoldIfMatch } from '../serialPortClaim';
+import type { ConnectionType } from '../types';
 
 /** Thrown by `attachRfSession` when a newer connect bumped reconnect generation mid-configure. */
 export const MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE = 'Attach superseded during configure';
@@ -16,9 +16,6 @@ export const MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE = 'Attach superseded during co
 export function isMeshtasticAttachSupersededError(err: unknown): boolean {
   return errLikeToLogString(err).includes(MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE);
 }
-
-export type SupersededStaleCleanupMode =
-  'noop-current-owner' | 'soft-retire-shared-transport' | 'safe-disconnect';
 
 interface RetireInboundTransport {
   retireInbound: () => void;
@@ -32,64 +29,12 @@ function hasRetireInbound(transport: unknown): transport is RetireInboundTranspo
   );
 }
 
-/**
- * True when safeDisconnect on the stale device would tear down a transport the live owner
- * still needs. BLE/TCP/HTTP use one main-process session (IPC has no per-device owner);
- * serial is shared only when both MeshDevices wrap the same SerialPort instance.
- */
-function staleDeviceSharesLiveTransport(
-  currentDevice: MeshDevice | null,
-  staleDevice: MeshDevice,
-): boolean {
-  const transport = staleDevice.transport;
-  if (
-    transport instanceof TransportSidecarGatt ||
-    transport instanceof TransportTcpIpc ||
-    transport instanceof TransportHttpIpc
-  ) {
-    return true;
-  }
-  if (!currentDevice) return false;
-  const stalePort = getSerialPortFromMeshTransport(staleDevice.transport);
-  const livePort = getSerialPortFromMeshTransport(currentDevice.transport);
-  return stalePort != null && livePort != null && stalePort === livePort;
-}
-
-/**
- * How to retire a superseded attempt's opened device without harming a newer live session.
- */
-export function supersededStaleDeviceCleanupMode(
-  currentDevice: MeshDevice | null,
-  staleDevice: MeshDevice,
-): SupersededStaleCleanupMode {
-  if (currentDevice === staleDevice) return 'noop-current-owner';
-  if (staleDeviceSharesLiveTransport(currentDevice, staleDevice)) {
-    return 'soft-retire-shared-transport';
-  }
-  return 'safe-disconnect';
-}
-
 /** Map a configure rejection to superseded vs propagate for the current attach generation. */
 export function attachConfigureFailureAction(
   currentGeneration: number,
   attemptGeneration: number,
 ): 'superseded' | 'propagate' {
   return currentGeneration !== attemptGeneration ? 'superseded' : 'propagate';
-}
-
-/**
- * Live owner passed to {@link cleanupSupersededStaleOpenedDevice}.
- * When the attempt is not superseded and deviceRef still points at it, retain noop-current-owner.
- * Superseded attempts always pass `attemptSuperseded: true` so equal refs still soft-retire.
- */
-export function resolveSupersededAttemptLiveOwner(
-  deviceRef: MeshDevice | null,
-  attemptDevice: MeshDevice,
-  attemptSuperseded: boolean,
-): MeshDevice | null {
-  if (!attemptSuperseded && deviceRef === attemptDevice) return deviceRef;
-  if (deviceRef != null && deviceRef !== attemptDevice) return deviceRef;
-  return null;
 }
 
 /**
@@ -130,16 +75,31 @@ async function softRetireMeshtasticDeviceWithoutSessionDisconnect(
   }
 }
 
-/** Clean up a superseded attempt's device; never session-disconnect while a newer owner is live. */
-export async function cleanupSupersededStaleOpenedDevice(
-  currentDevice: MeshDevice | null,
-  staleDevice: MeshDevice,
+/**
+ * Release the link an abandoned connect or auto-reconnect opened, and nothing else.
+ *
+ * All radios of a mesh profile share one driver identity, so disconnecting the identity would also
+ * close the connect that replaced this one. `wanted` is what the app is connecting to now. Main
+ * keeps one BLE, one TCP and one HTTP session for Meshtastic: with the same kind of link, it has
+ * already swapped this session for the newer one, so a live newer slot means there is nothing left
+ * to close. With another kind, or none, this link is still open and has to be closed.
+ */
+export async function releaseMeshtasticOpen(
+  transportId: string,
+  wanted: ConnectionType | null,
 ): Promise<void> {
-  const mode = supersededStaleDeviceCleanupMode(currentDevice, staleDevice);
-  if (mode === 'noop-current-owner') return;
-  if (mode === 'soft-retire-shared-transport') {
-    await softRetireMeshtasticDeviceWithoutSessionDisconnect(staleDevice);
+  const slot = connectionDriver.getSlot(transportId);
+  if (!slot) return;
+  if (slot.type !== 'serial' && slot.type !== wanted) {
+    await connectionDriver.disconnectTransport(transportId);
     return;
   }
-  await safeDisconnect(staleDevice);
+  const device = slot.handle as MeshDevice;
+  const { liveSibling, samePortSibling } = await connectionDriver.retireOpenTransport(transportId, {
+    sharedSession: slot.type !== 'serial',
+    serialPortOf: (handle) => getSerialPortFromMeshTransport((handle as MeshDevice).transport),
+  });
+  if (liveSibling) await softRetireMeshtasticDeviceWithoutSessionDisconnect(device);
+  const port = slot.type === 'serial' ? getSerialPortFromMeshTransport(device.transport) : null;
+  if (port && !samePortSibling) await releasePublishedSerialOpenHoldIfMatch('meshtastic', port);
 }

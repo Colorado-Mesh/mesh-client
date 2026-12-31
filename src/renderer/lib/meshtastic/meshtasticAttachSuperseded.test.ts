@@ -1,61 +1,24 @@
 import type { MeshDevice } from '@meshtastic/core';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { TransportHttpIpc } from '../transportHttpIpc';
-import { TransportSidecarGatt } from '../transportSidecarGatt';
-import { TransportTcpIpc } from '../transportTcpIpc';
+import { MESH_PROFILE_DEFAULT_ID } from '@/shared/meshProfileIdentityIds';
+
+import { connectionDriver } from '../drivers/ConnectionDriver';
+import { setMeshProfileState } from '../meshProfiles/meshProfileStore';
+import { ensureOfflineProtocolIdentities } from '../offlineProtocolIdentities';
+import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
+import {
+  getSerialOpenHold,
+  publishSerialOpenHold,
+  releasePublishedSerialOpenHold,
+} from '../serialPortClaim';
+import type { TransportParams } from '../types';
 import {
   attachConfigureFailureAction,
-  cleanupSupersededStaleOpenedDevice,
   isMeshtasticAttachSupersededError,
   MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE,
-  resolveSupersededAttemptLiveOwner,
-  supersededStaleDeviceCleanupMode,
+  releaseMeshtasticOpen,
 } from './meshtasticAttachSuperseded';
-
-vi.mock('../connection', async (importOriginal) => {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- vi.importOriginal needs typeof import()
-  const actual = await importOriginal<typeof import('../connection')>();
-  return {
-    ...actual,
-    safeDisconnect: vi.fn().mockResolvedValue(undefined),
-  };
-});
-
-import { safeDisconnect } from '../connection';
-
-/** Avoid constructing real GATT transports (needs window.electronAPI) in node tests. */
-function fakeSidecarGattTransport(): TransportSidecarGatt & {
-  retireInbound: ReturnType<typeof vi.fn>;
-} {
-  const retireInbound = vi.fn();
-  const transport = {
-    retireInbound,
-    toDevice: { close: vi.fn() },
-  } as unknown as TransportSidecarGatt & {
-    retireInbound: ReturnType<typeof vi.fn>;
-  };
-  Object.setPrototypeOf(transport, TransportSidecarGatt.prototype);
-  return transport;
-}
-
-function fakeTcpTransport(): TransportTcpIpc & { retireInbound: ReturnType<typeof vi.fn> } {
-  const retireInbound = vi.fn();
-  const transport = { retireInbound } as unknown as TransportTcpIpc & {
-    retireInbound: ReturnType<typeof vi.fn>;
-  };
-  Object.setPrototypeOf(transport, TransportTcpIpc.prototype);
-  return transport;
-}
-
-function fakeHttpTransport(): TransportHttpIpc & { retireInbound: ReturnType<typeof vi.fn> } {
-  const retireInbound = vi.fn();
-  const transport = { retireInbound } as unknown as TransportHttpIpc & {
-    retireInbound: ReturnType<typeof vi.fn>;
-  };
-  Object.setPrototypeOf(transport, TransportHttpIpc.prototype);
-  return transport;
-}
 
 describe('isMeshtasticAttachSupersededError', () => {
   it('matches the attachRfSession supersession message', () => {
@@ -79,148 +42,148 @@ describe('attachConfigureFailureAction', () => {
   });
 });
 
-describe('supersededStaleDeviceCleanupMode', () => {
-  it('rejects cleanup when the current device is still the opened device', () => {
-    const device = { transport: {} } as unknown as MeshDevice;
-    expect(supersededStaleDeviceCleanupMode(device, device)).toBe('noop-current-owner');
-  });
+describe('releaseMeshtasticOpen', () => {
+  const destroyed: unknown[] = [];
+  let identityIds: Set<string>;
 
-  it('soft-retires shared GATT when a newer device owns the session', () => {
-    const live = { transport: fakeSidecarGattTransport() } as unknown as MeshDevice;
-    const stale = { transport: fakeSidecarGattTransport() } as unknown as MeshDevice;
-    expect(supersededStaleDeviceCleanupMode(live, stale)).toBe('soft-retire-shared-transport');
-  });
-
-  it('soft-retires shared TCP/HTTP even when deviceRef was cleared mid-open', () => {
-    const staleTcp = { transport: fakeTcpTransport() } as unknown as MeshDevice;
-    const staleHttp = { transport: fakeHttpTransport() } as unknown as MeshDevice;
-    expect(supersededStaleDeviceCleanupMode(null, staleTcp)).toBe('soft-retire-shared-transport');
-    expect(supersededStaleDeviceCleanupMode(null, staleHttp)).toBe('soft-retire-shared-transport');
-  });
-
-  it('soft-retires when stale and live share the same SerialPort', () => {
-    const sharedPort = { close: vi.fn() } as unknown as SerialPort;
-    const live = { transport: { port: sharedPort }, complete: vi.fn() } as unknown as MeshDevice;
-    const stale = { transport: { port: sharedPort }, complete: vi.fn() } as unknown as MeshDevice;
-    expect(supersededStaleDeviceCleanupMode(live, stale)).toBe('soft-retire-shared-transport');
-  });
-
-  it('safe-disconnects unrelated non-shared transports when not current', () => {
-    const live = { transport: {} } as unknown as MeshDevice;
-    const stale = { transport: {} } as unknown as MeshDevice;
-    expect(supersededStaleDeviceCleanupMode(live, stale)).toBe('safe-disconnect');
-  });
-});
-
-describe('resolveSupersededAttemptLiveOwner', () => {
-  it('keeps noop-current-owner when refs match and the attempt is still live', () => {
-    const device = { transport: fakeSidecarGattTransport() } as unknown as MeshDevice;
-    expect(resolveSupersededAttemptLiveOwner(device, device, false)).toBe(device);
-  });
-
-  it('treats equal refs as no live owner when the attempt is superseded', () => {
-    const device = { transport: fakeSidecarGattTransport() } as unknown as MeshDevice;
-    expect(resolveSupersededAttemptLiveOwner(device, device, true)).toBe(null);
-    expect(resolveSupersededAttemptLiveOwner(null, device, true)).toBe(null);
-  });
-
-  it('returns the live device when a newer session owns deviceRef', () => {
-    const live = { transport: fakeSidecarGattTransport() } as unknown as MeshDevice;
-    const stale = { transport: fakeSidecarGattTransport() } as unknown as MeshDevice;
-    expect(resolveSupersededAttemptLiveOwner(live, stale, true)).toBe(live);
-  });
-});
-
-describe('cleanupSupersededStaleOpenedDevice', () => {
   beforeEach(() => {
-    vi.mocked(safeDisconnect).mockClear();
+    destroyed.length = 0;
+    identityIds = new Set();
+    // With a mesh profile loaded, all radios get the profile's one Meshtastic identity.
+    ensureOfflineProtocolIdentities();
+    setMeshProfileState({ activeProfileId: MESH_PROFILE_DEFAULT_ID, loaded: true });
+    vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+    vi.spyOn(meshtasticProtocol, 'destroyDevice').mockImplementation((device) => {
+      destroyed.push(device);
+      return Promise.resolve();
+    });
   });
 
-  it('soft-retires GATT/TCP/HTTP when refs match but supersession cleared live owner to null', async () => {
-    const gatt = fakeSidecarGattTransport();
-    const stale = { transport: gatt, complete: vi.fn() } as unknown as MeshDevice;
-    const liveOwner = resolveSupersededAttemptLiveOwner(stale, stale, true);
-    await cleanupSupersededStaleOpenedDevice(liveOwner, stale);
-    expect(gatt.retireInbound).toHaveBeenCalledTimes(1);
-    expect(safeDisconnect).not.toHaveBeenCalled();
+  afterEach(async () => {
+    for (const id of identityIds) await connectionDriver.disconnect(id);
+    await releasePublishedSerialOpenHold('meshtastic');
+    setMeshProfileState({ activeProfileId: null, loaded: false });
+    vi.restoreAllMocks();
   });
 
-  it('does not disconnect when the opened device still owns the connection', async () => {
-    const device = {
-      transport: {},
-      complete: vi.fn(),
-    } as unknown as MeshDevice;
-    await cleanupSupersededStaleOpenedDevice(device, device);
-    expect(safeDisconnect).not.toHaveBeenCalled();
-    expect(device.complete).not.toHaveBeenCalled();
+  async function open(params: TransportParams, transport: object = { retireInbound: vi.fn() }) {
+    const device = { transport, complete: vi.fn() };
+    vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValueOnce(
+      device as unknown as MeshDevice,
+    );
+    const { identityId, transportId } = await connectionDriver.connect('meshtastic', params);
+    identityIds.add(identityId);
+    return { device, transportId };
+  }
+
+  function serialPort(): SerialPort {
+    return { close: vi.fn().mockResolvedValue(undefined) } as unknown as SerialPort;
+  }
+
+  const tcp = { type: 'tcp', host: '10.0.0.7' } as const;
+  const http = { type: 'http', host: '10.0.0.7' } as const;
+  const ble = { type: 'ble', peripheralId: 'aa:aa' } as const;
+
+  it.each([tcp, http, ble])(
+    'leaves the shared $type session to a newer open of that kind',
+    async (params) => {
+      const own = await open(params);
+      const newer = await open(params);
+      expect(identityIds.size).toBe(1);
+
+      await releaseMeshtasticOpen(own.transportId, params.type);
+
+      expect(destroyed).toEqual([]);
+      expect(connectionDriver.getSlot(own.transportId)).toBeUndefined();
+      expect(connectionDriver.getSlot(newer.transportId)?.handle).toBe(newer.device);
+      // It stops reading, so it does not decode what the newer one receives.
+      expect(own.device.complete).toHaveBeenCalledTimes(1);
+      expect(
+        (own.device.transport as { retireInbound: () => void }).retireInbound,
+      ).toHaveBeenCalled();
+      expect(newer.device.complete).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { own: tcp, newer: ble },
+    { own: ble, newer: tcp },
+    { own: http, newer: tcp },
+    { own: tcp, newer: http },
+  ])(
+    'closes its $own.type session when the newer open is $newer.type',
+    async ({ own: ownParams, newer: newerParams }) => {
+      const own = await open(ownParams);
+      const newer = await open(newerParams);
+
+      await releaseMeshtasticOpen(own.transportId, newerParams.type);
+
+      expect(destroyed).toEqual([own.device]);
+      expect(connectionDriver.getSlot(newer.transportId)?.handle).toBe(newer.device);
+    },
+  );
+
+  it.each([
+    { wanted: null, name: 'nothing is wanted' },
+    { wanted: 'tcp' as const, name: 'the newer connect has not opened' },
+  ])('closes its session when $name', async ({ wanted }) => {
+    const own = await open(tcp);
+
+    await releaseMeshtasticOpen(own.transportId, wanted);
+
+    expect(destroyed).toEqual([own.device]);
+    expect(connectionDriver.getSlot(own.transportId)).toBeUndefined();
   });
 
-  it('retires an owned stale GATT transport via retireInbound without safeDisconnect', async () => {
-    const liveTransport = fakeSidecarGattTransport();
-    const staleTransport = fakeSidecarGattTransport();
-    const live = { transport: liveTransport, complete: vi.fn() } as unknown as MeshDevice;
-    const stale = { transport: staleTransport, complete: vi.fn() } as unknown as MeshDevice;
+  it('does nothing for a link that is already released', async () => {
+    const own = await open(tcp);
+    await releaseMeshtasticOpen(own.transportId, null);
+    const newer = await open(tcp);
 
-    await cleanupSupersededStaleOpenedDevice(live, stale);
+    await releaseMeshtasticOpen(own.transportId, null);
 
-    expect(safeDisconnect).not.toHaveBeenCalled();
-    expect(stale.complete).toHaveBeenCalledTimes(1);
-    expect(staleTransport.retireInbound).toHaveBeenCalledTimes(1);
-    expect(liveTransport.retireInbound).not.toHaveBeenCalled();
-    expect(staleTransport.toDevice.close).not.toHaveBeenCalled();
+    expect(destroyed).toEqual([own.device]);
+    expect(connectionDriver.getSlot(newer.transportId)?.handle).toBe(newer.device);
   });
 
-  it('soft-retires stale TCP after a newer owner opens without session disconnect', async () => {
-    const liveTransport = fakeTcpTransport();
-    const staleTransport = fakeTcpTransport();
-    const live = { transport: liveTransport, complete: vi.fn() } as unknown as MeshDevice;
-    const stale = { transport: staleTransport, complete: vi.fn() } as unknown as MeshDevice;
+  it('closes its own serial port when the newer open uses another one', async () => {
+    const newerPort = serialPort();
+    const own = await open({ type: 'serial' }, { port: serialPort() });
+    const newer = await open({ type: 'serial' }, { port: newerPort });
+    publishSerialOpenHold('meshtastic', newerPort);
 
-    await cleanupSupersededStaleOpenedDevice(live, stale);
+    await releaseMeshtasticOpen(own.transportId, 'serial');
 
-    expect(safeDisconnect).not.toHaveBeenCalled();
-    expect(staleTransport.retireInbound).toHaveBeenCalledTimes(1);
-    expect(liveTransport.retireInbound).not.toHaveBeenCalled();
+    expect(destroyed).toEqual([own.device]);
+    expect(connectionDriver.getSlot(newer.transportId)?.handle).toBe(newer.device);
+    expect(getSerialOpenHold('meshtastic')).toBe(newerPort);
   });
 
-  it('soft-retires stale HTTP after a newer owner opens without session disconnect', async () => {
-    const liveTransport = fakeHttpTransport();
-    const staleTransport = fakeHttpTransport();
-    const live = { transport: liveTransport, complete: vi.fn() } as unknown as MeshDevice;
-    const stale = { transport: staleTransport, complete: vi.fn() } as unknown as MeshDevice;
+  it('leaves a serial port open that the newer open uses too', async () => {
+    const port = serialPort();
+    const cancel = vi.fn().mockResolvedValue(undefined);
+    const own = await open({ type: 'serial' }, { port, fromDevice: { cancel } });
+    const newer = await open({ type: 'serial' }, { port });
+    publishSerialOpenHold('meshtastic', port);
 
-    await cleanupSupersededStaleOpenedDevice(live, stale);
+    await releaseMeshtasticOpen(own.transportId, 'serial');
 
-    expect(safeDisconnect).not.toHaveBeenCalled();
-    expect(staleTransport.retireInbound).toHaveBeenCalledTimes(1);
-    expect(liveTransport.retireInbound).not.toHaveBeenCalled();
+    expect(destroyed).toEqual([]);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(connectionDriver.getSlot(newer.transportId)?.handle).toBe(newer.device);
+    expect(getSerialOpenHold('meshtastic')).toBe(port);
   });
 
-  it('does not close a SerialPort shared with the live device', async () => {
-    const close = vi.fn();
-    const sharedPort = { close, readable: {}, writable: {} } as unknown as SerialPort;
-    const fromDeviceCancel = vi.fn().mockResolvedValue(undefined);
-    const live = {
-      transport: { port: sharedPort, fromDevice: { cancel: vi.fn() } },
-      complete: vi.fn(),
-    } as unknown as MeshDevice;
-    const stale = {
-      transport: { port: sharedPort, fromDevice: { cancel: fromDeviceCancel } },
-      complete: vi.fn(),
-    } as unknown as MeshDevice;
+  it('gives up its serial port when the newer open is not serial', async () => {
+    const port = serialPort();
+    const own = await open({ type: 'serial' }, { port });
+    const newer = await open(tcp);
+    publishSerialOpenHold('meshtastic', port);
 
-    await cleanupSupersededStaleOpenedDevice(live, stale);
+    await releaseMeshtasticOpen(own.transportId, 'tcp');
 
-    expect(safeDisconnect).not.toHaveBeenCalled();
-    expect(stale.complete).toHaveBeenCalledTimes(1);
-    expect(fromDeviceCancel).toHaveBeenCalledTimes(1);
-    expect(close).not.toHaveBeenCalled();
-  });
-
-  it('safeDisconnects a non-shared stale transport', async () => {
-    const live = { transport: {}, complete: vi.fn() } as unknown as MeshDevice;
-    const stale = { transport: {}, complete: vi.fn() } as unknown as MeshDevice;
-    await cleanupSupersededStaleOpenedDevice(live, stale);
-    expect(safeDisconnect).toHaveBeenCalledWith(stale);
+    expect(destroyed).toEqual([own.device]);
+    expect(connectionDriver.getSlot(newer.transportId)?.handle).toBe(newer.device);
+    expect(getSerialOpenHold('meshtastic')).toBeNull();
   });
 });

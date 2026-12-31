@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { useAllProtocolConnectionActions } from './useAllProtocolConnectionActions';
 
 vi.mock('./useConnect', () => ({
-  useConnect: () => vi.fn().mockResolvedValue('id-driver'),
+  useConnect: () => vi.fn().mockResolvedValue({ identityId: 'id-driver', transportId: 't-1' }),
 }));
 
 describe('useAllProtocolConnectionActions', () => {
