@@ -666,6 +666,41 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
       expect({ sends: rpc.sends.length, opens: radio.opens }).toEqual({ sends: 0, opens: 1 });
     });
 
+    // The older link can take long to close: another protocol's connect may be ahead of it.
+    it.each([1, 5])(
+      'does not touch the radio picked while the older link takes %s s to close',
+      async (seconds) => {
+        const result = await connectOpenHop();
+        let closed = (): void => {};
+        vi.mocked(window.electronAPI.meshcore.tcp.disconnect).mockImplementationOnce(
+          () => new Promise((resolve) => (closed = resolve)),
+        );
+        rpc.getContacts = () => Promise.resolve([]);
+        const connect = await start(() => result.current.connect('tcp', '10.0.0.8:5000'));
+        const send = await start(() => result.current.sendMessage('for the older radio', 0));
+        await runFor(seconds, () => false);
+        closed();
+        await runFor(60, () => false);
+
+        expect(send()).not.toMatch(/pending|done/);
+        expect({
+          connect: connect(),
+          status: result.current.state.status,
+          linkClosed: result.current.isRadioLinkClosed(),
+          address: vi.mocked(window.electronAPI.meshcore.tcp.connect).mock.lastCall?.[0],
+          sends: rpc.sends.length,
+          opens: radio.opens,
+        }).toEqual({
+          connect: 'done',
+          status: 'configured',
+          linkClosed: false,
+          address: '10.0.0.8',
+          sends: 0,
+          opens: 2,
+        });
+      },
+    );
+
     it('leaves a connect made right after that disconnect alone', async () => {
       const result = await connectOpenHop();
       await disconnectDuringSend(result);

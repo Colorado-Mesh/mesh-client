@@ -1847,6 +1847,8 @@ export function useMeshcoreRuntime() {
    * nothing replaced the attempt (link lost, power suspend).
    */
   const meshcoreConnectRequestRef = useRef(0);
+  /** The request of the newest such connect. Equal to the one above only while it prepares. */
+  const meshcoreWaitingConnectRequestRef = useRef<number | null>(null);
   // Map pubKeyPrefix (6-byte hex) → nodeId for DM routing
   const pubKeyPrefixMapRef = useRef<Map<string, number>>(new Map());
   // Full pubKey → nodeId for sending
@@ -4856,6 +4858,7 @@ export function useMeshcoreRuntime() {
             new Error('MeshCore OpenHop user-TX reopen aborted (newer connect)'),
           );
         }
+        meshcoreWaitingConnectRequestRef.current = meshcoreConnectRequestRef.current;
       }
       const connectRequest = meshcoreConnectRequestRef.current;
       const isReplaced = (): boolean => {
@@ -5169,11 +5172,11 @@ export function useMeshcoreRuntime() {
   );
 
   const finalizeDriverDisconnect = useCallback(
-    async (opts?: { disconnectDriver?: boolean }) => {
+    async (opts?: { disconnectDriver?: boolean; keepWaitingConnect?: boolean }) => {
       const disconnectDriver = opts?.disconnectDriver !== false;
       meshcoreExplicitDisconnectRef.current = true;
       // Ends a connect that still waits for the older radio to close.
-      meshcoreConnectRequestRef.current += 1;
+      if (!opts?.keepWaitingConnect) meshcoreConnectRequestRef.current += 1;
       serialRediscoveryStopRef.current?.();
       serialRediscoveryStopRef.current = null;
       meshcoreEverConfiguredRef.current = false;
@@ -5847,6 +5850,10 @@ export function useMeshcoreRuntime() {
       const connectFn = meshcoreConnectForOpenHopTxRef.current;
       if (!host || !connectFn) {
         throw new Error('MeshCore OpenHop user-TX reopen missing TCP host or connect');
+      }
+      // The user already picked another radio, which only waits for this link to close.
+      if (meshcoreWaitingConnectRequestRef.current === meshcoreConnectRequestRef.current) {
+        throw new Error('MeshCore OpenHop user-TX reopen skipped (newer connect)');
       }
       // Keep OpenHop latch during settle so background writes stay suppressed. Immediate
       // reconnect FINs in <200ms (post-fix); match reconnect attempt-1 backoff.
@@ -12762,7 +12769,8 @@ export function useMeshcoreRuntime() {
   releaseSerialHoldRef.current = async () => {
     latchExplicitDisconnect();
     await releasePublishedSerialOpenHold('meshcore');
-    await finalizeDriverDisconnect({ disconnectDriver: true });
+    // Another protocol takes the port. That is no reason to give up a connect to another radio.
+    await finalizeDriverDisconnect({ disconnectDriver: true, keepWaitingConnect: true });
   };
 
   useEffect(() => {

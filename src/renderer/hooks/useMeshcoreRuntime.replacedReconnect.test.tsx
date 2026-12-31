@@ -83,6 +83,11 @@ vi.mock('@liamcottle/meshcore.js', () => {
 });
 
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
+import {
+  getSerialOpenHold,
+  publishSerialOpenHold,
+  releaseConflictingSerialSessionsUnlocked,
+} from '../lib/serialPortClaim';
 import { BLE_RECONNECT_ATTEMPT_BUDGET_MS } from '../lib/timeConstants';
 import { mockConsoleWarn } from '../lib/vitestConsoleMock';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
@@ -459,6 +464,23 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
       expect(ended).toBe(true);
       expect(runtime.current.state.status).toBe('disconnected');
     });
+
+    it.each(types)(
+      'goes on when another protocol takes the USB port of an older radio: $type',
+      async ({ type, address }) => {
+        const port = { getInfo: () => ({}), close: () => Promise.resolve() };
+        const usbPort = port as unknown as SerialPort;
+        const settled = await pickWhileClosing(type, address);
+        publishSerialOpenHold('meshcore', usbPort);
+
+        await act(async () => {
+          await releaseConflictingSerialSessionsUnlocked('meshtastic', usbPort);
+        });
+
+        expect(getSerialOpenHold('meshcore')).toBeNull();
+        await expectOnlyLink(settled, { [type]: address });
+      },
+    );
 
     it.each(types)('does not replace a newer $type pick', async ({ type }) => {
       const first = await pickWhileClosing('tcp', '10.0.0.8');
