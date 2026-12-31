@@ -2949,8 +2949,7 @@ export function useMeshtasticRuntime() {
           : undefined,
       overlapCheck: 'beforeOpening',
       // Keyed by transport: the identity can already hold the slot of the connect that replaced us.
-      disconnectIdentity: (transportId) =>
-        releaseMeshtasticOpen(transportId, connectionParamsRef.current?.type ?? null),
+      disconnectIdentity: releaseMeshtasticOpen,
       onMissingParams: () => {
         setState((s) => ({
           ...s,
@@ -3349,10 +3348,11 @@ export function useMeshtasticRuntime() {
       deviceConfiguredRef.current = false;
       let replacedIdentity: string | null = null;
       if (deviceRef.current || meshtasticDriverConnectedRef.current) {
-        cleanupSubscriptions();
-        stopWatchdog();
+        // Before the cleanup, which clears it.
         replacedIdentity =
           meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
+        cleanupSubscriptions();
+        stopWatchdog();
         deviceRef.current = null;
         meshtasticDriverConnectedRef.current = false;
         meshtasticPendingDriverIdentityRef.current = null;
@@ -3446,13 +3446,20 @@ export function useMeshtasticRuntime() {
     }
     const transportId = connectionDriver.findTransportIdForHandle(attemptDevice);
     if (!transportId) return;
-    await releaseMeshtasticOpen(transportId, connectionParamsRef.current?.type ?? null).catch(
-      (e: unknown) => {
-        console.debug(
-          '[useMeshtasticRuntime] superseded attach attempt cleanup ' + errLikeToLogString(e),
-        );
-      },
-    );
+    await releaseMeshtasticOpen(transportId).catch((e: unknown) => {
+      console.debug(
+        '[useMeshtasticRuntime] superseded attach attempt cleanup ' + errLikeToLogString(e),
+      );
+    });
+  }, []);
+
+  /** Only a sleep ended this connect, and the wake started no reconnect. Nothing else shows it. */
+  const showConnectEndedBySleep = useCallback((generation: number) => {
+    if (newestConnectGenerationRef.current !== generation || isReconnectingRef.current) return;
+    // The link was lost, and a reconnect has opened the radio again since.
+    if (deviceRef.current) return;
+    bleConnectInProgressRef.current = false;
+    setState((s) => ({ ...s, status: 'disconnected', myNodeNum: 0, connectionType: null }));
   }, []);
 
   const attachRfSession = useCallback(
@@ -3477,6 +3484,7 @@ export function useMeshtasticRuntime() {
       if (reconnectGenerationRef.current !== generation) {
         // Retire only this attempt's local transport — never identity-wide driver disconnect.
         await cleanupSupersededAttachAttempt(activeDevice);
+        showConnectEndedBySleep(generation);
         throw new Error(MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE);
       }
       deviceRef.current = activeDevice;
@@ -3574,6 +3582,7 @@ export function useMeshtasticRuntime() {
           attachConfigureFailureAction(reconnectGenerationRef.current, generation) === 'superseded'
         ) {
           await cleanupSupersededAttachAttempt(activeDevice);
+          showConnectEndedBySleep(generation);
           throw new Error(MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE);
         }
         throw err;
@@ -3581,10 +3590,17 @@ export function useMeshtasticRuntime() {
 
       if (reconnectGenerationRef.current !== generation) {
         await cleanupSupersededAttachAttempt(activeDevice);
+        showConnectEndedBySleep(generation);
         throw new Error(MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE);
       }
     },
-    [applyMeshtasticNodesToUi, cleanupSupersededAttachAttempt, markPacketSeen, wireSubscriptions],
+    [
+      applyMeshtasticNodesToUi,
+      cleanupSupersededAttachAttempt,
+      markPacketSeen,
+      showConnectEndedBySleep,
+      wireSubscriptions,
+    ],
   );
 
   const handleRfConnectFailure = useCallback(
@@ -5953,10 +5969,29 @@ export function useMeshtasticRuntime() {
 
   const releaseSerialHoldRef = useRef<() => Promise<void>>(async () => {});
   releaseSerialHoldRef.current = async () => {
-    serialRediscoveryStopRef.current?.();
-    serialRediscoveryStopRef.current = null;
-    latchExplicitDisconnect();
+    // Another protocol takes the port. If only an older radio is on it, that is no reason to give up
+    // the one in use, or the one the user has just picked.
+    const hasLeftSerial = (): boolean => {
+      const type = connectionParamsRef.current?.type;
+      return type !== undefined && type !== 'serial';
+    };
+    // Unless it is the app that closes that radio, to open it again.
+    const reconnecting = isReconnectingRef.current;
+    const newestConnect = newestConnectGenerationRef.current;
+    const closed = await connectionDriver.runQueuedDisconnects('meshtastic');
+    // The user can pick another radio during each of these waits. A wake (null) is no such pick.
+    const isReplaced = (): boolean =>
+      newestConnectGenerationRef.current !== null &&
+      newestConnectGenerationRef.current !== newestConnect;
+    const keepsSession = (): boolean =>
+      (closed && !reconnecting) || hasLeftSerial() || isReplaced();
+    if (!keepsSession()) {
+      serialRediscoveryStopRef.current?.();
+      serialRediscoveryStopRef.current = null;
+      latchExplicitDisconnect();
+    }
     await releasePublishedSerialOpenHold('meshtastic');
+    if (keepsSession()) return;
     await finalizeDriverDisconnect({ disconnectDriver: true });
   };
 

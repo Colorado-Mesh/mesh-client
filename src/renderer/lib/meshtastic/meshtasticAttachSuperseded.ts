@@ -4,7 +4,6 @@ import { getSerialPortFromMeshTransport } from '../connection';
 import { connectionDriver } from '../drivers/ConnectionDriver';
 import { errLikeToLogString } from '../errLikeToLogString';
 import { releasePublishedSerialOpenHoldIfMatch } from '../serialPortClaim';
-import type { ConnectionType } from '../types';
 
 /** Thrown by `attachRfSession` when a newer connect bumped reconnect generation mid-configure. */
 export const MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE = 'Attach superseded during configure';
@@ -79,24 +78,17 @@ async function softRetireMeshtasticDeviceWithoutSessionDisconnect(
  * Release the link an abandoned connect or auto-reconnect opened, and nothing else.
  *
  * All radios of a mesh profile share one driver identity, so disconnecting the identity would also
- * close the connect that replaced this one. `wanted` is what the app is connecting to now. Main
- * keeps one BLE, one TCP and one HTTP session for Meshtastic: with the same kind of link, it has
- * already swapped this session for the newer one, so a live newer slot means there is nothing left
- * to close. With another kind, or none, this link is still open and has to be closed.
+ * close the connect that replaced this one. Main keeps one BLE, one TCP and one HTTP session for
+ * Meshtastic. When a newer link of the same kind is open, main has already swapped this session for
+ * that one, so there is nothing left to close. Otherwise this link is still open and has to be
+ * closed.
  */
-export async function releaseMeshtasticOpen(
-  transportId: string,
-  wanted: ConnectionType | null,
-): Promise<void> {
+export async function releaseMeshtasticOpen(transportId: string): Promise<void> {
   const slot = connectionDriver.getSlot(transportId);
   if (!slot) return;
-  if (slot.type !== 'serial' && slot.type !== wanted) {
-    await connectionDriver.disconnectTransport(transportId);
-    return;
-  }
   const device = slot.handle as MeshDevice;
   const { liveSibling, samePortSibling } = await connectionDriver.retireOpenTransport(transportId, {
-    sharedSession: slot.type !== 'serial',
+    sessionOf: (type) => type,
     serialPortOf: (handle) => getSerialPortFromMeshTransport((handle as MeshDevice).transport),
   });
   if (liveSibling) await softRetireMeshtasticDeviceWithoutSessionDisconnect(device);

@@ -91,7 +91,7 @@ describe('releaseMeshtasticOpen', () => {
       const newer = await open(params);
       expect(identityIds.size).toBe(1);
 
-      await releaseMeshtasticOpen(own.transportId, params.type);
+      await releaseMeshtasticOpen(own.transportId);
 
       expect(destroyed).toEqual([]);
       expect(connectionDriver.getSlot(own.transportId)).toBeUndefined();
@@ -116,20 +116,37 @@ describe('releaseMeshtasticOpen', () => {
       const own = await open(ownParams);
       const newer = await open(newerParams);
 
-      await releaseMeshtasticOpen(own.transportId, newerParams.type);
+      await releaseMeshtasticOpen(own.transportId);
 
       expect(destroyed).toEqual([own.device]);
       expect(connectionDriver.getSlot(newer.transportId)?.handle).toBe(newer.device);
     },
   );
 
-  it.each([
-    { wanted: null, name: 'nothing is wanted' },
-    { wanted: 'tcp' as const, name: 'the newer connect has not opened' },
-  ])('closes its session when $name', async ({ wanted }) => {
+  it('closes its session when an abandoned link of another kind is still registered', async () => {
+    const own = await open(http);
+    const abandoned = await open(ble);
+
+    await releaseMeshtasticOpen(own.transportId);
+
+    expect(destroyed).toEqual([own.device]);
+    expect(connectionDriver.getSlot(abandoned.transportId)?.handle).toBe(abandoned.device);
+  });
+
+  it('closes its session when an older link of the same kind is still registered', async () => {
+    const older = await open(tcp);
     const own = await open(tcp);
 
-    await releaseMeshtasticOpen(own.transportId, wanted);
+    await releaseMeshtasticOpen(own.transportId);
+
+    expect(destroyed).toEqual([own.device]);
+    expect(connectionDriver.getSlot(older.transportId)?.handle).toBe(older.device);
+  });
+
+  it('closes its session when no newer link is open', async () => {
+    const own = await open(tcp);
+
+    await releaseMeshtasticOpen(own.transportId);
 
     expect(destroyed).toEqual([own.device]);
     expect(connectionDriver.getSlot(own.transportId)).toBeUndefined();
@@ -137,10 +154,10 @@ describe('releaseMeshtasticOpen', () => {
 
   it('does nothing for a link that is already released', async () => {
     const own = await open(tcp);
-    await releaseMeshtasticOpen(own.transportId, null);
+    await releaseMeshtasticOpen(own.transportId);
     const newer = await open(tcp);
 
-    await releaseMeshtasticOpen(own.transportId, null);
+    await releaseMeshtasticOpen(own.transportId);
 
     expect(destroyed).toEqual([own.device]);
     expect(connectionDriver.getSlot(newer.transportId)?.handle).toBe(newer.device);
@@ -152,7 +169,7 @@ describe('releaseMeshtasticOpen', () => {
     const newer = await open({ type: 'serial' }, { port: newerPort });
     publishSerialOpenHold('meshtastic', newerPort);
 
-    await releaseMeshtasticOpen(own.transportId, 'serial');
+    await releaseMeshtasticOpen(own.transportId);
 
     expect(destroyed).toEqual([own.device]);
     expect(connectionDriver.getSlot(newer.transportId)?.handle).toBe(newer.device);
@@ -166,7 +183,7 @@ describe('releaseMeshtasticOpen', () => {
     const newer = await open({ type: 'serial' }, { port });
     publishSerialOpenHold('meshtastic', port);
 
-    await releaseMeshtasticOpen(own.transportId, 'serial');
+    await releaseMeshtasticOpen(own.transportId);
 
     expect(destroyed).toEqual([]);
     expect(cancel).toHaveBeenCalledTimes(1);
@@ -180,7 +197,7 @@ describe('releaseMeshtasticOpen', () => {
     const newer = await open(tcp);
     publishSerialOpenHold('meshtastic', port);
 
-    await releaseMeshtasticOpen(own.transportId, 'tcp');
+    await releaseMeshtasticOpen(own.transportId);
 
     expect(destroyed).toEqual([own.device]);
     expect(connectionDriver.getSlot(newer.transportId)?.handle).toBe(newer.device);

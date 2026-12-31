@@ -8,14 +8,20 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
+import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 import { touch } from '@/shared/touch';
 
 import { connectionDriver } from '../lib/drivers/ConnectionDriver';
+import { getIdentityChatMessages } from '../lib/identityStoreReads';
 import {
   isMeshcoreTcpOpenHopDeadAccepted,
   setMeshcoreTcpOpenHopDeadAccepted,
 } from '../lib/meshcore/meshcoreTcpInitBurst';
+import { ensureMeshProfileIdentitiesForProfile } from '../lib/meshProfiles/ensureMeshProfileIdentities';
+import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
+import { getOfflineIdentityIdForProtocol } from '../lib/offlineProtocolIdentities';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
+import { getMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import { MESHCORE_OPENHOP_SEND_TIMEOUT_MS } from '../lib/timeConstants';
 import { mockConsoleWarn } from '../lib/vitestConsoleMock';
 import {
@@ -105,6 +111,16 @@ vi.mock('@liamcottle/meshcore.js', () => {
       };
       rpc.sends.push(answer);
       if (rpc.answersSends) answer();
+    };
+    /** How reactions are sent. Like the library, it ends with the next Ok. */
+    sendChannelTextMessage = async () => {
+      const ok = new Promise<void>((resolve) => {
+        this.once(0, () => {
+          resolve();
+        });
+      });
+      await this.sendCommandSendChannelTxtMsg();
+      await ok;
     };
     // No indexed channel reads: the init falls back to getChannels() above.
     sendToRadioFrame = vi
@@ -603,6 +619,253 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
 
       expect(next()).toBe('done');
       expect({ sends: rpc.sends.length, opens: radio.opens }).toEqual({ sends: 2, opens: 3 });
+    });
+
+    it.each([
+      ['while the link reopens', 0],
+      ['while that send waits for its reply', 1],
+    ])('sends another one after it, over the same link: %s', async (_name, sent) => {
+      const result = await connectOpenHop();
+      rpc.answersSends = false;
+      const openLink = window.electronAPI.meshcore.tcp.connect;
+      const open = vi.mocked(openLink).getMockImplementation();
+      vi.mocked(openLink).mockImplementation(async (...args) => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 2_000);
+        });
+        return open?.(...args);
+      });
+      const first = await start(() => result.current.sendMessage('first', 0));
+      await runFor(10, () => vi.mocked(openLink).mock.calls.length === 2);
+      if (sent > 0) await runFor(10, () => rpc.sends.length === sent);
+      expect(rpc.sends).toHaveLength(sent);
+      expect(getMeshcoreSession().isOpenHopReopening?.()).toBe(true);
+
+      const second = await start(() => result.current.sendMessage('second', 0));
+      await runFor(5, () => false);
+
+      expect({ sends: rpc.sends.length, second: second() }).toEqual({
+        sends: 1,
+        second: 'pending',
+      });
+      await act(async () => {
+        rpc.sends[0]();
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect({ sends: rpc.sends.length, second: second() }).toEqual({
+        sends: 2,
+        second: 'pending',
+      });
+      await act(async () => {
+        rpc.sends[1]();
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect({ first: first(), second: second(), opens: radio.opens }).toEqual({
+        first: 'done',
+        second: 'done',
+        opens: 2,
+      });
+      expect(getMeshcoreSession().isOpenHopReopening?.()).toBe(false);
+    });
+
+    it('sends one after reading many waiting messages over the same link', async () => {
+      const result = await connectOpenHop();
+      let endReading: (() => void) | undefined;
+      rpc.getWaitingMessages = () =>
+        new Promise((resolve) => {
+          endReading = () => {
+            resolve([]);
+          };
+        });
+      const reading = await start(() => result.current.syncWaitingMessages());
+      await runFor(10, () => endReading !== undefined);
+
+      const sending = await start(() => result.current.sendMessage('hello', 0));
+      // Longer than a link may take to open.
+      await runFor(30, () => false);
+      expect({ reading: reading(), sending: sending() }).toEqual({
+        reading: 'pending',
+        sending: 'pending',
+      });
+      await act(async () => {
+        endReading?.();
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+
+      expect({ reading: reading(), sending: sending(), sends: rpc.sends.length }).toEqual({
+        reading: 'done',
+        sending: 'done',
+        sends: 1,
+      });
+      expect(radio.opens).toBe(2);
+    });
+
+    it('lets a reaction through while the link reopens', async () => {
+      const result = await connectOpenHop();
+      rpc.answersSends = false;
+      const openLink = vi.mocked(window.electronAPI.meshcore.tcp.connect);
+      let refuse!: (reason: Error) => void;
+      openLink.mockImplementation(
+        () =>
+          new Promise((_resolve, reject) => {
+            refuse = reject;
+          }),
+      );
+      const first = await start(() => result.current.sendMessage('first', 0));
+      await runFor(10, () => openLink.mock.calls.length === 2);
+      expect(getMeshcoreSession().isOpenHopReopening?.()).toBe(true);
+
+      // There is no such message here. Being refused for that means the link was no obstacle.
+      await expect(result.current.sendReaction('👍', 1, 0)).rejects.toThrow(
+        'Reaction target message not found',
+      );
+      await act(async () => {
+        refuse(new Error('connect ECONNREFUSED 10.0.0.7:5000'));
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect(first()).not.toBe('pending');
+    });
+
+    describe('a reaction picked while another one reopens the link', () => {
+      afterEach(() => {
+        setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
+      });
+
+      /** Two reactions to one message. The first is with the radio, the second waits its turn. */
+      async function reactTwice(
+        result: Awaited<ReturnType<typeof connectOpenHop>>,
+        when: 'before' | 'after' = 'after',
+        failsBefore = false,
+      ) {
+        const message = await start(() => result.current.sendMessage('hello', 0));
+        await runFor(10, () => message() !== 'pending');
+        const target = result.current.messages.at(-1);
+        expect(target?.payload).toBe('hello');
+        const react = (glyph: string) =>
+          start(() => result.current.sendReaction(glyph, target?.timestamp ?? 0, 0));
+        // The link of the first send closes when it is done.
+        await runFor(3, () => false);
+        if (failsBefore) {
+          radio.reachable = false;
+          const failed = await react('👍');
+          await runFor(60, () => failed() !== 'pending');
+          expect(failed()).toMatch(/Error/);
+          radio.reachable = true;
+        }
+        rpc.answersSends = false;
+        const sent = rpc.sends.length;
+        const openLink = vi.mocked(window.electronAPI.meshcore.tcp.connect);
+        const open = openLink.getMockImplementation();
+        openLink.mockImplementation(async (...args) => {
+          await new Promise((resolve) => {
+            setTimeout(resolve, 2_000);
+          });
+          return open?.(...args);
+        });
+        const opened = openLink.mock.calls.length;
+        const first = await react('👍');
+        if (when === 'after') await runFor(10, () => openLink.mock.calls.length > opened);
+        expect(getMeshcoreSession().isOpenHopReopening?.()).toBe(true);
+        expect(openLink.mock.calls.length - opened).toBe(when === 'after' ? 1 : 0);
+        const second = await react('🎉');
+        await runFor(10, () => rpc.sends.length > sent);
+        expect(second()).toBe('pending');
+        return { first, second, sent };
+      }
+
+      it.each([
+        { when: 'before', profile: null, failsBefore: false },
+        { when: 'after', profile: null, failsBefore: false },
+        { when: 'after', profile: null, failsBefore: true },
+        { when: 'after', profile: 'travel-uuid-1', failsBefore: false },
+      ] as const)('is sent after it: %o', async ({ when, profile, failsBefore }) => {
+        if (profile) {
+          setMeshProfileState({
+            profiles: [{ id: profile, name: 'Travel', createdAt: 2 }],
+            activeProfileId: profile,
+            loaded: true,
+          });
+          ensureMeshProfileIdentitiesForProfile(profile);
+        }
+        const result = await connectOpenHop();
+        const { first, second, sent } = await reactTwice(result, when, failsBefore);
+        if (profile) {
+          const { meshcore } = meshProfileMtMcIdentityIds(profile);
+          expect(getIdentityChatMessages(meshcore).map((m) => m.payload)).toEqual(['hello']);
+        }
+
+        rpc.answersSends = true;
+        await act(async () => {
+          rpc.sends[sent]();
+          await vi.advanceTimersByTimeAsync(1_000);
+        });
+        await runFor(15, () => second() !== 'pending');
+
+        expect({ first: first(), second: second(), sends: rpc.sends.length - sent }).toEqual({
+          first: 'done',
+          second: 'done',
+          sends: 2,
+        });
+      });
+
+      it.each([
+        [
+          'the user disconnects',
+          (result: Awaited<ReturnType<typeof connectOpenHop>>) => result.current.disconnect(),
+        ],
+        [
+          'the user picks another radio',
+          (result: Awaited<ReturnType<typeof connectOpenHop>>) =>
+            result.current.connect('tcp', '10.0.0.8:5000'),
+        ],
+      ])('is not sent when %s first', async (_name, leave) => {
+        const result = await connectOpenHop();
+        const { second, sent } = await reactTwice(result);
+
+        rpc.answersSends = true;
+        rpc.getContacts = () => Promise.resolve([]);
+        await start(() => leave(result));
+        await runFor(60, () => second() !== 'pending');
+
+        expect(second()).toMatch(/radio changed/);
+        expect(rpc.sends).toHaveLength(sent + 1);
+      });
+    });
+
+    it.each([
+      [
+        'a disconnect',
+        (result: Awaited<ReturnType<typeof connectOpenHop>>) => result.current.disconnect(),
+      ],
+      [
+        'a connect to another radio',
+        (result: Awaited<ReturnType<typeof connectOpenHop>>) => {
+          vi.mocked(window.electronAPI.meshcore.tcp.connect).mockImplementation(
+            () =>
+              new Promise((_resolve, reject) => {
+                setTimeout(() => {
+                  reject(new Error('connect ETIMEDOUT 10.0.0.8:5000'));
+                }, 10_000);
+              }),
+          );
+          return result.current.connect('tcp', '10.0.0.8:5000');
+        },
+      ],
+    ])('no longer writes to the reopened session after %s', async (_name, leave) => {
+      const result = await connectOpenHop();
+      const send = await start(() => result.current.sendMessage('hello', 0));
+      await runFor(10, () => send() !== 'pending');
+      expect({ send: send(), opens: radio.opens }).toEqual({ send: 'done', opens: 2 });
+
+      const left = await start(() => leave(result));
+      await runFor(5, () => false);
+      await act(() => result.current.deleteNode(0x1234));
+
+      expect(vi.mocked(window.electronAPI.db.deleteMeshcoreContact).mock.lastCall).toEqual([
+        getOfflineIdentityIdForProtocol('meshcore'),
+        0x1234,
+      ]);
+      await runFor(15, () => left() !== 'pending');
     });
 
     it('does not hold up the next full connect', async () => {

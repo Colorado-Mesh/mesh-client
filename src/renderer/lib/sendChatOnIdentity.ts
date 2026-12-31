@@ -156,6 +156,13 @@ function persistMeshcomOutboundRow(
     });
 }
 
+/** The OpenHop link is closed, or is reopening for another command. */
+function needsMeshcoreOpenHopReopen(): boolean {
+  return (
+    isMeshcoreTcpOpenHopDeadAccepted() || tryGetMeshcoreSession()?.isOpenHopReopening?.() === true
+  );
+}
+
 /**
  * MeshCore DMs with an expected ACK CRC stay `sending` until event 130 or the runtime
  * hop-ACK timer (hop-scaled floor applied in scheduleMeshcoreDmAckPendingImpl). Channel
@@ -366,7 +373,7 @@ export function sendChatOnIdentity(
 
   if (!handle) {
     // OpenHop dead bridge may still send via quiet reopen (handle recreated on open).
-    if (!(identity.protocol.type === 'meshcore' && isMeshcoreTcpOpenHopDeadAccepted())) {
+    if (!(identity.protocol.type === 'meshcore' && needsMeshcoreOpenHopReopen())) {
       console.warn('mcL1125 [useSendMessage] no handle for', identityId);
       return;
     }
@@ -555,7 +562,7 @@ export function sendChatOnIdentity(
       destinationPubKey = dmKey;
     }
 
-    if (isMeshcore && isMeshcoreTcpOpenHopDeadAccepted()) {
+    if (isMeshcore && needsMeshcoreOpenHopReopen()) {
       void (async () => {
         try {
           const applyOpenHopSendResult = (res: SendResult): void => {

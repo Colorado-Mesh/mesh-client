@@ -158,6 +158,39 @@ describe('ConnectionDriver with two protocols on one USB port', () => {
     expect(meshtasticDestroy).toHaveBeenCalledTimes(1);
   });
 
+  it('runs the queued disconnects of the asked protocol before their turn, and only those', async () => {
+    vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValue({} as unknown as MeshDevice);
+    vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+    vi.spyOn(meshcoreProtocol, 'createDevice').mockResolvedValue({} as unknown as Connection);
+    vi.spyOn(meshcoreProtocol, 'subscribe').mockReturnValue(() => {});
+    const meshtasticDestroy = vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue();
+    const meshcoreDestroy = vi.spyOn(meshcoreProtocol, 'destroyDevice').mockResolvedValue();
+    const params = { type: 'serial', portSignature: 'queued' } as const;
+    const meshtastic = await connectionDriver.connect('meshtastic', params);
+    const meshcore = await connectionDriver.connect('meshcore', params, { skipDiscoverSelf: true });
+    // Another connect has its turn.
+    let endOther!: (device: MeshDevice) => void;
+    vi.mocked(meshtasticProtocol.createDevice).mockReturnValueOnce(
+      new Promise((resolve) => {
+        endOther = resolve;
+      }),
+    );
+    const other = connectionDriver.connect('meshtastic', { type: 'http', host: '10.0.0.9' });
+    const queued = [
+      connectionDriver.disconnect(meshtastic.identityId),
+      connectionDriver.disconnect(meshcore.identityId),
+    ];
+
+    expect(await connectionDriver.runQueuedDisconnects('meshtastic')).toBe(true);
+    expect(meshtasticDestroy).toHaveBeenCalledTimes(1);
+    expect(meshcoreDestroy).not.toHaveBeenCalled();
+
+    endOther({} as unknown as MeshDevice);
+    await Promise.all([other, ...queued]);
+    expect(meshcoreDestroy).toHaveBeenCalledTimes(1);
+    expect(await connectionDriver.runQueuedDisconnects('meshtastic')).toBe(false);
+  });
+
   it('makes a second disconnect during a release wait for the teardown already in flight', async () => {
     vi.spyOn(meshtasticProtocol, 'createDevice').mockResolvedValue({} as unknown as MeshDevice);
     vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});

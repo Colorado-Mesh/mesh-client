@@ -93,6 +93,8 @@ class ConnectionDriver {
   private lifecycleGate: Promise<unknown> = Promise.resolve();
   /** identity to the teardown still destroying its devices, so a later disconnect can wait. */
   private teardownByIdentity = new Map<IdentityId, Promise<void>>();
+  /** Disconnects that wait for their turn. */
+  private queuedDisconnects = new Set<{ identityId: IdentityId; protocolType?: string }>();
 
   private async withLifecycle<T>(fn: () => Promise<T>): Promise<T> {
     const prev = this.lifecycleGate;
@@ -378,7 +380,7 @@ class ConnectionDriver {
    * exclusive: only a sibling on the same port keeps the device open. `serialPortOf` tells ports
    * apart: every radio of a mesh profile has the same identity, whatever port it is on.
    *
-   * `sessionOf` names the main-process session behind a type of link, and replaces `sharedSession`
+   * `sessionOf` names the main-process session behind a link, and replaces `sharedSession`
    * with a stricter rule: only a link opened after this one, on that same session (or port), can
    * have taken it over. An older slot can be a dead link that is still registered.
    *
@@ -390,7 +392,7 @@ class ConnectionDriver {
     opts: {
       sharedSession?: boolean;
       serialPortOf?: (handle: unknown) => SerialPort | null;
-      sessionOf?: (type: TransportType) => string;
+      sessionOf?: (type: TransportType, handle: unknown) => string;
     } = {},
   ): Promise<{ liveSibling: boolean; samePortSibling: boolean }> {
     this.retiring.add(transportId);
@@ -425,7 +427,7 @@ class ConnectionDriver {
           : others.some((s) =>
               sessionOf
                 ? s.protocol.type === slot.protocol.type &&
-                  sessionOf(s.type) === sessionOf(slot.type)
+                  sessionOf(s.type, s.handle) === sessionOf(slot.type, slot.handle)
                 : s.type !== 'mqtt' &&
                   (s.identityId === slot.identityId ||
                     (opts.sharedSession === true && s.protocol.type === slot.protocol.type)),
@@ -504,7 +506,23 @@ class ConnectionDriver {
       await this.disconnectSlots(identityId);
       return;
     }
-    await this.withLifecycle(() => this.disconnectSlots(identityId));
+    const queued = { identityId, protocolType };
+    this.queuedDisconnects.add(queued);
+    await this.withLifecycle(() => {
+      this.queuedDisconnects.delete(queued);
+      return this.disconnectSlots(identityId);
+    });
+  }
+
+  /**
+   * For a cross-protocol serial claim that takes a USB port from `protocolType`. Runs the disconnects
+   * that still wait for the claiming connect to end, because their links can be on that port.
+   * @returns whether there were any
+   */
+  async runQueuedDisconnects(protocolType: string): Promise<boolean> {
+    const queued = [...this.queuedDisconnects].filter((q) => q.protocolType === protocolType);
+    for (const { identityId } of queued) await this.disconnectSlots(identityId);
+    return queued.length > 0;
   }
 
   private async disconnectSlots(identityId: IdentityId): Promise<void> {

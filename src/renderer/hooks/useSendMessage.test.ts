@@ -782,6 +782,56 @@ describe('useSendMessage', () => {
     sendSpy.mockRestore();
   });
 
+  it('OpenHop link reopening for another send: waits its turn, with or without a handle', async () => {
+    const liveHandle = { kind: 'openhop-live' };
+    const parked: (() => Promise<unknown>)[] = [];
+    const runTx: NonNullable<MeshcoreSessionApi['runMeshcoreUserTxWithLiveTcp']> = (op) =>
+      new Promise((resolve) => {
+        parked.push(async () => {
+          resolve(await op());
+        });
+      });
+    registerMeshcoreSession(
+      createMeshcoreSessionStub({
+        runMeshcoreUserTxWithLiveTcp: runTx,
+        isOpenHopReopening: () => true,
+      }),
+    );
+    const sendSpy = vi.spyOn(meshcoreProtocol, 'sendMessage').mockResolvedValue({});
+    addIdentity({
+      id: ID_MC,
+      protocol: meshcoreProtocol,
+      signature: 'sig-mc',
+      transports: [],
+      createdAt: 1,
+      lastSeenAt: 1,
+    });
+    setConnection(ID_MC, { status: 'configured', myNodeNum: 7 });
+    const { result } = renderHook(() => useSendMessage(ID_MC));
+
+    vi.mocked(connectionDriver.getHandle).mockReturnValue(null);
+    result.current('while it opens', 1);
+    vi.mocked(connectionDriver.getHandle).mockReturnValue(liveHandle);
+    result.current('while the other send runs', 1);
+
+    const statuses = () =>
+      Object.values(useMessageStore.getState().messages[ID_MC] ?? {}).map((m) => m.status);
+    await vi.waitFor(() => {
+      expect(parked).toHaveLength(2);
+    });
+    expect(sendSpy).not.toHaveBeenCalled();
+    expect(statuses()).toEqual(['sending', 'sending']);
+    for (const run of parked) await run();
+    await vi.waitFor(() => {
+      expect(statuses()).toEqual(['acked', 'acked']);
+    });
+    expect(sendSpy.mock.calls.map(([handle, opts]) => [handle, opts.text])).toEqual([
+      [liveHandle, 'while it opens'],
+      [liveHandle, 'while the other send runs'],
+    ]);
+    sendSpy.mockRestore();
+  });
+
   it('OpenHop dead-accepted: falls back to ensureTcpLiveForUserTx when runTx missing', async () => {
     setMeshcoreTcpOpenHopDeadAccepted(true);
     const liveHandle = { kind: 'openhop-ensure' };

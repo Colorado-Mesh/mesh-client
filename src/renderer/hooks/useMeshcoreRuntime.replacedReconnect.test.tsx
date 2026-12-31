@@ -70,6 +70,21 @@ vi.mock('@liamcottle/meshcore.js', () => {
     exportPrivateKey = exportPrivateKey;
   }
 
+  /** Like the real one, it reads its port until it is closed. */
+  class MockUsbConnection extends MockConnection {
+    private readonly reader: ReadableStreamDefaultReader<Uint8Array>;
+
+    constructor(private readonly serialPort: SerialPort) {
+      super();
+      this.reader = serialPort.readable!.getReader();
+    }
+    override async close() {
+      await this.reader.cancel();
+      this.reader.releaseLock();
+      await this.serialPort.close();
+    }
+  }
+
   return {
     CayenneLpp: { parse: vi.fn().mockReturnValue([]) },
     Connection: MockConnection,
@@ -78,16 +93,19 @@ vi.mock('@liamcottle/meshcore.js', () => {
       SerialFrameTypes: { Outgoing: 0x3c, Incoming: 0x3e },
     },
     SerialConnection: MockConnection,
-    WebSerialConnection: MockConnection,
+    WebSerialConnection: MockUsbConnection,
   };
 });
 
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
 import {
-  getSerialOpenHold,
-  publishSerialOpenHold,
-  releaseConflictingSerialSessionsUnlocked,
-} from '../lib/serialPortClaim';
+  closeSlowly,
+  fakeUsbPort,
+  leaveUsbPortOpen,
+  otherProtocolConnects,
+} from '../lib/serialClaimTestHelpers';
+import { getRegisteredSerialDisconnectTargets } from '../lib/serialDisconnectRouter';
+import { getSerialOpenHold } from '../lib/serialPortClaim';
 import { BLE_RECONNECT_ATTEMPT_BUDGET_MS } from '../lib/timeConstants';
 import { mockConsoleWarn } from '../lib/vitestConsoleMock';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
@@ -143,6 +161,8 @@ class MainSession {
   /** Closing a link that is still connecting rejects its connect. */
   async close(): Promise<void> {
     this.drop();
+    // Main reports the end of the link before it answers.
+    if (this.reportsOwnCloses) await sleep(1);
     if (this.closeMs > 0) await sleep(this.closeMs);
   }
 
@@ -179,6 +199,8 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
   let tcp: MainSession;
   let ws: MainSession;
   let ble: MainSession;
+  /** Ports of the USB radios the user picked. */
+  let usbPorts: SerialPort[];
   let spies: MockInstance[];
   let runtime: { current: ReturnType<typeof useMeshcoreRuntime> };
   let unmount: (() => void) | undefined;
@@ -192,6 +214,16 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
     tcp = new MainSession();
     ws = new MainSession();
     ble = new MainSession(true);
+    usbPorts = [];
+    const requestPort = () => {
+      usbPorts.push(fakeUsbPort());
+      return Promise.resolve(usbPorts.at(-1)!);
+    };
+    const getPorts = () => Promise.resolve(usbPorts);
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: { getPorts, requestPort },
+    });
     const api = window.electronAPI;
     vi.mocked(api.meshcore.tcp.connect).mockImplementation((host) => tcp.open(host));
     vi.mocked(api.meshcore.tcp.disconnect).mockImplementation(() => tcp.close());
@@ -248,7 +280,7 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
   }
 
   /** The user picks a radio. Returns how the connect has settled so far. */
-  async function pick(type: 'tcp' | 'ble', address: string): Promise<() => string> {
+  async function pick(type: 'tcp' | 'ble' | 'serial', address: string): Promise<() => string> {
     let settled = 'pending';
     await act(async () => {
       void runtime.current
@@ -262,7 +294,7 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
     return () => settled;
   }
 
-  async function connectTo(type: 'tcp' | 'ble', address: string): Promise<void> {
+  async function connectTo(type: 'tcp' | 'ble' | 'serial', address: string): Promise<void> {
     const first = await pick(type, address);
     await runUntil(() => first() !== 'pending');
     expect(first()).toBe('connected');
@@ -465,23 +497,6 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
       expect(runtime.current.state.status).toBe('disconnected');
     });
 
-    it.each(types)(
-      'goes on when another protocol takes the USB port of an older radio: $type',
-      async ({ type, address }) => {
-        const port = { getInfo: () => ({}), close: () => Promise.resolve() };
-        const usbPort = port as unknown as SerialPort;
-        const settled = await pickWhileClosing(type, address);
-        publishSerialOpenHold('meshcore', usbPort);
-
-        await act(async () => {
-          await releaseConflictingSerialSessionsUnlocked('meshtastic', usbPort);
-        });
-
-        expect(getSerialOpenHold('meshcore')).toBeNull();
-        await expectOnlyLink(settled, { [type]: address });
-      },
-    );
-
     it.each(types)('does not replace a newer $type pick', async ({ type }) => {
       const first = await pickWhileClosing('tcp', '10.0.0.8');
 
@@ -492,6 +507,207 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
       expect(opened()).not.toContain('10.0.0.8');
       expect(first()).not.toBe('pending');
     });
+  });
+
+  describe('another protocol that takes the USB port of the older radio', () => {
+    const picks = [
+      { type: 'tcp', address: '10.0.0.8' },
+      { type: 'ble', address: 'bb:bb' },
+    ] as const;
+    const when = [
+      'right away',
+      'after another one',
+      'after a disconnect',
+      'as a reconnect starts',
+      'during a reconnect',
+      'before a wake',
+    ] as const;
+
+    /** The other protocol's turn in the driver comes before the older radio is closed. */
+    async function takePortWhilePicking(
+      type: 'tcp' | 'ble' | 'serial',
+      address: string,
+      picked: (typeof when)[number],
+    ): Promise<() => string> {
+      await connectTo('serial', '');
+      const other = otherProtocolConnects('meshtastic', usbPorts[0]);
+      if (picked === 'after another one') await pick('tcp', '10.0.0.7');
+      if (picked === 'as a reconnect starts' || picked === 'during a reconnect') {
+        act(() => {
+          runtime.current.onPowerResume();
+        });
+        await advance(picked === 'during a reconnect' ? 10_000 : 100);
+        // The connect is still preparing when the other protocol takes the port.
+        tcp.closeMs = 3_000;
+      }
+      if (picked === 'after a disconnect') {
+        act(() => {
+          void runtime.current.disconnect();
+        });
+      }
+      const settled = await pick(type, address);
+      if (picked === 'before a wake') {
+        act(() => {
+          runtime.current.onPowerResume();
+        });
+        await advance(10_000);
+      }
+      const claimed = other.claim();
+      await advance(10_000);
+      expect(await claimed).toBe(true);
+      return settled;
+    }
+
+    it.each(picks.flatMap((radio) => when.map((picked) => ({ ...radio, picked }))))(
+      'gets it, and the $type radio picked meanwhile connects: picked $picked',
+      async ({ type, address, picked }) => {
+        const settled = await takePortWhilePicking(type, address, picked);
+
+        expect(getSerialOpenHold('meshcore')).toBeNull();
+        await expectOnlyLink(settled, { [type]: address });
+      },
+    );
+
+    it.each(when)('gets it, and another USB radio connects: picked %s', async (picked) => {
+      const settled = await takePortWhilePicking('serial', '', picked);
+
+      await expectOnlyLink(settled, {});
+      expect(usbPorts.map((port) => port.readable !== null)).toEqual([false, true]);
+    });
+
+    const late = ['for a reconnect', 'for the other protocol'] as const;
+    it.each(
+      [...picks, { type: 'serial', address: '' } as const].flatMap((radio) =>
+        late.map((closed) => ({ ...radio, closed })),
+      ),
+    )(
+      'gets it, and the $type radio picked while the port is closed $closed connects',
+      async ({ type, address, closed }) => {
+        await connectTo('serial', '');
+        const other = otherProtocolConnects('meshtastic', usbPorts[0]);
+        if (closed === 'for a reconnect') {
+          act(() => {
+            runtime.current.onPowerResume();
+          });
+          await advance(10_000);
+        }
+        closeSlowly(usbPorts[0], 3_000);
+
+        const claimed = other.claim();
+        await advance(1_000);
+        const settled = await pick(type, address);
+        await advance(20_000);
+
+        expect(await claimed).toBe(true);
+        await expectOnlyLink(settled, type === 'serial' ? {} : { [type]: address });
+        expect(usbPorts.map((port) => port.readable !== null)).toEqual(
+          type === 'serial' ? [false, true] : [false],
+        );
+        // The user did not disconnect, so a lost link still comes back.
+        act(() => {
+          getRegisteredSerialDisconnectTargets().get('meshcore')?.onDisconnected();
+        });
+        await advance(500);
+        expect(runtime.current.state.status).toBe('reconnecting');
+      },
+    );
+
+    it('gets it, and the USB radio in use on it is disconnected for good', async () => {
+      await connectTo('serial', '');
+      const other = otherProtocolConnects('meshtastic', usbPorts[0]);
+
+      const claimed = other.claim();
+      await advance(60_000);
+
+      expect(await claimed).toBe(true);
+      expect(runtime.current.state.status).toBe('disconnected');
+      expect(usbPorts.map((port) => port.readable !== null)).toEqual([false]);
+    });
+
+    it.each([
+      'before the claim',
+      'while its port is closed',
+      'while the app closes its port for a reconnect',
+    ])(
+      'gets it, and the USB radio in use on it does not take it back after a wake %s',
+      async (woken) => {
+        await connectTo('serial', '');
+        const other = otherProtocolConnects('meshtastic', usbPorts[0]);
+        const wake = (): void => {
+          act(() => {
+            runtime.current.onPowerResume();
+          });
+        };
+        if (woken === 'before the claim') {
+          wake();
+          await advance(10_000);
+        } else {
+          if (woken === 'while the app closes its port for a reconnect') {
+            act(() => {
+              getRegisteredSerialDisconnectTargets().get('meshcore')?.onDisconnected();
+            });
+            await advance(5_000);
+          }
+          closeSlowly(usbPorts[0], 3_000);
+        }
+
+        const claimed = other.claim();
+        if (woken !== 'before the claim') {
+          await advance(1_000);
+          wake();
+        }
+        await advance(60_000);
+
+        expect(await claimed).toBe(true);
+        expect(runtime.current.state.status).toBe('disconnected');
+        expect(usbPorts.map((port) => port.readable !== null)).toEqual([false]);
+      },
+    );
+
+    it('gets it, and the USB radio that was just disconnected stays disconnected', async () => {
+      await connectTo('serial', '');
+      const other = otherProtocolConnects('meshtastic', usbPorts[0]);
+      act(() => {
+        void runtime.current.disconnect();
+      });
+
+      const claimed = other.claim();
+      await advance(60_000);
+
+      expect(await claimed).toBe(true);
+      expect(runtime.current.state.status).toBe('disconnected');
+      expect(usbPorts.map((port) => port.readable !== null)).toEqual([false]);
+    });
+
+    it.each(picks)('gets it, and the $type radio in use stays connected', async (newer) => {
+      await connectTo(newer.type, newer.address);
+      const other = otherProtocolConnects('meshtastic', await leaveUsbPortOpen('meshcore'));
+
+      const claimed = other.claim();
+      await advance(10_000);
+
+      expect(await claimed).toBe(true);
+      await expectOnlyLink(() => 'connected', { [newer.type]: newer.address });
+      // The claim was no disconnect by the user, so a lost link still comes back.
+      const session = newer.type === 'ble' ? ble : tcp;
+      act(() => {
+        session.lose();
+      });
+      await runUntil(
+        () => session.peer === newer.address && runtime.current.state.status === 'configured',
+      );
+    });
+  });
+
+  it('connects to the BLE radio picked while the older one is still disconnecting', async () => {
+    await connectTo('ble', 'aa:aa');
+    act(() => {
+      void runtime.current.disconnect();
+    });
+
+    const settled = await pick('ble', 'bb:bb');
+
+    await expectOnlyLink(settled, { ble: 'bb:bb' });
   });
 
   it('closes its own BLE link, not the newer TCP one', async () => {
@@ -547,6 +763,94 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
     answerSelf();
 
     await expectOnlyLink(second, { tcp: '10.0.0.8' });
+  });
+
+  it('leaves a Bluetooth loss to the newer connect when the reconnect fails late', async () => {
+    await connectTo('ble', 'aa:aa');
+    ble.openMs = (nth) => (nth === 3 ? 5_000 : 20);
+    vi.mocked(window.electronAPI.connectGatt).mockImplementationOnce(async (_session, id) => {
+      ble.opens.push(id);
+      await sleep(5_000);
+      throw new Error('No such device');
+    });
+    act(() => {
+      ble.lose();
+    });
+    await runUntil(() => ble.opens.length === 2);
+    const second = await pick('ble', 'bb:bb');
+    await runUntil(() => ble.opens.length === 3);
+    await advance(500);
+
+    // The first try of the newer connect drops. That connect tries again by itself.
+    act(() => {
+      ble.lose();
+    });
+
+    await expectOnlyLink(second, { ble: 'bb:bb' });
+  });
+
+  describe('a connect that opens after the user picked another radio', () => {
+    /** The lost link takes 3 s to close, and every open waits for that. */
+    async function loseSlowly(): Promise<void> {
+      await connectTo('tcp', '10.0.0.7');
+      const close = tcp.close.bind(tcp);
+      vi.spyOn(tcp, 'close').mockImplementationOnce(async () => {
+        await sleep(3_000);
+        await close();
+      });
+      act(() => {
+        tcp.lose();
+      });
+      await advance(500);
+    }
+
+    it.each([
+      { older: '10.0.0.8', type: 'ble', address: 'bb:bb', link: { ble: 'bb:bb' } },
+      {
+        older: '10.0.0.8',
+        type: 'tcp',
+        address: 'ws://10.0.0.9:8765',
+        link: { ws: 'ws://10.0.0.9:8765/' },
+      },
+      { older: 'ws://10.0.0.8:8765', type: 'ble', address: 'bb:bb', link: { ble: 'bb:bb' } },
+      { older: 'ws://10.0.0.8:8765', type: 'tcp', address: '10.0.0.9', link: { tcp: '10.0.0.9' } },
+    ] as const)('closes its own link: $older, then $address', async (pair) => {
+      await loseSlowly();
+      const first = await pick('tcp', pair.older);
+      await advance(500);
+
+      const second = await pick(pair.type, pair.address);
+
+      await expectOnlyLink(second, pair.link);
+      expect(first()).not.toBe('pending');
+      expect([...tcp.opens, ...ws.opens].join()).toContain(
+        new URL(`x://${pair.older.replace('ws://', '')}`).hostname,
+      );
+    });
+
+    it('closes its link once, before the newer one opens', async () => {
+      await connectTo('tcp', '10.0.0.7');
+      let answerSelf = (): void => {};
+      vi.mocked(meshcoreProtocol.discoverSelf).mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerSelf = () => {
+              resolve({ publicKey: SELF.publicKey });
+            };
+          }),
+      );
+      const first = await pick('tcp', '10.0.0.8');
+      await runUntil(() => tcp.peer === '10.0.0.8');
+      tcp.closeMs = 2_000;
+      tcp.openMs = () => 5_000;
+      const second = await pick('tcp', '10.0.0.9');
+      await advance(100);
+
+      answerSelf();
+
+      await runUntil(() => first() !== 'pending');
+      await expectOnlyLink(second, { tcp: '10.0.0.9' });
+    });
   });
 
   it('does not close the retry that followed when it opens after its time budget', async () => {

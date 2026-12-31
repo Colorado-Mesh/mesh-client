@@ -77,9 +77,13 @@ export function retireMeshcoreConnectionInbound(conn: unknown): boolean {
  */
 export type MeshcoreCompanionEndpoint = { kind: 'tcp'; host: string } | { kind: 'ws'; url: string };
 
-/** True when a companion address uses the WebSocket session instead of the raw TCP one. */
-export function isMeshcoreWebSocketAddress(input: string): boolean {
+function isMeshcoreWebSocketAddress(input: string): boolean {
   return /^(?:https?|wss?):\/\//i.test(input.trim());
+}
+
+/** True when a connection uses main's WebSocket session instead of the raw TCP one. */
+export function isMeshcoreWebSocketConnection(conn: unknown): boolean {
+  return conn instanceof WebSocketCompanionConnection;
 }
 
 /**
