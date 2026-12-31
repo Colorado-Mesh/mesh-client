@@ -3349,10 +3349,11 @@ export function useMeshtasticRuntime() {
       deviceConfiguredRef.current = false;
       let replacedIdentity: string | null = null;
       if (deviceRef.current || meshtasticDriverConnectedRef.current) {
-        cleanupSubscriptions();
-        stopWatchdog();
+        // Before the cleanup, which clears it.
         replacedIdentity =
           meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
+        cleanupSubscriptions();
+        stopWatchdog();
         deviceRef.current = null;
         meshtasticDriverConnectedRef.current = false;
         meshtasticPendingDriverIdentityRef.current = null;

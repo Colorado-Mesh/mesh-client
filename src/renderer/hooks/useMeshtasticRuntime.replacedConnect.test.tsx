@@ -602,6 +602,20 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
       },
     );
 
+    it.each(otherKind.flatMap((kinds) => paths.map((via) => ({ ...kinds, via }))))(
+      'that is done still has its $oldType link closed for a $newType radio: $via',
+      async ({ oldType, oldAddress, newType, newAddress, via }) => {
+        (await reconnectOpening(oldType, oldAddress)).succeed();
+        await runUntil(() => app.current.runtime.state.status === 'configured');
+
+        const second = await pick(newType, newAddress, via);
+        const newer = (await openNumber(3, newAddress)).succeed();
+
+        await expectOnlyLink(second, newer, { [newType]: newAddress });
+        await expectOneIdentity();
+      },
+    );
+
     it('that opens late and has no newer connect closes its link', async () => {
       const reconnect = await reconnectOpening('tcp', '10.0.0.7');
       await cancel();
