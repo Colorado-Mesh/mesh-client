@@ -504,7 +504,7 @@ export function useReticulumSidecarApi({
 
   useEffect(() => {
     if (!sidecarApiReady || !onEvent) return;
-    const unsub = window.electronAPI.reticulum.onEvent((evt: ReticulumSidecarEvent) => {
+    const unsub = window.electronAPI.reticulum.onEvent((evt) => {
       if (evt.type === 'stats_update' && evt.payload && typeof evt.payload === 'object') {
         const p = evt.payload as Record<string, unknown>;
         const parts: string[] = [];

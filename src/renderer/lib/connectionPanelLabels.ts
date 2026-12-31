@@ -20,7 +20,7 @@ export function connectionPanelRadioStatusLabel(t: Translate, status: Connection
       return t('app.deviceStatus.reconnecting');
     default: {
       const _x: never = status;
-      return _x;
+      throw new Error(`Unhandled connection status: ${String(_x)}`);
     }
   }
 }
@@ -51,7 +51,7 @@ export function connectionPanelConnectionTypeLabel(
       return t('connectionPanel.netConsole');
     default: {
       const _x: never = type;
-      return _x;
+      throw new Error(`Unhandled connection type: ${String(_x)}`);
     }
   }
 }

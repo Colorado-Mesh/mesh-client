@@ -327,7 +327,7 @@ function trimLeadingNullRun(bytes: Uint8Array): Uint8Array {
 
 /** View `input` as Uint8Array without copying (Node Buffer is Uint8Array-compatible). */
 function asUint8Array(input: Buffer | Uint8Array): Uint8Array {
-  return input instanceof Uint8Array ? input : new Uint8Array(input);
+  return input;
 }
 
 /**

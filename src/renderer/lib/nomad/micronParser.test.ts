@@ -877,7 +877,7 @@ describe('NomadNet 1.4.1 micron images and collapsibles', () => {
     const hidden = container.querySelectorAll('.nomad-micron-fg-matches-bg');
     expect(hidden.length).toBeGreaterThan(0);
     expect([...hidden].every((el) => el.getAttribute('aria-hidden') === 'true')).toBe(true);
-    expect([...hidden].some((el) => (el.textContent || '').includes('Site looks odd'))).toBe(true);
+    expect([...hidden].some((el) => el.textContent.includes('Site looks odd'))).toBe(true);
     expect(container.textContent).toContain('Visible');
   });
 

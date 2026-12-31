@@ -362,13 +362,10 @@ export async function registerReticulumKnownIdentity(
     return { ok: false, error: 'sidecar_not_running' };
   }
   try {
-    const res: unknown = await window.electronAPI.reticulum.proxyPost(
-      '/api/v1/identity/register-known',
-      {
-        destination_hash: destinationHash,
-        public_key: publicKeyHex,
-      },
-    );
+    const res = await window.electronAPI.reticulum.proxyPost('/api/v1/identity/register-known', {
+      destination_hash: destinationHash,
+      public_key: publicKeyHex,
+    });
     if (!res || typeof res !== 'object') {
       return { ok: false, error: 'invalid_response' };
     }

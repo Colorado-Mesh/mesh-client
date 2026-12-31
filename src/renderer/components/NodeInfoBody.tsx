@@ -1205,7 +1205,7 @@ export default function NodeInfoBody({
     [diagnosticRows, protocol],
   );
   const routingRow = getRoutingRowForNode(protocolDiagnosticRows, node.node_id);
-  const anomaly: NodeAnomaly | null = routingRow ? routingRowToNodeAnomaly(routingRow) : null;
+  const anomaly = routingRow ? routingRowToNodeAnomaly(routingRow) : null;
   const nodePacketStats = useDiagnosticsStore((s) => s.packetStats.get(node.node_id));
   const hopHistory = useDiagnosticsStore(
     (s) => s.hopHistory.get(node.node_id) ?? EMPTY_HOP_HISTORY,

@@ -136,7 +136,7 @@ function LinkPreview({
     // fetch limits; GIF and map-tile requests use separate paths.
     let cancelled = false;
     fetchLinkPreviewDeduped(url)
-      .then((result: LinkPreviewData | null) => {
+      .then((result) => {
         if (!cancelled) setPreview(result);
       })
       .catch((e: unknown) => {

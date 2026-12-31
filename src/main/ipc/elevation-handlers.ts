@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { type BrowserWindow, ipcMain } from 'electron';
 
-import type { ElevationHgtDownloadRequest, ElevationHgtProgress } from '@/shared/elevation/types';
+import type { ElevationHgtDownloadRequest } from '@/shared/elevation/types';
 import {
   parseElevationProfileRequest,
   parseHgtEstimateRequest,
@@ -73,7 +73,7 @@ export function registerElevationIpcHandlers(deps: ElevationHandlerDeps): void {
         ? (raw as ElevationHgtDownloadRequest).jobId!
         : randomUUID();
     const win = deps.getMainWindow();
-    return getService(deps).downloadHgt({ ...bounds, jobId }, (progress: ElevationHgtProgress) => {
+    return getService(deps).downloadHgt({ ...bounds, jobId }, (progress) => {
       win?.webContents.send('elevation:hgtProgress', progress);
     });
   });

@@ -89,8 +89,8 @@ export async function migrateLegacyWhispersForHub(hubHash: string): Promise<void
       room: RRC_LEGACY_WHISPERS_ROOM,
       kind: row.kind,
       body: row.body,
-      sender_hash: row.sender_hash ?? null,
-      nickname: row.nickname ?? null,
+      sender_hash: row.sender_hash,
+      nickname: row.nickname,
       timestamp: Number.isFinite(row.timestamp) ? row.timestamp : 0,
     });
   }

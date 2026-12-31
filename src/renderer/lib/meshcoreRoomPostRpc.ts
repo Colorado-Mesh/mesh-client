@@ -10,7 +10,6 @@ import {
   computeRoomLoginSentWaitMs,
   type MeshcoreCompanionTransport,
 } from './timeConstants';
-import type { DiagnosticTextI18n } from './types';
 
 /** `xx|` CLI token (3) + `room.post ` (10) leave 147 of the 160-byte text frame for the message. */
 export const MESHCORE_ROOM_POST_MAX_TEXT_BYTES = 160 - 3 - 'room.post '.length;
@@ -23,7 +22,7 @@ export function meshcoreRoomPostTextFits(text: string): boolean {
 }
 
 function meshcoreRoomPostRadioErrStored(errCode: number | null | undefined): string {
-  const ref: DiagnosticTextI18n = meshcoreRadioErrMessage(errCode);
+  const ref = meshcoreRadioErrMessage(errCode);
   return serializeMeshcoreUserMessage(ref);
 }
 

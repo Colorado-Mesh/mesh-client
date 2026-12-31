@@ -54,7 +54,7 @@ export function useLocalApiBridge(identityId: IdentityId | null): void {
             return;
           }
         }
-        let destination: number | undefined = body.toNode ?? undefined;
+        let destination = body.toNode ?? undefined;
         let channelSend =
           body.toNode == null ||
           (identity.protocol.type === 'meshtastic' && isMeshtasticBroadcastNodeNum(body.toNode));

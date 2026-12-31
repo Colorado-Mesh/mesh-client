@@ -64,7 +64,7 @@ export function attachMeshcoreSerialTransportLossWatch(
 
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
   if (conn.writable) {
-    const wrapped = createSerializedWritableStream(conn.writable, (err: unknown) => {
+    const wrapped = createSerializedWritableStream(conn.writable, (err) => {
       notify('write-failure', err);
     });
     Object.defineProperty(conn, 'writable', {

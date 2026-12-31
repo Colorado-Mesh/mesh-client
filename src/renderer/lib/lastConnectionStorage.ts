@@ -126,7 +126,7 @@ export function resolveLastBlePeripheralId(protocol: MeshProtocol): string | und
     if (hexLen >= 32) return deviceId;
   }
   if (mac && isTwelveHexBleMac(mac)) return normalizeBleMac(mac);
-  return deviceId ?? mac ?? undefined;
+  return deviceId ?? mac;
 }
 
 /** Meshtastic HTTP/TCP, MeshCore TCP, or MeshCom KISS/TCP / EXTUDP / NET Console host. */

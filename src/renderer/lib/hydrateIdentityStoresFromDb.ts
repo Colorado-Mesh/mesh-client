@@ -245,8 +245,8 @@ function meshcoreSavedHopRowsFromHydrationParts(
 ): MeshcoreSavedNodeHopRow[] {
   const hopRows: MeshcoreSavedNodeHopRow[] = nodesTableRows.map((row) => ({
     node_id: row.node_id,
-    hops_away: row.hops_away ?? null,
-    hops: row.hops ?? null,
+    hops_away: row.hops_away,
+    hops: row.hops,
   }));
   return mergeMeshcoreSavedHopRowsForHydration(hopRows, hopHistoryRows);
 }

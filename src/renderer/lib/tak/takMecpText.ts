@@ -45,7 +45,7 @@ const englishTranslate: TakMecpTranslate = (key, opts) => {
  * module never loads the app's i18n itself: the relay also runs where there is none.
  */
 let appTranslate: TakMecpTranslate = englishTranslate;
-let appPack: LanguageFile = getCachedMecpLanguage('en');
+let appPack = getCachedMecpLanguage('en');
 let localeRequest = 0;
 
 /**

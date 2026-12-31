@@ -82,7 +82,7 @@ export function toLocalApiConnectionEventData(
   return {
     status: record.status,
     mqttStatus: record.mqttStatus,
-    connectionType: record.connectionType ?? null,
+    connectionType: record.connectionType,
     connectionLoss: record.connectionLoss === true,
     reconnectAttempt: record.reconnectAttempt,
   };

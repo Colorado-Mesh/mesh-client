@@ -252,7 +252,7 @@ export async function createConnection(
       );
       const serialApi = navigator.serial;
       const origRequestPort = serialApi.requestPort.bind(serialApi);
-      let capturedSerialPort: SerialPort | null = null;
+      const capturedSerialPort: { port: SerialPort | null } = { port: null };
       // Open deadline starts after the user finishes requestPort — picker wait must not
       // burn SERIAL_OPEN_TIMEOUT_MS (Dual CP2105 ambiguous match → picker).
       let openTimeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -273,7 +273,7 @@ export async function createConnection(
       serialApi.requestPort = async (options?: { filters?: unknown[] }) => {
         const p = await origRequestPort(options);
         startSerialOpenDeadline();
-        capturedSerialPort = p;
+        capturedSerialPort.port = p;
         const end = await beginExclusiveSerialClaim('meshtastic');
         // Deadline may have fired while we waited on the claim queue — do not leak the lock.
         if (serialClaimAbandoned) {
@@ -302,7 +302,7 @@ export async function createConnection(
             void serialPromise.then(
               (late) => {
                 const opened = late as { disconnect?: () => Promise<void> };
-                const port = capturedSerialPort;
+                const port = capturedSerialPort.port;
                 void Promise.resolve()
                   .then(() =>
                     typeof opened.disconnect === 'function' ? opened.disconnect() : undefined,
@@ -328,10 +328,10 @@ export async function createConnection(
         }
         // DTR/RTS and the published hold stay inside the claim so a peer cannot
         // open the CDC between create() and session registration.
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- requestPort hook assigns the port
-        if (capturedSerialPort) {
-          await deassertSerialControlLines(capturedSerialPort);
-          publishSerialOpenHold('meshtastic', capturedSerialPort);
+        const capturedForOpen = capturedSerialPort.port;
+        if (capturedForOpen) {
+          await deassertSerialControlLines(capturedForOpen);
+          publishSerialOpenHold('meshtastic', capturedForOpen);
         }
       } finally {
         serialClaimAbandoned = true;
@@ -340,16 +340,15 @@ export async function createConnection(
         if (openTimeoutId !== undefined) clearTimeout(openTimeoutId);
         serialApi.requestPort = origRequestPort;
       }
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
-      if (capturedSerialPort) {
-        persistSerialPortIdentity(capturedSerialPort);
+      const capturedAfterClose = capturedSerialPort.port;
+      if (capturedAfterClose) {
+        persistSerialPortIdentity(capturedAfterClose);
       }
       {
         const parts = ['transport=serial', 'stack=meshtastic'];
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
-        if (capturedSerialPort) {
-          const pid = (capturedSerialPort as SerialPort & { portId?: string }).portId;
-          const sig = getPortSignature(capturedSerialPort);
+        if (capturedAfterClose) {
+          const pid = (capturedAfterClose as SerialPort & { portId?: string }).portId;
+          const sig = getPortSignature(capturedAfterClose);
           if (pid) parts.push(`portId=${pid}`);
           if (sig.usbVendorId != null) parts.push(`usbVendorId=${sig.usbVendorId}`);
           if (sig.usbProductId != null) parts.push(`usbProductId=${sig.usbProductId}`);

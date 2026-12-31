@@ -437,7 +437,7 @@ export default function NodeDetailModal({
     let cancelled = false;
     void window.electronAPI.db
       .getNodeNote(nodeId)
-      .then((note: string | null) => {
+      .then((note) => {
         if (!cancelled) setNodeNote(note ?? '');
       })
       .catch((e: unknown) => {
@@ -2027,7 +2027,7 @@ export default function NodeDetailModal({
                                 ? t('diagnosticsPanel.proximityDistant')
                                 : detection.proximity === 'unknown'
                                   ? t('diagnosticsPanel.proximityUnknown')
-                                  : detection.proximity}
+                                  : String(detection.proximity)}
                         </div>
                         <div className="text-muted">
                           {t('diagnosticsPanel.foreignLastSeenColumn')}

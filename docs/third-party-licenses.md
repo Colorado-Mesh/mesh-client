@@ -68,8 +68,8 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | @types/node-forge                     | MIT             | ^1.3.14         | 1.3.14            | https://github.com/DefinitelyTyped/DefinitelyTyped.git                                |
 | @types/react                          | MIT             | ^19.3.4         | 19.3.4            | https://github.com/DefinitelyTyped/DefinitelyTyped.git                                |
 | @types/react-dom                      | MIT             | ^19.3.0         | 19.3.0            | https://github.com/DefinitelyTyped/DefinitelyTyped.git                                |
-| @typescript-eslint/eslint-plugin      | MIT             | ^8.77.0         | 8.77.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
-| @typescript-eslint/parser             | MIT             | ^8.77.0         | 8.77.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
+| @typescript-eslint/eslint-plugin      | MIT             | ^8.79.0         | 8.79.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
+| @typescript-eslint/parser             | MIT             | ^8.79.0         | 8.79.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
 | @vitejs/plugin-react                  | MIT             | ^6.4.0          | 6.4.0             | git+https://github.com/vitejs/vite-plugin-react.git                                   |
 | @vitest/coverage-v8                   | MIT             | ^5.1.2          | 5.1.2             | git+https://github.com/vitest-dev/vitest.git                                          |
 | @wllama/wllama                        | MIT             | ^4.1.0          | 4.1.0             | git+https://github.com/ngxson/wllama.git                                              |
@@ -111,7 +111,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | sort-package-json                     | MIT             | ^4.2.1          | 4.2.1             | git+ssh://git@github.com/keithamus/sort-package-json.git                              |
 | tailwindcss                           | MIT             | ^4.3.5          | 4.3.5             | https://github.com/tailwindlabs/tailwindcss.git                                       |
 | typescript                            | Apache-2.0      | ^6.0.3          | 6.0.3             | git+https://github.com/microsoft/TypeScript.git                                       |
-| typescript-eslint                     | MIT             | ^8.77.0         | 8.77.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
+| typescript-eslint                     | MIT             | ^8.79.0         | 8.79.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
 | vite                                  | MIT             | ^8.4.6          | 8.4.6             | git+https://github.com/vitejs/vite.git                                                |
 | vitest                                | MIT             | ^5.1.2          | 5.1.2             | git+https://github.com/vitest-dev/vitest.git                                          |
 | vitest-axe                            | MIT             | ^1.0.0-pre.5    | 1.0.0-pre.5       | git+https://github.com/chaance/vitest-axe.git                                         |

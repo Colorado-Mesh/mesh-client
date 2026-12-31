@@ -82,7 +82,7 @@ export type OwnNodeNumsByPublicKey = Record<string, number[]>;
 
 /** Parse the stored own-node history (JSON or object); drops invalid keys and node numbers. */
 export function parseOwnNodeNumsByPublicKeyRaw(raw: unknown): OwnNodeNumsByPublicKey {
-  let value: unknown = raw;
+  let value = raw;
   if (typeof raw === 'string') {
     try {
       value = JSON.parse(raw) as unknown;

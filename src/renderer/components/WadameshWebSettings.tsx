@@ -112,9 +112,14 @@ function tileGroupKey(item: WadameshWebSettingsItem): string {
 function defaultSelectedTileId(group: WadameshWebSettingsItem[]): number | null {
   const on = group.find((item) => item.on === 1);
   if (on) return on.i;
+  const borderWeight = (item: WadameshWebSettingsItem) => {
+    let max = 0;
+    for (const width of item.bw ?? []) max = Math.max(max, width);
+    return max;
+  };
   const best = group.reduce<WadameshWebSettingsItem | null>((current, item) => {
     if (!current) return item;
-    return (item.bw ?? 0) > (current.bw ?? 0) ? item : current;
+    return borderWeight(item) > borderWeight(current) ? item : current;
   }, null);
   return best?.i ?? group[0]?.i ?? null;
 }

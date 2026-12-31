@@ -268,7 +268,7 @@ async function startCaptureAndTx(): Promise<void> {
   }
 
   let stream: MediaStream | null = null;
-  let ctx: AudioContext | null = primed;
+  let ctx = primed;
   let source: MediaStreamAudioSourceNode | null = null;
   let pcm: VoicePcmCaptureHandle | null = null;
   try {

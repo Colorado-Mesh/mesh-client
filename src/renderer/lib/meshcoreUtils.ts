@@ -109,7 +109,7 @@ const SYNTH_PLACEHOLDER_PUBKEY_MARKER_HEX = '4d434854'; // "MCHT"
  * Collisions with real pubkey-derived ids are unlikely but possible.
  */
 export function meshcoreChatStubNodeIdFromDisplayName(name: string): number {
-  const trimmed = (name || '').trim() || 'Unknown';
+  const trimmed = name.trim() || 'Unknown';
   let h = 2166136261 >>> 0;
   for (let i = 0; i < trimmed.length; i++) {
     h ^= trimmed.charCodeAt(i);

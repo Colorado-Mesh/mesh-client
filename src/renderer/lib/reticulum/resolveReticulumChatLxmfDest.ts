@@ -202,8 +202,7 @@ export function isReticulumTelephonyOnlyDestination(candidateHash: string): bool
  */
 export function canonicalizeReticulumChatDmNodeId(nodeId: number): number {
   const normalized = normalizeReticulumNodeId(nodeId);
-  const raw =
-    reticulumHashForNodeId(normalized) ?? resolveReticulumDestinationHash(normalized) ?? null;
+  const raw = reticulumHashForNodeId(normalized) ?? resolveReticulumDestinationHash(normalized);
   if (!raw) return normalized;
   const resolved = resolveReticulumChatLxmfDestination(raw);
   if (resolved.status !== 'ok') return normalized;
@@ -217,8 +216,7 @@ export function canonicalizeReticulumChatDmNodeId(nodeId: number): number {
  */
 export function remapReticulumChatDmTabNodeId(nodeId: number): number {
   const normalized = normalizeReticulumNodeId(nodeId);
-  const raw =
-    reticulumHashForNodeId(normalized) ?? resolveReticulumDestinationHash(normalized) ?? null;
+  const raw = reticulumHashForNodeId(normalized) ?? resolveReticulumDestinationHash(normalized);
   if (!raw) return normalized;
   const resolved = resolveReticulumChatLxmfDestination(raw);
   if (resolved.status !== 'ok' || !resolved.remapped) return normalized;

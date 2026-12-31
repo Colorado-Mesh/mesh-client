@@ -21,7 +21,7 @@ import { mergeOfflineStoreIntoIdentity } from '../mergeOfflineIdentityStore';
 import { preferredRfIdentityIdForActiveMeshProfile } from '../meshProfiles/meshProfileHistoryIdentity';
 import { tryReuseOfflineProtocolIdentity } from '../offlineProtocolIdentities';
 import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
-import type { DiscoveryInfo, DomainEvent, Protocol } from '../protocols/Protocol';
+import type { DiscoveryInfo, Protocol } from '../protocols/Protocol';
 import { getProtocolForType } from '../protocols/protocolRegistry';
 import { isSerialClaimPeerReleaseActive } from '../serialClaimPeerRelease';
 import { releasePublishedSerialOpenHold } from '../serialPortClaim';
@@ -287,7 +287,7 @@ class ConnectionDriver {
         }
         teardown = protocol.subscribe(
           handle,
-          (event: DomainEvent) => {
+          (event) => {
             touch();
             try {
               packetRouter.dispatch(event, resolvedIdentityId);

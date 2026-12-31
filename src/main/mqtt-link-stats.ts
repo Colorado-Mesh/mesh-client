@@ -16,7 +16,7 @@ export interface MqttLinkStats {
 }
 
 export function createMqttLinkStats(now: () => number = Date.now): MqttLinkStats {
-  let state: MqttLinkStatsSnapshot = emptySnapshot(false);
+  let state = emptySnapshot(false);
   return {
     beginSession(tls) {
       state = emptySnapshot(tls);

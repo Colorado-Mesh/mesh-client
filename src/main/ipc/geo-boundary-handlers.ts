@@ -5,7 +5,6 @@ import type { IpcMain } from 'electron';
 import { dialog } from 'electron';
 
 import {
-  type BoundaryPackInspection,
   type BoundaryPackPickResult,
   type GeoLocatedPlace,
   parseGeoLocatePointRequest,
@@ -119,7 +118,7 @@ export function registerGeoBoundaryIpcHandlers(deps: GeoBoundaryHandlerDeps): vo
       if (result.canceled || !filePath) return { ok: false, code: 'cancelled' };
       try {
         const sha256Before = await sha256BoundaryPackFile(filePath);
-        const inspection: BoundaryPackInspection = await inspectBoundaryPack(boundaryDir, filePath);
+        const inspection = await inspectBoundaryPack(boundaryDir, filePath);
         const sha256 = await sha256BoundaryPackFile(filePath);
         if (sha256 !== sha256Before) throw new Error('Selected pack changed during preview');
         const identity = await fileIdentity(filePath);

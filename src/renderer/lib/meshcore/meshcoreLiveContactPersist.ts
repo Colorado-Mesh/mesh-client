@@ -161,7 +161,7 @@ export function persistMeshcoreNodeInfoAfterAdvert(
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
   if (!existingRecord || tombstoned) {
     if (built) {
-      let advName: string | null = persistableMeshcoreAdvertName(event.longName, nodeId) ?? null;
+      let advName = persistableMeshcoreAdvertName(event.longName, nodeId) ?? null;
       if (!advName) {
         // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Node may be absent when its identity bucket is missing.
         const stored = existingRecord?.longName?.trim();

@@ -94,7 +94,7 @@ export function useReticulumTcpInterfaceRecovery({
         const storedRttById = rttByIdRef.current;
         // Bypass the 5s interfaces cache — stale "up" must not mask a live down row.
         // bypassCache failures rethrow; fall back to the snapshot the panel already has.
-        let statusRows: readonly ReticulumTcpRecoveryRow[] = snapshotRows;
+        let statusRows = snapshotRows;
         try {
           statusRows = await fetchReticulumInterfaces({ bypassCache: true });
         } catch (e: unknown) {

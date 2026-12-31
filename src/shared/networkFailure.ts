@@ -9,7 +9,7 @@ export function isNetworkClassFailure(err: unknown): boolean {
 function collectErrorMessages(err: unknown): string[] {
   const out: string[] = [];
   const seen = new Set<unknown>();
-  let cur: unknown = err;
+  let cur = err;
   while (cur != null && !seen.has(cur)) {
     seen.add(cur);
     if (typeof cur === 'string') {

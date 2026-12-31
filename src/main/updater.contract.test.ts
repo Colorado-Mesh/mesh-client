@@ -900,7 +900,7 @@ describe('updater behavior (electron-updater path)', () => {
   it('ignores duplicate initUpdater calls across window recreate and forwards events to the replacement window', () => {
     const sendA = vi.fn();
     const sendB = vi.fn();
-    let currentWin: BrowserWindow = {
+    let currentWin = {
       isDestroyed: () => false,
       webContents: { isDestroyed: () => false, send: sendA },
     } as unknown as BrowserWindow;

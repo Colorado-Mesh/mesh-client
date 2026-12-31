@@ -265,14 +265,12 @@ export function sendReticulumChatMessage(opts: SendReticulumChatMessageOpts): st
     persistReticulumOutboundRecord(identityId, record, senderHash, senderName, destHash, 'sending');
   }
   const replyPreviewText = replyFields.replyPreviewText;
-  void send(text, destHash, replyTo ?? undefined, pendingId, replyPreviewText).catch(
-    (e: unknown) => {
-      const err = errLikeToLogString(e);
-      if (err.includes('no_propagation_node')) {
-        onNoPropagationNode();
-      }
-      console.warn('mcL1072 [sendReticulumChatMessage] reticulum send failed ' + err);
-    },
-  );
+  void send(text, destHash, replyTo, pendingId, replyPreviewText).catch((e: unknown) => {
+    const err = errLikeToLogString(e);
+    if (err.includes('no_propagation_node')) {
+      onNoPropagationNode();
+    }
+    console.warn('mcL1072 [sendReticulumChatMessage] reticulum send failed ' + err);
+  });
   return pendingId;
 }

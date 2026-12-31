@@ -2874,7 +2874,7 @@ export function useMeshcoreRuntime() {
   }, [applyRestoredMeshcoreChannelLayout]);
 
   useEffect(() => {
-    return window.electronAPI.mqtt.onMeshcoreChat((raw: unknown) => {
+    return window.electronAPI.mqtt.onMeshcoreChat((raw) => {
       const m = raw as {
         text?: string;
         channelIdx?: number;
@@ -12347,7 +12347,7 @@ export function useMeshcoreRuntime() {
       const dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
         meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
       )) as MeshcoreDbContactRow[];
-      let nextMap: Map<number, MeshNode> | null = null;
+      const nextMapRef: { map: Map<number, MeshNode> | null } = { map: null };
       setNodes((prev) => {
         const next = new Map(prev);
         const selfId = myNodeNumRef.current;
@@ -12362,10 +12362,11 @@ export function useMeshcoreRuntime() {
           next.set(row.node_id, meshcoreNodeFromDbContact(row, selfId, mergedHopsAway));
         }
         overlayStoredStaticGpsOnSelfNode(next, selfId);
-        nextMap = next;
+        nextMapRef.map = next;
         return next;
       });
       const storeId = resolveMeshcoreStoreIdentityId();
+      const nextMap = nextMapRef.map;
       if (storeId && nextMap) {
         syncNodesMapToIdentityStore(storeId, nextMap);
       }

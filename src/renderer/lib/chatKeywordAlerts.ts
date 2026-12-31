@@ -29,7 +29,7 @@ interface CompiledRule extends ChatKeywordAlertRule {
 }
 
 const EMPTY_RULES: readonly ChatKeywordAlertRule[] = Object.freeze([]);
-let cachedRules: readonly ChatKeywordAlertRule[] = EMPTY_RULES;
+let cachedRules = EMPTY_RULES;
 let compiledRules: readonly CompiledRule[] = Object.freeze([]);
 let storageSynced = false;
 let revision = 0;

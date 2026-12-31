@@ -23,7 +23,7 @@ export function meshcomWatchlistBaseCall(raw: string): string {
 }
 
 const EMPTY_WATCHLIST: readonly string[] = Object.freeze([]);
-let cachedWatchlist: readonly string[] = EMPTY_WATCHLIST;
+let cachedWatchlist = EMPTY_WATCHLIST;
 let watchlistStorageSynced = false;
 
 function sameWatchlist(a: readonly string[], b: readonly string[]): boolean {

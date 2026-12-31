@@ -56,7 +56,7 @@ export function canTakDirectMessage(node: MeshNode, protocol: MeshProtocol): boo
   if (protocol === 'meshtastic') return !isMeshtasticBroadcastNodeNum(node.node_id);
   if (protocol === 'reticulum') return hasOwnLxmfDestination(node.node_id);
   if (protocol === 'meshcom') {
-    const label = node.long_name || node.short_name || '';
+    const label = node.long_name || node.short_name;
     return Boolean(normalizeMeshcomCallsign(label));
   }
   return !isMeshcoreDmExcludedHwModel(node.hw_model) && hasMeshcoreContactKey(identityId, node);

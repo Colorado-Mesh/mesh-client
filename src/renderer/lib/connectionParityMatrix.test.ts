@@ -10,7 +10,6 @@ import {
   EXPECTED_PENDING_GAPS,
   listPendingParityGaps,
   PARITY_MECHANISMS,
-  type ParityCell,
   type ParityFile,
 } from './connectionParityMatrix';
 import { loadRendererLibSource, loadRuntimeSource } from './sourceContractTestHelpers';
@@ -50,7 +49,7 @@ describe('connection parity matrix', () => {
     'gives every n/a and pending cell on %s a reason',
     (protocol) => {
       for (const mechanism of PARITY_MECHANISMS) {
-        const cell: ParityCell = CONNECTION_PARITY_MATRIX[protocol][mechanism];
+        const cell = CONNECTION_PARITY_MATRIX[protocol][mechanism];
         if (cell.status === 'implemented') continue;
         expect(cell.reason.trim().length, `${protocol}:${mechanism}`).toBeGreaterThan(20);
       }

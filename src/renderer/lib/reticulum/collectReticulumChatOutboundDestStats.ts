@@ -14,7 +14,7 @@ export interface ReticulumChatOutboundDestStats {
 }
 
 function hashForOutboundDest(toNodeId: number): string | null {
-  const raw = resolveReticulumDestinationHash(toNodeId) ?? reticulumHashForNodeId(toNodeId) ?? null;
+  const raw = resolveReticulumDestinationHash(toNodeId) ?? reticulumHashForNodeId(toNodeId);
   return raw ? canonicalizeReticulumDestinationHash(raw) : null;
 }
 

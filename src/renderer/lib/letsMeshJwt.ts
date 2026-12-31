@@ -293,7 +293,7 @@ function normalizePublicKeyHex(publicKey: string | number[] | undefined): string
   if (Array.isArray(publicKey)) {
     if (publicKey.length < MESHCORE_PUBLIC_KEY_LENGTH) return null;
     return Array.from(publicKey.slice(0, MESHCORE_PUBLIC_KEY_LENGTH))
-      .map((b: number) => (b & 0xff).toString(16).padStart(2, '0'))
+      .map((b) => (b & 0xff).toString(16).padStart(2, '0'))
       .join('');
   }
   const raw = publicKey.trim();
@@ -323,12 +323,12 @@ function meshcoreOrlpPrivateKeyHex(
   if (Array.isArray(privateKey)) {
     if (privateKey.length >= fullSkLen) {
       return Array.from(privateKey.slice(0, fullSkLen))
-        .map((b: number) => (b & 0xff).toString(16).padStart(2, '0'))
+        .map((b) => (b & 0xff).toString(16).padStart(2, '0'))
         .join('');
     }
     if (privateKey.length >= MESHCORE_PUBLIC_KEY_LENGTH) {
       const seed = Array.from(privateKey.slice(0, MESHCORE_PUBLIC_KEY_LENGTH))
-        .map((b: number) => (b & 0xff).toString(16).padStart(2, '0'))
+        .map((b) => (b & 0xff).toString(16).padStart(2, '0'))
         .join('');
       return seed + publicKeyHex;
     }

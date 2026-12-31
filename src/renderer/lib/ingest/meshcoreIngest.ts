@@ -186,7 +186,7 @@ function buildPrefixToNodeIdMap(identityId: IdentityId): Map<string, number> {
   seedMeshcoreFourBytePrefixLookupMap(map);
   const nodes = useNodeStore.getState().nodes[identityId] ?? {};
   for (const node of Object.values(nodes)) {
-    let key: Uint8Array | undefined =
+    let key =
       node.publicKey instanceof Uint8Array && node.publicKey.length >= 4
         ? node.publicKey
         : undefined;

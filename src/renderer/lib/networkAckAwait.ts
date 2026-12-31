@@ -235,7 +235,7 @@ export function awaitNetworkAck(opts: AwaitNetworkAckOptions): Promise<void> {
     };
 
     const trackedAtStart = readTrackedRecord();
-    let ownSenderId: number | undefined = trackedAtStart?.from;
+    let ownSenderId = trackedAtStart?.from;
     const waitStartedAtMs = Date.now();
     const trackedReceivedAt = trackedAtStart?.receivedAt;
     const localAlertStartedAtMs =
