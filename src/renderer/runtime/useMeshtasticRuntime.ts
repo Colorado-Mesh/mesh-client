@@ -3403,6 +3403,9 @@ export function useMeshtasticRuntime() {
             '[useMeshtasticRuntime] prepareRfConnect driver disconnect ' + errLikeToLogString(e),
           );
         });
+        // The driver marked the identity as disconnected, and the newer radio has the same one.
+        // Publish the current state again.
+        setState((s) => ({ ...s }));
         if (
           newestConnectGenerationRef.current !== attemptGeneration ||
           meshtasticExplicitDisconnectRef.current

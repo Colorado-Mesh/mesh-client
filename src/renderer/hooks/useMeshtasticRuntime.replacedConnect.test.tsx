@@ -10,6 +10,7 @@ import { MESH_PROFILE_DEFAULT_ID } from '@/shared/meshProfileIdentityIds';
 
 import * as connection from '../lib/connection';
 import { connectionDriver } from '../lib/drivers/ConnectionDriver';
+import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
 import { BLE_ADAPTER_LEASE_RELEASED_EVENT } from '../lib/reticulum/reticulumBleAdapterLease';
@@ -19,6 +20,7 @@ import { TransportSidecarGatt } from '../lib/transportSidecarGatt';
 import { TransportTcpIpc } from '../lib/transportTcpIpc';
 import { resetWindowsBleReconnectSkipState } from '../lib/windowsBlePairing';
 import { useMeshtasticRuntime } from '../runtime/useMeshtasticRuntime';
+import { getConnection } from '../stores/connectionStore';
 import { useProtocolConnect, useProtocolDisconnect } from './useProtocolConnection';
 
 vi.mock('../lib/connection', () => ({
@@ -807,10 +809,35 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
 
       expect(opens.map((o) => o.address)).toEqual(['10.0.0.6']);
       expect(cancelled()).not.toBe('pending');
+      expect(shown()).toBe('disconnected');
       expect({ links, status: app.current.runtime.state.status }).toEqual({
         links: { tcp: null, http: null, ble: null },
         status: 'disconnected',
       });
+    });
+
+    /** What the header and the connection panel show, and what turning a protocol off looks at. */
+    const shown = () => getConnection(getIdentityIdForProtocol('meshtastic') ?? '')?.status;
+
+    it.each(paths)('is shown as connecting once that radio has closed: %s', async (via) => {
+      await inUse('tcp', '10.0.0.6');
+      closing = pendingStep();
+      await pick('tcp', '10.0.0.7', via);
+      closing.succeed();
+      await openNumber(2, '10.0.0.7');
+
+      expect(shown()).toBe('connecting');
+    });
+
+    it.each(paths)('leaves a newer pick shown as connecting: %s', async (via) => {
+      await inUse('tcp', '10.0.0.6');
+      closing = pendingStep();
+      await pick('tcp', '10.0.0.7', via);
+      await pick('tcp', '10.0.0.8');
+      closing.succeed();
+      await openNumber(2, '10.0.0.8');
+
+      expect(shown()).toBe('connecting');
     });
 
     it.each(paths)('leaves its radio to the reconnect after a sleep: %s', async (via) => {
