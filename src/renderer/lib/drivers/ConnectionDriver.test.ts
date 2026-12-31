@@ -413,6 +413,60 @@ describe('ConnectionDriver', () => {
     expect(connectionDriver.getHandle(firstOpen.identityId)).toBe(second);
   });
 
+  it('getHandle passes over a link that waits to be retired', async () => {
+    const register = (identityId: string, handle: object, host: string): string => {
+      if (!getIdentity(identityId)) {
+        addIdentity({
+          id: identityId,
+          protocol: meshtasticProtocol,
+          signature: `meshtastic:test:${identityId}`,
+          transports: [],
+          createdAt: Date.now(),
+          lastSeenAt: Date.now(),
+        });
+      }
+      connectionDriver.registerExternalTransport(
+        identityId,
+        meshtasticProtocol,
+        handle,
+        'http',
+        { type: 'http', host },
+        () => {},
+      );
+      return connectionDriver.findTransportIdForHandle(handle)!;
+    };
+    let endBusy = (): void => {};
+    const destroy = vi
+      .spyOn(meshtasticProtocol, 'destroyDevice')
+      .mockImplementationOnce(() => new Promise((resolve) => (endBusy = resolve)))
+      .mockResolvedValue(undefined);
+    const identityId = `retiring-${Date.now()}`;
+    const older = { kind: 'older' };
+    const newer = { kind: 'newer' };
+    const olderId = register(identityId, older, '10.0.0.2');
+
+    // Another radio is closing, so the older link has to wait for its turn.
+    const closing = connectionDriver.disconnectTransport(
+      register(`busy-${Date.now()}`, { kind: 'busy' }, '10.0.0.1'),
+    );
+    const retired = connectionDriver.retireOpenTransport(olderId, { sharedSession: false });
+    try {
+      await vi.waitFor(() => {
+        expect(destroy).toHaveBeenCalledOnce();
+      });
+      expect(connectionDriver.getHandle(identityId)).toBe(older);
+
+      register(identityId, newer, '10.0.0.3');
+      expect(connectionDriver.getSlot(olderId)).toBeDefined();
+      expect(connectionDriver.getHandle(identityId)).toBe(newer);
+    } finally {
+      endBusy();
+      await Promise.all([closing, retired]);
+    }
+    expect(connectionDriver.getSlot(olderId)).toBeUndefined();
+    expect(connectionDriver.getHandle(identityId)).toBe(newer);
+  });
+
   it('retireOpenTransport keeps a different identity on a shared session', async () => {
     const firstParams: TransportParams = {
       type: 'ble',
@@ -495,6 +549,47 @@ describe('ConnectionDriver', () => {
     ).resolves.toEqual({ liveSibling: false, samePortSibling: false });
 
     expect(destroy).toHaveBeenCalled();
+  });
+
+  describe('retireOpenTransport with sessionOf', () => {
+    const sessionOf = (type: string) => (type === 'http' ? 'tcp' : type);
+
+    /** Opens links in order and retires the nth. True when that closed it. */
+    async function retireClosesLink(kinds: TransportParams['type'][], nth: number) {
+      const run = Date.now();
+      vi.spyOn(meshtasticProtocol, 'createDevice').mockImplementation(() =>
+        Promise.resolve({} as unknown as MeshDevice),
+      );
+      vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+      const destroy = vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
+      const ids: string[] = [];
+      for (const type of kinds) {
+        const params = {
+          type,
+          host: `h-${run}`,
+          peripheralId: `p-${run}`,
+          portSignature: `s-${run}`,
+        } as TransportParams;
+        ids.push((await connectionDriver.connect('meshtastic', params)).transportId);
+      }
+      const retired = ids[nth];
+      const { liveSibling } = await connectionDriver.retireOpenTransport(retired, { sessionOf });
+      expect(connectionDriver.getSlot(retired)).toBeUndefined();
+      expect(liveSibling).toBe(destroy.mock.calls.length === 0);
+      return destroy.mock.calls.length > 0;
+    }
+
+    it.each([
+      { kinds: ['tcp', 'tcp'], nth: 0, closes: false, why: 'a newer link took the session' },
+      { kinds: ['http', 'tcp'], nth: 0, closes: false, why: 'http and tcp share a session' },
+      { kinds: ['tcp', 'tcp'], nth: 1, closes: true, why: 'an older link lost the session' },
+      { kinds: ['tcp', 'ble'], nth: 0, closes: true, why: 'the newer link has its own session' },
+      { kinds: ['tcp', 'ble', 'http'], nth: 0, closes: false, why: 'the newest one took it' },
+      { kinds: ['serial', 'serial'], nth: 0, closes: false, why: 'a newer link took the port' },
+      { kinds: ['serial', 'serial'], nth: 1, closes: true, why: 'an older link lost the port' },
+    ] as const)('$kinds, retiring $nth: closes=$closes, $why', async ({ kinds, nth, closes }) => {
+      expect(await retireClosesLink([...kinds], nth)).toBe(closes);
+    });
   });
 
   it('retireOpenTransport keeps the slot untouched when it was already retired', async () => {

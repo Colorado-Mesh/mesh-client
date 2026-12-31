@@ -62,7 +62,7 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     expect(body).not.toBe('');
     expect(body).toContain('allowPortPicker: false');
     expect(body).toMatch(
-      /consumeProtocolSerialAutoConnectOpenGuard\('meshcom'\)[\s\S]*?opened = await openMeshComTransport\([\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?connectionDriver\.disconnectTransport\(opened\.transportId\)/,
+      /consumeProtocolSerialAutoConnectOpenGuard\('meshcom'\)[\s\S]*?opened = await openMeshComTransport\([\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?releaseMeshcomOpen\(opened\.transportId\)/,
     );
     expect(body).toContain('isMeshcomSerialNeedsReselectError');
     expect(body).toContain('markSerialNeedsReselectExhausted');
@@ -144,7 +144,7 @@ describe('useMeshcomRuntime BLE reconnect latch (regression)', () => {
       connect.indexOf('await prepareRfConnect'),
     );
     expect(connect).toMatch(/openGen !== rfOpenGenerationRef\.current/);
-    expect(connect).toContain('disconnectTransport(opened.transportId)');
+    expect(connect).toContain('releaseMeshcomOpen(opened.transportId)');
     expect(connect).not.toMatch(
       /openGen !== rfOpenGenerationRef\.current\) \{\s*await connectionDriver\.disconnect\(opened/,
     );

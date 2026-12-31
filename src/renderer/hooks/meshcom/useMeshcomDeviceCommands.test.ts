@@ -4,7 +4,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { connectionDriver } from '../../lib/drivers/ConnectionDriver';
 import type { MeshcomDeviceSettingsSnapshot } from '../../lib/meshcom/meshcomDeviceSettings';
 import type { MeshComDeviceHandle } from '../../lib/protocols/MeshComProtocol';
 import { useMeshcomDeviceCommands } from './useMeshcomDeviceCommands';
@@ -16,12 +15,6 @@ const sendMeshcomDeviceCommand = vi.fn((_handle: MeshComDeviceHandle, command: s
 );
 
 const refreshMeshcomDeviceSettings = vi.fn();
-
-vi.mock('../../lib/drivers/ConnectionDriver', () => ({
-  connectionDriver: {
-    getHandle: vi.fn(),
-  },
-}));
 
 vi.mock('../../lib/meshcom/meshcomLinkUsable', () => ({
   isMeshcomLinkUsable: () => true,
@@ -60,8 +53,6 @@ describe('useMeshcomDeviceCommands', () => {
   beforeEach(() => {
     sendMeshcomDeviceCommand.mockClear();
     refreshMeshcomDeviceSettings.mockReset();
-    vi.mocked(connectionDriver.getHandle).mockReset();
-    vi.mocked(connectionDriver.getHandle).mockReturnValue(handle);
   });
 
   it('discards a settings snapshot that started before a successful --setgrc', async () => {
@@ -76,6 +67,7 @@ describe('useMeshcomDeviceCommands', () => {
     const { result } = renderHook(() =>
       useMeshcomDeviceCommands({
         resolveIdentityId: () => IDENTITY,
+        resolveHandle: () => handle,
         connectionType: 'serial',
       }),
     );

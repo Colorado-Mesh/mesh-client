@@ -85,6 +85,8 @@ function transportTypeToConnectionType(type: TransportType): ConnectionType | nu
  */
 class ConnectionDriver {
   private slots = new Map<string, TransportSlot>();
+  /** Links that wait for their turn to be retired. */
+  private retiring = new Set<string>();
   /** transport-key → identityId; persists identity across reconnects of the same physical device. */
   private transportKeyMap = new Map<string, IdentityId>();
   /** Serializes connect/disconnect so teardown cannot interleave with GATT setup. */
@@ -376,13 +378,22 @@ class ConnectionDriver {
    * exclusive: only a sibling on the same port keeps the device open. `serialPortOf` tells ports
    * apart: every radio of a mesh profile has the same identity, whatever port it is on.
    *
+   * `sessionOf` names the main-process session behind a type of link, and replaces `sharedSession`
+   * with a stricter rule: only a link opened after this one, on that same session (or port), can
+   * have taken it over. An older slot can be a dead link that is still registered.
+   *
    * @returns liveSibling true when another RF slot was preserved (do not close a shared socket);
    * samePortSibling true when a serial sibling still owns this port (do not release its hold).
    */
   async retireOpenTransport(
     transportId: string,
-    opts: { sharedSession?: boolean; serialPortOf?: (handle: unknown) => SerialPort | null } = {},
+    opts: {
+      sharedSession?: boolean;
+      serialPortOf?: (handle: unknown) => SerialPort | null;
+      sessionOf?: (type: TransportType) => string;
+    } = {},
   ): Promise<{ liveSibling: boolean; samePortSibling: boolean }> {
+    this.retiring.add(transportId);
     return this.withLifecycle(async () => {
       const slot = this.slots.get(transportId);
       if (!slot) {
@@ -397,24 +408,27 @@ class ConnectionDriver {
         const otherPort = opts.serialPortOf?.(other.handle) ?? null;
         return port !== null && otherPort !== null && port !== otherPort;
       };
+      const { sessionOf } = opts;
+      const slots = [...this.slots.values()];
+      // Slots are kept in the order they opened.
+      const others = sessionOf
+        ? slots.slice(slots.indexOf(slot) + 1)
+        : slots.filter((s) => s !== slot);
       const samePortSibling =
         slot.type === 'serial' &&
-        [...this.slots.values()].some(
-          (s) =>
-            s.transportId !== transportId &&
-            s.type === 'serial' &&
-            s.identityId === slot.identityId &&
-            !usesAnotherPort(s),
+        others.some(
+          (s) => s.type === 'serial' && s.identityId === slot.identityId && !usesAnotherPort(s),
         );
       const liveSibling =
         slot.type === 'serial'
           ? samePortSibling
-          : [...this.slots.values()].some(
-              (s) =>
-                s.transportId !== transportId &&
-                s.type !== 'mqtt' &&
-                (s.identityId === slot.identityId ||
-                  (opts.sharedSession === true && s.protocol.type === slot.protocol.type)),
+          : others.some((s) =>
+              sessionOf
+                ? s.protocol.type === slot.protocol.type &&
+                  sessionOf(s.type) === sessionOf(slot.type)
+                : s.type !== 'mqtt' &&
+                  (s.identityId === slot.identityId ||
+                    (opts.sharedSession === true && s.protocol.type === slot.protocol.type)),
             );
       if (liveSibling) {
         await this.removeSlotWithoutDestroy(slot);
@@ -422,7 +436,7 @@ class ConnectionDriver {
       }
       await this.destroySlot(slot);
       return { liveSibling: false, samePortSibling };
-    });
+    }).finally(() => this.retiring.delete(transportId));
   }
 
   private async removeSlotWithoutDestroy(slot: TransportSlot): Promise<void> {
@@ -610,11 +624,15 @@ class ConnectionDriver {
     };
   }
 
-  /** Returns any live handle for the identity (first non-MQTT transport). Action hooks call this. */
+  /**
+   * Returns any live handle for the identity (first non-MQTT transport). Action hooks call this.
+   * A link that is being retired is only used when there is no other.
+   */
   getHandle(identityId: IdentityId): unknown {
-    const slot = [...this.slots.values()].find(
+    const slots = [...this.slots.values()].filter(
       (s) => s.identityId === identityId && s.type !== 'mqtt',
     );
+    const slot = slots.find((s) => !this.retiring.has(s.transportId)) ?? slots.at(0);
     return slot?.handle ?? null;
   }
 

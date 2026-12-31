@@ -2,7 +2,6 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { sanitizeLogMessage } from '@/main/sanitize-log-message';
 
-import { connectionDriver } from '../../lib/drivers/ConnectionDriver';
 import { errLikeToLogString } from '../../lib/errLikeToLogString';
 import type { MeshcomDeviceSettingsSnapshot } from '../../lib/meshcom/meshcomDeviceSettings';
 import { isMeshcomLinkUsable } from '../../lib/meshcom/meshcomLinkUsable';
@@ -32,6 +31,8 @@ function meshcomDeviceCommandTransport(
 
 export interface UseMeshcomDeviceCommandsDeps {
   resolveIdentityId: () => IdentityId;
+  /** The radio in use. Its identity can still list a replaced or lost link as well. */
+  resolveHandle: () => MeshComDeviceHandle | null;
   /** Current connection transport from runtime state (udp/tcp/serial/ble/netconsole). */
   connectionType: string | null | undefined;
   /** Called when a settings refresh yields a callsign / operator name. */
@@ -56,7 +57,7 @@ function connectionSettingsKey(
 export function useMeshcomDeviceCommands(
   deps: UseMeshcomDeviceCommandsDeps,
 ): MeshcomDeviceCommandsActions {
-  const { resolveIdentityId, connectionType, onSettings } = deps;
+  const { resolveIdentityId, resolveHandle, connectionType, onSettings } = deps;
   const [settingsByConnection, setSettingsByConnection] = useState<SettingsByConnection>({
     key: '',
     handle: null,
@@ -66,24 +67,18 @@ export function useMeshcomDeviceCommands(
   // mutating command (e.g. `--setgrc`) cannot commit a stale snapshot afterward.
   const settingsGenerationRef = useRef(0);
 
-  const transport = useMemo((): MeshComDeviceHandle['transport'] | null => {
-    if (
-      connectionType === 'serial' ||
-      connectionType === 'ble' ||
-      connectionType === 'udp' ||
-      connectionType === 'tcp' ||
-      connectionType === 'netconsole'
-    ) {
-      return connectionType;
-    }
-    const handle = connectionDriver.getHandle(resolveIdentityId()) as MeshComDeviceHandle | null;
-    return handle?.transport ?? null;
-  }, [connectionType, resolveIdentityId]);
-
+  const activeHandle = resolveHandle();
+  const transport: MeshComDeviceHandle['transport'] | null =
+    connectionType === 'serial' ||
+    connectionType === 'ble' ||
+    connectionType === 'udp' ||
+    connectionType === 'tcp' ||
+    connectionType === 'netconsole'
+      ? connectionType
+      : (activeHandle?.transport ?? null);
   const available = meshcomDeviceCommandTransport(transport) != null;
   const identityId = resolveIdentityId();
   const settingsKey = connectionSettingsKey(identityId, transport);
-  const activeHandle = connectionDriver.getHandle(identityId) as MeshComDeviceHandle | null;
   // Expose snapshot only for the same identity/transport *and* the same radio handle that
   // produced it — reconnect on the same key must not reuse a prior FWVER for the RM gate.
   const settings =
@@ -95,7 +90,7 @@ export function useMeshcomDeviceCommands(
 
   const run = useCallback(
     async (command: string): Promise<{ command: string }> => {
-      const handle = connectionDriver.getHandle(resolveIdentityId()) as MeshComDeviceHandle | null;
+      const handle = resolveHandle();
       if (!handle) {
         throw new Error('Not connected to MeshCom radio');
       }
@@ -119,7 +114,7 @@ export function useMeshcomDeviceCommands(
         throw e;
       }
     },
-    [resolveIdentityId],
+    [resolveHandle],
   );
 
   const settimeNow = useCallback(async () => {
@@ -129,7 +124,7 @@ export function useMeshcomDeviceCommands(
 
   const refreshSettings = useCallback(async (): Promise<MeshcomDeviceSettingsSnapshot | null> => {
     const refreshIdentityId = resolveIdentityId();
-    const handle = connectionDriver.getHandle(refreshIdentityId) as MeshComDeviceHandle | null;
+    const handle = resolveHandle();
     if (!handle || meshcomDeviceCommandTransport(handle.transport) == null) {
       setSettingsByConnection({
         key: connectionSettingsKey(refreshIdentityId, handle?.transport ?? null),
@@ -151,7 +146,7 @@ export function useMeshcomDeviceCommands(
         await import('../../lib/meshcom/refreshMeshcomDeviceSettings');
       const snap = await refreshMeshcomDeviceSettings(handle, refreshIdentityId);
       const currentIdentity = resolveIdentityId();
-      const current = connectionDriver.getHandle(currentIdentity) as MeshComDeviceHandle | null;
+      const current = resolveHandle();
       // Do not commit if the user switched radios / transports while the refresh ran.
       if (
         currentIdentity !== refreshIdentityId ||
@@ -197,7 +192,7 @@ export function useMeshcomDeviceCommands(
       );
       return null;
     }
-  }, [onSettings, resolveIdentityId]);
+  }, [onSettings, resolveHandle, resolveIdentityId]);
 
   return useMemo(
     () => ({
