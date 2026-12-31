@@ -1495,6 +1495,52 @@ describe('ChatPanel scroll pinning', () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
+  it.each(['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const)(
+    'scrolls to the unread divider when messages hydrate after mount with stored unread (%s)',
+    async (protocol) => {
+      mockIsAtEnd = false;
+      const ts = Date.now();
+      localStorage.setItem(lastReadStorageKey(protocol), JSON.stringify({ 'ch:0': ts - 5000 }));
+      const oldMsg: ChatMessage = {
+        sender_id: 1,
+        sender_name: 'Me',
+        payload: 'Old message',
+        channel: 0,
+        timestamp: ts - 3000,
+        status: 'acked',
+      };
+      const newMsg: ChatMessage = {
+        sender_id: 2,
+        sender_name: 'Alice',
+        payload: 'Hydrated unread message',
+        channel: 0,
+        timestamp: ts,
+        status: 'acked',
+      };
+      const { rerender } = render(
+        <ToastProvider>
+          <ChatPanel {...baseProps} protocol={protocol} messages={[]} />
+        </ToastProvider>,
+      );
+      mockScrollToEnd.mockClear();
+      mockScrollToIndex.mockClear();
+      rerender(
+        <ToastProvider>
+          <ChatPanel {...baseProps} protocol={protocol} messages={[oldMsg, newMsg]} />
+        </ToastProvider>,
+      );
+      await waitFor(() => {
+        expect(mockScrollToIndex).toHaveBeenCalledWith(1, { align: 'center' });
+      });
+      expect(mockScrollToEnd).not.toHaveBeenCalled();
+      await screen.findByText('New messages');
+      const stored = JSON.parse(
+        localStorage.getItem(lastReadStorageKey(protocol)) ?? '{}',
+      ) as Record<string, number>;
+      expect(stored['ch:0']).toBe(ts - 5000);
+    },
+  );
+
   it('Jump to Unread uses scrollToIndex with align start', async () => {
     mockIsAtEnd = false;
     const user = userEvent.setup();
