@@ -170,7 +170,7 @@ function resolveBindingTarget(
 ): string | null {
   if (protocol === 'meshtastic') return id;
   if (protocol === 'reticulum') {
-    return resolveReticulumDestinationHash(Number(id), node?.reticulumDestinationHash) ?? null;
+    return resolveReticulumDestinationHash(Number(id), node?.reticulumDestinationHash);
   }
   if (protocol === 'meshcom') {
     const nodeId = Number(id);

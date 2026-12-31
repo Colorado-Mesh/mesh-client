@@ -231,7 +231,7 @@ function meshcomContactNode(c: MeshcomContactRow): MeshNode | null {
     node_id: nodeId,
     long_name: normalized,
     short_name: normalized.slice(0, 4),
-    hw_model: meshcomHwLabel(c.hw_id) || '',
+    hw_model: meshcomHwLabel(c.hw_id),
     snr: 0,
     rssi: 0,
     battery: typeof c.batt === 'number' ? c.batt : 0,

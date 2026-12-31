@@ -43,6 +43,8 @@ if [[ -d .codegraph ]]; then
   CG_CMD="$(resolve_codegraph || true)"
   if [[ -z "${CG_CMD}" ]]; then
     warn "local .codegraph/ present but codegraph CLI missing — run pnpm install"
+  elif [[ ! -f .codegraph/codegraph.db ]]; then
+    warn "codegraph index missing (.codegraph/codegraph.db absent) — run once per checkout/worktree: pnpm graph:index"
   else
     # shellcheck disable=SC2086
     STATUS_OUT="$(${CG_CMD} status 2>&1 || true)"

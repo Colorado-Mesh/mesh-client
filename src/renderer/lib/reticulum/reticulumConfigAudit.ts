@@ -105,7 +105,7 @@ export function auditIssuesToDiagnosticRows(
           },
         },
         reticulumInterfaceId: ifaceId,
-        reticulumRepairKind: repairKind ?? undefined,
+        reticulumRepairKind: repairKind,
       };
     });
 }

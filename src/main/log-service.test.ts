@@ -1231,11 +1231,11 @@ describe('getBackupLogSummary', () => {
 describe('getUnflushedLogLines and formatLogEntryLine', () => {
   it('captures pre-init pendingBuffer lines and in-flight disk writes until flushed', async () => {
     vi.resetModules();
-    let releaseAppend: (() => void) | null = null;
+    const releaseGate: { release: (() => void) | null } = { release: null };
     vi.mocked(fs.promises.appendFile).mockImplementation(
       () =>
         new Promise<void>((resolve) => {
-          releaseAppend = resolve;
+          releaseGate.release = resolve;
         }),
     );
 
@@ -1257,10 +1257,10 @@ describe('getUnflushedLogLines and formatLogEntryLine', () => {
 
     // Release pending write and wait for flush; queue should now be empty.
     const flushPromise = flushLogBeforeQuit();
-    for (let i = 0; i < 5 && !releaseAppend; i += 1) {
+    for (let i = 0; i < 5 && !releaseGate.release; i += 1) {
       await Promise.resolve();
     }
-    if (releaseAppend) (releaseAppend as () => void)();
+    releaseGate.release?.();
     await flushPromise;
     expect(getUnflushedLogLines()).toEqual([]);
 

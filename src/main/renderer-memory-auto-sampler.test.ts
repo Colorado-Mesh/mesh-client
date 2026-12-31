@@ -44,10 +44,18 @@ describe('createRendererMemoryAutoSampler', () => {
     const pending = new Map<number, { fn: () => void; ms: number }>();
     // Must be within retention age — insert prunes with real Date.now().
     const capturedAt = Date.now();
+    const getAppMetrics = vi.fn(() => [
+      {
+        pid: 42,
+        type: 'Tab' as const,
+        memory: { workingSetSize: 2048 },
+        cpu: { percentCPUUsage: 37.4 },
+      },
+    ]);
     const sampler = createRendererMemoryAutoSampler({
       getWindow: () => win as never,
       getDb: () => db,
-      getAppMetrics: () => [{ pid: 42, type: 'Tab', memory: { workingSetSize: 2048 } }],
+      getAppMetrics,
       getAppVersion: () => '9.9.9',
       now: () => capturedAt,
       random: () => 0.5,
@@ -75,10 +83,12 @@ describe('createRendererMemoryAutoSampler', () => {
     sampler.start();
     expect(summarizeRendererMemorySamples(db).count).toBe(0);
     flushOne(0);
+    expect(getAppMetrics).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith(RENDERER_MEMORY_AUTO_SAMPLE_CHANNEL, {
       capturedAt,
       bytes: 2048 * 1024,
       source: 'renderer-process',
+      cpuPercent: 37.4,
     });
     expect(summarizeRendererMemorySamples(db)).toMatchObject({
       count: 1,

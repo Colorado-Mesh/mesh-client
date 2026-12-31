@@ -221,7 +221,7 @@ export function prepareRepeaterSortRows(
     return {
       node,
       favorited: Boolean(node.favorited),
-      nameLower: (node.long_name || '').toLowerCase(),
+      nameLower: node.long_name.toLowerCase(),
       statusRank: resolveRepeaterStatusRank(
         node,
         ctx.nodeStaleThresholdMs,

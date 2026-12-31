@@ -424,7 +424,7 @@ export default function ReticulumTopologyPanel({ onPeerClick }: ReticulumTopolog
           const width = svgRef.current?.clientWidth ?? 800;
           const height = svgRef.current?.clientHeight ?? 600;
           const graph = await runTopologyBuild({
-            interfaces: interfaces.map((iface: ReticulumSidecarInterfaceRow) => ({
+            interfaces: interfaces.map((iface) => ({
               id: iface.id,
               name: iface.name,
               type: iface.type,

@@ -217,7 +217,7 @@ export function renderChatMarkdownNodes(
         );
       default: {
         const _exhaustive: never = node;
-        return _exhaustive;
+        throw new Error(`Unhandled markdown node: ${String(_exhaustive)}`);
       }
     }
   });

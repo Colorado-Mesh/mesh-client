@@ -12,7 +12,7 @@ import {
 
 function getByFlatKeyPath(root: unknown, flatKey: string | undefined): unknown {
   if (!flatKey) return undefined;
-  let cur: unknown = root;
+  let cur = root;
   for (const part of flatKey.split('.')) {
     if (cur == null || typeof cur !== 'object' || !Object.hasOwn(cur, part)) {
       return undefined;

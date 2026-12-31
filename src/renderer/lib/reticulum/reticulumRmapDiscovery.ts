@@ -812,7 +812,7 @@ export async function disableReticulumRmapDiscovery(
   let applied = 0;
   for (const row of targets) {
     try {
-      const reply: unknown = await window.electronAPI.reticulum.proxyPut(
+      const reply = await window.electronAPI.reticulum.proxyPut(
         `/api/v1/interfaces/${row.id}`,
         patch,
       );

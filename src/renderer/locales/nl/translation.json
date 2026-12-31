@@ -593,7 +593,8 @@
     "unitsAutoHint": "Het wijzigen van elke eenheid schakelt het systeem over naar Custom.",
     "gpsSourceAdvert": "Radio geadverteerde positie: {{coords}}",
     "chatKeywordAlertsHeading": "Waarschuwingen van trefwoorden en regexberichten",
-    "emergencySection": "Noodsituatie & SAR"
+    "emergencySection": "Noodsituatie & SAR",
+    "rendererActivityTitle": "Renderer activiteit & retentie"
   },
   "aria": {
     "closeDialog": "Dialoogvenster sluiten",
@@ -10717,7 +10718,12 @@
     "rendererMemoryAria": "Renderer werken set en JS hopen in de tijd",
     "rendererMemoryWorkingSet": "Werkset",
     "rendererMemoryJsHeap": "JS hoop",
-    "memoryGaugeAbsolute": "{{name}} (absoluut)"
+    "memoryGaugeAbsolute": "{{name}} (absoluut)",
+    "rendererPerfTitle": "Renderer activiteit",
+    "rendererPerfAria": "Renderer CPU, event-loop lag en lange-taaktijd",
+    "rendererPerfCpu": "CPU %",
+    "rendererPerfLag": "Event-loop lag (ms)",
+    "rendererPerfLongTask": "Lange taken (ms/sample)"
   },
   "sarneg": {
     "section": {

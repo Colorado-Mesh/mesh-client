@@ -1060,7 +1060,7 @@ function checkCodeIntelOptional() {
     }),
   );
 
-  const indexPresent = existsSync(join(repoRoot, '.codegraph'));
+  const indexPresent = existsSync(join(repoRoot, '.codegraph', 'codegraph.db'));
   const indexCheck = evaluateCodegraphIndexCheck({
     indexPresent,
     statusOutput:

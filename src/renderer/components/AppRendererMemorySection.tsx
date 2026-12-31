@@ -9,7 +9,11 @@ import {
   subscribeCoiMemorySnapshot,
 } from '@/renderer/lib/coiMemorySampler';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
-import { largestMemoryGauges } from '@/renderer/lib/memoryGaugeDeltas';
+import {
+  largestMemoryGauges,
+  type MemoryGaugeRow,
+  selectMemoryGauges,
+} from '@/renderer/lib/memoryGaugeDeltas';
 import { resolveMemoryProfile } from '@/renderer/lib/memoryProfile';
 import { buildRendererMemorySparklineSegments } from '@/renderer/lib/rendererMemorySparkline';
 import { getRendererTimingsSnapshot } from '@/renderer/lib/rendererTimings';
@@ -18,6 +22,7 @@ import type { HeapSnapshotFailureReason } from '@/shared/heapSnapshot';
 
 import { MemoryGaugeTrendChart } from './charts/MemoryGaugeTrendChart';
 import { RendererMemoryTrendChart } from './charts/RendererMemoryTrendChart';
+import { RendererPerformanceTrendChart } from './charts/RendererPerformanceTrendChart';
 import { buttonClassName } from './ui/Button';
 import { SettingsCollapsible } from './ui/SettingsSection';
 
@@ -36,6 +41,46 @@ type HeapSnapshotUiState =
   | { phase: 'failed'; reason: HeapSnapshotFailureReason };
 
 const IDLE_HEAP_SNAPSHOT: HeapSnapshotUiState = { phase: 'idle' };
+
+function MemoryGaugeRowsCard({ title, rows }: { title: string; rows: MemoryGaugeRow[] }) {
+  const { t, i18n } = useTranslation();
+  const formatCount = (n: number) => new Intl.NumberFormat(i18n.resolvedLanguage).format(n);
+  const formatSignedCount = (n: number) => (n > 0 ? `+${formatCount(n)}` : formatCount(n));
+  return (
+    <div className="border-ink-800 bg-ink-900/40 space-y-1 rounded-lg border p-2">
+      <p className="text-ink-200 text-xs font-medium">{title}</p>
+      <ul className="text-muted mt-1 space-y-0.5 font-mono text-xs tabular-nums">
+        {rows.map((row) => (
+          <li key={row.key}>
+            {row.delta === undefined
+              ? t('appPanel.memoryGaugeRow', {
+                  name: row.key,
+                  value: formatCount(row.value),
+                })
+              : t('appPanel.memoryGaugeRowDelta', {
+                  name: row.key,
+                  value: formatCount(row.value),
+                  delta: formatSignedCount(row.delta),
+                })}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const RENDERER_ACTIVITY_GAUGE_KEYS = [
+  'perf.cpuPercent',
+  'perf.eventLoopLagMsMax',
+  'perf.longTaskCount',
+  'perf.longTaskMs',
+  'perf.appRenders',
+  'perf.chatRenders',
+  'ui.msgArrayCreated',
+  'ui.msgArrayLive',
+  'path.records',
+  'path.nodes',
+] as const;
 
 export function AppRendererMemorySection() {
   const { t, i18n } = useTranslation();
@@ -81,9 +126,12 @@ export function AppRendererMemorySection() {
       unit: 'megabyte',
       maximumFractionDigits: 1,
     }).format(bytes / 1_000_000);
-  const formatCount = (n: number) => new Intl.NumberFormat(i18n.resolvedLanguage).format(n);
-  const formatSignedCount = (n: number) => (n > 0 ? `+${formatCount(n)}` : formatCount(n));
   const gaugeRows = largestMemoryGauges(latest?.gauges, previous?.gauges);
+  const activityGaugeRows = selectMemoryGauges(
+    latest?.gauges,
+    previous?.gauges,
+    RENDERER_ACTIVITY_GAUGE_KEYS,
+  );
   const sparklineSegments = buildRendererMemorySparklineSegments(samples);
   const workingSetDelta = latest && previous ? latest.bytes - previous.bytes : undefined;
   const jsHeapDelta =
@@ -276,28 +324,14 @@ export function AppRendererMemorySection() {
                 </p>
               )}
             </div>
+            {activityGaugeRows.length > 0 && (
+              <MemoryGaugeRowsCard
+                title={t('appPanel.rendererActivityTitle')}
+                rows={activityGaugeRows}
+              />
+            )}
             {gaugeRows.length > 0 && (
-              <div className="border-ink-800 bg-ink-900/40 space-y-1 rounded-lg border p-2">
-                <p className="text-ink-200 text-xs font-medium">
-                  {t('appPanel.memoryGaugesTitle')}
-                </p>
-                <ul className="text-muted mt-1 space-y-0.5 font-mono text-xs tabular-nums">
-                  {gaugeRows.map((row) => (
-                    <li key={row.key}>
-                      {row.delta === undefined
-                        ? t('appPanel.memoryGaugeRow', {
-                            name: row.key,
-                            value: formatCount(row.value),
-                          })
-                        : t('appPanel.memoryGaugeRowDelta', {
-                            name: row.key,
-                            value: formatCount(row.value),
-                            delta: formatSignedCount(row.delta),
-                          })}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <MemoryGaugeRowsCard title={t('appPanel.memoryGaugesTitle')} rows={gaugeRows} />
             )}
           </>
         ) : memory.supported ? (
@@ -324,6 +358,7 @@ export function AppRendererMemorySection() {
           </svg>
         ) : null}
         <RendererMemoryTrendChart samples={samples} />
+        <RendererPerformanceTrendChart samples={samples} />
         <MemoryGaugeTrendChart samples={samples} />
       </div>
       {latest && (

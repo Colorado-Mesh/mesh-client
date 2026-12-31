@@ -94,11 +94,9 @@ export function parsePeerPathsResponse(body: unknown): ReticulumPeerPathsResult 
     ok: true,
     destination_hash: typeof o.destination_hash === 'string' ? o.destination_hash : undefined,
     preference: parsePathMediumPreference(o.preference) ?? undefined,
-    pin: o.pin === null ? null : (parsePathMedium(o.pin) ?? null),
+    pin: o.pin === null ? null : parsePathMedium(o.pin),
     effective_preference:
-      o.effective_preference == null
-        ? null
-        : (parsePathMediumPreference(o.effective_preference) ?? null),
+      o.effective_preference == null ? null : parsePathMediumPreference(o.effective_preference),
     live: typeof o.live === 'boolean' ? o.live : undefined,
     paths,
   };

@@ -805,7 +805,7 @@ export function useChatOutbox({
   }, [protocol, scheduleRetryTimer]);
 
   const updateRow = useCallback((id: number, patch: Partial<OutboxEntry>) => {
-    setRows((prev) => prev.map((r: OutboxEntry) => (r.id === id ? { ...r, ...patch } : r)));
+    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   }, []);
 
   const removeRow = useCallback((id: number) => {

@@ -56,7 +56,7 @@ export async function createReticulumPaperMessage(opts: {
     const lxmfPayload = extractLxmfPayloadFromSendResponse(res);
     if (lxmfPayload) {
       ingestReticulumLxmfPayloadWithSideEffects(opts.identityId, lxmfPayload, {
-        selfLxmfHash: lxmfPayload.sender_hash ?? undefined,
+        selfLxmfHash: lxmfPayload.sender_hash,
       });
     }
 

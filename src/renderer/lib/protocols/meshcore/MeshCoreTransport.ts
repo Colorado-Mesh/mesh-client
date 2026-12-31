@@ -639,7 +639,7 @@ class IpcSidecarGattConnection {
 
       const offData = window.electronAPI.onGattFromRadio(({ sessionId: sid, bytes }) => {
         if (sid !== sessionId) return;
-        const frame = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+        const frame = bytes;
         instance.onFrameReceived(frame);
       });
       const offDisc = window.electronAPI.onGattDisconnected((sid) => {

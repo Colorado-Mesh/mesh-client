@@ -600,8 +600,8 @@ function upsertMeshcoreMessageWithDedupInStore(
       const sameLogicalUpdate =
         existing.sender_id === msg.sender_id &&
         existing.channel === msg.channel &&
-        (existing.to ?? undefined) === (msg.to ?? undefined) &&
-        (existing.emoji ?? undefined) === (msg.emoji ?? undefined) &&
+        existing.to === msg.to &&
+        existing.emoji === msg.emoji &&
         (existingBody === incomingBody || existing.payload === msg.payload);
       if (!sameLogicalUpdate) {
         canonicalId = `${canonicalId}:${meshcoreCollisionIdSuffix(incomingKey)}`;
@@ -639,9 +639,9 @@ function meshcoreReplyRepairMatchKey(msg: ChatMessage): string {
 
 function meshcoreReplyFieldsDiffer(a: ChatMessage, b: ChatMessage): boolean {
   return (
-    (a.replyId ?? undefined) !== (b.replyId ?? undefined) ||
-    (a.replyPreviewText ?? undefined) !== (b.replyPreviewText ?? undefined) ||
-    (a.replyPreviewSender ?? undefined) !== (b.replyPreviewSender ?? undefined)
+    a.replyId !== b.replyId ||
+    a.replyPreviewText !== b.replyPreviewText ||
+    a.replyPreviewSender !== b.replyPreviewSender
   );
 }
 

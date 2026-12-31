@@ -26,7 +26,7 @@ export const MESHTASTIC_OFFICIAL_1883: MQTTSettings = {
 };
 
 /** Default merged preset for new installs / missing keys. */
-export const MESHTASTIC_OFFICIAL_PRESET_DEFAULTS: MQTTSettings = MESHTASTIC_OFFICIAL_1883;
+export const MESHTASTIC_OFFICIAL_PRESET_DEFAULTS = MESHTASTIC_OFFICIAL_1883;
 
 /** Liam Cottle's uplink-only map server — plaintext MQTT :1883, no TLS. */
 export const MESHTASTIC_LIAM_1883: MQTTSettings = {

@@ -66,7 +66,7 @@ function createImageData(rand: () => number, gridSize: number): number[][] {
  */
 export function lxmface(seed: string, size: number): string {
   const gridSize = 8;
-  const rand = seedRand(seed || '');
+  const rand = seedRand(seed);
   const color = createColor(rand);
   const bgcolor = createColor(rand);
   const spotcolor = createColor(rand);

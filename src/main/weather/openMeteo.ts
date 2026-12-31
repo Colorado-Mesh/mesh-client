@@ -197,7 +197,7 @@ export async function fetchPointForecast(
 
     return null;
   }
-  const obj: unknown = Array.isArray(parsed) ? (parsed as unknown[])[0] : parsed;
+  const obj = Array.isArray(parsed) ? (parsed as unknown[])[0] : parsed;
   if (obj == null || typeof obj !== 'object') return null;
   const now = deps.now?.() ?? Date.now();
   return parseForecastObject(obj as Record<string, unknown>, now);

@@ -82,7 +82,7 @@ function resolveReticulumDmToNode(rawSenderId: string | undefined): number | nul
   const trimmed = rawSenderId.trim().toLowerCase();
   if (!RETICULUM_HASH_32_HEX_RE.test(trimmed)) return null;
   const lxmfFromIdentity = findLxmfDeliveryHashForIdentity(trimmed);
-  let resolvedHash: string | null = lxmfFromIdentity;
+  let resolvedHash = lxmfFromIdentity;
   if (resolvedHash == null && useReticulumPeerStore.getState().getPeer(trimmed) != null) {
     const resolved = resolveReticulumChatLxmfDestination(trimmed);
     resolvedHash = resolved.status === 'ok' ? resolved.hash : null;

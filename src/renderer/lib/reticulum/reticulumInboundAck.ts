@@ -60,7 +60,7 @@ async function flush(): Promise<void> {
   const batch = [...pending].slice(0, INBOUND_ACK_BATCH_MAX);
   let error: string | null;
   try {
-    const result: unknown = await window.electronAPI.reticulum.proxyPost(INBOUND_ACK_PATH, {
+    const result = await window.electronAPI.reticulum.proxyPost(INBOUND_ACK_PATH, {
       message_hashes: batch,
     });
     error = sidecarError(result);

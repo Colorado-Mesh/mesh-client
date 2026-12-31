@@ -827,6 +827,35 @@ describe('buildDebugSnapshotAsync', () => {
     expect(snap.reticulum.stack?.status).toMatchObject({ rns_ready: true });
   });
 
+  it('includes the bounded chat watermark audit ring', async () => {
+    ensureOfflineProtocolIdentities();
+    vi.mocked(window.electronAPI.reticulum.getStatus).mockResolvedValue({
+      running: false,
+      port: 0,
+      pid: null,
+    });
+    const { recordChatWatermarkChange, resetChatWatermarkAuditForTests } =
+      await import('./chatWatermarkAudit');
+    resetChatWatermarkAuditForTests();
+    recordChatWatermarkChange({
+      at: 123,
+      protocol: 'meshcore',
+      viewKey: 'ch:0',
+      previous: 1,
+      next: 2,
+      reason: 'scroll',
+      active: true,
+      appInactive: false,
+      hidden: false,
+      focused: true,
+    });
+    const snap = await buildDebugSnapshotAsync();
+    expect(snap.chatWatermarkAudit).toEqual([
+      expect.objectContaining({ protocol: 'meshcore', viewKey: 'ch:0', reason: 'scroll' }),
+    ]);
+    resetChatWatermarkAuditForTests();
+  });
+
   it('includes mainLiveness from getRendererLiveness', async () => {
     ensureOfflineProtocolIdentities();
     vi.mocked(window.electronAPI.reticulum.getStatus).mockResolvedValue({
@@ -857,13 +886,13 @@ describe('buildDebugSnapshotAsync', () => {
 describe('capRendererMemoryDurableSamples', () => {
   it('caps durable memory sample rows without rewriting the full population count', () => {
     const durable = {
-      count: 100,
+      count: 200,
       firstAt: 1,
-      lastAt: 100,
+      lastAt: 200,
       minBytes: 10,
       maxBytes: 90,
-      spanMs: 99,
-      samples: Array.from({ length: 40 }, (_, i) => ({
+      spanMs: 199,
+      samples: Array.from({ length: 120 }, (_, i) => ({
         capturedAt: i + 1,
         bytes: i,
         source: 'user-agent' as const,
@@ -876,11 +905,11 @@ describe('capRendererMemoryDurableSamples', () => {
       })),
     };
     const capped = capRendererMemoryDurableSamples(durable);
-    expect(capped?.count).toBe(100);
+    expect(capped?.count).toBe(200);
     expect(capped?.firstAt).toBe(1);
-    expect(capped?.lastAt).toBe(100);
-    expect(capped?.samples).toHaveLength(24);
-    expect(capped?.samples[0]?.capturedAt).toBe(17);
+    expect(capped?.lastAt).toBe(200);
+    expect(capped?.samples).toHaveLength(96);
+    expect(capped?.samples[0]?.capturedAt).toBe(25);
   });
 });
 

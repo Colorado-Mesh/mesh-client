@@ -592,7 +592,8 @@
     "unitsResetToSystem": "Sistemimle eşleşin",
     "unitsAutoHint": "Herhangi bir birimi değiştirmek sistemi Custom'a değiştirir.",
     "chatKeywordAlertsHeading": "Anahtar kelime ve reksif mesaj uyarıları",
-    "emergencySection": "Acil Durum ve SAR"
+    "emergencySection": "Acil Durum ve SAR",
+    "rendererActivityTitle": "Render akvalayıcısı ve elde tutma"
   },
   "aria": {
     "closeDialog": "İletişim kutusunu kapat",
@@ -10718,7 +10719,12 @@
     "rendererMemoryAria": "Zaman içinde render çalışma seti ve JS yığını",
     "rendererMemoryWorkingSet": "çalışma set",
     "rendererMemoryJsHeap": "JS yığını",
-    "memoryGaugeAbsolute": "{{name}} (mutlak)"
+    "memoryGaugeAbsolute": "{{name}} (mutlak)",
+    "rendererPerfTitle": "Renderer aktivitesi",
+    "rendererPerfAria": "Renderer CPU, etkinlik-loop gecikmesi ve uzun süreli zaman",
+    "rendererPerfCpu": "CPU %",
+    "rendererPerfLag": "Etkinlik-loop lag (ms)",
+    "rendererPerfLongTask": "Uzun görevler (ms/mumple)"
   },
   "sarneg": {
     "section": {

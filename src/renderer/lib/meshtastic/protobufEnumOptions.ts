@@ -37,27 +37,19 @@ export function protobufEnumOptions(descriptor: ProtobufEnumDescriptor): Protobu
   }));
 }
 
-export const REGION_OPTIONS: ProtobufEnumOption[] = protobufEnumOptions(
-  Config.Config_LoRaConfig_RegionCodeSchema,
-);
+export const REGION_OPTIONS = protobufEnumOptions(Config.Config_LoRaConfig_RegionCodeSchema);
 
-export const MODEM_PRESET_OPTIONS: ProtobufEnumOption[] = protobufEnumOptions(
-  Config.Config_LoRaConfig_ModemPresetSchema,
-);
+export const MODEM_PRESET_OPTIONS = protobufEnumOptions(Config.Config_LoRaConfig_ModemPresetSchema);
 
-export const DEVICE_ROLE_OPTIONS: ProtobufEnumOption[] = protobufEnumOptions(
-  Config.Config_DeviceConfig_RoleSchema,
-);
+export const DEVICE_ROLE_OPTIONS = protobufEnumOptions(Config.Config_DeviceConfig_RoleSchema);
 
-export const REBROADCAST_MODE_OPTIONS: ProtobufEnumOption[] = protobufEnumOptions(
+export const REBROADCAST_MODE_OPTIONS = protobufEnumOptions(
   Config.Config_DeviceConfig_RebroadcastModeSchema,
 );
 
-export const OLED_TYPE_OPTIONS: ProtobufEnumOption[] = protobufEnumOptions(
-  Config.Config_DisplayConfig_OledTypeSchema,
-);
+export const OLED_TYPE_OPTIONS = protobufEnumOptions(Config.Config_DisplayConfig_OledTypeSchema);
 
-export const DISPLAY_UNIT_OPTIONS: ProtobufEnumOption[] = protobufEnumOptions(
+export const DISPLAY_UNIT_OPTIONS = protobufEnumOptions(
   Config.Config_DisplayConfig_DisplayUnitsSchema,
 );
 

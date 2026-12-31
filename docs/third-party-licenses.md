@@ -24,7 +24,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | dompurify                  | (MPL-2.0 OR Apache-2.0)       | ^3.5.2          | 3.5.2             | git://github.com/cure53/DOMPurify.git                         |
 | electron-updater           | MIT                           | ^6.8.11         | 6.8.11            | git+https://github.com/electron-userland/electron-builder.git |
 | emoji-picker-element       | Apache-2.0                    | ^1.30.2         | 1.30.2            | git+https://github.com/nolanlawson/emoji-picker-element.git   |
-| esptool-js                 | Apache-2.0                    | ^0.8.0          | 0.8.0             | git+https://github.com/espressif/esptool-js.git               |
+| esptool-js                 | Apache-2.0                    | ^0.8.1          | 0.8.1             | git+https://github.com/espressif/esptool-js.git               |
 | fflate                     | MIT                           | ^0.8.4          | 0.8.4             | git+https://github.com/101arrowz/fflate.git                   |
 | highlight.js               | BSD-3-Clause                  | ^11.13.0        | 11.13.0           | git://github.com/highlightjs/highlight.js.git                 |
 | i18next                    | MIT                           | ^27.2.17        | 27.2.17           | git+https://github.com/i18next/i18next.git                    |
@@ -32,11 +32,11 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | lowlight                   | MIT                           | ^3.3.0          | 3.3.0             | git+https://github.com/wooorm/lowlight.git                    |
 | lucide-react-motion        | MIT                           | ^0.5.1          | 0.5.1             | git+https://github.com/Aadil1505/Lucide-React-Motion.git      |
 | mgrs                       | MIT                           | ^2.2.0          | 2.2.0             | git://github.com/proj4js/mgrs.git                             |
-| motion                     | MIT                           | ^15.0.3         | 15.0.3            | git+https://github.com/motiondivision/motion.git              |
+| motion                     | MIT                           | ^15.0.4         | 15.0.4            | git+https://github.com/motiondivision/motion.git              |
 | mqtt                       | MIT                           | ^5.18.1         | 5.18.1            | git://github.com/mqttjs/MQTT.js.git                           |
-| node-forge                 | (BSD-3-Clause OR GPL-2.0)     | ^1.5.0          | 1.5.0             | git+https://github.com/digitalbazaar/forge.git                |
+| node-forge                 | (BSD-3-Clause OR GPL-2.0)     | ^1.5.0          | 1.7.0             | git+https://github.com/digitalbazaar/forge.git                |
 | pmtiles                    | BSD-3-Clause                  | ^4.5.0          | 4.5.0             | https://github.com/protomaps/pmtiles                          |
-| qr                         | (MIT OR Apache-2.0)           | ^0.7.2          | 0.7.2             | git+https://github.com/paulmillr/qr.git                       |
+| qr                         | (MIT OR Apache-2.0)           | ^0.7.3          | 0.7.3             | git+https://github.com/paulmillr/qr.git                       |
 | react-i18next              | MIT                           | ^18.0.5         | 18.0.5            | git+https://github.com/i18next/react-i18next.git              |
 | react-leaflet-cluster      | SEE LICENSE IN LICENSE        | ^4.1.3          | 4.1.3             | git+https://github.com/akursat/react-leaflet-cluster.git      |
 | readable-stream            | MIT                           | ^4.8.0          | 4.8.0             | git+https://github.com/nodejs/readable-stream.git             |
@@ -59,7 +59,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | @michaelhart/meshcore-decoder         | MIT             | ^0.4.0          | 0.4.0             | git+https://github.com/michaelhart/meshcore-decoder.git                               |
 | @playwright/test                      | Apache-2.0      | ^1.66.1         | 1.66.1            | git+https://github.com/microsoft/playwright.git                                       |
 | @tailwindcss/vite                     | MIT             | ^4.3.5          | 4.3.5             | https://github.com/tailwindlabs/tailwindcss.git                                       |
-| @tanstack/react-virtual               | MIT             | ^3.15.4         | 3.15.4            | git+https://github.com/TanStack/virtual.git                                           |
+| @tanstack/react-virtual               | MIT             | ^3.15.6         | 3.15.6            | git+https://github.com/TanStack/virtual.git                                           |
 | @testing-library/jest-dom             | MIT             | ^8.0.0          | 8.0.0             | git+https://github.com/testing-library/jest-dom.git                                   |
 | @testing-library/react                | MIT             | ^16.3.3         | 16.3.3            | git+https://github.com/testing-library/react-testing-library.git                      |
 | @testing-library/user-event           | MIT             | ^14.6.15        | 14.6.15           | git+https://github.com/testing-library/user-event.git                                 |
@@ -68,14 +68,14 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | @types/node-forge                     | MIT             | ^1.3.14         | 1.3.14            | https://github.com/DefinitelyTyped/DefinitelyTyped.git                                |
 | @types/react                          | MIT             | ^19.3.4         | 19.3.4            | https://github.com/DefinitelyTyped/DefinitelyTyped.git                                |
 | @types/react-dom                      | MIT             | ^19.3.0         | 19.3.0            | https://github.com/DefinitelyTyped/DefinitelyTyped.git                                |
-| @typescript-eslint/eslint-plugin      | MIT             | ^8.77.0         | 8.77.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
-| @typescript-eslint/parser             | MIT             | ^8.77.0         | 8.77.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
+| @typescript-eslint/eslint-plugin      | MIT             | ^8.79.0         | 8.79.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
+| @typescript-eslint/parser             | MIT             | ^8.79.0         | 8.79.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
 | @vitejs/plugin-react                  | MIT             | ^6.4.0          | 6.4.0             | git+https://github.com/vitejs/vite-plugin-react.git                                   |
 | @vitest/coverage-v8                   | MIT             | ^5.1.2          | 5.1.2             | git+https://github.com/vitest-dev/vitest.git                                          |
 | @wllama/wllama                        | MIT             | ^4.1.0          | 4.1.0             | git+https://github.com/ngxson/wllama.git                                              |
 | app-builder-lib                       | MIT             | ^26.18.0        | 26.18.0           | git+https://github.com/electron-userland/electron-builder.git                         |
 | concurrently                          | MIT             | ^10.1.0         | 10.1.0            | git+https://github.com/open-cli-tools/concurrently.git                                |
-| electron                              | MIT             | ^45.5.0         | 45.8.2            | git+https://github.com/electron/electron.git                                          |
+| electron                              | MIT             | ^45.5.0         | 45.8.3            | git+https://github.com/electron/electron.git                                          |
 | electron-builder                      | MIT             | ^26.18.0        | 26.18.0           | git+https://github.com/electron-userland/electron-builder.git                         |
 | emoji-picker-element-data             | Apache-2.0      | ^1.9.0          | 1.9.0             | git+https://github.com/nolanlawson/emoji-picker-element-data.git                      |
 | esbuild                               | MIT             | ^0.28.2         | 0.28.2            | git+https://github.com/evanw/esbuild.git                                              |
@@ -91,18 +91,18 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | eslint-plugin-security                | Apache-2.0      | ^4.2.1          | 4.2.1             | git+https://github.com/eslint-community/eslint-plugin-security.git                    |
 | eslint-plugin-simple-import-sort      | MIT             | ^14.0.0         | 14.0.0            | git+https://github.com/lydell/eslint-plugin-simple-import-sort.git                    |
 | fake-indexeddb                        | Apache-2.0      | ^6.2.9          | 6.2.9             | git://github.com/dumbmatter/fakeIndexedDB.git                                         |
-| fallow                                | MIT             | ^4.1.0          | 4.1.0             | git+https://github.com/fallow-rs/fallow.git                                           |
-| fallow-type-aware                     | MIT             | ^4.1.0          | 4.1.0             | git+https://github.com/fallow-rs/fallow.git                                           |
+| fallow                                | MIT             | ^4.2.0          | 4.2.0             | git+https://github.com/fallow-rs/fallow.git                                           |
+| fallow-type-aware                     | MIT             | ^4.2.0          | 4.2.0             | git+https://github.com/fallow-rs/fallow.git                                           |
 | fast-check                            | MIT             | ^5.0.1          | 5.0.1             | git+https://github.com/dubzzz/fast-check.git                                          |
 | github-actionlint                     | MIT             | ^1.7.12         | 1.7.12            | git+https://github.com/judeallred/github-actionlint.git                               |
-| js-yaml                               | MIT             | ^5.6.1          | 5.6.1             | git+https://github.com/nodeca/js-yaml.git                                             |
+| js-yaml                               | MIT             | ^5.6.2          | 5.6.2             | git+https://github.com/nodeca/js-yaml.git                                             |
 | jsdom                                 | MIT             | ^31.3.0         | 31.3.0            | git+https://github.com/jsdom/jsdom.git                                                |
 | leaflet                               | BSD-2-Clause    | ^1.9.4          | 1.9.4             | git://github.com/Leaflet/Leaflet.git                                                  |
 | markdownlint-cli2                     | MIT             | ^0.25.0         | 0.25.0            | git+https://github.com/DavidAnson/markdownlint-cli2.git                               |
 | mqtt-packet                           | MIT             | ^10.0.0         | 10.0.0            | git+https://github.com/mqttjs/mqtt-packet.git                                         |
-| oxlint                                | MIT             | ^1.99.0         | 1.99.0            | git+https://github.com/oxc-project/oxc                                                |
+| oxlint                                | MIT             | ^1.100.0        | 1.100.0           | git+https://github.com/oxc-project/oxc                                                |
 | prettier                              | MIT             | ^3.10.3         | 3.10.3            | git+https://github.com/prettier/prettier.git                                          |
-| prettier-plugin-sh                    | MIT             | ^0.20.2         | 0.20.2            | https://github.com/un-ts/prettier/tree/master/packages/sh                             |
+| prettier-plugin-sh                    | MIT             | ^0.21.0         | 0.21.0            | https://registry.npmjs.org/prettier-plugin-sh/-/prettier-plugin-sh-0.21.0.tgz         |
 | prettier-plugin-tailwindcss           | MIT             | ^0.8.1          | 0.8.1             | git+https://github.com/tailwindlabs/prettier-plugin-tailwindcss.git                   |
 | react                                 | MIT             | ^19.3.1         | 19.3.1            | git+https://github.com/react/react.git                                                |
 | react-dom                             | MIT             | ^19.3.1         | 19.3.1            | git+https://github.com/react/react.git                                                |
@@ -111,7 +111,7 @@ Bundled binaries, fonts, and vendored sources are attributed in [Credits](credit
 | sort-package-json                     | MIT             | ^4.2.1          | 4.2.1             | git+ssh://git@github.com/keithamus/sort-package-json.git                              |
 | tailwindcss                           | MIT             | ^4.3.5          | 4.3.5             | https://github.com/tailwindlabs/tailwindcss.git                                       |
 | typescript                            | Apache-2.0      | ^6.0.3          | 6.0.3             | git+https://github.com/microsoft/TypeScript.git                                       |
-| typescript-eslint                     | MIT             | ^8.77.0         | 8.77.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
+| typescript-eslint                     | MIT             | ^8.79.0         | 8.79.0            | https://github.com/typescript-eslint/typescript-eslint.git                            |
 | vite                                  | MIT             | ^8.4.6          | 8.4.6             | git+https://github.com/vitejs/vite.git                                                |
 | vitest                                | MIT             | ^5.1.2          | 5.1.2             | git+https://github.com/vitest-dev/vitest.git                                          |
 | vitest-axe                            | MIT             | ^1.0.0-pre.5    | 1.0.0-pre.5       | git+https://github.com/chaance/vitest-axe.git                                         |

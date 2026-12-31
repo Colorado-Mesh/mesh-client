@@ -57,10 +57,10 @@ export interface PmtilesInspection {
   center?: CustomMapSourceCenter;
 }
 
-function unsupportedCompression(compression: Compression): PmtilesError {
+function unsupportedCompression(compression: unknown): PmtilesError {
   return new PmtilesError(
     'pmtiles_unsupported_compression',
-    `Unsupported PMTiles compression: ${compression}`,
+    `Unsupported PMTiles compression: ${String(compression)}`,
   );
 }
 

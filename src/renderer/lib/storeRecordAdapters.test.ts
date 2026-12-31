@@ -587,7 +587,7 @@ describe('store record adapters (merge precedence)', () => {
 });
 
 describe('nodeRecordsToMeshNodeMap cache invalidation', () => {
-  const baseRecord: NodeRecord = { nodeId: 7, protocol: 'meshtastic' } as NodeRecord;
+  const baseRecord = { nodeId: 7, protocol: 'meshtastic' } as NodeRecord;
 
   const fieldUpdates: [string, Partial<NodeRecord>][] = [
     ['lightningStrikeCount1h', { lightningStrikeCount1h: 3 }],

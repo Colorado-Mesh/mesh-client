@@ -274,7 +274,7 @@ describe('pruneMeshcomMessagesByCountOn', () => {
   it('keeps the newest N rows per identity_id ordered by SQL_CHAT_RECEIPT_ORDER_MS', () => {
     const run = vi.fn().mockReturnValue({ changes: 7 });
     const prepareOnce = vi.fn().mockReturnValue({ run });
-    const db = { prepareOnce } as never;
+    const db = { prepareOnce } as unknown as NodeSqliteDB;
     expect(pruneMeshcomMessagesByCountOn(db, 4000)).toBe(7);
     expect(prepareOnce).toHaveBeenCalledWith(
       expect.stringMatching(
@@ -444,7 +444,7 @@ describe('rebindMeshcomIdentityOn', () => {
     const db = {
       prepareOnce,
       transaction: <T>(fn: () => T) => fn,
-    } as never;
+    } as unknown as NodeSqliteDB;
     // drop-logical + remint + move messages + merge + drop + move contacts
     expect(rebindMeshcomIdentityOn(db, 'id-old-session', 'offline-meshcom')).toEqual({
       changes: 12,
@@ -464,7 +464,7 @@ describe('rebindMeshcomIdentityOn', () => {
 
   it('no-ops when fromId equals toId', () => {
     const prepareOnce = vi.fn();
-    const db = { prepareOnce } as never;
+    const db = { prepareOnce } as unknown as NodeSqliteDB;
     expect(rebindMeshcomIdentityOn(db, 'offline-meshcom', 'offline-meshcom')).toEqual({
       changes: 0,
     });
@@ -483,7 +483,7 @@ describe('rebindMeshcomIdentityOn', () => {
     const db = {
       prepareOnce,
       transaction: <T>(fn: () => T) => fn,
-    } as never;
+    } as unknown as NodeSqliteDB;
     expect(rebindMeshcomIdentityOn(db, '*', 'offline-meshcom').changes).toBeGreaterThan(0);
     expect(bucketAll).toHaveBeenCalledWith('offline-meshcom', 'offline-meshcom');
     expect(run).toHaveBeenCalledWith({ fromId: 'id-a', toId: 'offline-meshcom' });

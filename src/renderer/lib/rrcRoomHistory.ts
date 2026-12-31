@@ -55,8 +55,8 @@ export async function hydrateRrcRoomMessages(
         room: roomKey,
         kind: row.kind,
         body: row.body,
-        sender_hash: row.sender_hash ?? null,
-        nickname: row.nickname ?? null,
+        sender_hash: row.sender_hash,
+        nickname: row.nickname,
         timestamp: Number.isFinite(row.timestamp) ? row.timestamp : 0,
         ...(typeof row.received_at === 'number' ? { receivedAt: row.received_at } : {}),
         ...(typeof row.react_to === 'string'

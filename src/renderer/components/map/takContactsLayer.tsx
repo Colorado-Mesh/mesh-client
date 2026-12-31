@@ -90,7 +90,7 @@ export function TakContactsLayer() {
   if (list.length === 0) return null;
   return (
     <>
-      {list.map((contact: TAKContact) => {
+      {list.map((contact) => {
         const symbol = parseTakSymbol(contact.type);
         if (symbol.affiliation === 'point') {
           const color = TAK_AFFILIATION_COLORS.point;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { rendererProcessMemoryBytes } from './rendererProcessMemory';
+import { rendererProcessCpuPercent, rendererProcessMemoryBytes } from './rendererProcessMemory';
 
 describe('renderer process physical memory', () => {
   it.each(['linux', 'darwin', 'win32'] as const)(
@@ -78,5 +78,24 @@ describe('renderer process physical memory', () => {
         9,
       ),
     ).toBe(1024 * 1024);
+  });
+
+  it('reports clamped renderer CPU percent and rejects missing metrics', () => {
+    expect(
+      rendererProcessCpuPercent(
+        [
+          { pid: 1, type: 'Browser', memory: { workingSetSize: 1 }, cpu: { percentCPUUsage: 5 } },
+          { pid: 4, type: 'Tab', memory: { workingSetSize: 1 }, cpu: { percentCPUUsage: 175 } },
+        ],
+        4,
+      ),
+    ).toBe(100);
+    expect(rendererProcessCpuPercent([], 4)).toBeUndefined();
+    expect(
+      rendererProcessCpuPercent(
+        [{ pid: 4, type: 'Tab', memory: { workingSetSize: 1 }, cpu: { percentCPUUsage: NaN } }],
+        4,
+      ),
+    ).toBeUndefined();
   });
 });

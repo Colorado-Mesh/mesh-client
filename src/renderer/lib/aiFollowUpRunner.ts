@@ -103,7 +103,7 @@ export async function runAskFollowUp(
   });
   if (previous) deps.patchFollowUp(key, turnId, { queued: true });
 
-  let signal: AbortSignal = controller.signal;
+  let signal = controller.signal;
   const abortReason = (): AiSummaryErrorReason =>
     signal.reason instanceof DOMException && signal.reason.name === 'TimeoutError'
       ? 'timeout'

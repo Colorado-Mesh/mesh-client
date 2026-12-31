@@ -392,7 +392,7 @@ export function resolveMeshcoreBracketParentKey(
     messages,
     opts.beforeTimestamp,
     opts.targetName,
-    (m) => m.channel === opts.channel && (m.to ?? undefined) === (opts.to ?? undefined),
+    (m) => m.channel === opts.channel && m.to === opts.to,
   );
   return best ? (best.packetId ?? best.timestamp) : undefined;
 }
@@ -812,7 +812,7 @@ function inferMeshcoreEmptyBracketReplyParent(
   let best: ChatMessage | undefined;
   for (const m of prior) {
     if (m.channel !== msg.channel) continue;
-    if ((m.to ?? undefined) !== (msg.to ?? undefined)) continue;
+    if (m.to !== msg.to) continue;
     if (m.timestamp >= msg.timestamp) continue;
     if (m.sender_id === msg.sender_id) continue;
     if (m.emoji != null && m.replyId != null) continue;
@@ -838,7 +838,7 @@ function mergeRepairedMeshcoreMessage(existing: ChatMessage, rebuilt: ChatMessag
 
 function meshcoreThreadMatchesMessage(msg: ChatMessage, priorMsg: ChatMessage): boolean {
   if (priorMsg.channel !== msg.channel) return false;
-  return (priorMsg.to ?? undefined) === (msg.to ?? undefined);
+  return priorMsg.to === msg.to;
 }
 
 function normalizePayloadMatchText(text: string): string {

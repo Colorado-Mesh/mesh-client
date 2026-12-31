@@ -216,6 +216,7 @@ export function extractErrorInfo(ctx: CrashContext): CrashErrorInfo {
   }
 
   const errnoErr = raw as NodeJS.ErrnoException & { cause?: unknown };
+  const errnoCode = (raw as { code?: unknown }).code;
   const info: CrashErrorInfo = {
     name: sanitizeLogMessage(raw.name || 'Error'),
     message: redactAndSanitizeLine(raw.message || String(raw)),
@@ -223,9 +224,10 @@ export function extractErrorInfo(ctx: CrashContext): CrashErrorInfo {
     syntheticStack,
     causes: [],
   };
-  if (typeof errnoErr.code === 'string' || typeof errnoErr.code === 'number') {
-    info.code =
-      typeof errnoErr.code === 'string' ? sanitizeLogMessage(errnoErr.code) : errnoErr.code;
+  if (typeof errnoCode === 'string') {
+    info.code = sanitizeLogMessage(errnoCode);
+  } else if (typeof errnoCode === 'number' && Number.isFinite(errnoCode)) {
+    info.code = errnoCode;
   }
   if (typeof errnoErr.errno === 'number' && Number.isFinite(errnoErr.errno)) {
     info.errno = errnoErr.errno;
@@ -243,15 +245,15 @@ export function extractErrorInfo(ctx: CrashContext): CrashErrorInfo {
     }
     if (current instanceof Error) {
       const causeErrno = current as NodeJS.ErrnoException & { cause?: unknown };
+      const causeCode = (current as { code?: unknown }).code;
       const entry: CrashErrorCauseInfo = {
         name: sanitizeLogMessage(current.name || 'Error'),
         message: redactAndSanitizeLine(current.message || String(current)),
       };
-      if (typeof causeErrno.code === 'string' || typeof causeErrno.code === 'number') {
-        entry.code =
-          typeof causeErrno.code === 'string'
-            ? sanitizeLogMessage(causeErrno.code)
-            : causeErrno.code;
+      if (typeof causeCode === 'string') {
+        entry.code = sanitizeLogMessage(causeCode);
+      } else if (typeof causeCode === 'number' && Number.isFinite(causeCode)) {
+        entry.code = causeCode;
       }
       if (current.stack) {
         entry.stack = redactStack(current.stack);

@@ -96,7 +96,7 @@ export class TransportManager {
           ...(tapback ? { emoji: MESHTASTIC_TAPBACK_DATA_EMOJI_FLAG } : {}),
           ...(replyId != null ? { replyId } : {}),
         })
-        .then((mqttPacketId: number) => {
+        .then((mqttPacketId) => {
           isDuplicate(from, mqttPacketId); // register so echo is deduped
           onStatusUpdateRef.current({ tempId, transport: 'mqtt', status: 'acked' });
         })
@@ -126,7 +126,7 @@ export class TransportManager {
           replyId,
           tapback ? MESHTASTIC_TAPBACK_DATA_EMOJI_FLAG : undefined,
         )
-        .then((packetId: number) => {
+        .then((packetId) => {
           onStatusUpdateRef.current({
             tempId,
             transport: 'device',

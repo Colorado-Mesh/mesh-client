@@ -12,7 +12,6 @@ import { useTranslation } from 'react-i18next';
 
 import {
   rngitApi,
-  type RngitJob,
   type RngitReleaseDetail,
   type RngitReleaseSummary,
   type RngitRulesParsed,
@@ -901,7 +900,7 @@ export default function RngitPanel({ isActive }: Readonly<{ isActive?: boolean }
   const jobStatusContent =
     activeJobs.length > 0 || recentFailed ? (
       <>
-        {activeJobs.map((job: RngitJob) => (
+        {activeJobs.map((job) => (
           <div key={job.id} className="flex flex-wrap items-center gap-2 text-xs">
             <span className="text-ink-200">{job.kind}</span>
             <span className="text-muted">{job.phase}</span>

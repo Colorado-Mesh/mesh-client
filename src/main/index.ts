@@ -363,7 +363,7 @@ import {
   isAllowedRendererPermission,
 } from './rendererNavigationPolicy';
 import { createRendererOriginProtocolHandler } from './rendererOriginProtocol';
-import { rendererProcessMemoryBytes } from './rendererProcessMemory';
+import { rendererProcessCpuPercent, rendererProcessMemoryBytes } from './rendererProcessMemory';
 import {
   commitImportedRendererStorageIntents,
   writeRendererStorageDeletionState,
@@ -3668,7 +3668,7 @@ const forwardMeshcoreTokenRefresh = (event: MeshcoreMqttTokenRefreshEvent): void
 meshcoreMqttPool.on('proactiveTokenRefresh', forwardMeshcoreTokenRefresh);
 meshcoreMqttPool.on('tokenRefreshNeeded', forwardMeshcoreTokenRefresh);
 
-meshcoreMqttPool.setDuplicateFeedWarningHandler((message: string) => {
+meshcoreMqttPool.setDuplicateFeedWarningHandler((message) => {
   if (mainWindow)
     mainWindow.webContents.send('mqtt:warning', { warning: message, protocol: 'meshcore' });
 });
@@ -4506,8 +4506,12 @@ ipcMain.handle('app:getRendererLiveness', (event) => {
   const mem = process.memoryUsage();
   const hb = rendererHeartbeatWatchdog.getLivenessSnapshot();
   let rendererMemory: number | undefined;
+  let rendererCpu: number | undefined;
   try {
-    rendererMemory = rendererProcessMemoryBytes(app.getAppMetrics(), event.sender.getOSProcessId());
+    const metrics = app.getAppMetrics();
+    const pid = event.sender.getOSProcessId();
+    rendererMemory = rendererProcessMemoryBytes(metrics, pid);
+    rendererCpu = rendererProcessCpuPercent(metrics, pid);
   } catch (error) {
     console.warn(
       'mcL0107 [IPC] Renderer process memory unavailable:',
@@ -4516,6 +4520,7 @@ ipcMain.handle('app:getRendererLiveness', (event) => {
   }
   return {
     ...(rendererMemory === undefined ? {} : { rendererProcessMemoryBytes: rendererMemory }),
+    ...(rendererCpu === undefined ? {} : { rendererCpuPercent: rendererCpu }),
     mainUptimeSec: Math.floor(process.uptime()),
     lastRendererHeartbeatAgeMs: hb.lastRendererHeartbeatAgeMs,
     rendererUnresponsiveSeen: hb.rendererUnresponsiveSeen,

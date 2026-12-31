@@ -326,7 +326,7 @@ function reticulumHistoryDisplayName(
     const peer = useReticulumPeerStore.getState().getPeer(peerHash);
     const candidate = peer?.custom_display_name?.trim() || peer?.display_name?.trim() || undefined;
     if (candidate && !isReticulumHashPrefixAlias(peerHash, candidate)) {
-      return sanitizeReticulumDisplayName(candidate) ?? undefined;
+      return sanitizeReticulumDisplayName(candidate);
     }
     return undefined;
   }

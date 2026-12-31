@@ -1495,6 +1495,110 @@ describe('ChatPanel scroll pinning', () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
+  it.each(['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const)(
+    'scrolls to the unread divider when messages hydrate after mount with stored unread (%s)',
+    async (protocol) => {
+      mockIsAtEnd = false;
+      const ts = Date.now();
+      localStorage.setItem(lastReadStorageKey(protocol), JSON.stringify({ 'ch:0': ts - 5000 }));
+      const oldMsg: ChatMessage = {
+        sender_id: 1,
+        sender_name: 'Me',
+        payload: 'Old message',
+        channel: 0,
+        timestamp: ts - 3000,
+        status: 'acked',
+      };
+      const newMsg: ChatMessage = {
+        sender_id: 2,
+        sender_name: 'Alice',
+        payload: 'Hydrated unread message',
+        channel: 0,
+        timestamp: ts,
+        status: 'acked',
+      };
+      const { rerender } = render(
+        <ToastProvider>
+          <ChatPanel {...baseProps} protocol={protocol} messages={[]} />
+        </ToastProvider>,
+      );
+      mockScrollToEnd.mockClear();
+      mockScrollToIndex.mockClear();
+      rerender(
+        <ToastProvider>
+          <ChatPanel {...baseProps} protocol={protocol} messages={[oldMsg, newMsg]} />
+        </ToastProvider>,
+      );
+      await waitFor(() => {
+        expect(mockScrollToIndex).toHaveBeenCalledWith(1, { align: 'center' });
+      });
+      expect(mockScrollToEnd).not.toHaveBeenCalled();
+      await screen.findByText('New messages');
+      const stored = JSON.parse(
+        localStorage.getItem(lastReadStorageKey(protocol)) ?? '{}',
+      ) as Record<string, number>;
+      expect(stored['ch:0']).toBe(ts - 5000);
+    },
+  );
+
+  it('processes pending initial unread positioning when focus returns after hydration', async () => {
+    const ts = Date.now();
+    localStorage.setItem(lastReadStorageKey('meshtastic'), JSON.stringify({ 'ch:0': ts - 5000 }));
+    const oldMsg: ChatMessage = {
+      sender_id: 1,
+      sender_name: 'Me',
+      payload: 'Old message',
+      channel: 0,
+      timestamp: ts - 3000,
+      status: 'acked',
+    };
+    const newMsg: ChatMessage = {
+      sender_id: 2,
+      sender_name: 'Alice',
+      payload: 'Hydrated unread while unfocused',
+      channel: 0,
+      timestamp: ts,
+      status: 'acked',
+    };
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    try {
+      const { rerender } = render(
+        <ToastProvider>
+          <ChatPanel {...baseProps} messages={[]} />
+        </ToastProvider>,
+      );
+      mockScrollToIndex.mockClear();
+      rerender(
+        <ToastProvider>
+          <ChatPanel {...baseProps} messages={[oldMsg, newMsg]} />
+        </ToastProvider>,
+      );
+      await act(async () => {
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => {
+            resolve();
+          }),
+        );
+      });
+      expect(mockScrollToIndex).not.toHaveBeenCalled();
+      hasFocus.mockReturnValue(true);
+      fireEvent(window, new Event('focus'));
+      await waitFor(() => {
+        expect(mockScrollToIndex).toHaveBeenCalledWith(1, { align: 'center' });
+      });
+      const stored = JSON.parse(
+        localStorage.getItem(lastReadStorageKey('meshtastic')) ?? '{}',
+      ) as Record<string, number>;
+      expect(stored['ch:0']).toBe(ts - 5000);
+      expect(screen.getByRole('button', { name: /General 1/ })).toHaveAttribute(
+        'data-channel-unread',
+        '1',
+      );
+    } finally {
+      hasFocus.mockRestore();
+    }
+  });
+
   it('Jump to Unread uses scrollToIndex with align start', async () => {
     mockIsAtEnd = false;
     const user = userEvent.setup();
@@ -1901,7 +2005,7 @@ describe('ChatPanel scroll pinning', () => {
     expect((scrollContainer as HTMLDivElement).scrollTop).toBe(500);
   });
 
-  it('scrolls to end on tab re-entry when pinned and messages grew while away', () => {
+  it('restores the pinned position on tab re-entry instead of auto-following unread messages', () => {
     mockIsAtEnd = true;
     const initialMessages = Array.from({ length: 5 }, (_, i) => makeMsg(i));
     const { container, rerender } = render(
@@ -1936,8 +2040,8 @@ describe('ChatPanel scroll pinning', () => {
       </ToastProvider>,
     );
 
-    expect(mockScrollToEnd).toHaveBeenCalled();
-    expect((scrollContainer as HTMLDivElement).scrollTop).toBe(900);
+    expect(mockScrollToEnd).not.toHaveBeenCalled();
+    expect((scrollContainer as HTMLDivElement).scrollTop).toBe(400);
   });
 
   it('restores raw scrollTop on tab re-entry instead of re-centering on a still-present unread divider', () => {
@@ -2659,6 +2763,7 @@ describe('ChatPanel unread watermarks', () => {
         expect(stored()['ch:0']).toBe(ts);
 
         stream.scrollTop = 1600;
+        fireEvent.wheel(stream);
         fireEvent.scroll(stream);
         await waitFor(() => {
           expect(selected).toHaveAttribute('data-channel-unread', '0');
@@ -3079,6 +3184,76 @@ describe('ChatPanel unread watermarks', () => {
         localStorage.getItem(`mesh-client:lastRead:${protocol}`) ?? '{}',
       ) as Record<string, number>;
       expect(stored['ch:0']).toBeUndefined();
+    },
+  );
+
+  it.each(['meshtastic', 'meshcore'] as const)(
+    'keeps unread and does not advance last-read when new messages arrive while parked then isActive returns (%s)',
+    async (protocol) => {
+      const now = Date.now();
+      const lastRead = now - 60_000;
+      localStorage.setItem(lastReadStorageKey(protocol), JSON.stringify({ 'ch:0': lastRead }));
+      const oldMsg = {
+        sender_id: 2,
+        sender_name: 'Alice',
+        payload: 'old',
+        channel: 0,
+        timestamp: lastRead - 1000,
+        status: 'acked' as const,
+      };
+      const newMsg = {
+        sender_id: 3,
+        sender_name: 'Bob',
+        payload: 'new while parked',
+        channel: 0,
+        timestamp: now,
+        status: 'acked' as const,
+      };
+      const { rerender } = render(
+        <ToastProvider>
+          <ChatPanel {...baseProps} protocol={protocol} isActive={false} messages={[oldMsg]} />
+        </ToastProvider>,
+      );
+      rerender(
+        <ToastProvider>
+          <ChatPanel
+            {...baseProps}
+            protocol={protocol}
+            isActive={false}
+            messages={[oldMsg, newMsg]}
+          />
+        </ToastProvider>,
+      );
+      mockScrollToEnd.mockClear();
+      rerender(
+        <ToastProvider>
+          <ChatPanel {...baseProps} protocol={protocol} isActive messages={[oldMsg, newMsg]} />
+        </ToastProvider>,
+      );
+      await act(async () => {
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => {
+            resolve();
+          }),
+        );
+      });
+      const stored = JSON.parse(
+        localStorage.getItem(lastReadStorageKey(protocol)) ?? '{}',
+      ) as Record<string, number>;
+      expect(stored['ch:0']).toBe(lastRead);
+      expect(screen.getByRole('button', { name: /General 1/ })).toHaveAttribute(
+        'data-channel-unread',
+        '1',
+      );
+      expect(mockScrollToEnd).not.toHaveBeenCalled();
+      const jump = await screen.findByRole('button', { name: 'Jump to Unread' });
+      fireEvent.click(jump);
+      await waitFor(() => {
+        const updated = JSON.parse(
+          localStorage.getItem(lastReadStorageKey(protocol)) ?? '{}',
+        ) as Record<string, number>;
+        expect(updated['ch:0']).toBe(newMsg.timestamp);
+      });
     },
   );
 
@@ -3567,7 +3742,7 @@ describe('ChatPanel unread watermarks', () => {
       (['linux', 'darwin', 'win32'] as const).map((platform) => ({ protocol, platform })),
     ),
   )(
-    'holds unread on the open DM while the window is visible but unfocused, then clears on refocus ($protocol, $platform)',
+    'holds unread on the open DM while unfocused and on plain refocus, then clears when scrolled to bottom ($protocol, $platform)',
     async ({ protocol, platform }) => {
       vi.mocked(window.electronAPI.getPlatform).mockReturnValue(platform);
       const user = userEvent.setup();
@@ -3606,7 +3781,7 @@ describe('ChatPanel unread watermarks', () => {
         status: 'acked' as const,
         to: selfId,
       };
-      const { rerender } = render(
+      const { container, rerender } = render(
         <ToastProvider>
           <ChatPanel
             {...baseProps}
@@ -3667,10 +3842,49 @@ describe('ChatPanel unread watermarks', () => {
         );
         expect(totalUnreadCount(withSecond, readStored(), new Set([selfId]), protocol)).toBe(1);
 
-        // Refocusing (clicking the dock/taskbar badge) clears unread on the open conversation.
+        // Plain refocus must not advance the watermark or hide the new-message indicator.
         hasFocusSpy.mockReturnValue(true);
-        fireEvent(window, new Event('focus'));
+        await act(async () => {
+          fireEvent(window, new Event('focus'));
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => {
+              resolve();
+            }),
+          );
+        });
+        expect(readStored()[`dm:${peerId}`]).toBe(ts);
+        expect(totalUnreadCount(withSecond, readStored(), new Set([selfId]), protocol)).toBe(1);
 
+        const stream = container.querySelector<HTMLDivElement>('[data-chat-scroll-root]')!;
+        Object.defineProperties(stream, {
+          scrollHeight: { value: 2000, configurable: true },
+          clientHeight: { value: 400, configurable: true },
+          scrollTop: { value: 1600, writable: true, configurable: true },
+        });
+        // A programmatic scroll event while the focus hold is active must not clear unread.
+        fireEvent.scroll(stream);
+        await act(async () => {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => {
+              resolve();
+            }),
+          );
+        });
+        expect(readStored()[`dm:${peerId}`]).toBe(ts);
+        expect(totalUnreadCount(withSecond, readStored(), new Set([selfId]), protocol)).toBe(1);
+        fireEvent.wheel(stream);
+        stream.scrollTop = 1200;
+        fireEvent.scroll(stream);
+        await act(async () => {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => {
+              resolve();
+            }),
+          );
+        });
+        expect(readStored()[`dm:${peerId}`]).toBe(ts);
+        stream.scrollTop = 1600;
+        fireEvent.scroll(stream);
         await waitFor(() => {
           expect(readStored()[`dm:${peerId}`]).toBe(secondTs);
           expect(screen.getByRole('button', { name: 'Alice', pressed: true })).toHaveAttribute(

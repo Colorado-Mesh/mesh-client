@@ -149,7 +149,7 @@ abstract class IpcMeshcomTcpConnectionBase implements MeshComConnection {
 
   protected async runAuthHandshake(label: string): Promise<void> {
     const offData = window.electronAPI.meshcom.tcp.onData((bytes) => {
-      const frame = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      const frame = bytes;
       this.deliverInbound(frame);
     });
     const offDisc = window.electronAPI.meshcom.tcp.onDisconnected(() => {
@@ -254,7 +254,7 @@ class IpcUdpConnection implements MeshComConnection {
 
   async connect(): Promise<void> {
     const offData = window.electronAPI.meshcom.udp.onData((bytes) => {
-      const frame = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      const frame = bytes;
       this.deliverInbound(frame);
     });
     const offDisc = window.electronAPI.meshcom.udp.onDisconnected(() => {
@@ -571,7 +571,7 @@ class IpcBleMeshComConnection implements MeshComConnection {
 
     const offData = window.electronAPI.onGattFromRadio(({ sessionId: sid, bytes }) => {
       if (sid !== sessionId) return;
-      const frame = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      const frame = bytes;
       this.deliverFromRadio(frame);
     });
     const offDisc = window.electronAPI.onGattDisconnected((sid) => {

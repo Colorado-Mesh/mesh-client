@@ -96,7 +96,7 @@ function fetchIpEndpoint(url: string, extract: (data: unknown) => GpsFix | null)
 }
 
 async function getIpFix(): Promise<GpsFix> {
-  return fetchIpEndpoint('https://ipwho.is/', (d: unknown) => {
+  return fetchIpEndpoint('https://ipwho.is/', (d) => {
     const x = d as { success?: boolean; latitude?: number; longitude?: number };
     if (
       !x.success ||

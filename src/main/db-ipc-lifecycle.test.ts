@@ -14,6 +14,7 @@ vi.mock('./sanitize-log-message', () => ({
 }));
 
 import { getDatabaseIfOpen, isDatabaseClosed } from './database';
+import type { NodeSqliteDB } from './db-compat';
 
 describe('getDbForIpc', () => {
   beforeEach(() => {
@@ -24,7 +25,7 @@ describe('getDbForIpc', () => {
   });
 
   it('returns db when open', () => {
-    const db = { prepareOnce: vi.fn() } as never;
+    const db = { prepareOnce: vi.fn() } as unknown as NodeSqliteDB;
     vi.mocked(getDatabaseIfOpen).mockReturnValue(db);
     expect(getDbForIpc('db:getNodes')).toBe(db);
   });

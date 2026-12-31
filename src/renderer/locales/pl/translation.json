@@ -610,7 +610,8 @@
     "unitsResetToSystem": "Dopasuje mój system",
     "unitsAutoHint": "Zmiana dowolnej jednostki przełącza system na Custom.",
     "chatKeywordAlertsHeading": "Słowa kluczowe i powiadomienia regeks",
-    "emergencySection": "Sytuacja awaryjny i SAR"
+    "emergencySection": "Sytuacja awaryjny i SAR",
+    "rendererActivityTitle": "Aktywność i retencja renderera"
   },
   "aria": {
     "closeDialog": "Zamknij okno dialogowe",
@@ -10874,7 +10875,12 @@
     "rendererMemoryAria": "Zestaw roboczy renderera i sterta JS w czasie",
     "rendererMemoryWorkingSet": "Zestaw roboczy",
     "rendererMemoryJsHeap": "JS hałda",
-    "memoryGaugeAbsolute": "{{name}} (absolutne)"
+    "memoryGaugeAbsolute": "{{name}} (absolutne)",
+    "rendererPerfTitle": "Aktywność renderera",
+    "rendererPerfAria": "Procesor renderera, opóźnienie pętli zdarzeń i czas długiego zadania",
+    "rendererPerfCpu": "CPU %",
+    "rendererPerfLag": "lag z pętli zdarzeń (ms)",
+    "rendererPerfLongTask": "Długie zadania (ms / próbka)"
   },
   "sarneg": {
     "section": {

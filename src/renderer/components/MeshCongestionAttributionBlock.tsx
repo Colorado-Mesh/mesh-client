@@ -27,7 +27,7 @@ function renderCongestionLine(line: CongestionLine, t: Translate) {
       return t('meshCongestion.pathMixRfOnly', line.values);
     default: {
       const _u: never = line;
-      return _u;
+      throw new Error(`Unhandled congestion line: ${String(_u)}`);
     }
   }
 }

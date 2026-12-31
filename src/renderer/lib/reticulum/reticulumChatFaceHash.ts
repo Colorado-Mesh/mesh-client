@@ -45,9 +45,8 @@ export function resolveReticulumDmBoundDestinationHash(
     const canonical = canonicalizeReticulumDestinationHash(fromNode);
     if (canonical) return canonical;
   }
-  const fromStore =
-    reticulumHashForNodeId(nodeNum) ?? resolveReticulumDestinationHash(nodeNum) ?? null;
-  return fromStore ? (canonicalizeReticulumDestinationHash(fromStore) ?? null) : null;
+  const fromStore = reticulumHashForNodeId(nodeNum) ?? resolveReticulumDestinationHash(nodeNum);
+  return fromStore ? canonicalizeReticulumDestinationHash(fromStore) : null;
 }
 
 /**
@@ -77,8 +76,7 @@ export function resolveReticulumDmFaceHash(
     return null;
   }
 
-  const fromStore =
-    reticulumHashForNodeId(nodeNum) ?? resolveReticulumDestinationHash(nodeNum) ?? null;
+  const fromStore = reticulumHashForNodeId(nodeNum) ?? resolveReticulumDestinationHash(nodeNum);
   if (!fromStore) {
     unresolvedFaceNodeNums.add(nodeNum);
     if (unresolvedFaceNodeNums.size > UNRESOLVED_FACE_CACHE_MAX) {
@@ -94,5 +92,5 @@ export function resolveReticulumDmFaceHash(
   }
   unresolvedFaceNodeNums.delete(nodeNum);
   registerReticulumDestinationHash(nodeNum, lxmf);
-  return canonicalizeReticulumDestinationHash(lxmf) ?? null;
+  return canonicalizeReticulumDestinationHash(lxmf);
 }

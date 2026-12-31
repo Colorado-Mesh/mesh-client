@@ -602,7 +602,8 @@
     "unitsAutoHint": "Změna jednotky přepne systém na Custom.",
     "gpsSourceAdvert": "Radio inzerovaná pozice: {{coords}}",
     "chatKeywordAlertsHeading": "Upozornění na sdělení klíčových slov a regex",
-    "emergencySection": "Nouzové & SAR"
+    "emergencySection": "Nouzové & SAR",
+    "rendererActivityTitle": "Renderer aktivita a udržení"
   },
   "aria": {
     "closeDialog": "Zavřít dialog",
@@ -10809,7 +10810,12 @@
     "rendererMemoryAria": "Renderer pracovní sada a JS haldy v průběhu času",
     "rendererMemoryWorkingSet": "Pracovní sada",
     "rendererMemoryJsHeap": "JS haldy",
-    "memoryGaugeAbsolute": "{{name}} (absolutní)"
+    "memoryGaugeAbsolute": "{{name}} (absolutní)",
+    "rendererPerfTitle": "Aktivita ztvárníka",
+    "rendererPerfAria": "Vykreslení CPU, zpoždění událostí a dlouhá doba úkolů",
+    "rendererPerfCpu": "CPU %",
+    "rendererPerfLag": "Event-loop zpoždění (ms)",
+    "rendererPerfLongTask": "Dlouhé úkoly (ms/sample)"
   },
   "sarneg": {
     "section": {

@@ -18,6 +18,7 @@ import {
 } from './chatPanelProtocolStorage';
 import { chatReadOrderMs, isChatReadOrderPoisoned } from './chatReceiveOrder';
 import { computeChannelUnreadCounts, filterRegularChatMessages } from './chatUnreadCounts';
+import { type ChatWatermarkAuditEntry, getChatWatermarkAuditSnapshot } from './chatWatermarkAudit';
 import { type CoiMemorySnapshot, getCoiMemorySnapshot } from './coiMemorySampler';
 import {
   buildConnectionTraceForSnapshot,
@@ -240,6 +241,8 @@ export interface DebugSnapshot {
       gauges: Record<string, number> | null;
     }[];
   } | null;
+  /** Bounded recent chat read-watermark changes (metadata only, no message text). */
+  chatWatermarkAudit?: ChatWatermarkAuditEntry[];
   /** MeshCore SQLite contact hops + best path history bytes (redacted pubkeys). */
   meshcoreContactPathDiagnostics?: MeshcoreContactPathDiagnosticRow[];
   /** Export-time in-memory scale counts (Support / developer bundles). */
@@ -870,6 +873,7 @@ export async function buildDebugSnapshotAsync(): Promise<DebugSnapshot> {
     rendererMemory: getCoiMemorySnapshot(),
     rendererTimings,
     rendererMemoryDurable: cappedMemoryDurable,
+    chatWatermarkAudit: getChatWatermarkAuditSnapshot(),
     meshcoreContactPathDiagnostics,
     scaleSummary,
     warnings: analyzeDebugSnapshot(base, { rendererTimings, scaleSummary }),
@@ -881,7 +885,7 @@ export function serializeDebugSnapshotForExport(snap: DebugSnapshot): string {
   return JSON.stringify(snap);
 }
 
-const MAX_RENDERER_MEMORY_DURABLE_SAMPLES = 24;
+const MAX_RENDERER_MEMORY_DURABLE_SAMPLES = 96;
 
 /** Cap exported sample rows only — preserve durable.count / firstAt / lastAt / min/max / spanMs. */
 export function capRendererMemoryDurableSamples(

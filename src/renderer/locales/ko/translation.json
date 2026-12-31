@@ -592,7 +592,8 @@
     "unitsResetToSystem": "내 시스템 일치",
     "unitsAutoHint": "모든 단위를 변경하면 시스템을 사용자 지정으로 전환합니다.",
     "chatKeywordAlertsHeading": "키워드 및 regex 메시지 알림",
-    "emergencySection": "긴급 & SAR"
+    "emergencySection": "긴급 & SAR",
+    "rendererActivityTitle": "Renderer 활동 & 보유"
   },
   "aria": {
     "closeDialog": "대화상자 닫기",
@@ -10718,7 +10719,12 @@
     "rendererMemoryAria": "시간이 지남에 시가 넘는 Renderer 작업 세트 및 JS 힙",
     "rendererMemoryWorkingSet": "작업 세트",
     "rendererMemoryJsHeap": "JS 힙",
-    "memoryGaugeAbsolute": "{{name}}(절대)"
+    "memoryGaugeAbsolute": "{{name}}(절대)",
+    "rendererPerfTitle": "Renderer 활동",
+    "rendererPerfAria": "Renderer CPU, 이벤트 루프 지연 및 긴 작업 시간",
+    "rendererPerfCpu": "CPU %",
+    "rendererPerfLag": "이벤트 루프 지연 (ms)",
+    "rendererPerfLongTask": "긴 작업(ms/sample)"
   },
   "sarneg": {
     "section": {

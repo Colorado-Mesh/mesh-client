@@ -120,8 +120,8 @@ const STATS_FAILURE_WARN =
 function statsFailureWarns(warnSpy: MockInstance<typeof console.warn>, kind?: StatsKind): string[] {
   return warnSpy.mock.calls
     .map((call: unknown[]) => String(call[0]))
-    .filter((line: string) => STATS_FAILURE_WARN.test(line))
-    .filter((line: string) => !kind || line.includes(`MeshCore stats ${kind} timed out`));
+    .filter((line) => STATS_FAILURE_WARN.test(line))
+    .filter((line) => !kind || line.includes(`MeshCore stats ${kind} timed out`));
 }
 
 const statsMocks: Record<StatsKind, StatsRpcMock> = {

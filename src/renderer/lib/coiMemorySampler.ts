@@ -2,6 +2,7 @@ import type { ElectronAPI } from '@/shared/electron-api.types';
 
 import { errLikeToLogString } from './errLikeToLogString';
 import { collectMemoryGauges } from './memoryGaugeRegistry';
+import { setRendererCpuPercent } from './rendererPerfTelemetry';
 
 export const COI_MEMORY_MAX_SAMPLES = 24;
 
@@ -286,6 +287,7 @@ function subscribeMainAutoSamples(listener: (sample: CoiMemorySample) => void): 
     .onRendererMemoryAutoSample;
   if (!subscribe) return () => {};
   return subscribe((payload) => {
+    setRendererCpuPercent(payload.cpuPercent);
     listener({
       at: payload.capturedAt,
       bytes: payload.bytes,
@@ -307,7 +309,8 @@ const sampler = createCoiMemorySampler({
       .getRendererLiveness;
     if (!getLiveness) return undefined;
     return async () => {
-      const { rendererProcessMemoryBytes } = await getLiveness();
+      const { rendererProcessMemoryBytes, rendererCpuPercent } = await getLiveness();
+      setRendererCpuPercent(rendererCpuPercent);
       if (rendererProcessMemoryBytes === undefined) {
         throw new Error('Renderer process memory metric unavailable');
       }

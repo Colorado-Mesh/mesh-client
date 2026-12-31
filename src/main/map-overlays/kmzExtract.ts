@@ -2,7 +2,7 @@
  * KMZ → temporary directory extract with zip-bomb / path-traversal guards.
  * Always uses `fs.mkdtempSync` under `os.tmpdir()` — never predictable temp paths.
  */
-import { Unzip, type UnzipFile, UnzipInflate, UnzipPassThrough, unzipSync } from 'fflate';
+import { Unzip, UnzipInflate, UnzipPassThrough, unzipSync } from 'fflate';
 import fs, { promises as fsp } from 'fs';
 import os from 'os';
 import path from 'path';
@@ -151,7 +151,7 @@ function inflateKmzEntriesWithBudget(kmzBytes: Uint8Array, dir: string): Map<str
   let totalInflated = 0;
   const state: { failure: KmzExtractError | null } = { failure: null };
 
-  const unzipper = new Unzip((file: UnzipFile) => {
+  const unzipper = new Unzip((file) => {
     if (state.failure || isZipDirectoryName(file.name)) return;
     let dest: string;
     try {

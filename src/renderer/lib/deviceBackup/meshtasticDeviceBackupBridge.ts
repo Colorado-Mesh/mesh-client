@@ -79,7 +79,7 @@ function channelSettingsFromFile(value: unknown): ParsedChannelSet['settings'] {
   }
   const seenIndexes = new Set<number>();
   const settings: ParsedChannelSet['settings'] = [];
-  value.forEach((raw: unknown, arrayIndex: number) => {
+  value.forEach((raw: unknown, arrayIndex) => {
     if (!isRecord(raw) || typeof raw.name !== 'string') throw new Error(INVALID_CONTENTS);
     if (raw.role === MESHTASTIC_CHANNEL_ROLE.DISABLED) return;
     const index =

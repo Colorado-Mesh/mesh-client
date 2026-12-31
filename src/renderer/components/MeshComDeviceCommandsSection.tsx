@@ -304,7 +304,7 @@ export default function MeshComDeviceCommandsSection({
         return t('meshcomDeviceCommands.groups.misc');
       default: {
         const _exhaustive: never = group;
-        return _exhaustive;
+        throw new Error(`Unhandled command group: ${String(_exhaustive)}`);
       }
     }
   };
@@ -664,7 +664,7 @@ export default function MeshComDeviceCommandsSection({
             );
           default: {
             const _exhaustive: never = group;
-            return _exhaustive;
+            throw new Error(`Unhandled command group: ${String(_exhaustive)}`);
           }
         }
       })}

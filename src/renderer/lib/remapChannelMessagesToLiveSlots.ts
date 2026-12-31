@@ -12,7 +12,7 @@ function isGroupChannelMessage(m: ChatMessage): boolean {
   return m.channel >= 0 && m.roomServerId == null && isMeshtasticChannelMessage(m);
 }
 
-function hasSlotMap(ctx: ChannelRemapContext | null): ctx is ChannelRemapContext {
+function hasSlotMap(ctx: ChannelRemapContext | null): boolean {
   return ctx != null && Object.keys(ctx.keyByIndex).length > 0;
 }
 
@@ -25,7 +25,7 @@ export function retainChannelRemapContext(
   next: ChannelRemapContext,
 ): ChannelRemapContext {
   if (hasSlotMap(next)) return next;
-  if (hasSlotMap(previous)) return previous;
+  if (previous && hasSlotMap(previous)) return previous;
   return next;
 }
 

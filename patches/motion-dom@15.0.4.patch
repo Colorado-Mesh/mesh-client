@@ -1,8 +1,8 @@
 diff --git a/dist/cjs/index.js b/dist/cjs/index.js
-index 86ee878..dbe79b0 100644
+index 6ca2837..0e518e1 100644
 --- a/dist/cjs/index.js
 +++ b/dist/cjs/index.js
-@@ -5773,11 +5773,16 @@ class MotionValue {
+@@ -5777,11 +5777,16 @@ class MotionValue {
       * of the next frame, stop active animations.
       */
      stopIfUnobserved() {
@@ -24,7 +24,7 @@ index 86ee878..dbe79b0 100644
      }
      clearListeners() {
          this.changeSubscriber = undefined;
-@@ -5980,6 +5985,9 @@ class MotionValue {
+@@ -5976,6 +5981,9 @@ class MotionValue {
       * @public
       */
      stop() {
@@ -34,7 +34,7 @@ index 86ee878..dbe79b0 100644
          if (this.animation) {
              this.animation.stop();
              this.events?.animationCancel?.notify();
-@@ -7776,7 +7784,7 @@ class MotionNode {
+@@ -7732,7 +7740,7 @@ class MotionNode {
              }));
          }
          else if (render) {
@@ -43,7 +43,7 @@ index 86ee878..dbe79b0 100644
          }
          /**
           * Stops writing the key. Its latest value stays, as what was
-@@ -7811,6 +7819,7 @@ class MotionNode {
+@@ -7767,6 +7775,7 @@ class MotionNode {
                  for (let i = 0; i < this.numPending; i++) {
                      if (pending[i] === render) {
                          pending[i] = pending[--this.numPending];
@@ -51,7 +51,7 @@ index 86ee878..dbe79b0 100644
                      }
                  }
              }
-@@ -7902,6 +7911,22 @@ class MotionNode {
+@@ -7858,6 +7867,22 @@ class MotionNode {
          this.requestFlush();
          this.queue(render);
      }
@@ -74,7 +74,7 @@ index 86ee878..dbe79b0 100644
      /**
       * Run the pending writes. Resetting the count first means a write
       * scheduled while flushing lands in the next frame, as with the
-@@ -7915,8 +7940,11 @@ class MotionNode {
+@@ -7871,8 +7896,11 @@ class MotionNode {
          }
          const { pending, numPending } = this;
          this.numPending = 0;
@@ -88,7 +88,7 @@ index 86ee878..dbe79b0 100644
      }
      /**
       * Queue every key that has a value, or with `test`, those it passes.
-@@ -16941,8 +16969,7 @@ class VisualElement extends MotionNode {
+@@ -16845,8 +16873,7 @@ class VisualElement extends MotionNode {
          }
          this.bindings = {};
          this.shared = undefined;
@@ -177,18 +177,19 @@ index c318e9c..21bdb99 100644
          this.parent?.removeChild(this);
          for (const key in this.events) {
 diff --git a/dist/es/value/index.mjs b/dist/es/value/index.mjs
-index 0cdd82a..500890a 100644
+index 7750406..a9f29f5 100644
 --- a/dist/es/value/index.mjs
 +++ b/dist/es/value/index.mjs
-@@ -1,6 +1,6 @@
+@@ -1,7 +1,7 @@
  import { warnOnce, SubscriptionManager, velocityPerSecond } from 'motion-utils';
  import { time } from '../frameloop/sync-time.mjs';
+ import { asNumber } from './utils/as-number.mjs';
 -import { frame } from '../frameloop/frame.mjs';
 +import { cancelFrame, frame } from '../frameloop/frame.mjs';
  
  /**
   * Maximum time between the value of two frames, beyond which we
-@@ -136,11 +136,16 @@ class MotionValue {
+@@ -149,11 +149,16 @@ class MotionValue {
       * of the next frame, stop active animations.
       */
      stopIfUnobserved() {
@@ -210,7 +211,7 @@ index 0cdd82a..500890a 100644
      }
      clearListeners() {
          this.changeSubscriber = undefined;
-@@ -343,6 +348,9 @@ class MotionValue {
+@@ -348,6 +353,9 @@ class MotionValue {
       * @public
       */
      stop() {

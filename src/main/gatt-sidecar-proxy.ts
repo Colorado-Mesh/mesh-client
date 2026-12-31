@@ -136,7 +136,7 @@ export function isPeripheralNotFoundMessage(message: string): boolean {
   return /\bperipheral\b.*\bnot found\b|\bscan first\b/i.test(message);
 }
 
-function wsDataToUtf8(data: WebSocket.RawData): string {
+function wsDataToUtf8(data: WebSocket.RawData | string): string {
   if (typeof data === 'string') return data;
   if (Buffer.isBuffer(data)) return data.toString('utf8');
   if (Array.isArray(data)) return Buffer.concat(data).toString('utf8');

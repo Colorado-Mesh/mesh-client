@@ -21,7 +21,7 @@ export function meshcomIdentitySignature(params: TransportParams): string {
     default: {
       const _exhaustive: never = params;
       throw new UnsupportedOperation(
-        `meshcom signature for ${(_exhaustive as TransportParams).type}`,
+        `meshcom signature for unsupported transport: ${String(_exhaustive)}`,
       );
     }
   }

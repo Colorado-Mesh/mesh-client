@@ -30,7 +30,7 @@ export function expandMeshtasticPskAlias(index: number): Uint8Array | null {
  * input is zero-padded (not a defined firmware shorthand, kept permissive for malformed input).
  */
 export function normalizeMeshtasticPskTo16Bytes(psk: Uint8Array | Buffer): Uint8Array {
-  const src = psk instanceof Uint8Array ? psk : new Uint8Array(psk);
+  const src: Uint8Array = psk;
   if (src.length === 1) {
     const expanded = expandMeshtasticPskAlias(src.at(0) ?? 0);
     if (expanded) return expanded;
@@ -50,7 +50,7 @@ export function normalizeMeshtasticPskTo16Bytes(psk: Uint8Array | Buffer): Uint8
  * - Other non-standard lengths are zero-padded to 16 bytes (≤16) or 32 bytes (>16).
  */
 export function normalizeMeshtasticChannelPsk(psk: Uint8Array | Buffer): Uint8Array {
-  const src = psk instanceof Uint8Array ? psk : new Uint8Array(psk);
+  const src: Uint8Array = psk;
   if (src.length === 1) {
     const alias = src.at(0) ?? 0;
     if (alias === 0) return new Uint8Array([0x00]);

@@ -611,7 +611,8 @@
     "unitsAutoHint": "Зміна будь-якого блоку перемикає систему на Custom.",
     "gpsSourceAdvert": "Радіо рекламована позиція: {{coords}}",
     "chatKeywordAlertsHeading": "Оповіщення про повідомлення з ключовими словами та регексами",
-    "emergencySection": "Надзвичайні ситуації та SAR"
+    "emergencySection": "Надзвичайні ситуації та SAR",
+    "rendererActivityTitle": "Активність та утримання рендера"
   },
   "aria": {
     "closeDialog": "Закрити діалог",
@@ -10878,7 +10879,12 @@
     "rendererMemoryAria": "Роборний набір рендерів і JS купа з часом",
     "rendererMemoryWorkingSet": "Робочий набір",
     "rendererMemoryJsHeap": "JS купа",
-    "memoryGaugeAbsolute": "{{name}} (абсолютний)"
+    "memoryGaugeAbsolute": "{{name}} (абсолютний)",
+    "rendererPerfTitle": "Активність рендерера",
+    "rendererPerfAria": "Процесор рендерера, затримка з петлею подій і тривалий час задачі",
+    "rendererPerfCpu": "Процесор %",
+    "rendererPerfLag": "Затримка з петлею подій (мс)",
+    "rendererPerfLongTask": "Довгі завдання (мс/зімка)"
   },
   "sarneg": {
     "section": {

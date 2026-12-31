@@ -104,6 +104,7 @@ import {
   messageReceptionStats,
   radioMessageReceptionTransport,
 } from '@/renderer/lib/chatSignalReport';
+import { recordChatWatermarkChange } from '@/renderer/lib/chatWatermarkAudit';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { formatDisplayTime } from '@/renderer/lib/formatDisplayTime';
 import { formatRetryCountdown } from '@/renderer/lib/formatRetryCountdown';
@@ -143,6 +144,7 @@ import {
   requestOpenSetting,
   subscribeOpenSettingRequests,
 } from '@/renderer/lib/openSettingRequest';
+import { recordRendererChatRender } from '@/renderer/lib/rendererPerfTelemetry';
 import {
   formatReticulumViaBadgeLabel,
   parseReticulumViaAtoms,
@@ -401,6 +403,18 @@ function chatPanelIsLinux(): boolean {
 
 /** Last-read key for the Starred list. Distinct from `ch:` / `dm:` thread watermarks. */
 const STARRED_READ_KEY_PREFIX = 'star:';
+/** Idle fallback for user scroll intent when a gesture produces no scroll/scrollend event. */
+const CHAT_SCROLL_INTENT_IDLE_MS = 500;
+
+function isEditableEventTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT'
+  );
+}
 const EMPTY_MESHCORE_CHANNEL_SOURCES: readonly MeshcoreChatChannelSource[] = [];
 /** Stable Zustand sentinels so parked / non-Reticulum Chat does not subscribe to announce churn. */
 const EMPTY_RETICULUM_ACTIVITY_BY_DESTINATION = new Map<string, ReticulumIdentityActivityRow[]>();
@@ -1112,6 +1126,9 @@ function ChatPanel({
 }: ChatPanelProps) {
   const { t, i18n } = useTranslation();
   const capabilities = useRadioProvider(protocol);
+  useEffect(() => {
+    recordRendererChatRender();
+  });
   const use24HourTime = useTimeFormatStore((s) => s.use24HourTime);
   const parentIconTrigger = useParentIconTrigger();
   const { addToast } = useToast();
@@ -1623,6 +1640,28 @@ function ChatPanel({
   const isPinnedToBottomRef = useRef(true);
   const savedScrollTopRef = useRef<number | null>(null);
   const savedWasPinnedToBottomRef = useRef(false);
+  /** After returning to a thread with unread traffic, require real scroll-to-bottom before auto-read. */
+  const autoReadHoldRef = useRef(false);
+  /** Mounted/view-switched with an empty async message list; position at unread once it hydrates. */
+  const pendingInitialUnreadScrollRef = useRef(false);
+  /** Set by wheel/touch/scroll-key input so programmatic scroll events cannot clear the read hold. */
+  const userScrollIntentRef = useRef(false);
+  const scrollIntentTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearUserScrollIntent = useCallback(() => {
+    if (scrollIntentTimeoutRef.current != null) {
+      clearTimeout(scrollIntentTimeoutRef.current);
+      scrollIntentTimeoutRef.current = null;
+    }
+    userScrollIntentRef.current = false;
+  }, []);
+  const markUserScrollIntent = useCallback(() => {
+    userScrollIntentRef.current = true;
+    if (scrollIntentTimeoutRef.current != null) clearTimeout(scrollIntentTimeoutRef.current);
+    scrollIntentTimeoutRef.current = setTimeout(() => {
+      scrollIntentTimeoutRef.current = null;
+      userScrollIntentRef.current = false;
+    }, CHAT_SCROLL_INTENT_IDLE_MS);
+  }, []);
   /** Distinguishes a tab return (isActive false→true) from a view switch while already active. */
   const wasActiveRef = useRef(isActive);
   /** Latest isActive for async handlers (e.g. reaction reject after leaving Chat). */
@@ -2398,6 +2437,8 @@ function ChatPanel({
   const hasUnreadDivider = unreadStartIndex >= 0;
   const unreadStartIndexRef = useRef(unreadStartIndex);
   unreadStartIndexRef.current = unreadStartIndex;
+  const filteredMessageCountRef = useRef(filteredMessages.length);
+  filteredMessageCountRef.current = filteredMessages.length;
 
   const estimateMessageSize = useCallback(
     (index: number) => {
@@ -2829,19 +2870,49 @@ function ChatPanel({
       : viewMessages;
   }, [activeDmNode, protocol, viewMessages, viewMode]);
 
-  const markCurrentViewRead = useCallback(() => {
+  const hasUnreadInCurrentView = useMemo(() => {
+    const previous = persistedLastRead[readKey] ?? 0;
     const latest = latestChatReadMs(readableViewMessages);
-    if (latest === 0) return;
-    if ((persistedLastReadRef.current[readKey] ?? 0) >= latest) return;
-    setPersistedLastRead((prev) => mergeReadWatermarks(prev, [[readKey, latest]]));
-  }, [readKey, readableViewMessages]);
+    return previous > 0 && latest > previous;
+  }, [persistedLastRead, readKey, readableViewMessages]);
+  const hasUnreadInCurrentViewRef = useRef(hasUnreadInCurrentView);
+  hasUnreadInCurrentViewRef.current = hasUnreadInCurrentView;
+
+  const markCurrentViewRead = useCallback(
+    (
+      reason: Parameters<typeof recordChatWatermarkChange>[0]['reason'] = 'near-bottom',
+    ): boolean => {
+      const latest = latestChatReadMs(readableViewMessages);
+      if (latest === 0) return false;
+      const previous = persistedLastReadRef.current[readKey] ?? 0;
+      if (previous >= latest) return true;
+      recordChatWatermarkChange({
+        at: Date.now(),
+        protocol,
+        viewKey: readKey,
+        previous,
+        next: latest,
+        reason,
+        active: isActiveRef.current,
+        appInactive: isAppWindowInactive(),
+        hidden: document.hidden,
+        focused: document.hasFocus(),
+      });
+      setPersistedLastRead((prev) => mergeReadWatermarks(prev, [[readKey, latest]]));
+      return true;
+    },
+    [protocol, readKey, readableViewMessages],
+  );
 
   // On view switch: snapshot lastRead for divider + arm scroll trigger
   useEffect(() => {
+    autoReadHoldRef.current = false;
+    pendingInitialUnreadScrollRef.current = false;
+    clearUserScrollIntent();
     const snapshot = persistedLastReadRef.current[readKey] ?? 0;
     setUnreadDividerTimestamp(snapshot);
     setTriggerScrollToUnread((n) => n + 1);
-  }, [readKey]);
+  }, [clearUserScrollIntent, readKey]);
 
   // Clear sticky action errors when switching channel/DM/starred or leaving Chat (panel stays mounted).
   // viewMode is included because Starred reuses the channel viewKey (`ch:`); it does not keep
@@ -2865,7 +2936,7 @@ function ChatPanel({
     const prev = prevViewKeyForReadRef.current;
     const leavingStarred = prev?.startsWith(STARRED_READ_KEY_PREFIX) === true;
     if (prev !== null && prev !== readKey && !leavingStarred) {
-      markCurrentViewRead();
+      markCurrentViewRead('view-switch');
     }
     prevViewKeyForReadRef.current = readKey;
   }, [readKey, isActive, markCurrentViewRead]);
@@ -3002,20 +3073,26 @@ function ChatPanel({
     if (distFromBottom == null) return undefined;
     // React's scroll handler can run before the virtualizer updates its cached offset.
     const atEnd = distFromBottom <= CHAT_SCROLL_END_THRESHOLD;
-    isPinnedToBottomRef.current = atEnd;
-    setShowScrollButton(!atEnd);
+    isPinnedToBottomRef.current = atEnd && !autoReadHoldRef.current;
+    setShowScrollButton(!atEnd || autoReadHoldRef.current);
     return distFromBottom;
   }, [outerScrollMetricsRootRef]);
 
   const applyNearBottomReadState = useCallback(
-    (distFromBottom: number) => {
+    (
+      distFromBottom: number,
+      reason: Parameters<typeof recordChatWatermarkChange>[0]['reason'] = 'near-bottom',
+    ) => {
       if (isAppWindowInactive()) return;
+      if (autoReadHoldRef.current && reason !== 'scroll') return;
       if (distFromBottom < 50) {
-        markCurrentViewRead();
+        if (!markCurrentViewRead(reason)) return;
+        autoReadHoldRef.current = false;
         setUnreadDividerTimestamp(0); // hide divider once user has read to bottom
+        updateScrollButtonVisibility();
       }
     },
-    [markCurrentViewRead],
+    [markCurrentViewRead, updateScrollButtonVisibility],
   );
 
   // Mark active view read when new inbound traffic arrives for the open conversation.
@@ -3080,13 +3157,14 @@ function ChatPanel({
       );
     }
 
+    if (!isPinnedToBottomRef.current) return;
     requestAnimationFrame(() => {
       const dist = getDistFromChatBottom(
         scrollContainerRef.current,
         messagesEndRef.current,
         outerScrollMetricsRootRef?.current ?? null,
       );
-      if (dist !== null) applyNearBottomReadState(dist);
+      if (dist !== null) applyNearBottomReadState(dist, 'message-arrival');
     });
   }, [
     unreadSourceMessages,
@@ -3108,9 +3186,57 @@ function ChatPanel({
     weatherHideInChannels,
   ]);
 
+  // Track real user scroll intent (wheel/touch/scroll keys) so programmatic scrolls while a
+  // read-hold is active cannot advance the watermark. Intent persists across a scroll gesture
+  // until scrollend or a short idle fallback, and ignores scroll keys inside editable fields.
+  useEffect(() => {
+    clearUserScrollIntent();
+    if (!isActive) return;
+    const targets = [scrollContainerRef.current, outerScrollMetricsRootRef?.current].filter(
+      (target): target is HTMLElement => target != null,
+    );
+    const markScrollIntent = () => {
+      markUserScrollIntent();
+    };
+    const clearScrollIntent = () => {
+      clearUserScrollIntent();
+    };
+    const scrollKeys = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isEditableEventTarget(event.target)) return;
+      if (scrollKeys.has(event.key)) markScrollIntent();
+    };
+    for (const target of targets) {
+      target.addEventListener('wheel', markScrollIntent, { passive: true });
+      target.addEventListener('touchmove', markScrollIntent, { passive: true });
+      target.addEventListener('pointerdown', markScrollIntent, { passive: true });
+      target.addEventListener('scrollend', clearScrollIntent);
+    }
+    window.addEventListener('keydown', onKeyDown, { passive: true });
+    window.addEventListener('blur', clearScrollIntent);
+    return () => {
+      for (const target of targets) {
+        target.removeEventListener('wheel', markScrollIntent);
+        target.removeEventListener('touchmove', markScrollIntent);
+        target.removeEventListener('pointerdown', markScrollIntent);
+        target.removeEventListener('scrollend', clearScrollIntent);
+      }
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('blur', clearScrollIntent);
+      clearUserScrollIntent();
+    };
+  }, [clearUserScrollIntent, isActive, markUserScrollIntent, outerScrollMetricsRootRef, viewKey]);
+
   // Scroll tracking for scroll-to-bottom button + mark-as-read when at bottom
   const handleScroll = useCallback(() => {
-    if (unreadStartIndex >= 0 && unreadDividerRef.current && scrollContainerRef.current) {
+    const userScroll = userScrollIntentRef.current;
+    if (userScroll) markUserScrollIntent();
+    if (
+      unreadStartIndex >= 0 &&
+      unreadDividerRef.current &&
+      scrollContainerRef.current &&
+      (userScroll || !autoReadHoldRef.current)
+    ) {
       const container = scrollContainerRef.current;
       const divider = unreadDividerRef.current;
       const containerRect = container.getBoundingClientRect();
@@ -3121,8 +3247,13 @@ function ChatPanel({
     }
     const distFromBottom = updateScrollButtonVisibility();
     if (distFromBottom === undefined) return;
-    applyNearBottomReadState(distFromBottom);
-  }, [applyNearBottomReadState, unreadStartIndex, updateScrollButtonVisibility]);
+    applyNearBottomReadState(distFromBottom, userScroll ? 'scroll' : 'near-bottom');
+  }, [
+    applyNearBottomReadState,
+    markUserScrollIntent,
+    unreadStartIndex,
+    updateScrollButtonVisibility,
+  ]);
 
   // Initialize scroll button visibility on mount — critical for async message loading (e.g., meshcore SQLite load)
   useLayoutEffect(() => {
@@ -3138,8 +3269,30 @@ function ChatPanel({
     if (!isActive) return;
     const onFocus = () => {
       requestAnimationFrame(() => {
+        if (pendingInitialUnreadScrollRef.current && filteredMessageCountRef.current > 0) {
+          pendingInitialUnreadScrollRef.current = false;
+          if (unreadStartIndexRef.current >= 0) {
+            autoReadHoldRef.current = true;
+            isPinnedToBottomRef.current = false;
+            messageVirtualizerRef.current.scrollToIndex(unreadStartIndexRef.current, {
+              align: 'center',
+            });
+            updateScrollButtonVisibility();
+            return;
+          }
+          if (isPinnedToBottomRef.current) {
+            messageVirtualizerRef.current.scrollToEnd();
+          }
+        }
         const dist = updateScrollButtonVisibility();
-        if (dist !== undefined) applyNearBottomReadState(dist);
+        if (dist === undefined) return;
+        if (hasUnreadInCurrentViewRef.current) {
+          autoReadHoldRef.current = true;
+          isPinnedToBottomRef.current = false;
+          updateScrollButtonVisibility();
+          return;
+        }
+        applyNearBottomReadState(dist, 'window-focus');
       });
     };
     window.addEventListener('focus', onFocus);
@@ -3151,12 +3304,27 @@ function ChatPanel({
   // Follow only while pinned; the virtualizer uses the same bottom tolerance.
   useEffect(() => {
     if (!isActive || isAppWindowInactive()) return;
+    if (pendingInitialUnreadScrollRef.current) {
+      if (filteredMessages.length === 0) return;
+      pendingInitialUnreadScrollRef.current = false;
+      if (unreadStartIndexRef.current >= 0) {
+        autoReadHoldRef.current = true;
+        isPinnedToBottomRef.current = false;
+        messageVirtualizerRef.current.scrollToIndex(unreadStartIndexRef.current, {
+          align: 'center',
+        });
+        requestAnimationFrame(() => {
+          updateScrollButtonVisibility();
+        });
+        return;
+      }
+    }
     if (isPinnedToBottomRef.current) {
       messageVirtualizerRef.current.scrollToEnd();
     }
     requestAnimationFrame(() => {
       const dist = updateScrollButtonVisibility();
-      if (dist !== undefined) applyNearBottomReadState(dist);
+      if (dist !== undefined) applyNearBottomReadState(dist, 'message-follow');
     });
   }, [filteredMessages.length, isActive, updateScrollButtonVisibility, applyNearBottomReadState]);
 
@@ -3166,14 +3334,22 @@ function ChatPanel({
     const root = outerScrollMetricsRootRef?.current;
     if (!root) return;
     const onOuterScroll = () => {
+      const userScroll = userScrollIntentRef.current;
+      if (userScroll) markUserScrollIntent();
       const dist = updateScrollButtonVisibility();
-      if (dist !== undefined) applyNearBottomReadState(dist);
+      if (dist !== undefined) applyNearBottomReadState(dist, userScroll ? 'scroll' : 'near-bottom');
     };
     root.addEventListener('scroll', onOuterScroll, { passive: true });
     return () => {
       root.removeEventListener('scroll', onOuterScroll);
     };
-  }, [applyNearBottomReadState, isActive, outerScrollMetricsRootRef, updateScrollButtonVisibility]);
+  }, [
+    applyNearBottomReadState,
+    isActive,
+    markUserScrollIntent,
+    outerScrollMetricsRootRef,
+    updateScrollButtonVisibility,
+  ]);
 
   useEffect(() => {
     if (!isActive) return;
@@ -3213,6 +3389,17 @@ function ChatPanel({
     }
 
     if (!wasActive) {
+      const hasUnread = hasUnreadInCurrentViewRef.current;
+      if (hasUnread) {
+        autoReadHoldRef.current = true;
+        isPinnedToBottomRef.current = false;
+        if (el && savedScrollTopRef.current !== null) {
+          el.scrollTop = savedScrollTopRef.current;
+        }
+        savedScrollTopRef.current = null;
+        savedWasPinnedToBottomRef.current = false;
+        return;
+      }
       if (savedScrollTopRef.current !== null) {
         if (savedWasPinnedToBottomRef.current) {
           messageVirtualizerRef.current.scrollToEnd();
@@ -3230,6 +3417,11 @@ function ChatPanel({
     if (unreadStartIndex >= 0) {
       messageVirtualizerRef.current.scrollToIndex(unreadStartIndex, { align: 'center' });
       isPinnedToBottomRef.current = false;
+    } else if (filteredMessages.length === 0 && (persistedLastReadRef.current[readKey] ?? 0) > 0) {
+      // Async hydration (MeshCore DB load / device connect): keep the stored watermark and
+      // position once the message list actually arrives instead of scrolling an empty list.
+      pendingInitialUnreadScrollRef.current = true;
+      return;
     } else {
       messageVirtualizerRef.current.scrollToEnd();
       isPinnedToBottomRef.current = true;
@@ -3238,7 +3430,7 @@ function ChatPanel({
       const dist = updateScrollButtonVisibility();
       // When unread messages fit without scrolling, handleScroll never fires, so
       // check here and mark read if the user is already at the bottom.
-      if (dist !== undefined && dist < 50) applyNearBottomReadState(dist);
+      if (dist !== undefined && dist < 50) applyNearBottomReadState(dist, 'view-switch');
     });
     // Only scroll on explicit view-switch trigger — not when message list or virtualizer updates.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- triggerScrollToUnread is the sole scroll intent
@@ -3253,6 +3445,7 @@ function ChatPanel({
 
   const scrollToUnreadOrBottom = useCallback(() => {
     const el = scrollContainerRef.current;
+    autoReadHoldRef.current = false;
     if (unreadStartIndex >= 0) {
       isPinnedToBottomRef.current = false;
       if (el) {
@@ -3263,7 +3456,7 @@ function ChatPanel({
             messagesEndRef.current,
             outerScrollMetricsRootRef?.current ?? null,
           );
-          if (dist !== null) applyNearBottomReadState(dist);
+          if (dist !== null) applyNearBottomReadState(dist, 'scroll');
         };
         el.addEventListener('scrollend', onEnd, { once: true });
       }
@@ -3271,12 +3464,20 @@ function ChatPanel({
         align: 'start',
         behavior: 'smooth',
       });
+      requestAnimationFrame(() => {
+        const dist = getDistFromChatBottom(
+          el,
+          messagesEndRef.current,
+          outerScrollMetricsRootRef?.current ?? null,
+        );
+        if (dist !== null && dist < 50) applyNearBottomReadState(dist, 'scroll');
+      });
     } else {
       messageVirtualizerRef.current.scrollToEnd({ behavior: 'smooth' });
       isPinnedToBottomRef.current = true;
       // Already at the bottom: a no-op scroll will not emit an event to clear the button.
       const dist = updateScrollButtonVisibility();
-      if (dist !== undefined) applyNearBottomReadState(dist);
+      if (dist !== undefined) applyNearBottomReadState(dist, 'near-bottom');
     }
   }, [
     applyNearBottomReadState,
@@ -4411,6 +4612,18 @@ function ChatPanel({
           // Replace (do not merge-up): mark-unread must lower an existing watermark.
           setPersistedLastRead((prev) => {
             if (prev[readKey] === before) return prev;
+            recordChatWatermarkChange({
+              at: Date.now(),
+              protocol,
+              viewKey: readKey,
+              previous: prev[readKey] ?? 0,
+              next: before,
+              reason: 'mark-unread',
+              active: isActiveRef.current,
+              appInactive: isAppWindowInactive(),
+              hidden: document.hidden,
+              focused: document.hasFocus(),
+            });
             return { ...prev, [readKey]: before };
           });
         },

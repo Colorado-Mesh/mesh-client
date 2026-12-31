@@ -22,6 +22,5 @@ export function computeMeshtasticChannelHash(
   channelName: string,
   psk: Uint8Array | Buffer,
 ): number {
-  const pskBytes = psk instanceof Uint8Array ? psk : new Uint8Array(psk);
-  return xorFold(new TextEncoder().encode(channelName)) ^ xorFold(pskBytes);
+  return xorFold(new TextEncoder().encode(channelName)) ^ xorFold(psk);
 }
