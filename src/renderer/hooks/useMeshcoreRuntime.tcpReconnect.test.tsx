@@ -16,6 +16,7 @@ import {
   setMeshcoreTcpOpenHopDeadAccepted,
 } from '../lib/meshcore/meshcoreTcpInitBurst';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
+import { getMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import { MESHCORE_OPENHOP_SEND_TIMEOUT_MS } from '../lib/timeConstants';
 import { mockConsoleWarn } from '../lib/vitestConsoleMock';
 import {
@@ -603,6 +604,79 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
 
       expect(next()).toBe('done');
       expect({ sends: rpc.sends.length, opens: radio.opens }).toEqual({ sends: 2, opens: 3 });
+    });
+
+    it.each([
+      ['while the link reopens', 0],
+      ['while that send waits for its reply', 1],
+    ])('sends another one after it, over the same link: %s', async (_name, sent) => {
+      const result = await connectOpenHop();
+      rpc.answersSends = false;
+      const openLink = window.electronAPI.meshcore.tcp.connect;
+      const open = vi.mocked(openLink).getMockImplementation();
+      vi.mocked(openLink).mockImplementation(async (...args) => {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 2_000);
+        });
+        return open?.(...args);
+      });
+      const first = await start(() => result.current.sendMessage('first', 0));
+      await runFor(10, () => vi.mocked(openLink).mock.calls.length === 2);
+      if (sent > 0) await runFor(10, () => rpc.sends.length === sent);
+      expect(rpc.sends).toHaveLength(sent);
+      expect(getMeshcoreSession().isOpenHopReopening?.()).toBe(true);
+
+      const second = await start(() => result.current.sendMessage('second', 0));
+      await runFor(5, () => false);
+
+      expect({ sends: rpc.sends.length, second: second() }).toEqual({
+        sends: 1,
+        second: 'pending',
+      });
+      await act(async () => {
+        rpc.sends[0]();
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect({ sends: rpc.sends.length, second: second() }).toEqual({
+        sends: 2,
+        second: 'pending',
+      });
+      await act(async () => {
+        rpc.sends[1]();
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect({ first: first(), second: second(), opens: radio.opens }).toEqual({
+        first: 'done',
+        second: 'done',
+        opens: 2,
+      });
+      expect(getMeshcoreSession().isOpenHopReopening?.()).toBe(false);
+    });
+
+    it('lets a reaction through while the link reopens', async () => {
+      const result = await connectOpenHop();
+      rpc.answersSends = false;
+      const openLink = vi.mocked(window.electronAPI.meshcore.tcp.connect);
+      let refuse!: (reason: Error) => void;
+      openLink.mockImplementation(
+        () =>
+          new Promise((_resolve, reject) => {
+            refuse = reject;
+          }),
+      );
+      const first = await start(() => result.current.sendMessage('first', 0));
+      await runFor(10, () => openLink.mock.calls.length === 2);
+      expect(getMeshcoreSession().isOpenHopReopening?.()).toBe(true);
+
+      // There is no such message here. Being refused for that means the link was no obstacle.
+      await expect(result.current.sendReaction('👍', 1, 0)).rejects.toThrow(
+        'Reaction target message not found',
+      );
+      await act(async () => {
+        refuse(new Error('connect ECONNREFUSED 10.0.0.7:5000'));
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      expect(first()).not.toBe('pending');
     });
 
     it('does not hold up the next full connect', async () => {

@@ -465,17 +465,25 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
       expect(runtime.current.state.status).toBe('disconnected');
     });
 
-    it.each(types)(
-      'goes on when another protocol takes the USB port of an older radio: $type',
-      async ({ type, address }) => {
-        const port = { getInfo: () => ({}), close: () => Promise.resolve() };
+    // The older radio is closed after 3 s, so the connect is still waiting or already opening.
+    it.each(types.flatMap((pick) => [0, 6_000].map((portCloseMs) => ({ ...pick, portCloseMs }))))(
+      'goes on when another protocol takes the USB port of an older radio: $type, $portCloseMs ms',
+      async ({ type, address, portCloseMs }) => {
+        const port = {
+          readable: {} as object | null,
+          getInfo: () => ({}),
+          close: async () => {
+            await sleep(portCloseMs);
+            port.readable = null;
+          },
+        };
         const usbPort = port as unknown as SerialPort;
         const settled = await pickWhileClosing(type, address);
         publishSerialOpenHold('meshcore', usbPort);
 
-        await act(async () => {
-          await releaseConflictingSerialSessionsUnlocked('meshtastic', usbPort);
-        });
+        const claimed = releaseConflictingSerialSessionsUnlocked('meshtastic', usbPort);
+        await advance(portCloseMs + 1_000);
+        await claimed;
 
         expect(getSerialOpenHold('meshcore')).toBeNull();
         await expectOnlyLink(settled, { [type]: address });

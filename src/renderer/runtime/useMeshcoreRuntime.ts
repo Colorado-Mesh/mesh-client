@@ -5169,11 +5169,11 @@ export function useMeshcoreRuntime() {
   );
 
   const finalizeDriverDisconnect = useCallback(
-    async (opts?: { disconnectDriver?: boolean; keepWaitingConnect?: boolean }) => {
+    async (opts?: { disconnectDriver?: boolean }) => {
       const disconnectDriver = opts?.disconnectDriver !== false;
       meshcoreExplicitDisconnectRef.current = true;
       // Ends a connect that still waits for the older radio to close.
-      if (!opts?.keepWaitingConnect) meshcoreConnectRequestRef.current += 1;
+      meshcoreConnectRequestRef.current += 1;
       serialRediscoveryStopRef.current?.();
       serialRediscoveryStopRef.current = null;
       meshcoreEverConfiguredRef.current = false;
@@ -5891,7 +5891,10 @@ export function useMeshcoreRuntime() {
   /** OpenHop / dead-bridge user TX: park op for OpenHop first-RPC reopen; retry once on dead write. */
   const runMeshcoreUserTxWithLiveTcp = useCallback(
     async <T>(op: () => Promise<T>, opts?: MeshcoreUserTxOptions): Promise<T> => {
-      const openHopIntent = isMeshcoreTcpOpenHopDeadAccepted();
+      // While the link reopens for another command, this one joins the queue: that link closes
+      // when the queue is empty, and the radio's Ok does not say which command it answers.
+      const openHopIntent =
+        isMeshcoreTcpOpenHopDeadAccepted() || meshcoreOpenHopUserTxReopenInFlightRef.current;
       if (!openHopIntent && !meshcoreTcpBridgeDeadRef.current) {
         return op();
       }
@@ -6603,6 +6606,7 @@ export function useMeshcoreRuntime() {
         const hadRadioConn =
           connRef.current != null ||
           isMeshcoreTcpOpenHopDeadAccepted() ||
+          meshcoreOpenHopUserTxReopenInFlightRef.current ||
           meshcoreTcpBridgeDeadRef.current;
         const heardIdentityId = meshcoreIdentityIdRef.current;
         const provisionalHeardId = `out:mc-ch:${sentAt}:${channelIdx}`;
@@ -11861,6 +11865,7 @@ export function useMeshcoreRuntime() {
       if (
         !connRef.current &&
         !isMeshcoreTcpOpenHopDeadAccepted() &&
+        !meshcoreOpenHopUserTxReopenInFlightRef.current &&
         !meshcoreTcpBridgeDeadRef.current
       ) {
         throw new Error('Not connected to radio');
@@ -12752,10 +12757,14 @@ export function useMeshcoreRuntime() {
 
   const releaseSerialHoldRef = useRef<() => Promise<void>>(async () => {});
   releaseSerialHoldRef.current = async () => {
+    const connectRequest = meshcoreConnectRequestRef.current;
+    const connectWaiting = meshcoreWaitingConnectRequestRef.current === connectRequest;
     latchExplicitDisconnect();
     await releasePublishedSerialOpenHold('meshcore');
-    // Another protocol takes the port. That is no reason to give up a connect to another radio.
-    await finalizeDriverDisconnect({ disconnectDriver: true, keepWaitingConnect: true });
+    // Another protocol takes the port. That is no reason to give up a connect to another radio,
+    // which ends the older session itself, and may own this one by the time the port is closed.
+    if (connectWaiting || meshcoreConnectRequestRef.current !== connectRequest) return;
+    await finalizeDriverDisconnect({ disconnectDriver: true });
   };
 
   useEffect(() => {
@@ -12795,6 +12804,7 @@ export function useMeshcoreRuntime() {
       },
       ensureTcpLiveForUserTx,
       runMeshcoreUserTxWithLiveTcp,
+      isOpenHopReopening: () => meshcoreOpenHopUserTxReopenInFlightRef.current,
     });
     return () => registerMeshcoreSession(null);
   }, [

@@ -47,6 +47,11 @@ export interface MeshcoreSessionApi {
    * quiet reopen; mid-session dead bridge reconnects then runs the op.
    */
   runMeshcoreUserTxWithLiveTcp?: <T>(op: () => Promise<T>) => Promise<T>;
+  /**
+   * OpenHop: true while the link is reopening for a user command. A send must wait its turn in
+   * {@link runMeshcoreUserTxWithLiveTcp} then, as the link closes once the queue is empty.
+   */
+  isOpenHopReopening?: () => boolean;
 }
 
 let activeSession: MeshcoreSessionApi | null = null;
