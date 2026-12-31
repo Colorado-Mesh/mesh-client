@@ -4836,11 +4836,12 @@ export function useMeshcoreRuntime() {
     ],
   );
 
+  /** Resolves to false when a cancel or a newer connect came first. The caller must stop then. */
   const prepareRfConnect = useCallback(
     async (
       type: 'ble' | 'serial' | 'tcp',
       opts?: { preserveReconnectState?: boolean; openHopUserTxReopen?: boolean },
-    ): Promise<void> => {
+    ): Promise<boolean> => {
       // Always bump: abort in-flight initConn/attach when another connect supersedes
       // (BLE auto-connect vs manual TCP race — openMeshCoreTransport can leave a live
       // meshcore:tcp socket before attachRfSession sets driverConnected).
@@ -4856,6 +4857,12 @@ export function useMeshcoreRuntime() {
           );
         }
       }
+      const connectRequest = meshcoreConnectRequestRef.current;
+      const isReplaced = (): boolean => {
+        if (meshcoreConnectRequestRef.current === connectRequest) return false;
+        console.debug('[useMeshcoreRuntime] connect replaced while the older radio was closing');
+        return true;
+      };
       radioChatSyncInFlightRef.current = null;
       resetMeshcoreWaitingMessagesDrainSchedule();
       resetMeshcoreRepeaterRpcInFlightOnDisconnect();
@@ -4923,6 +4930,8 @@ export function useMeshcoreRuntime() {
         });
       };
       await teardownPreviousTransport();
+      // Closing can take seconds. A newer connect can be opening one of the sockets closed below.
+      if (isReplaced()) return false;
       // Always clear the main-process TCP bridge. openMeshCoreTransport can leave
       // meshcoreTcpSocket live while driverConnected/connRef are still unset — a racing
       // BLE prepare used to orphan that socket and let TCP init continue with connectType=ble.
@@ -4936,6 +4945,7 @@ export function useMeshcoreRuntime() {
           '[useMeshcoreRuntime] prepareRfConnect ws.disconnect ' + errLikeToLogString(e),
         );
       });
+      if (isReplaced()) return false;
       meshcoreConnectTypeRef.current = type;
       // Manual / new connect: drop prior-session params so mid-open loss cannot rehydrate
       // stale BLE and prepareRfConnect(ble) while TCP is still opening (Mac race after race-fix).
@@ -5014,6 +5024,7 @@ export function useMeshcoreRuntime() {
         meshcoreReconnectGenerationRef.current = meshcoreRfReconnectRef.current.generation;
         meshcoreBleReconnectExhaustedRef.current.clear();
       }
+      return true;
     },
     [stopMeshcoreSerialWatchdog, teardownMeshcoreConnEventListeners],
   );
@@ -5161,6 +5172,8 @@ export function useMeshcoreRuntime() {
     async (opts?: { disconnectDriver?: boolean }) => {
       const disconnectDriver = opts?.disconnectDriver !== false;
       meshcoreExplicitDisconnectRef.current = true;
+      // Ends a connect that still waits for the older radio to close.
+      meshcoreConnectRequestRef.current += 1;
       serialRediscoveryStopRef.current?.();
       serialRediscoveryStopRef.current = null;
       meshcoreEverConfiguredRef.current = false;
@@ -5288,7 +5301,7 @@ export function useMeshcoreRuntime() {
     let opened: Awaited<ReturnType<typeof openMeshCoreTransport>> | undefined;
     let openedParams: NonNullable<typeof meshcoreConnectionParamsRef.current> | undefined;
     const connectRequest = meshcoreConnectRequestRef.current;
-    /** A connect the user (or auto-connect) started owns the session now, even if still preparing. */
+    /** Cancelled, or a connect the user or the app started owns the session, even if preparing. */
     const isReplaced = (): boolean => meshcoreConnectRequestRef.current !== connectRequest;
     await runLoraRfReconnectAttempt({
       logTag: 'useMeshcoreRuntime',
@@ -5974,7 +5987,13 @@ export function useMeshcoreRuntime() {
       blePeripheralId?: string,
       opts?: { openHopUserTxReopen?: boolean },
     ) => {
-      await prepareRfConnect(type, opts);
+      if (!(await prepareRfConnect(type, opts))) {
+        // A parked OpenHop send waits for this connect, so it has to hear that it ended.
+        if (opts?.openHopUserTxReopen) {
+          throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
+        }
+        return;
+      }
       const connectSetupGen = meshcoreSetupGenerationRef.current;
       // Provisional reconnect target for the intended transport before open/attach completes.
       // Without this, a peer FIN mid-open used lastConnection BLE and tore down TCP.
@@ -6130,7 +6149,7 @@ export function useMeshcoreRuntime() {
           // serial claim must not suppress this attempt's single open retry.
           resetProtocolRfAutoConnectCancel('meshcore');
         }
-        await prepareRfConnect('serial');
+        if (!(await prepareRfConnect('serial'))) return;
         const autoConnectSetupGen = meshcoreSetupGenerationRef.current;
         const serialAttemptEpoch = isProtocolSerialRfAutoConnectInFlight('meshcore')
           ? getProtocolSerialRfAutoConnectEpoch('meshcore')

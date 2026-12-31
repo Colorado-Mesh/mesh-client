@@ -642,6 +642,30 @@ describe('useMeshcoreRuntime TCP reconnect across several drops', () => {
       expect({ sends: rpc.sends.length, opens: radio.opens }).toEqual({ sends: 1, opens: 2 });
     });
 
+    it('fails the send at once when the user disconnects while the older link is closing', async () => {
+      const result = await connectOpenHop();
+      let closed = (): void => {};
+      vi.mocked(window.electronAPI.meshcore.tcp.disconnect).mockImplementationOnce(
+        () => new Promise((resolve) => (closed = resolve)),
+      );
+      const closes = vi.mocked(window.electronAPI.meshcore.tcp.disconnect).mock.calls.length;
+      const send = await start(() => result.current.sendMessage('lost', 0));
+      await runFor(
+        10,
+        () => vi.mocked(window.electronAPI.meshcore.tcp.disconnect).mock.calls.length > closes,
+      );
+
+      await act(async () => {
+        void result.current.disconnect();
+        await vi.advanceTimersByTimeAsync(0);
+        closed();
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+
+      expect(send()).not.toMatch(/pending|done/);
+      expect({ sends: rpc.sends.length, opens: radio.opens }).toEqual({ sends: 0, opens: 1 });
+    });
+
     it('leaves a connect made right after that disconnect alone', async () => {
       const result = await connectOpenHop();
       await disconnectDuringSend(result);

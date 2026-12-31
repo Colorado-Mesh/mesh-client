@@ -71,7 +71,7 @@ describe('useMeshcoreRuntime auto-reconnect (regression)', () => {
     expect(body).not.toBe('');
     // Generation captured after prepareRfConnect, checked after the open and before any write.
     expect(body).toMatch(
-      /await prepareRfConnect\('serial'\);\s*const autoConnectSetupGen = meshcoreSetupGenerationRef\.current;/,
+      /if \(!\(await prepareRfConnect\('serial'\)\)\) return;\s*const autoConnectSetupGen = meshcoreSetupGenerationRef\.current;/,
     );
     expect(body).toMatch(
       /consumeProtocolSerialAutoConnectOpenGuard\('meshcore'\)[\s\S]*?if \([\s\S]*?meshcoreSetupGenerationRef\.current !== autoConnectSetupGen \|\|[\s\S]*?isProtocolSerialAutoConnectOpenRejected\(serialOpenGuard\)[\s\S]*?\) \{[\s\S]*?const stalePort = getSerialPortFromMeshcoreConnection\(opened\.conn\);[\s\S]*?await retireSupersededMeshcoreOpen\(\s*opened\.transportId,\s*'serial',\s*stalePort,\s*opened\.conn,?\s*\);[\s\S]*?throw new DOMException\(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError'\);\s*\}[\s\S]*?meshcoreConnectionParamsRef\.current = \{[\s\S]*?\};\s*await attachRfSession\(opened\.driverIdentityId, 'serial', opened\.transportId\)/,
@@ -952,7 +952,7 @@ describe('useMeshcoreRuntime prepareRfConnect driver teardown (regression)', () 
     );
     const connectBody = extractUseCallbackBody(RUNTIME_SOURCE, 'connect');
     expect(connectBody).toMatch(
-      /await prepareRfConnect\(type, opts\);[\s\S]*?meshcoreConnectionParamsRef\.current = \{[\s\S]*?rfType: type,/,
+      /if \(!\(await prepareRfConnect\(type, opts\)\)\) \{[\s\S]*?return;\s*\}[\s\S]*?meshcoreConnectionParamsRef\.current = \{[\s\S]*?rfType: type,/,
     );
   });
 

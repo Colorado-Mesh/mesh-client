@@ -392,6 +392,86 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
     },
   );
 
+  describe.each([
+    { oldType: 'tcp', oldAddress: '10.0.0.7' },
+    { oldType: 'ble', oldAddress: 'aa:aa' },
+  ] as const)('a connect that waits for an older $oldType radio to close', (older) => {
+    const types = [
+      { type: 'tcp', address: '10.0.0.8' },
+      { type: 'ble', address: 'bb:bb' },
+    ] as const;
+    const opened = () => [...tcp.opens, ...ble.opens];
+
+    /** The older radio is in use and will take 3 s to close. */
+    async function connectSlowClosing(): Promise<void> {
+      await connectTo(older.oldType, older.oldAddress);
+      const session = older.oldType === 'ble' ? ble : tcp;
+      const close = session.close.bind(session);
+      vi.spyOn(session, 'close').mockImplementationOnce(async () => {
+        await sleep(3_000);
+        await close();
+      });
+    }
+
+    async function pickWhileClosing(type: 'tcp' | 'ble', address: string): Promise<() => string> {
+      await connectSlowClosing();
+      const settled = await pick(type, address);
+      await advance(500);
+      return settled;
+    }
+
+    it.each(types)('stays cancelled: $type', async ({ type, address }) => {
+      const cancelled = await pickWhileClosing(type, address);
+
+      await act(async () => {
+        void runtime.current.disconnect();
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+
+      expect(opened()).toEqual([older.oldAddress]);
+      expect(cancelled()).not.toBe('pending');
+      expect({
+        status: runtime.current.state.status,
+        tcp: tcp.peer,
+        ble: ble.peer,
+      }).toEqual({ status: 'disconnected', tcp: null, ble: null });
+    });
+
+    it('stays cancelled: the automatic serial connect', async () => {
+      const getPorts = vi.fn().mockResolvedValue([]);
+      Object.defineProperty(navigator, 'serial', { configurable: true, value: { getPorts } });
+      await connectSlowClosing();
+      let ended = false;
+      const end = () => {
+        ended = true;
+      };
+      act(() => {
+        void runtime.current.connectAutomatic('serial', undefined, 'last-port').then(end, end);
+      });
+      await advance(500);
+
+      await act(async () => {
+        void runtime.current.disconnect();
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+
+      expect(getPorts).not.toHaveBeenCalled();
+      expect(ended).toBe(true);
+      expect(runtime.current.state.status).toBe('disconnected');
+    });
+
+    it.each(types)('does not replace a newer $type pick', async ({ type }) => {
+      const first = await pickWhileClosing('tcp', '10.0.0.8');
+
+      const address = type === 'tcp' ? '10.0.0.9' : 'cc:cc';
+      const second = await pick(type, address);
+
+      await expectOnlyLink(second, { [type]: address });
+      expect(opened()).not.toContain('10.0.0.8');
+      expect(first()).not.toBe('pending');
+    });
+  });
+
   it('closes its own BLE link, not the newer TCP one', async () => {
     await connectTo('ble', 'aa:aa');
     ble.openMs = (nth) => (nth === 2 ? 5_000 : 20);
