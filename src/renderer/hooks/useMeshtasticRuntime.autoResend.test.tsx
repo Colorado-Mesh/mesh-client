@@ -48,6 +48,7 @@ interface ToRadio {
 class MainTcpBridge {
   /** How long a radio takes until it says who it is. */
   setupMs = 1;
+  isReachable = true;
   readonly got: Record<string, string[]> = { 'radio-a': [], 'radio-b': [] };
   private host = '';
   private readonly dataListeners = new Set<(bytes: Uint8Array) => void>();
@@ -57,6 +58,7 @@ class MainTcpBridge {
     const { tcp } = window.electronAPI.meshtastic;
     vi.mocked(tcp.connect).mockImplementation(async (host) => {
       await ipc(1);
+      if (!this.isReachable) throw new Error(`connect ECONNREFUSED ${host}:4403`);
       this.host = host;
     });
     vi.mocked(tcp.disconnect).mockImplementation(async () => {
@@ -186,6 +188,11 @@ describe('a Meshtastic message that is resent automatically', () => {
     });
   }
 
+  /** React hands the connection state on only after each step. */
+  async function advanceInSteps(seconds: number): Promise<void> {
+    for (let i = 0; i < seconds * 10; i++) await advance(100);
+  }
+
   async function start(work: () => Promise<unknown>): Promise<void> {
     await act(async () => {
       void work();
@@ -230,6 +237,42 @@ describe('a Meshtastic message that is resent automatically', () => {
       });
       expect(bridge.got).toEqual({ 'radio-a': ['later'], 'radio-b': [] });
       expect(dm()?.status).toBe('failed');
+    },
+  );
+
+  it.each([200, 5_000, 12_000])(
+    'goes out once the radio is back when its link was lost %i ms before it falls due',
+    async (before) => {
+      await failsOnRadioA();
+      const [{ nextAt }] = Object.values(useAutoResendStore.getState().entries);
+      await advance(nextAt - before - 1 - Date.now());
+      bridge.isReachable = false;
+      await start(async () => {
+        bridge.drop();
+        await ipc(0);
+      });
+      await advanceInSteps(before / 1_000 + 20);
+      expect(runtime.current.state.status).toBe('reconnecting');
+      expect(dm()?.status).toBe('failed');
+
+      bridge.isReachable = true;
+      await advanceInSteps(60);
+      expect(runtime.current.state.status).toBe('configured');
+      expect(bridge.got['radio-a'].slice(0, 2)).toEqual(['later', 'later']);
+    },
+  );
+
+  it.each([500, 1_000, 2_500])(
+    'goes out when the user connects the same radio and that link is lost after %i ms',
+    async (lostAfter) => {
+      await failsOnRadioA();
+      await fallsDueInSetup(0, () => runtime.current.connect('tcp', 'radio-a'));
+      await advance(Math.max(0, lostAfter - 1_000));
+      bridge.drop();
+      await advanceInSteps(90);
+
+      expect(runtime.current.state.status).toBe('configured');
+      expect(bridge.got['radio-a'].slice(0, 2)).toEqual(['later', 'later']);
     },
   );
 

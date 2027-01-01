@@ -235,16 +235,20 @@ describe('startAutoResend', () => {
     { protocol: 'meshcore', status: 'reconnecting', lastNodeNum: 0 },
     // Keeps the number of the previous radio until the next one has said its own.
     { protocol: 'meshtastic', status: 'connecting', lastNodeNum: 1 },
+    { protocol: 'meshtastic', status: 'reconnecting', lastNodeNum: 1 },
+    { protocol: 'meshtastic', status: 'reconnecting', lastNodeNum: 0, mqttStatus: 'connected' },
+    // Does not send over MQTT without a radio.
+    { protocol: 'meshcore', status: 'reconnecting', lastNodeNum: 1, mqttStatus: 'connected' },
   ] as const)(
     '$protocol, $status with own node $lastNodeNum',
-    ({ protocol, status, lastNodeNum }) => {
+    ({ protocol, status, lastNodeNum, ...mqtt }) => {
       const identityId = identityFor(protocol);
       const key = autoResendKey(protocol, '1');
 
       beforeEach(() => {
         addMessage(identityId, dm('1'));
         setStatus(identityId, '1', 'failed');
-        setConnection(identityId, { status, myNodeNum: lastNodeNum });
+        setConnection(identityId, { status, myNodeNum: lastNodeNum, ...mqtt });
         vi.advanceTimersByTime(AUTO_RESEND_DELAYS_MS[0] + 10_000);
         expect(send).not.toHaveBeenCalled();
         expect(useAutoResendStore.getState().entries[key].attempt).toBe(1);
