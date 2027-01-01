@@ -158,6 +158,10 @@ class MainTcpBridge {
   openHop = false;
   /** The write of this command reaches the radio, which then closes before its reply. */
   closesAfter: number | null = null;
+  /** The radio closes together with its reply to this command. */
+  closesWithReplyTo: number | null = null;
+  /** The radio answers this command with an error. */
+  refuses: number | null = null;
   /** From the next write of this command on, the radio takes no more bytes: every write waits. */
   stuckOn: number | null = null;
   private stuck: (() => void)[] = [];
@@ -203,7 +207,8 @@ class MainTcpBridge {
       if (!socket || this.socket !== socket) {
         throw new Error('meshcore:tcp-write: no active socket');
       }
-      const replies = this.radios[socket.host].handle(command);
+      const replies =
+        command[0] === this.refuses ? [[1, 2]] : this.radios[socket.host].handle(command);
       if (command[0] === this.closesAfter) {
         this.radioCloses(socket);
         return;
@@ -211,7 +216,8 @@ class MainTcpBridge {
       setTimeout(() => {
         if (this.socket !== socket) return;
         for (const reply of replies) this.deliver(reply);
-        if (this.openHop && command[0] === COMMAND.contacts) this.radioCloses(socket);
+        const dumpEnds = this.openHop && command[0] === COMMAND.contacts;
+        if (dumpEnds || command[0] === this.closesWithReplyTo) this.radioCloses(socket);
       }, 5);
     });
     vi.mocked(tcp.onData).mockImplementation((cb) => listen(this.dataListeners, cb));
@@ -432,6 +438,14 @@ describe('a MeshCore command that waits for its TCP link', () => {
     'a channel removal': ['set-channel:1:'],
     'a read of the waiting messages': [],
   };
+  const sentCommands: [name: string, command: number][] = [
+    ['a reaction', COMMAND.channelText],
+    ['a reaction to a direct message', COMMAND.dm],
+    ['a channel message', COMMAND.channelText],
+    ['a chat message', COMMAND.channelText],
+    ['a channel edit', COMMAND.setChannel],
+    ['a channel removal', COMMAND.setChannel],
+  ];
   const links = [
     {
       link: 'a dropped link',
@@ -535,31 +549,129 @@ describe('a MeshCore command that waits for its TCP link', () => {
     );
   });
 
-  it.each(['closesBefore', 'closesAfter'] as const)(
-    'a message is not repeated when the reconnected link %s it, and the next one goes out',
-    async (closes) => {
+  describe('on an OpenHop link that reconnects', () => {
+    /** The app reconnects, and the radio does that to the next `command`. */
+    async function reconnect(
+      does: 'closesBefore' | 'closesAfter' | 'closesWithReplyTo' | 'refuses',
+      command: number,
+    ) {
       await readyOnRadioA(true);
       await act(async () => {
         runtime.current.onPowerResume();
         await vi.advanceTimersByTimeAsync(0);
       });
-      bridge[closes] = COMMAND.channelText;
-      const ended = await start(commands['a chat message']);
-      await runUntil(() => ended() !== 'pending');
-      bridge[closes] = null;
+      bridge[does] = command;
+    }
+
+    async function expectNextGoesOut(): Promise<void> {
       await advance(60_000);
-
-      expect(['pending', 'done']).not.toContain(ended());
-      expect(got('radio-a')).toEqual(closes === 'closesAfter' ? ['channel:later'] : []);
       expect(runtime.current.state.status).toBe('configured');
-
       got('radio-a').length = 0;
       const next = await start(() => runtime.current.sendMessage('next', 0));
       await runUntil(() => next() !== 'pending');
       expect(next()).toBe('done');
       expect(got('radio-a')).toEqual(['channel:next']);
-    },
-  );
+    }
+
+    it('a message is not repeated when that link closes before its reply, and the next one goes out', async () => {
+      await reconnect('closesAfter', COMMAND.channelText);
+      const ended = await start(commands['a chat message']);
+      await runUntil(() => ended() !== 'pending');
+      bridge.closesAfter = null;
+      await advance(60_000);
+
+      expect(['pending', 'done']).not.toContain(ended());
+      expect(got('radio-a')).toEqual(['channel:later']);
+      await expectNextGoesOut();
+    });
+
+    // This reaction fails at once while the app reconnects.
+    const cases = sentCommands.filter(([name]) => name !== 'a reaction to a direct message');
+    it.each(cases)(
+      '%s goes out once when that link closes just before it',
+      async (name, command) => {
+        await reconnect('closesBefore', command);
+        const startedAt = Date.now();
+        const ended = await start(commands[name]);
+        await runUntil(() => ended() !== 'pending');
+
+        expect(ended()).toBe('done');
+        expect(Date.now() - startedAt).toBeLessThan(15_000);
+        expect(bridge.opens).toEqual(['radio-a', 'radio-a']);
+        expect(got('radio-a')).toEqual(SENT[name]);
+        await expectNextGoesOut();
+      },
+    );
+
+    it('a message is not repeated when that link closes together with its reply', async () => {
+      await reconnect('closesWithReplyTo', COMMAND.channelText);
+      const ended = await start(commands['a chat message']);
+      await runUntil(() => ended() !== 'pending');
+      bridge.closesWithReplyTo = null;
+
+      expect(ended()).toBe('done');
+      await advance(60_000);
+      expect(got('radio-a')).toEqual(['channel:later']);
+      await expectNextGoesOut();
+    });
+
+    it('a command that the radio refuses does not end that link', async () => {
+      await reconnect('refuses', COMMAND.setChannel);
+      const ended = await start(commands['a channel edit']);
+      await runUntil(() => ended() !== 'pending');
+
+      expect(['pending', 'done']).not.toContain(ended());
+      await advance(60_000);
+      expect(bridge.opens).toEqual(['radio-a']);
+      await expectNextGoesOut();
+    });
+
+    it('commands that wait together each go out once when that link closes just before the first', async () => {
+      await reconnect('closesBefore', COMMAND.setChannel);
+      const names = ['a channel edit', 'a channel message', 'a read of the waiting messages'];
+      const ended: (() => string)[] = [];
+      for (const name of names) ended.push(await start(commands[name]));
+      await runUntil(() => ended.every((end) => end() !== 'pending'));
+
+      expect(ended.map((end) => end())).toEqual(['done', 'done', 'done']);
+      await advance(60_000);
+      expect(got('radio-a')).toEqual(names.flatMap((name) => SENT[name]));
+    });
+
+    it('a message ends when that link and the next close just before it, and the next one goes out', async () => {
+      await reconnect('closesBefore', COMMAND.channelText);
+      const ended = await start(commands['a chat message']);
+      await runUntil(() => bridge.closesBefore === null);
+      bridge.closesBefore = COMMAND.channelText;
+      await runUntil(() => ended() !== 'pending');
+
+      expect(ended()).toBe('meshcore:tcp-write: no active socket');
+      expect(got('radio-a')).toEqual([]);
+      await expectNextGoesOut();
+    });
+
+    it.each(Object.keys(leaves))(
+      'a message ends when the user %s after that link closed just before it',
+      async (leave) => {
+        await reconnect('closesBefore', COMMAND.channelText);
+        const ended = await start(commands['a channel message']);
+        await runUntil(() => bridge.closesBefore === null);
+        await advance(500);
+        expect(ended()).toBe('pending');
+
+        const left = await start(leaves[leave]);
+        await advance(100);
+        const endedAt = ended();
+        await runUntil(() => left() !== 'pending');
+        if (leave !== 'picks another radio') await connectTo('radio-b');
+        await advance(60_000);
+
+        expect(got('radio-b')).toEqual([]);
+        expect(got('radio-a')).toEqual([]);
+        expect(endedAt).toBe('Not connected to radio');
+      },
+    );
+  });
 
   describe('with automatic resends', () => {
     let stop: () => void;
@@ -690,26 +802,22 @@ describe('a MeshCore command that waits for its TCP link', () => {
       expect(endedAt).toBe('Not connected to radio');
     });
 
-    it.each([
-      ['a reaction', COMMAND.channelText],
-      ['a reaction to a direct message', COMMAND.dm],
-      ['a channel message', COMMAND.channelText],
-      ['a chat message', COMMAND.channelText],
-      ['a channel edit', COMMAND.setChannel],
-      ['a channel removal', COMMAND.setChannel],
-    ])('%s goes out once when that link closes just before it', async (name, command) => {
-      await readyOnRadioA(true);
-      const startedAt = Date.now();
-      bridge.closesBefore = command;
-      const ended = await start(commands[name]);
-      await runUntil(() => ended() !== 'pending');
+    it.each(sentCommands)(
+      '%s goes out once when that link closes just before it',
+      async (name, command) => {
+        await readyOnRadioA(true);
+        const startedAt = Date.now();
+        bridge.closesBefore = command;
+        const ended = await start(commands[name]);
+        await runUntil(() => ended() !== 'pending');
 
-      expect(ended()).toBe('done');
-      expect(Date.now() - startedAt).toBeLessThan(10_000);
-      expect(bridge.opens).toEqual(['radio-a', 'radio-a']);
-      await advance(60_000);
-      expect(got('radio-a')).toEqual(SENT[name]);
-    });
+        expect(ended()).toBe('done');
+        expect(Date.now() - startedAt).toBeLessThan(10_000);
+        expect(bridge.opens).toEqual(['radio-a', 'radio-a']);
+        await advance(60_000);
+        expect(got('radio-a')).toEqual(SENT[name]);
+      },
+    );
 
     it('two messages are each sent once when that link closes just before them', async () => {
       await readyOnRadioA(true);

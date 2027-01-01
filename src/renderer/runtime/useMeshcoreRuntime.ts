@@ -3876,8 +3876,11 @@ export function useMeshcoreRuntime() {
           observeMeshcoreSetupAbort(parallelContactsPromise);
         }
 
-        /** Runs the commands parked for an OpenHop link, then lets the other waiting ones go. */
-        const runWaitingUserTx = async (): Promise<void> => {
+        /**
+         * Runs the commands parked for an OpenHop link, then lets the other waiting ones go.
+         * Resolves to the error that stopped it, if one did.
+         */
+        const runWaitingUserTx = async (): Promise<Error | null> => {
           try {
             const bridgeDeadBefore = meshcoreTcpBridgeDeadRef.current;
             // The user can disconnect, or connect elsewhere, while the send waits for its reply.
@@ -3894,6 +3897,7 @@ export function useMeshcoreRuntime() {
               meshcoreTcpBridgeDeadRef.current,
             );
             notifyMeshcoreTcpLiveForUserTx();
+            return null;
           } catch (e: unknown) {
             // No longer this session's link: what follows would mark the ended session connected
             // again and close the newer one's socket.
@@ -3907,6 +3911,7 @@ export function useMeshcoreRuntime() {
                 errLikeToLogString(err),
             );
             rejectMeshcoreTcpLiveForUserTx(err);
+            return err;
           }
         };
 
@@ -4153,7 +4158,11 @@ export function useMeshcoreRuntime() {
         // (OpenHop user-TX reopen returns earlier via first-RPC path above.)
         // An auto-reconnect can find commands parked for such a reopen.
         if (transportType === 'tcp' && !meshcoreTcpBridgeDeadRef.current) {
-          await runWaitingUserTx();
+          const stoppedBy = await runWaitingUserTx();
+          // The link closed before the radio took a command, which now waits for its second try.
+          // End this reconnect so that the next one opens a link for it. The contact dump would
+          // first wait 20 s for an answer on the closed link.
+          if (stoppedBy && isMeshcoreTcpTransportDeadError(stoppedBy)) throw stoppedBy;
           await yieldToMeshcoreTcpUserTxSends();
         }
 
