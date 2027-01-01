@@ -5,6 +5,8 @@ import { WebSerialConnection } from '@liamcottle/meshcore.js';
 /** Its port does not open twice, and does not close while a link still reads or writes it. */
 export class UsbRadio extends EventTarget {
   state: 'closed' | 'opening' | 'open' = 'closed';
+  /** False from when the cable is pulled until the port opens again. */
+  connected = true;
   /** How long the port takes to open. */
   openMs = 50;
   /** Its port does not open. */
@@ -40,6 +42,7 @@ export class UsbRadio extends EventTarget {
       throw new DOMException('Failed to open serial port.', 'NetworkError');
     }
     this.state = 'open';
+    this.connected = true;
   }
 
   get readable(): ReadableStream<Uint8Array> | null {
@@ -100,6 +103,7 @@ export class UsbRadio extends EventTarget {
     const input = this.input;
     this.input = null;
     this.reading = null;
+    this.connected = false;
     input?.error(new DOMException('The device has been lost.', 'NetworkError'));
     this.dispatchEvent(new Event('disconnect'));
   }

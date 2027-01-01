@@ -90,6 +90,7 @@ import {
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
 import {
+  endSerialPortUse,
   forgetLostSerialPort,
   getSerialOpenHold,
   releasePublishedSerialOpenHold,
@@ -557,6 +558,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const finalizeDriverDisconnect = useCallback(
     async (opts?: { disconnectDriver?: boolean }) => {
       explicitDisconnectRef.current = true;
+      endSerialPortUse('meshcom');
       const openGen = ++rfOpenGenerationRef.current;
       rfReconnectRef.current.cancel();
       reconnectAttemptRef.current = 0;

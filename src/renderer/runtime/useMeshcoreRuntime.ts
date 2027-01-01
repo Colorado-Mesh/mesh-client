@@ -715,8 +715,10 @@ import {
 } from '../lib/serialPortAutoRediscovery';
 import {
   bindSerialClaimAttemptEpoch,
+  endSerialPortUse,
   forgetLostSerialPort,
   getSerialOpenHold,
+  maySerialConnectRetry,
   releasePublishedSerialOpenHold,
 } from '../lib/serialPortClaim';
 import {
@@ -5188,6 +5190,7 @@ export function useMeshcoreRuntime() {
     async (opts?: { disconnectDriver?: boolean }) => {
       const disconnectDriver = opts?.disconnectDriver !== false;
       meshcoreExplicitDisconnectRef.current = true;
+      endSerialPortUse('meshcore');
       meshcoreRadioSessionRef.current += 1;
       meshcoreReopeningIdentityRef.current = null;
       // Ends a connect that still waits for the older radio to close.
@@ -6226,7 +6229,9 @@ export function useMeshcoreRuntime() {
             await new Promise<void>((resolve) => {
               setTimeout(resolve, RF_SERIAL_OPEN_RETRY_DELAY_MS);
             });
+            const mayRetry = await maySerialConnectRetry('meshcore');
             if (
+              !mayRetry ||
               meshcoreSetupGenerationRef.current !== autoConnectSetupGen ||
               isProtocolRfAutoConnectCancelled('meshcore') ||
               (serialAttemptEpoch !== undefined &&

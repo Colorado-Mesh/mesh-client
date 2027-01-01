@@ -317,9 +317,10 @@ class ConnectionDriver {
           const slot = this.slots.get(transportId);
           if (slot) slot.lastDataAt = Date.now();
         };
-        // The user chose this port for this protocol. The app itself can open the wrong one: only
-        // an answer from the radio shows that it is not.
-        let isPortInUse = info !== undefined || !(params.type === 'serial' && params.reopen);
+        // Only an answer shows that this is a radio of this protocol. MeshCom is connected without
+        // one, so there it is enough that the user has chosen the port.
+        const isReopen = params.type === 'serial' && params.reopen === true;
+        let isPortInUse = info !== undefined || (meshType === 'meshcom' && !isReopen);
         const onAnswer = () => {
           touch();
           if (!serialPort || isPortInUse) return;

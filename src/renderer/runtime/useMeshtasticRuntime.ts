@@ -322,8 +322,10 @@ import {
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
 import {
+  endSerialPortUse,
   forgetLostSerialPort,
   getSerialOpenHold,
+  maySerialConnectRetry,
   releasePublishedSerialOpenHold,
 } from '../lib/serialPortClaim';
 import {
@@ -3701,6 +3703,7 @@ export function useMeshtasticRuntime() {
       stopWatchdog();
       stopGpsInterval();
       meshtasticExplicitDisconnectRef.current = true;
+      endSerialPortUse('meshtastic');
       serialRediscoveryStopRef.current?.();
       serialRediscoveryStopRef.current = null;
       isReconnectingRef.current = false;
@@ -3887,7 +3890,9 @@ export function useMeshtasticRuntime() {
           await new Promise<void>((resolve) => {
             setTimeout(resolve, RF_SERIAL_OPEN_RETRY_DELAY_MS);
           });
+          const mayRetry = await maySerialConnectRetry('meshtastic');
           if (
+            !mayRetry ||
             reconnectGenerationRef.current !== attemptGeneration ||
             isProtocolRfAutoConnectCancelled('meshtastic')
           ) {

@@ -23,6 +23,10 @@ import { MESH_PROFILE_DEFAULT_ID } from '@/shared/meshProfileIdentityIds';
 import { saveLastConnection } from '../lib/lastConnectionStorage';
 import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
+import {
+  beginProtocolSerialRfAutoConnectAttempt,
+  endProtocolSerialRfAutoConnectAttempt,
+} from '../lib/protocolRfAutoConnectGate';
 import { ensureMeshcomProtocolLoaded } from '../lib/protocols/meshcomProtocolLoader';
 import { rfMaxReconnectAttemptsForTransport } from '../lib/rfReconnectShared';
 import {
@@ -35,6 +39,9 @@ import {
   resetSerialClaimStateForTests,
 } from '../lib/serialPortClaim';
 import { LAST_SERIAL_PORT_KEY, persistSerialPortIdentity } from '../lib/serialPortSignature';
+import { getMeshcomSession } from '../lib/sessions/meshcomSession';
+import { getMeshcoreSession } from '../lib/sessions/meshcoreSession';
+import { getMeshtasticSession } from '../lib/sessions/meshtasticSession';
 import { UsbRadio } from '../lib/usbRadioTestHelpers';
 import { useMeshcomRuntime } from '../runtime/useMeshcomRuntime';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
@@ -231,6 +238,19 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     return start(() => app.current[protocol].connectAutomatic('serial', undefined, savedPortId));
   }
 
+  /** As useProtocolRfAutoConnect does it. Nobody has chosen the radio for this protocol now. */
+  function atAppStart(protocol: Protocol) {
+    const savedPortId = localStorage.getItem(LAST_SERIAL_PORT_KEY);
+    return start(async () => {
+      const attempt = beginProtocolSerialRfAutoConnectAttempt(protocol);
+      try {
+        await app.current[protocol].connectAutomatic('serial', undefined, savedPortId);
+      } finally {
+        endProtocolSerialRfAutoConnectAttempt(protocol, attempt);
+      }
+    });
+  }
+
   function overTcp(protocol: Protocol) {
     return start(() =>
       app.current.connect(protocol, protocol === 'meshcore' ? 'http' : 'tcp', '10.0.0.8'),
@@ -283,9 +303,9 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     radio1.broken = true;
     for (const protocol of protocols) {
       saveLastConnection(protocol, { type: 'serial', serialPortId: radio1.name });
-      const atStart = await automatic(protocol);
-      await runUntil(() => atStart() !== 'pending');
-      expect(atStart()).toContain('failed');
+      const connect = await atAppStart(protocol);
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
     }
     radio1.broken = false;
   }
@@ -680,6 +700,21 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
       expect(overview()).toEqual(staysWithSecond);
     });
 
+    it(`is not for ${first} when it has got a new port during sleep`, async () => {
+      await failAtAppStart(first);
+      await connectTo(second, radio1);
+
+      await sleepAndWake(() => {
+        granted.delete(radio1);
+        pullCable();
+        radio1 = new UsbRadio('radio 1', 0x1001);
+        granted.add(radio1);
+      });
+      await advance(60_000);
+
+      expect(getSerialOpenHold(first)).toBeNull();
+    });
+
     it(`stays there when ${first} still looks for it after its last attempt`, async () => {
       await connectTo(first, radio1);
       radio1.broken = true;
@@ -993,6 +1028,227 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
       });
     }
   });
+
+  describe.each(['picker is closed', 'port does not open'])(
+    'after a disconnect, and a later connect that fails because the %s',
+    (why) => {
+      it.each([
+        ['meshtastic', 'meshcore'],
+        ['meshtastic', 'meshcom'],
+        ['meshcore', 'meshtastic'],
+        ['meshcore', 'meshcom'],
+      ] as const)('%s gets its radio back from %s', async (waiting, other) => {
+        await failAtAppStart(waiting);
+        await connectTo(other, radio1);
+        await disconnect(other);
+        await advance(1_000);
+
+        radio1.broken = why === 'port does not open';
+        choice = why === 'picker is closed' ? null : radio1;
+        const again = await start(() => app.current.connect(other, 'serial'));
+        await runUntil(() => again() !== 'pending');
+        expect(again()).toContain('failed');
+        radio1.broken = false;
+        // So that the other one gets no answer, if it opens the port by itself after the wake.
+        radio1.firmware = waiting;
+
+        await sleepAndWake();
+        await advance(60_000);
+
+        // Meshtastic opens it anew now and then, as the simulated radio ignores its link checks.
+        await runUntil(() => app.current[waiting].state.status === 'configured');
+        expect(getSerialOpenHold(waiting)).toBe(radio1);
+      });
+    },
+  );
+
+  describe('a MeshCore radio that is opened for Meshtastic, and does not answer that', () => {
+    async function loseMeshcore(): Promise<void> {
+      radio1.firmware = 'meshcore';
+      await connectTo('meshcore', radio1);
+      radio1.broken = true;
+      pullCable();
+      await runUntil(() => app.current.meshcore.state.status === 'reconnecting');
+      radio1.broken = false;
+    }
+
+    async function expectMeshcoreHasIt(): Promise<void> {
+      await advance(90_000);
+      expect(app.current.meshcore.state.status).toBe('configured');
+      expect(getSerialOpenHold('meshcore')).toBe(radio1);
+    }
+
+    it.each([
+      ['is disconnected', () => disconnect('meshtastic')],
+      ['goes to another radio', () => overTcp('meshtastic')],
+      ['stays as it is', () => Promise.resolve()],
+    ] as const)('goes back to MeshCore when Meshtastic %s', async (_, leave) => {
+      await loseMeshcore();
+      await overUsb('meshtastic', radio1);
+      await advance(10_000);
+      // MeshCore has tried to open it by now. The radio can still answer Meshtastic.
+      expect(getSerialOpenHold('meshtastic')).toBe(radio1);
+
+      await leave();
+
+      await expectMeshcoreHasIt();
+    });
+
+    it.each(['picked', 'saved'] as const)(
+      'goes back to MeshCore after a wake, when Meshtastic has the %s port open',
+      async (how) => {
+        await failAtAppStart('meshcore');
+        radio1.firmware = 'meshcore';
+        if (how === 'picked') await overUsb('meshtastic', radio1);
+        else await automatic('meshtastic');
+        await advance(5_000);
+        expect(getSerialOpenHold('meshtastic')).toBe(radio1);
+
+        await sleepAndWake();
+
+        await expectMeshcoreHasIt();
+      },
+    );
+  });
+
+  it.each([
+    { protocol: 'meshtastic', other: 'meshcore', afterWake: 2_500 },
+    { protocol: 'meshcore', other: 'meshtastic', afterWake: 10_500 },
+  ] as const)(
+    '$protocol keeps the radio of $other that is picked for it while its own wake begins',
+    async ({ protocol, other, afterWake }) => {
+      await connectTo(other, radio1);
+      await sleepAndWake(() => {
+        pullCable();
+      });
+      await advance(afterWake);
+      await overUsb(protocol, radio1);
+      await advance(60_000);
+
+      expect(getSerialOpenHold(protocol)).toBe(radio1);
+    },
+  );
+
+  describe('the second try of an automatic connect', () => {
+    it('does not take the radio from the protocol that it has answered since', async () => {
+      radio1.firmware = 'meshtastic';
+      await connectTo('meshtastic', radio1);
+      radio1.broken = true;
+      pullCable();
+      await runUntil(() => app.current.meshtastic.state.status === 'reconnecting');
+      radio1.broken = false;
+
+      // No answer for 5 s, then a break of 2 s. Meshtastic gets its radio in between.
+      const connect = await automatic('meshcore');
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      await advance(30_000);
+
+      expect(getSerialOpenHold('meshtastic')).toBe(radio1);
+    });
+
+    it.each([
+      { firmware: 'meshcore', gets: 'meshcore' },
+      { firmware: 'meshtastic', gets: 'meshtastic' },
+    ] as const)(
+      'leaves a $firmware radio to $gets, when the port did not open for Meshtastic at first',
+      async ({ firmware, gets }) => {
+        granted.add(radio1);
+        persistSerialPortIdentity(radio1.asPort());
+        radio1.firmware = firmware;
+        radio1.broken = true;
+        await atAppStart('meshtastic');
+        await advance(500);
+        radio1.broken = false;
+        await atAppStart('meshcore');
+        await advance(30_000);
+
+        expect(getSerialOpenHold(gets)).toBe(radio1);
+      },
+    );
+  });
+
+  describe('two boards of the same kind', () => {
+    beforeEach(() => {
+      radio2 = new UsbRadio('radio 2', 0x1001);
+    });
+
+    it.each([
+      ['meshtastic', 'meshcore'],
+      ['meshcore', 'meshtastic'],
+    ] as const)(
+      '%s, which waits for its own, leaves the one of %s alone',
+      async (waiting, other) => {
+        await failAtAppStart(waiting);
+        await connectTo(other, radio2);
+
+        await sleepAndWake();
+        await advance(60_000);
+
+        expect(app.current[other].state.status).toBe('configured');
+        expect(getSerialOpenHold(other)).toBe(radio2);
+      },
+    );
+
+    it.each(['meshtastic', 'meshcore'] as const)(
+      '%s opens its own again once the one that MeshCom used is unplugged',
+      async (protocol) => {
+        await failAtAppStart(protocol);
+        await connectTo('meshcom', radio2);
+        pullCable(radio2);
+        granted.delete(radio2);
+        await advance(5_000);
+
+        await sleepAndWake();
+        await advance(60_000);
+
+        expect(app.current[protocol].state.status).toBe('configured');
+        expect(getSerialOpenHold(protocol)).toBe(radio1);
+      },
+    );
+  });
+
+  it.each([
+    { waiting: 'meshtastic', other: 'meshcore' },
+    { waiting: 'meshtastic', other: 'meshcom' },
+    { waiting: 'meshcore', other: 'meshtastic' },
+    { waiting: 'meshcore', other: 'meshcom' },
+  ] as const)(
+    '$waiting gets its radio back once the user has hidden $other',
+    async ({ waiting, other }) => {
+      const sessions = {
+        meshtastic: getMeshtasticSession,
+        meshcore: getMeshcoreSession,
+        meshcom: getMeshcomSession,
+      };
+      await failAtAppStart(waiting);
+      await connectTo(other, radio1);
+      sessions[other]().latchExplicitDisconnect?.();
+
+      await sleepAndWake();
+      await advance(waiting === 'meshtastic' ? 11_000 : 23_000);
+
+      expect(getSerialOpenHold(waiting)).toBe(radio1);
+    },
+  );
+
+  it.each(['meshcore', 'meshcom'] as const)(
+    'the permission stays when the search of Meshtastic ends while the port opens for %s',
+    async (protocol) => {
+      await connectTo('meshtastic', radio1);
+      radio1.broken = true;
+      pullCable();
+      await runUntil(() => app.current.meshtastic.state.status === 'disconnected', 6_000);
+      radio1.broken = false;
+      radio1.openMs = 1_000;
+      await advance(58_000);
+      await overUsb(protocol, radio1);
+      await advance(15_000);
+
+      expect(getSerialOpenHold(protocol)).toBe(radio1);
+      expect(radio1.forgotten).toBe(false);
+    },
+  );
 
   it('MeshCore gets its radio after a wake when Meshtastic opens it by mistake', async () => {
     radio1.firmware = 'meshtastic';

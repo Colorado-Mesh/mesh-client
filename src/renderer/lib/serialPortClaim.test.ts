@@ -41,13 +41,16 @@ import {
 import {
   bindSerialClaimAttemptEpoch,
   cancelAllLoraRfAutoConnect,
+  endSerialPortUse,
   forgetLostSerialPort,
   getSerialOpenHold,
   listAnyInAppSerialHolders,
   listInAppSerialHolders,
+  maySerialConnectRetry,
   noteSerialPortUser,
   publishSerialOpenHold,
   releaseConflictingSerialSessions,
+  releasePublishedSerialOpenHold,
   resetSerialClaimStateForTests,
   snapshotLoraSerialConnected,
   withExclusiveSerialPortClaim,
@@ -463,13 +466,149 @@ describe('serialPortClaim', () => {
       await expect(withExclusiveSerialPortClaim('meshtastic', port, open)).resolves.toBe('opened');
     });
 
-    it('is still opened again when the other one has only opened it', async () => {
+    it('is opened again when the app itself has opened it for the other one', async () => {
       noteSerialPortUser('meshtastic', port);
       meshcoreWithoutLink(true);
-      publishSerialOpenHold('meshcore', port);
+      publishSerialOpenHold('meshcore', port, { reopen: true });
 
       await expect(reopen()).resolves.toBe('opened');
       expect(getSerialOpenHold('meshcore')).toBeNull();
+    });
+
+    it('does not wait for a connect of the other one to another USB device', async () => {
+      noteSerialPortUser('meshtastic', port);
+      meshcoreWithoutLink(true);
+      publishSerialOpenHold('meshcore', otherDevice);
+
+      await expect(reopen()).resolves.toBe('opened');
+    });
+
+    it('can be opened again by a connect that the radio has not answered yet', async () => {
+      meshcoreWithoutLink(true);
+      publishSerialOpenHold('meshtastic', port);
+      await releasePublishedSerialOpenHold('meshtastic');
+      // Another radio answers another protocol.
+      noteSerialPortUser('meshcom', otherDevice);
+      const fails = () => Promise.reject(new Error('The radio is busy'));
+
+      // The app's own reconnect, after the computer has slept.
+      await expect(
+        withExclusiveSerialPortClaim('meshtastic', port, fails, { reopen: true }),
+      ).rejects.toThrow('The radio is busy');
+      await expect(reopen()).resolves.toBe('opened');
+
+      // The radio answers it, or the other one.
+      noteSerialPortUser('meshcore', port);
+      await expect(reopen()).rejects.toThrow('taken');
+    });
+
+    it('is left to a connect of the other one that had to open it again', async () => {
+      noteSerialPortUser('meshtastic', port);
+      meshcoreWithoutLink(true);
+      publishSerialOpenHold('meshcore', port);
+      await withExclusiveSerialPortClaim('meshcore', port, open, { reopen: true });
+
+      await expect(reopen()).rejects.toThrow('Another protocol is connecting');
+    });
+
+    it('does not wait for an earlier connect of the other one', async () => {
+      noteSerialPortUser('meshtastic', port);
+      meshcoreWithoutLink(true);
+      publishSerialOpenHold('meshcore', port);
+      endSerialPortUse('meshcore');
+
+      await expect(reopen()).resolves.toBe('opened');
+    });
+
+    it('is left to a connect of the other one that the radio can still answer', async () => {
+      vi.useFakeTimers();
+      try {
+        noteSerialPortUser('meshtastic', port);
+        meshcoreWithoutLink(true);
+        publishSerialOpenHold('meshcore', port);
+
+        await vi.advanceTimersByTimeAsync(29_000);
+        // Not for good, as with one that the radio has answered.
+        await expect(reopen()).rejects.toThrow('Another protocol is connecting');
+        expect(getSerialOpenHold('meshcore')).toBe(port);
+
+        await vi.advanceTimersByTimeAsync(1_000);
+        await expect(reopen()).resolves.toBe('opened');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe('the second try of an automatic connect', () => {
+    const port = makePort({ usbVendorId: 0x303a, usbProductId: 0x1001 });
+    const otherDevice = makePort({ usbVendorId: 0x10c4, usbProductId: 0xea60 });
+    const noAnswer = async () => {
+      await withExclusiveSerialPortClaim('meshcore', port, () => Promise.resolve());
+      await releasePublishedSerialOpenHold('meshcore');
+    };
+    const notOpened = async () => {
+      const open = () => Promise.reject(new Error('Failed to open serial port.'));
+      await expect(withExclusiveSerialPortClaim('meshcore', port, open)).rejects.toThrow('open');
+    };
+    const openedFor = (held: SerialPort) => () => {
+      publishSerialOpenHold('meshtastic', held, { reopen: true });
+    };
+    const answered = () => {
+      publishSerialOpenHold('meshtastic', port);
+      noteSerialPortUser('meshtastic', port);
+    };
+
+    beforeEach(() => {
+      vi.mocked(isProtocolSerialRfAutoConnectInFlight).mockReturnValue(false);
+    });
+
+    it.each([
+      { first: 'no answer', fails: noAnswer, since: 'nothing', run: () => {}, may: true },
+      { first: 'no answer', fails: noAnswer, since: 'opened', run: openedFor(port), may: false },
+      { first: 'no answer', fails: noAnswer, since: 'answered', run: answered, may: false },
+      {
+        first: 'no answer',
+        fails: noAnswer,
+        since: 'another device',
+        run: openedFor(otherDevice),
+        may: true,
+      },
+      { first: 'not opened', fails: notOpened, since: 'opened', run: openedFor(port), may: true },
+      { first: 'not opened', fails: notOpened, since: 'answered', run: answered, may: false },
+      {
+        first: 'not opened, no answer to an earlier connect',
+        fails: async () => {
+          await noAnswer();
+          await notOpened();
+        },
+        since: 'opened',
+        run: openedFor(port),
+        may: true,
+      },
+    ])('first: $first, the other one since: $since -> $may', async ({ fails, run, may }) => {
+      await fails();
+      run();
+
+      await expect(maySerialConnectRetry('meshcore')).resolves.toBe(may);
+    });
+
+    it('waits until another protocol has opened the port', async () => {
+      await noAnswer();
+      let opened!: () => void;
+      const opening = withExclusiveSerialPortClaim(
+        'meshtastic',
+        port,
+        () => new Promise<void>((resolve) => (opened = resolve)),
+      );
+      await vi.waitFor(() => {
+        expect(opened).toBeDefined();
+      });
+      const mayRetry = maySerialConnectRetry('meshcore');
+      opened();
+      await opening;
+
+      await expect(mayRetry).resolves.toBe(false);
     });
   });
 
