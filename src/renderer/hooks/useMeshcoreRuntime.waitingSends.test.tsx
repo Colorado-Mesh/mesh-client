@@ -626,6 +626,18 @@ describe('a MeshCore command that waits for its TCP link', () => {
       await expectNextGoesOut();
     });
 
+    it('a connect the user starts meanwhile does not fail when its link closes before a command', async () => {
+      await reconnect('closesBefore', COMMAND.channelText);
+      const connect = await start(leaves['picks another radio']);
+      const ended = await start(commands['a channel message']);
+      await runUntil(() => connect() !== 'pending' && ended() !== 'pending');
+
+      expect(bridge.closesBefore).toBeNull();
+      expect(connect()).toBe('done');
+      expect(runtime.current.state.status).toBe('configured');
+      expect(got('radio-a')).toEqual([]);
+    });
+
     it('commands that wait together each go out once when that link closes just before the first', async () => {
       await reconnect('closesBefore', COMMAND.setChannel);
       const names = ['a channel edit', 'a channel message', 'a read of the waiting messages'];

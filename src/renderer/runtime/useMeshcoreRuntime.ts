@@ -4161,8 +4161,15 @@ export function useMeshcoreRuntime() {
           const stoppedBy = await runWaitingUserTx();
           // The link closed before the radio took a command, which now waits for its second try.
           // End this reconnect so that the next one opens a link for it. The contact dump would
-          // first wait 20 s for an answer on the closed link.
-          if (stoppedBy && isMeshcoreTcpTransportDeadError(stoppedBy)) throw stoppedBy;
+          // first wait 20 s for an answer on the closed link. Nothing repeats a connect that the
+          // user started, so that one goes on.
+          if (
+            meshcoreIsReconnectingRef.current &&
+            stoppedBy &&
+            isMeshcoreTcpTransportDeadError(stoppedBy)
+          ) {
+            throw stoppedBy;
+          }
           await yieldToMeshcoreTcpUserTxSends();
         }
 
