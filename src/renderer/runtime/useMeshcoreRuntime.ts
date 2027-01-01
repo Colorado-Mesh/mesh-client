@@ -5627,7 +5627,8 @@ export function useMeshcoreRuntime() {
         );
         meshcoreIsReconnectingRef.current = false;
         meshcoreDeferredReconnectRef.current = false;
-        meshcoreRfReconnectRef.current.endAttempt();
+        // Without this, the next lost link would count as part of this cycle and start nothing.
+        meshcoreRfReconnectRef.current.endAttempt({ keepReconnecting: false });
         return;
       }
       if (!meshcoreIsReconnectingRef.current || meshcoreExplicitDisconnectRef.current) {

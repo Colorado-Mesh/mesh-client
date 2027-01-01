@@ -98,6 +98,8 @@ vi.mock('@liamcottle/meshcore.js', () => {
 });
 
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
+import { releaseReticulumBleRnodeConnect } from '../lib/reticulum/reticulumBleAdapterLease';
+import { setReticulumBleBondDesyncActive } from '../lib/reticulum/reticulumBleBondDesync';
 import {
   closeSlowly,
   fakeUsbPort,
@@ -787,6 +789,26 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
     });
 
     await expectOnlyLink(second, { ble: 'bb:bb' });
+  });
+
+  it('opens the radio again after a pairing recovery of Reticulum held the Bluetooth adapter', async () => {
+    await connectTo('ble', 'aa:aa');
+    act(() => {
+      ble.lose();
+    });
+    await advance(500);
+    setReticulumBleBondDesyncActive(true);
+    await advance(20_000);
+    expect(ble.opens).toHaveLength(1);
+
+    setReticulumBleBondDesyncActive(false);
+    await act(() => releaseReticulumBleRnodeConnect());
+    await advance(30_000);
+
+    expect({ status: runtime.current.state.status, ble: ble.peer }).toEqual({
+      status: 'configured',
+      ble: 'aa:aa',
+    });
   });
 
   describe('a connect that opens after the user picked another radio', () => {
