@@ -200,6 +200,17 @@ describe('a Meshtastic message that is resent automatically', () => {
     });
   }
 
+  /** Without channel keys typed in the MQTT panel: then only the radio knows the channels. */
+  async function mqttConnects(): Promise<void> {
+    act(() => {
+      for (const [cb] of vi.mocked(window.electronAPI.mqtt.onStatus).mock.calls) {
+        cb({ status: 'connected', protocol: 'meshtastic' } as never);
+      }
+    });
+    await advance(0);
+    expect(runtime.current.mqttStatus).toBe('connected');
+  }
+
   async function failsOnRadioA(): Promise<void> {
     await start(() => runtime.current.connect('tcp', 'radio-a'));
     await advance(5_000);
@@ -240,10 +251,16 @@ describe('a Meshtastic message that is resent automatically', () => {
     },
   );
 
-  it.each([200, 5_000, 12_000])(
-    'goes out once the radio is back when its link was lost %i ms before it falls due',
-    async (before) => {
+  it.each([
+    [200, 'off'],
+    [5_000, 'off'],
+    [12_000, 'off'],
+    [5_000, 'connected'],
+  ])(
+    'goes out once the radio is back when its link was lost %i ms before it falls due (MQTT %s)',
+    async (before, mqtt) => {
       await failsOnRadioA();
+      if (mqtt === 'connected') await mqttConnects();
       const [{ nextAt }] = Object.values(useAutoResendStore.getState().entries);
       await advance(nextAt - before - 1 - Date.now());
       bridge.isReachable = false;

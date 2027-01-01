@@ -218,16 +218,15 @@ function removeSupersededBubble(protocol: MeshProtocol, identityId: IdentityId, 
 /**
  * Whether a resend would still carry the name its message was written in. Null while there is no
  * radio to ask. Until one has said whose it is, the own number is 0, or on Meshtastic the previous
- * radio's. While a known radio is away, only Meshtastic can send, over MQTT.
+ * radio's. While a known radio is away, a resend fails, also over MQTT: the channels are its own.
  */
 function isFromSameNode({ identityId, protocol, ownNodeNum }: TrackedOutbound): boolean | null {
-  const { status, myNodeNum: current, mqttStatus } = getConnection(identityId) ?? {};
+  const { status, myNodeNum: current } = getConnection(identityId) ?? {};
   // Protocol-specific: these have an identity for each mesh profile, which all its radios share.
   if (protocol === 'meshtastic' || protocol === 'meshcore') {
     const activeId = getIdentityIdForProtocol(protocol);
     if (activeId != null && activeId !== identityId) return false;
-    const isSentOverMqtt = protocol === 'meshtastic' && mqttStatus === 'connected' && current;
-    if (status === 'connecting' || (status === 'reconnecting' && !isSentOverMqtt)) return null;
+    if (status === 'connecting' || status === 'reconnecting') return null;
   }
   return !current || !ownNodeNum || current === ownNodeNum;
 }

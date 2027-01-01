@@ -236,8 +236,8 @@ describe('startAutoResend', () => {
     // Keeps the number of the previous radio until the next one has said its own.
     { protocol: 'meshtastic', status: 'connecting', lastNodeNum: 1 },
     { protocol: 'meshtastic', status: 'reconnecting', lastNodeNum: 1 },
-    { protocol: 'meshtastic', status: 'reconnecting', lastNodeNum: 0, mqttStatus: 'connected' },
-    // Does not send over MQTT without a radio.
+    // Without a radio, MQTT can refuse the message: the channels are the radio's.
+    { protocol: 'meshtastic', status: 'reconnecting', lastNodeNum: 1, mqttStatus: 'connected' },
     { protocol: 'meshcore', status: 'reconnecting', lastNodeNum: 1, mqttStatus: 'connected' },
   ] as const)(
     '$protocol, $status with own node $lastNodeNum',
@@ -284,8 +284,8 @@ describe('startAutoResend', () => {
   it.each([
     {
       protocol: 'meshtastic',
-      status: 'reconnecting',
-      why: 'its own node is known, and MQTT is up',
+      status: 'disconnected',
+      why: 'no radio is coming back, and MQTT is up',
     },
     { protocol: 'reticulum', status: 'connecting', why: 'its identity does not depend on a radio' },
   ] as const)('$protocol, $status: does not wait, because $why', ({ protocol, status }) => {
