@@ -1,16 +1,6 @@
 import { type DependencyList, useCallback, useLayoutEffect, useRef } from 'react';
 
-interface CallbackRef<T> {
-  current: T;
-}
-
-/** Kept at module scope so the wrapper does not share the hook's callback-capturing context. */
-function createScopeSafeWrapper<T extends (...args: never[]) => unknown>(
-  callbackRef: CallbackRef<T>,
-): T {
-  return ((...args: Parameters<T>): ReturnType<T> =>
-    (callbackRef.current as (...args: Parameters<T>) => ReturnType<T>)(...args)) as T;
-}
+import { scopeSafeCallbackRuntime } from './scopeSafeCallbackRuntime';
 
 /**
  * Drop-in `useCallback` for large render scopes: keeps the same identity semantics, but the
@@ -30,7 +20,7 @@ export function useScopeSafeCallback<T extends (...args: never[]) => unknown>(
   // eslint-disable-next-line react-hooks/exhaustive-deps -- dependency list is forwarded from the caller.
   return useCallback(
     // eslint-disable-next-line react-hooks/refs -- module factory only captures the ref; no render-time read.
-    createScopeSafeWrapper(callbackRef),
+    scopeSafeCallbackRuntime.createWrapper(callbackRef),
     // eslint-disable-next-line react-hooks/use-memo -- dependency list is forwarded from the caller.
     deps,
   );
