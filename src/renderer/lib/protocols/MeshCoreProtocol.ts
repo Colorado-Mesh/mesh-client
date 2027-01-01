@@ -85,7 +85,10 @@ class MeshCoreProtocol implements Protocol {
 
   async createDevice(params: TransportParams): Promise<Connection> {
     if (params.type === 'serial' && params.portSignature) {
-      return reconnectMeshcoreSerial(params.portSignature, { reopen: params.reopen });
+      return reconnectMeshcoreSerial(params.portSignature, {
+        reopen: params.reopen,
+        retry: params.retry,
+      });
     }
     const transport = this.transportParamsToMeshCore(params);
     return createMeshCoreConnection(transport);

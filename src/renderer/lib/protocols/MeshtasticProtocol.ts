@@ -260,7 +260,10 @@ class MeshtasticProtocol implements Protocol {
         // known; otherwise call requestPort() so Electron fires select-serial-port and
         // the port picker appears (mirrors MeshCoreProtocol.createDevice pattern).
         if (params.portSignature) {
-          return reconnectSerial(params.portSignature, { reopen: params.reopen });
+          return reconnectSerial(params.portSignature, {
+            reopen: params.reopen,
+            retry: params.retry,
+          });
         }
         return createConnection('serial');
       case 'http':

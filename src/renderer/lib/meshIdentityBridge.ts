@@ -88,6 +88,8 @@ export interface MeshTransportParamOptions {
   host?: string;
   /** See `TransportParams`. Only for serial. */
   reopen?: boolean;
+  /** See `TransportParams`. Only for serial. */
+  retry?: boolean;
 }
 
 /**
@@ -108,6 +110,7 @@ function buildMeshTransportParams(
         type: 'serial',
         portSignature: opts.portSignature,
         ...(opts.reopen ? { reopen: true } : {}),
+        ...(opts.retry ? { retry: true } : {}),
       };
     case 'http':
       return { type: 'http', host: opts.host ?? '' };

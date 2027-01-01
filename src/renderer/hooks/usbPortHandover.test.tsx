@@ -1216,6 +1216,36 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
         expect(getSerialOpenHold(gets)).toBe(radio1);
       },
     );
+
+    it.each([
+      { protocol: 'meshtastic', picked: 'meshcore', first: 'did not open', failed: 1_000 },
+      { protocol: 'meshtastic', picked: 'meshcom', first: 'did not open', failed: 1_000 },
+      { protocol: 'meshcore', picked: 'meshtastic', first: 'did not open', failed: 1_000 },
+      { protocol: 'meshcore', picked: 'meshcom', first: 'did not open', failed: 1_000 },
+      { protocol: 'meshcore', picked: 'meshtastic', first: 'did not answer', failed: 6_000 },
+    ] as const)(
+      'of $protocol leaves a radio that $first to $picked when the picker is open for that by then',
+      async ({ protocol, picked, first, failed }) => {
+        granted.add(radio1);
+        persistSerialPortIdentity(radio1.asPort());
+        if (first === 'did not open') radio1.broken = true;
+        else radio1.firmware = picked;
+        const connect = await automatic(protocol);
+        await advance(failed);
+        radio1.broken = false;
+        const pick = await overUsb(picked, radio1);
+        await runUntil(() => pick() !== 'pending' && connect() !== 'pending');
+        await advance(20_000);
+
+        expect(pick()).toBe('connected');
+        expect(getSerialOpenHold(picked)).toBe(radio1);
+        expect(app.current[picked].state.status).toBe('configured');
+        expect(app.current[protocol].state.status).toBe('disconnected');
+        // The user learns why the first try failed.
+        expect(connect()).toContain('failed');
+        expect(connect()).not.toContain('Another protocol');
+      },
+    );
   });
 
   describe('two boards of the same kind', () => {

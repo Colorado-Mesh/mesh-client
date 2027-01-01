@@ -717,7 +717,6 @@ import {
   bindSerialClaimAttemptEpoch,
   forgetLostSerialPort,
   getSerialOpenHold,
-  maySerialConnectRetry,
   releasePublishedSerialOpenHold,
 } from '../lib/serialPortClaim';
 import {
@@ -725,7 +724,11 @@ import {
   SERIAL_STALE_THRESHOLD_MS,
   SERIAL_WATCHDOG_INTERVAL_MS,
 } from '../lib/serialPortRecovery';
-import { LAST_SERIAL_PORT_KEY, persistSerialPortIdentity } from '../lib/serialPortSignature';
+import {
+  isSerialPortTakenError,
+  LAST_SERIAL_PORT_KEY,
+  persistSerialPortIdentity,
+} from '../lib/serialPortSignature';
 import { registerMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import { afterStartupDbPrune } from '../lib/startupDbPrune';
 import { getStoredMeshProtocol } from '../lib/storedMeshProtocol';
@@ -6188,9 +6191,10 @@ export function useMeshcoreRuntime() {
           : undefined;
         bindSerialClaimAttemptEpoch('meshcore', serialAttemptEpoch);
         let opened: Awaited<ReturnType<typeof openMeshCoreTransport>> | undefined;
-        const attachSerialSession = async () => {
+        const attachSerialSession = async (retry = false) => {
           opened = await openMeshCoreTransport('serial', {
             portSignature: lastSerialPortId,
+            retry,
           });
           // A newer connect superseded this open: release it without touching its params.
           if (
@@ -6234,9 +6238,7 @@ export function useMeshcoreRuntime() {
             await new Promise<void>((resolve) => {
               setTimeout(resolve, RF_SERIAL_OPEN_RETRY_DELAY_MS);
             });
-            const mayRetry = await maySerialConnectRetry('meshcore');
             if (
-              !mayRetry ||
               meshcoreSetupGenerationRef.current !== autoConnectSetupGen ||
               isProtocolRfAutoConnectCancelled('meshcore') ||
               (serialAttemptEpoch !== undefined &&
@@ -6248,7 +6250,12 @@ export function useMeshcoreRuntime() {
               throw firstErr;
             }
             opened = undefined;
-            await attachSerialSession();
+            try {
+              await attachSerialSession(true);
+            } catch (e: unknown) {
+              // catch-no-log-ok: the caller reports it, or the first one.
+              throw isSerialPortTakenError(e) ? firstErr : e;
+            }
           }
         } catch (err) {
           // A newer connect owns the session (state, connRef, listeners, params): this stale

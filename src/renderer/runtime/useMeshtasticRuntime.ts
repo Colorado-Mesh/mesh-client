@@ -324,7 +324,6 @@ import {
 import {
   forgetLostSerialPort,
   getSerialOpenHold,
-  maySerialConnectRetry,
   releasePublishedSerialOpenHold,
 } from '../lib/serialPortClaim';
 import {
@@ -332,7 +331,11 @@ import {
   SERIAL_DEAD_THRESHOLD_MS,
   SERIAL_STALE_THRESHOLD_MS,
 } from '../lib/serialPortRecovery';
-import { loadLastSerialPortId, persistSerialPortIdentity } from '../lib/serialPortSignature';
+import {
+  isSerialPortTakenError,
+  loadLastSerialPortId,
+  persistSerialPortIdentity,
+} from '../lib/serialPortSignature';
 import { MAX_OUTBOUND_TEMP_ID_ENTRIES, setWithMaxSize } from '../lib/sessionMemoryCaps';
 import {
   clearMeshtasticOutboundTempId,
@@ -2561,6 +2564,7 @@ export function useMeshtasticRuntime() {
         blePeripheralId?: string;
         lastSerialPortId?: string | null;
         reopen?: boolean;
+        retry?: boolean;
       },
     ): Promise<{ device: MeshDevice; driverIdentityId: string; transportId: string }> => {
       const transportOpts = rfConnectionTransportOpts(type, fields);
@@ -2575,6 +2579,7 @@ export function useMeshtasticRuntime() {
             ? transportOpts.httpAddress
             : undefined,
         reopen: fields.reopen,
+        retry: fields.retry,
       });
       const { identityId, transportId } = await connectionDriver.connect('meshtastic', params);
       // Read this open's slot, not the identity's first slot: a superseded attempt can still be
@@ -3866,11 +3871,12 @@ export function useMeshtasticRuntime() {
       let opened: Awaited<ReturnType<typeof openMeshtasticTransport>> | undefined;
       let connectSucceeded = false;
       let settleBleSideEffects = true;
-      const openAndAttach = async () => {
+      const openAndAttach = async (retry = false) => {
         opened = await openMeshtasticTransport(type, {
           httpAddress,
           blePeripheralId,
           lastSerialPortId,
+          retry,
         });
         if (type === 'serial' && isProtocolSerialAutoConnectOpenRejected(serialOpenGuard)) {
           throw new Error(MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE);
@@ -3895,9 +3901,7 @@ export function useMeshtasticRuntime() {
           await new Promise<void>((resolve) => {
             setTimeout(resolve, RF_SERIAL_OPEN_RETRY_DELAY_MS);
           });
-          const mayRetry = await maySerialConnectRetry('meshtastic');
           if (
-            !mayRetry ||
             reconnectGenerationRef.current !== attemptGeneration ||
             isProtocolRfAutoConnectCancelled('meshtastic')
           ) {
@@ -3907,7 +3911,12 @@ export function useMeshtasticRuntime() {
             throw firstErr;
           }
           opened = undefined;
-          await openAndAttach();
+          try {
+            await openAndAttach(true);
+          } catch (e: unknown) {
+            // catch-no-log-ok: the caller reports it, or the first one.
+            throw isSerialPortTakenError(e) ? firstErr : e;
+          }
         }
         connectSucceeded = true;
       } catch (err) {

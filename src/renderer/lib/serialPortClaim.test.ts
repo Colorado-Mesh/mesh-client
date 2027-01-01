@@ -48,7 +48,6 @@ import {
   getSerialOpenHold,
   listAnyInAppSerialHolders,
   listInAppSerialHolders,
-  maySerialConnectRetry,
   noteSerialPortUser,
   publishSerialOpenHold,
   releaseConflictingSerialSessions,
@@ -726,6 +725,16 @@ describe('serialPortClaim', () => {
       noteSerialPortUser('meshtastic', port);
     };
 
+    const picked = () => {
+      publishSerialOpenHold('meshtastic', port);
+    };
+    const tryAgain = () => {
+      startSerialPortUse('meshcore', { retry: true });
+      return withExclusiveSerialPortClaim('meshcore', port, () => Promise.resolve('opened'), {
+        retry: true,
+      });
+    };
+
     beforeEach(() => {
       vi.mocked(isProtocolSerialRfAutoConnectInFlight).mockReturnValue(false);
     });
@@ -742,6 +751,19 @@ describe('serialPortClaim', () => {
         may: true,
       },
       { first: 'not opened', fails: notOpened, since: 'opened', run: openedFor(port), may: true },
+      { first: 'not opened', fails: notOpened, since: 'picked', run: picked, may: false },
+      {
+        first: 'not opened',
+        fails: notOpened,
+        since: 'opened at app start',
+        run: () => {
+          picked();
+          vi.mocked(isProtocolSerialRfAutoConnectInFlight).mockImplementation(
+            (protocol) => protocol === 'meshtastic',
+          );
+        },
+        may: true,
+      },
       { first: 'answered', fails: answeredOnce, since: 'opened', run: openedFor(port), may: true },
       { first: 'not opened', fails: notOpened, since: 'answered', run: answered, may: false },
       {
@@ -760,7 +782,8 @@ describe('serialPortClaim', () => {
       await fails();
       run();
 
-      await expect(maySerialConnectRetry('meshcore')).resolves.toBe(may);
+      if (may) await expect(tryAgain()).resolves.toBe('opened');
+      else await expect(tryAgain()).rejects.toThrow('taken');
     });
 
     it('waits until another protocol has opened the port', async () => {
@@ -774,11 +797,11 @@ describe('serialPortClaim', () => {
       await vi.waitFor(() => {
         expect(opened).toBeDefined();
       });
-      const mayRetry = maySerialConnectRetry('meshcore');
+      const again = tryAgain();
       opened();
       await opening;
 
-      await expect(mayRetry).resolves.toBe(false);
+      await expect(again).rejects.toThrow('taken');
     });
   });
 

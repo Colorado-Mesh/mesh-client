@@ -211,7 +211,10 @@ class ConnectionDriver {
   ): Promise<ConnectionDriverConnectResult> {
     const isReopen = params.type === 'serial' && params.reopen === true;
     // Not only when its turn comes: another protocol can reopen a port before that.
-    const serialPortUse = startSerialPortUse(protocolType as MeshProtocol, { reopen: isReopen });
+    const serialPortUse = startSerialPortUse(protocolType as MeshProtocol, {
+      reopen: isReopen,
+      retry: params.type === 'serial' && params.retry,
+    });
     let applyStoredMeshcomOperatorCallsign:
       ((handle: unknown, identityId: string) => void) | undefined;
     if (protocolType === 'meshcom') {

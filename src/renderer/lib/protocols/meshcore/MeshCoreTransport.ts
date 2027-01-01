@@ -552,7 +552,7 @@ async function connectSerial(): Promise<Connection> {
 /** Gesture-free serial reconnect using a previously granted port id or signature. */
 export async function reconnectMeshcoreSerial(
   lastPortId?: string | null,
-  opts?: { reopen?: boolean },
+  opts?: { reopen?: boolean; retry?: boolean },
 ): Promise<Connection> {
   if (!navigator.serial?.getPorts) {
     throw new Error('Web Serial API not available');

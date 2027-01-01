@@ -448,7 +448,7 @@ export function getBlePeripheralIdFromMeshTransport(transport: unknown): string 
  */
 export async function reconnectSerial(
   lastPortId?: string | null,
-  opts?: { reopen?: boolean },
+  opts?: { reopen?: boolean; retry?: boolean },
 ): Promise<MeshDevice> {
   if (!navigator.serial?.getPorts) {
     throw new Error('Web Serial API not available');

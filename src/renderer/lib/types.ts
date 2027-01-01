@@ -40,6 +40,8 @@ export type TransportParams =
       allowPortPicker?: boolean;
       /** The app opens a lost link again by itself, so it leaves a port that was taken since. */
       reopen?: boolean;
+      /** The second try of a connect whose port has not opened. See `withExclusiveSerialPortClaim`. */
+      retry?: boolean;
     }
   | { type: 'http'; host: string }
   | { type: 'tcp'; host: string }

@@ -145,9 +145,9 @@ export function noteSerialPortUser(protocol: MeshProtocol, port: SerialPort): vo
  */
 export function startSerialPortUse(
   protocol: MeshProtocol,
-  opts?: { reopen?: boolean },
+  opts?: { reopen?: boolean; retry?: boolean },
 ): { hasOpened: () => void; hasAnswered: (port: SerialPort) => void } {
-  if (!opts?.reopen) {
+  if (!opts?.reopen && !opts?.retry) {
     unansweredPorts.delete(protocol);
     lastUsedPorts.delete(protocol);
     startedConnects.set(protocol, (startedConnects.get(protocol) ?? 0) + 1);
@@ -345,21 +345,19 @@ function isTriedByAnother(protocol: MeshProtocol, port: SerialPort): boolean {
 }
 
 /**
- * Whether an automatic connect of `protocol` that has failed may open its port once more. Not when
- * another protocol has opened it meanwhile, and the radio has answered that one, or not this one.
+ * Another protocol has opened `port` since the first try of `protocol` failed. The radio has
+ * answered that one, or not this one, or the user has just picked it there.
  */
-export async function maySerialConnectRetry(protocol: MeshProtocol): Promise<boolean> {
-  return runExclusiveSerialClaim(protocol, () => {
-    const port = lastClaimedPorts.get(protocol);
-    const isAnotherOne = [...serialOpenHolds].some(
-      ([other, held]) =>
-        other !== protocol &&
-        port !== undefined &&
-        portConflictsWithClaim(held, port) &&
-        (unansweredPorts.has(protocol) || lastUsedPorts.get(other) === held),
-    );
-    return Promise.resolve(!isAnotherOne);
-  });
+function isOpenedSince(protocol: MeshProtocol, port: SerialPort): boolean {
+  return [...serialOpenHolds].some(
+    ([other, held]) =>
+      other !== protocol &&
+      portConflictsWithClaim(held, port) &&
+      (unansweredPorts.has(protocol) ||
+        lastUsedPorts.get(other) === held ||
+        (unansweredPorts.get(other)?.port === held &&
+          !isProtocolSerialRfAutoConnectInFlight(other))),
+  );
 }
 
 /**
@@ -493,12 +491,15 @@ export async function releaseConflictingSerialSessions(
  * that one: it throws {@link SERIAL_PORT_TAKEN_ERROR}. While another protocol waits for the first
  * answer of the radio, or when its own radio is rather another one of the same model, it throws an
  * error after which the next attempt can still get a port.
+ *
+ * With `retry`, an automatic connect tries once more. It leaves a port that another protocol has
+ * opened since with {@link SERIAL_PORT_TAKEN_ERROR}.
  */
 export async function withExclusiveSerialPortClaim<T>(
   claimingProtocol: MeshProtocol,
   port: SerialPort,
   open: () => Promise<T>,
-  opts?: { reopen?: boolean },
+  opts?: { reopen?: boolean; retry?: boolean },
 ): Promise<T> {
   // Snapshot before awaiting the claim queue. A bound attempt epoch survives
   // cancel clearing the in-flight flag (the 2s serial retry re-enters after that).
@@ -517,7 +518,10 @@ export async function withExclusiveSerialPortClaim<T>(
     if (opts?.reopen && isRatherAnotherRadio(claimingProtocol, port)) {
       throw new Error('This serial device looks like the radio of another protocol');
     }
-    if (opts?.reopen && isTakenFrom(claimingProtocol, port)) {
+    if (
+      (opts?.reopen && isTakenFrom(claimingProtocol, port)) ||
+      (opts?.retry && isOpenedSince(claimingProtocol, port))
+    ) {
       throw new Error(SERIAL_PORT_TAKEN_ERROR);
     }
     if (opts?.reopen && isTriedByAnother(claimingProtocol, port)) {
