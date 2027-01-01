@@ -10,6 +10,7 @@ import { Computer, Crosshair, Search, TriangleAlert } from 'lucide-react-motion'
 import {
   startTransition,
   Suspense,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -1015,7 +1016,7 @@ function AppContent() {
   }, []);
   // Stable array ref from Map.get — safe for React 19 useSyncExternalStore (not latestPositionHistoryPoint).
   const selectedNodeHistoryPoints = usePositionHistoryStore(
-    useScopeSafeCallback(
+    useCallback(
       (s) => (selectedNodeId == null ? undefined : s.history.get(selectedNodeId)),
       [selectedNodeId],
     ),
@@ -3798,7 +3799,7 @@ function AppContent() {
     };
   }, [launcherOpen, settingSearchEntries]);
   // Settings for the active protocol only; connection state never filters them.
-  const buildLauncherSettings = useScopeSafeCallback(
+  const buildLauncherSettings = useCallback(
     (): LauncherSettingItem[] =>
       buildSettingSearchItems(
         settingSearchEntries ?? [],
@@ -3810,7 +3811,7 @@ function AppContent() {
       ),
     [settingSearchEntries, capabilities, tabIndexToPanelIndex, t],
   );
-  const buildLauncherContacts = useScopeSafeCallback((): LauncherContactItem[] => {
+  const buildLauncherContacts = useCallback((): LauncherContactItem[] => {
     const items: LauncherContactItem[] = [];
     if (capabilities.hasReticulumPeersList) {
       for (const node of latest_reticulumUiNodesRef.current.values()) {
@@ -5593,7 +5594,7 @@ function AppContent() {
     refreshMessagesFromDb: refreshMeshcomMessagesInStore,
   } = meshcomDbRefresh;
 
-  const refreshNodesFromDb = useScopeSafeCallback(() => {
+  const refreshNodesFromDb = useCallback(() => {
     const protocolPanelActions =
       protocol === 'meshtastic'
         ? latest_meshtasticPanelActionsRef.current
@@ -5621,7 +5622,7 @@ function AppContent() {
     refreshMeshcoreNodesInStore,
   ]);
 
-  const refreshMessagesFromDb = useScopeSafeCallback(
+  const refreshMessagesFromDb = useCallback(
     (opts?: MessageClearRefreshOptions) => {
       const replace =
         opts?.replaceFromDb === true ||
