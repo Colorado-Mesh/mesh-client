@@ -1360,9 +1360,15 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     },
   );
 
-  it.each(['meshtastic', 'meshcore', 'meshcom'] as const)(
-    '%s keeps the radio that a wake brings back when the app was not told of the sleep',
-    async (protocol) => {
+  it.each(
+    (['meshtastic', 'meshcore', 'meshcom'] as const).flatMap((protocol) => [
+      { protocol, searched: 20_000 },
+      // The search would end before the recovery starts.
+      { protocol, searched: 57_000 },
+    ]),
+  )(
+    '$protocol keeps the radio that a wake brings back $searched ms after the last attempt when the app was not told of the sleep',
+    async ({ protocol, searched }) => {
       Object.assign(radio1, { portId: 'radio 1' });
       await connectTo(protocol, radio1);
       radio1.broken = true;
@@ -1370,12 +1376,49 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
         radio1.unplug();
       });
       await runUntil(() => app.current[protocol].state.status === 'disconnected', 6_000);
-      await advance(20_000);
+      await advance(searched);
       radio1.broken = false;
       act(() => {
         wake();
       });
       await advance(68_000);
+
+      expect(radio1.forgotten).toBe(false);
+      expect(getSerialOpenHold(protocol)).toBe(radio1);
+    },
+  );
+
+  it.each(
+    // Meshtastic starts no search here: the row above covers it.
+    (['meshcore', 'meshcom'] as const).flatMap((protocol) =>
+      [56_000, 70_000].map((asleep) => ({ protocol, asleep })),
+    ),
+  )(
+    '$protocol keeps the radio that a wake brings back $asleep ms after a last attempt that ended during the sleep',
+    async ({ protocol, asleep }) => {
+      Object.assign(radio1, { portId: 'radio 1' });
+      await connectTo(protocol, radio1);
+      radio1.broken = true;
+      const opened = vi.spyOn(radio1, 'open');
+      act(() => {
+        radio1.unplug();
+      });
+      const attempts = rfMaxReconnectAttemptsForTransport('serial');
+      await runUntil(() => opened.mock.calls.length === attempts - 1, 6_000);
+      radio1.broken = false;
+      const answer = radio1.stopAnswering();
+      await runUntil(() => opened.mock.calls.length === attempts && radio1.state === 'open', 6_000);
+      act(() => {
+        sleep();
+      });
+      await advance(500);
+      pullCable();
+      await advance(asleep);
+      answer();
+      act(() => {
+        wake();
+      });
+      await advance(60_000);
 
       expect(radio1.forgotten).toBe(false);
       expect(getSerialOpenHold(protocol)).toBe(radio1);

@@ -7,6 +7,7 @@ import {
   type SerialPortSignature,
   signaturesEqual,
 } from './serialPortSignature';
+import { isSystemSuspended } from './systemPowerState';
 
 export const SERIAL_REDISCOVERY_TIMEOUT_MS = 60_000;
 export const SERIAL_REDISCOVERY_POLL_MS = 5 * MS_PER_SECOND;
@@ -51,6 +52,16 @@ export interface StartSerialRediscoveryOptions {
   pollIntervalMs?: number;
 }
 
+const runningSearches = new Set<() => void>();
+
+/**
+ * At a wake. The recovery after it looks for the radio itself, but some seconds later: a search that
+ * times out before that would give up the permission for the port.
+ */
+export function stopSerialRediscoveries(): void {
+  for (const stop of runningSearches) stop();
+}
+
 /**
  * After serial reconnect exhaustion, poll granted Web Serial ports for a match
  * against a signature captured before escalate cleared localStorage.
@@ -71,6 +82,8 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
   if (!signature && !portId) {
     return () => {};
   }
+  // The recovery after the wake looks for the radio itself.
+  if (isSystemSuspended()) return () => {};
   const serial = typeof navigator !== 'undefined' ? navigator.serial : undefined;
   if (!serial?.getPorts) {
     return () => {};
@@ -87,6 +100,7 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
   const cleanup = () => {
     if (cleaned) return;
     cleaned = true;
+    runningSearches.delete(cleanup);
     if (pollTimer != null) {
       clearInterval(pollTimer);
       pollTimer = null;
@@ -136,6 +150,7 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
     }
   };
 
+  runningSearches.add(cleanup);
   void tryFind();
   pollTimer = setInterval(() => {
     void tryFind();
