@@ -586,6 +586,7 @@ import {
 import { setMeshcoreRuntimeMemorySnapshot } from '../lib/meshcoreRuntimeMemoryGauges';
 import { runMeshcoreSelfTelemetryRequest } from '../lib/meshcoreSelfTelemetryRpc';
 import {
+  currentMeshcoreReplyTo,
   meshcoreMessageStoreId,
   meshcoreSortedStorePrior,
   upsertMeshcoreMessageWithDedup,
@@ -12000,9 +12001,13 @@ export function useMeshcoreRuntime() {
       if (!parsed) {
         throw new Error('Invalid reaction emoji');
       }
-      const reactedTo = readMeshcoreMessages().find(
-        (m) => m.packetId === replyId || m.timestamp === replyId,
-      );
+      const storeId = resolveMeshcoreStoreIdentityId();
+      const messages = readMeshcoreMessages();
+      const findByKey = (key: number) =>
+        messages.find((m) => m.packetId === key || m.timestamp === key);
+      const reactedTo =
+        findByKey(replyId) ??
+        findByKey(Number(currentMeshcoreReplyTo(storeId ?? '', channel, String(replyId))));
       if (reactedTo == null) {
         throw new Error('Reaction target message not found');
       }
@@ -12147,6 +12152,7 @@ export function useMeshcoreRuntime() {
       addMessage,
       applyMeshcoreFloodScopeHashtag,
       readMeshcoreMessages,
+      resolveMeshcoreStoreIdentityId,
       runMeshcoreUserTxWithLiveTcp,
       selfInfo?.name,
     ],

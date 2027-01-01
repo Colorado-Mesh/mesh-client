@@ -14,6 +14,8 @@ import {
   isMeshcoreTcpOpenHopDeadAccepted,
   setMeshcoreTcpOpenHopDeadAccepted,
 } from '../lib/meshcore/meshcoreTcpInitBurst';
+import { buildMeshcoreChannelIncomingMessage } from '../lib/meshcoreChannelText';
+import { upsertMeshcoreMessageWithDedup } from '../lib/meshcoreStoreDedup';
 import { pubkeyToNodeId } from '../lib/meshcoreUtils';
 import { ensureMeshProfileIdentitiesForProfile } from '../lib/meshProfiles/ensureMeshProfileIdentities';
 import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
@@ -24,7 +26,7 @@ import { resetTakDmStatus, startTakDmStatus } from '../lib/tak/takDmStatus';
 import { sendTakTextOnMesh } from '../lib/tak/takMeshSend';
 import { mockConsoleWarn } from '../lib/vitestConsoleMock';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
-import { useMessageStore } from '../stores/messageStore';
+import { addMessage, useMessageStore } from '../stores/messageStore';
 import { resetMeshcoreRuntimeElectronMocks } from '../vitestClearHelpers';
 
 const u32 = (n: number) => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >>> 24) & 0xff];
@@ -700,6 +702,68 @@ describe('a MeshCore command that waits for its TCP link', () => {
         expect(endedAt).toBe('Not connected to radio');
       },
     );
+  });
+
+  describe('a reaction to a channel message that came over MQTT', () => {
+    const RADIO_TIME = 1_700_000_010_000;
+    const MQTT_TIME = RADIO_TIME + 347;
+
+    function hear(receivedVia: 'mqtt' | 'rf'): void {
+      act(() => {
+        upsertMeshcoreMessageWithDedup(
+          HOME_ID,
+          buildMeshcoreChannelIncomingMessage([], {
+            rawText: 'Alice: news',
+            senderId: 0x11,
+            displayName: 'Alice',
+            channel: 0,
+            timestamp: receivedVia === 'rf' ? RADIO_TIME : MQTT_TIME,
+            receivedVia,
+          }),
+        );
+      });
+    }
+
+    const reaction = () => getIdentityChatMessages(HOME_ID).find((m) => m.payload === '👍');
+
+    it('goes out when the radio has heard that message since it was picked', async () => {
+      await connectTo('radio-a');
+      hear('mqtt');
+      const picked = sentAt('news');
+      hear('rf');
+      expect(sentAt('news')).toBe(RADIO_TIME);
+
+      const ended = await start(() => runtime.current.sendReaction('👍', picked, 0));
+      await runUntil(() => ended() !== 'pending');
+
+      expect(ended()).toBe('done');
+      expect(got('radio-a')).toEqual(['channel:@[Alice] 👍']);
+      expect(reaction()?.replyId).toBe(RADIO_TIME);
+    });
+
+    it('does not take the place of one to a direct message from the same time', async () => {
+      await connectTo('radio-a');
+      hear('mqtt');
+      hear('rf');
+      act(() => {
+        addMessage(HOME_ID, {
+          id: 'dm-1',
+          from: CONTACT,
+          senderName: 'Friend',
+          to: runtime.current.state.myNodeNum,
+          payload: 'psst',
+          channelIndex: -1,
+          timestamp: MQTT_TIME,
+          status: 'acked',
+        });
+      });
+
+      const ended = await start(() => runtime.current.sendReaction('👍', MQTT_TIME, 0));
+      await runUntil(() => ended() !== 'pending');
+
+      expect(ended()).toBe('done');
+      expect(got('radio-a')).toEqual(['dm:@[Friend] 👍']);
+    });
   });
 
   describe('with automatic resends', () => {
