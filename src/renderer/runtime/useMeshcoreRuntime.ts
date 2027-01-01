@@ -7333,6 +7333,7 @@ export function useMeshcoreRuntime() {
     const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
     const storeId = resolveMeshcoreStoreIdentityId();
     const dbIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
+    const startedOnRadio = connRef.current != null;
     let dbContacts: MeshcoreContactDbRow[];
     try {
       dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
@@ -7345,16 +7346,19 @@ export function useMeshcoreRuntime() {
       );
       throw e instanceof Error ? e : new Error(String(e));
     }
-    // The radio and the nodes are now those of another mesh profile.
-    if (getActiveMeshProfileHistoryIdentityId('meshcore') !== profileIdentityId) return;
+    // After a profile switch the radio and the nodes are those of the other profile.
+    const profileLeft = getActiveMeshProfileHistoryIdentityId('meshcore') !== profileIdentityId;
+    const conn = profileLeft ? null : connRef.current;
     const { removedNodeIds, radioRemoveFailures } = await clearMeshcoreRepeaters({
-      conn: connRef.current,
+      conn,
       selfNodeId: myNodeNumRef.current,
-      nodes: latest_nodesRef.current,
+      nodes: profileLeft ? new Map() : latest_nodesRef.current,
       dbContacts,
       clearDbRepeaters: () => window.electronAPI.db.clearMeshcoreRepeaters(dbIdentityId),
     });
-    applyMeshcoreContactRemoval(storeId, removedNodeIds, radioRemoveFailures);
+    // The radio it was started on still has its repeaters.
+    const leftOnRadio = startedOnRadio && !conn ? 1 : 0;
+    applyMeshcoreContactRemoval(storeId, removedNodeIds, radioRemoveFailures + leftOnRadio);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
   }, [applyMeshcoreContactRemoval, nodes, resolveMeshcoreStoreIdentityId]);
 

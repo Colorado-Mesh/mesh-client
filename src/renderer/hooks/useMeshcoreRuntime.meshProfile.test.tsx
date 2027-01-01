@@ -12,7 +12,9 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 import { touch } from '@/shared/touch';
 
+import { pushAppToast } from '../components/Toast';
 import { hydrateIdentityStoresFromDb } from '../lib/hydrateIdentityStoresFromDb';
+import i18n from '../lib/i18n';
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import {
   isMeshcoreTcpOpenHopDeadAccepted,
@@ -119,6 +121,8 @@ vi.mock('@liamcottle/meshcore.js', () => {
     WebSerialConnection: MockConnection,
   };
 });
+
+vi.mock('../components/Toast', () => ({ pushAppToast: vi.fn() }));
 
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
 import { resetMeshcoreRuntimeElectronMocks } from '../vitestClearHelpers';
@@ -339,6 +343,7 @@ describe('useMeshcoreRuntime with mesh profiles', () => {
   beforeEach(() => {
     localStorage.clear();
     resetMeshcoreRuntimeElectronMocks();
+    vi.mocked(pushAppToast).mockClear();
     resetMeshcoreLocallyDeletedContactsForTests();
     resetMeshcoreColdStoreHydratedForTests();
     setMeshcoreTcpOpenHopDeadAccepted(false);
@@ -494,6 +499,10 @@ describe('useMeshcoreRuntime with mesh profiles', () => {
     travel: { saved: sql.names(TRAVEL_ID), shown: storeNames(TRAVEL_ID) },
   });
   const both = (names: string[]) => ({ saved: names, shown: names });
+  const repeaterOnRadio = {
+    publicKey: Uint8Array.from([REPEATER, ...new Array<number>(31).fill(0)]),
+    type: REPEATER_CONTACT,
+  };
 
   describe('after the travel radio was disconnected', () => {
     it.each<{ action: string; act: (runtime: Runtime['current']) => unknown; left: string[] }>([
@@ -537,6 +546,7 @@ describe('useMeshcoreRuntime with mesh profiles', () => {
       await runFor(1);
 
       expect(contacts()).toEqual({ home: both(HOME_NAMES), travel: both(left) });
+      expect(pushAppToast).not.toHaveBeenCalled();
     });
 
     it('deleting a room takes its posts here, not those of the same room on Home', async () => {
@@ -550,6 +560,20 @@ describe('useMeshcoreRuntime with mesh profiles', () => {
         travel: ['travel chat'],
       });
     });
+  });
+
+  it('clearing the repeaters while the radio is connected also takes them off the radio', async () => {
+    const result = await mountOnHome();
+    await connect(result);
+    const removeContact = vi.fn(() => Promise.resolve());
+    rpc.getContacts = () => Promise.resolve([repeaterOnRadio]);
+    rpc.removeContact = removeContact;
+
+    await act(() => result.current.clearAllRepeaters());
+
+    expect(removeContact).toHaveBeenCalledOnce();
+    expect(contacts().home).toEqual(both(['HomeOnly', 'Room', 'Shared']));
+    expect(pushAppToast).not.toHaveBeenCalled();
   });
 
   describe('work of the travel profile that ends after the switch to Home', () => {
@@ -594,11 +618,6 @@ describe('useMeshcoreRuntime with mesh profiles', () => {
         publicKeys: [HOME_ONLY, SHARED, ROOM, REPEATER],
         travelMessagesInRuntime: [],
       });
-    };
-
-    const repeaterOnRadio = {
-      publicKey: Uint8Array.from([REPEATER, ...new Array<number>(31).fill(0)]),
-      type: REPEATER_CONTACT,
     };
 
     it.each<{
@@ -729,7 +748,9 @@ describe('useMeshcoreRuntime with mesh profiles', () => {
       homeIsWhole(result);
     });
 
-    it('clearing the repeaters, when the saved contacts come late, leaves the Home radio alone', async () => {
+    it('clearing the repeaters, when the saved contacts come late, changes only what is saved of travel', async () => {
+      // Kept there by a clear, but not on travel, where it is no favorite.
+      sql.of(HOME_ID).contacts.find((c) => c.node_id === REPEATER)!.favorited = 1;
       const result = await mountOnHome();
       await switchTo(TRAVEL);
       await connect(result);
@@ -741,7 +762,8 @@ describe('useMeshcoreRuntime with mesh profiles', () => {
       await switchTo('home');
       await connect(result);
       const removeFromHomeRadio = vi.fn(() => Promise.resolve());
-      rpc.getContacts = () => Promise.resolve([repeaterOnRadio]);
+      const noFavorite = Uint8Array.from([0x66, ...new Array<number>(31).fill(0)]);
+      rpc.getContacts = () => Promise.resolve([{ ...repeaterOnRadio, publicKey: noFavorite }]);
       rpc.removeContact = removeFromHomeRadio;
       expect(ended()).toBe('pending');
       contactRows.release();
@@ -749,7 +771,16 @@ describe('useMeshcoreRuntime with mesh profiles', () => {
 
       expect(ended()).toBe('done');
       expect(removeFromHomeRadio).not.toHaveBeenCalled();
-      expect(contacts()).toEqual({ home: both(HOME_NAMES), travel: both(TRAVEL_NAMES) });
+      expect(contacts()).toEqual({
+        home: both(HOME_NAMES),
+        travel: both(['Room', 'Shared', 'TravelOnly']),
+      });
+      expect(result.current.getNodes().has(REPEATER)).toBe(true);
+      // The travel radio still has the repeater.
+      expect(pushAppToast).toHaveBeenCalledExactlyOnceWith(
+        i18n.t('meshcore.errors.removeContactFailed'),
+        'warning',
+      );
     });
 
     it('a reload of the saved contacts after the switch shows what was added to Home', async () => {
