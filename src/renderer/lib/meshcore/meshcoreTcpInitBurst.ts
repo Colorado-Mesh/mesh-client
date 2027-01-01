@@ -135,10 +135,6 @@ export function notifyMeshcoreTcpLiveForUserTx(): void {
   }
 }
 
-export function hasMeshcoreTcpLiveWaiters(): boolean {
-  return tcpLiveWaiters.length > 0;
-}
-
 /** A command waited for its radio, and the user picked another one or disconnected. */
 export class MeshcoreRadioLeftError extends Error {
   constructor() {
@@ -334,6 +330,13 @@ export function throwIfMeshcoreTcpBridgeDiedDuringOpenHopOp(
 ): void {
   if (bridgeDeadAfter && !bridgeDeadBefore) {
     throw new Error(MESHCORE_TCP_OPENHOP_BRIDGE_DIED_DURING_OP);
+  }
+}
+
+/** The setup that a command waited for has ended, and its link is closed already. */
+export class MeshcoreTcpClosedDuringSetupError extends Error {
+  constructor() {
+    super(MESHCORE_TCP_OPENHOP_BRIDGE_DIED_DURING_OP);
   }
 }
 

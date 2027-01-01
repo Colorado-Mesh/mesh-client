@@ -44,6 +44,8 @@ const COMMAND = {
   deviceQuery: 22,
   setChannel: 32,
 } as const;
+/** What a connect sends until the radio has said who it is. */
+const HANDSHAKE: number[] = [COMMAND.deviceQuery, COMMAND.appStart];
 const publicKey = (first: number) => [first, 1, 2, 3, ...new Array<number>(28).fill(0)];
 const CONTACT_KEY = publicKey(0xc7);
 const CONTACT = pubkeyToNodeId(new Uint8Array(CONTACT_KEY));
@@ -157,6 +159,8 @@ class MainTcpBridge {
   reachable: (host: string) => boolean = () => true;
   /** The radio closes its side just before the next write of this command. */
   closesBefore: number | null = null;
+  /** The radio closes each link once it has said who it is. */
+  closesEarly = false;
   /** How long an open takes. */
   openMs = 1;
   /** How long a close takes. */
@@ -211,6 +215,7 @@ class MainTcpBridge {
         this.closesBefore = null;
         this.drop();
       }
+      if (this.closesEarly && !HANDSHAKE.includes(command[0])) this.drop();
       if (socket && command[0] === this.writeEndsLate) {
         this.radios[socket.host].handle(command);
         while (this.socket === socket) await ipc();
@@ -238,7 +243,10 @@ class MainTcpBridge {
         if (this.socket !== socket) return;
         for (const reply of replies) this.deliver(reply);
         const dumpEnds = this.openHop && command[0] === COMMAND.contacts;
-        if (dumpEnds || command[0] === this.closesWithReplyTo) this.radioCloses(socket);
+        const endsEarly = this.closesEarly && command[0] === COMMAND.appStart;
+        if (dumpEnds || endsEarly || command[0] === this.closesWithReplyTo) {
+          this.radioCloses(socket);
+        }
       }, 5);
     });
     vi.mocked(tcp.onData).mockImplementation((cb) => listen(this.dataListeners, cb));
@@ -805,6 +813,91 @@ describe('a MeshCore command that waits for its TCP link', () => {
 
       expect(bridge.opens).toEqual(['radio-a']);
       expect(runtime.current.state.status).toBe('configured');
+    });
+
+    it('the waiting messages are still read when only the contact list stays out', async () => {
+      await readyOnRadioA(false);
+      await loseRadioA();
+      bridge.silentOn = COMMAND.contacts;
+      bridge.radios['radio-a'].reads = 0;
+      bridge.reachable = () => true;
+      await runUntil(() => bridge.radios['radio-a'].reads > 0);
+
+      expect(bridge.radios['radio-a'].reads).toBeGreaterThan(0);
+      expect(bridge.opens).toEqual(['radio-a']);
+      expect(runtime.current.state.status).toBe('configured');
+    });
+
+    it.each([
+      ['third', 2, 7_000],
+      ['last', 4, 45_000],
+    ])(
+      'a command goes out when the link of the %s attempt closes before it',
+      async (_nth, refused, givenAt) => {
+        await readyOnRadioA(false);
+        bridge.closesWithReplyTo = COMMAND.appStart;
+        bridge.reachable = () => bridge.opens.length > refused;
+        await act(async () => {
+          bridge.drop();
+          await vi.advanceTimersByTimeAsync(givenAt);
+        });
+        expect(bridge.opens).toHaveLength(refused);
+        const ended = await start(commands['a channel message']);
+        await runUntil(() => bridge.opens.length > refused);
+        const openedAt = Date.now();
+        await advance(100);
+        bridge.closesWithReplyTo = null;
+        await runUntil(() => ended() !== 'pending');
+
+        expect(ended()).toBe('done');
+        expect(Date.now() - openedAt).toBeLessThan(5_000);
+        expect(runtime.current.state.status).toBe('configured');
+        expect(got('radio-a')).toEqual(['channel:later']);
+        expect(bridge.opens).toHaveLength(refused + 2);
+        await expectNextGoesOut();
+      },
+    );
+
+    it.each(links[0].names)(
+      '%s does not open the link without end when every link closes that early',
+      async (name) => {
+        // Its failed write is never noticed, so a read is not tried again.
+        const tries = name === 'a read of the waiting messages' ? 1 : 2;
+        await readyOnRadioA(false);
+        bridge.closesEarly = true;
+        await act(async () => {
+          bridge.drop();
+          await vi.advanceTimersByTimeAsync(500);
+        });
+        for (const opens of [1 + tries, 1 + 2 * tries]) {
+          const ended = await start(commands[name]);
+          await runUntil(() => ended() !== 'pending', 90);
+          await advance(600_000);
+
+          expect(['pending', 'done']).not.toContain(ended());
+          expect(bridge.opens).toHaveLength(opens);
+          expect(runtime.current.state.status).toBe('configured');
+        }
+        expect(got('radio-a')).toEqual([]);
+      },
+    );
+
+    it('a command goes out when that link and the next one close before it', async () => {
+      await readyOnRadioA(false);
+      bridge.closesEarly = true;
+      await act(async () => {
+        bridge.drop();
+        await vi.advanceTimersByTimeAsync(500);
+      });
+      const ended = await start(commands['a channel message']);
+      await runUntil(() => bridge.opens.length === 2);
+      await advance(100);
+      bridge.closesEarly = false;
+      await runUntil(() => ended() !== 'pending');
+
+      expect(ended()).toBe('done');
+      expect(got('radio-a')).toEqual(['channel:later']);
+      expect(bridge.opens).toHaveLength(3);
     });
 
     it('a connect the user starts does not fail when its link closes before a waiting command', async () => {

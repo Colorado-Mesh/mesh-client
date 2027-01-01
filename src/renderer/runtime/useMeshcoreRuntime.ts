@@ -303,13 +303,13 @@ import {
   clearMeshcoreOpenHopPendingUserTx,
   decideOpenHopUserTxAfterEnsureFailure,
   forgetMeshcoreTcpUserTxSends,
-  hasMeshcoreTcpLiveWaiters,
   isMeshcoreTcpBurstDeadBridge,
   isMeshcoreTcpOpenHopDeadAccepted,
   MESHCORE_TCP_OPENHOP_BRIDGE_DIED_DURING_OP,
   MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS,
   MESHCORE_TCP_USER_TX_LIVE_TIMEOUT_MS,
   MeshcoreRadioLeftError,
+  MeshcoreTcpClosedDuringSetupError,
   type MeshcoreUserTxOptions,
   notifyMeshcoreTcpLiveForUserTx,
   pauseMeshcoreTcpLiveDeadline,
@@ -3703,7 +3703,7 @@ export function useMeshcoreRuntime() {
 
   /** Reject promptly when `disconnect()` bumps `meshcoreSetupGenerationRef` (avoids hanging on getChannels, etc.). */
   const awaitUnlessMeshcoreSetupCancelled = useCallback(
-    async <T>(setupGen: number, promise: Promise<T>): Promise<T> => {
+    async <T>(setupGen: number, promise: Promise<T>, isLinkClosed?: () => boolean): Promise<T> => {
       if (meshcoreSetupGenerationRef.current !== setupGen) {
         throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
       }
@@ -3712,6 +3712,9 @@ export function useMeshcoreRuntime() {
           if (meshcoreSetupGenerationRef.current !== setupGen) {
             clearInterval(id);
             reject(new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError'));
+          } else if (isLinkClosed?.()) {
+            clearInterval(id);
+            reject(new Error(MESHCORE_TCP_OPENHOP_BRIDGE_DIED_DURING_OP));
           }
         }, 50);
         promise.then(
@@ -3905,11 +3908,8 @@ export function useMeshcoreRuntime() {
           observeMeshcoreSetupAbort(parallelContactsPromise);
         }
 
-        /**
-         * Runs the commands parked for an OpenHop link, then lets the other waiting ones go.
-         * Resolves to the error that stopped it, if one did.
-         */
-        const runWaitingUserTx = async (): Promise<Error | null> => {
+        /** Runs the commands parked for an OpenHop link, then lets the other waiting ones go. */
+        const runWaitingUserTx = async (): Promise<void> => {
           try {
             const bridgeDeadBefore = meshcoreTcpBridgeDeadRef.current;
             // The user can disconnect, or connect elsewhere, while the send waits for its reply.
@@ -3926,7 +3926,6 @@ export function useMeshcoreRuntime() {
               meshcoreTcpBridgeDeadRef.current,
             );
             notifyMeshcoreTcpLiveForUserTx();
-            return null;
           } catch (e: unknown) {
             // No longer this session's link: what follows would mark the ended session connected
             // again and close the newer one's socket.
@@ -3940,7 +3939,6 @@ export function useMeshcoreRuntime() {
                 errLikeToLogString(err),
             );
             rejectMeshcoreTcpLiveForUserTx(err);
-            return err;
           }
         };
 
@@ -4186,33 +4184,13 @@ export function useMeshcoreRuntime() {
         // FIN immediately after getContacts. Await tracked sends before starting the dump.
         // (OpenHop user-TX reopen returns earlier via first-RPC path above.)
         // An auto-reconnect can find commands parked for such a reopen.
-        if (
-          meshcoreIsReconnectingRef.current &&
-          meshcoreTcpBridgeDeadRef.current &&
-          hasMeshcoreTcpLiveWaiters()
-        ) {
-          // The link closed before they could go. End this reconnect, for the reason below.
-          throw new Error(MESHCORE_TCP_OPENHOP_BRIDGE_DIED_DURING_OP);
-        }
         if (transportType === 'tcp' && !meshcoreTcpBridgeDeadRef.current) {
-          const stoppedBy = await runWaitingUserTx();
-          // The link closed before the radio took a command, which now waits for its second try.
-          // End this reconnect so that the next one opens a link for it. The contact dump would
-          // first wait 20 s for an answer on the closed link. Nothing repeats a connect that the
-          // user started, so that one goes on.
-          if (
-            meshcoreIsReconnectingRef.current &&
-            stoppedBy &&
-            isMeshcoreTcpTransportDeadError(stoppedBy)
-          ) {
-            throw stoppedBy;
-          }
+          await runWaitingUserTx();
           await yieldToMeshcoreTcpUserTxSends();
-          // A command that found the link closed has ended this reconnect.
-          if (meshcoreSetupGenerationRef.current !== setupGen) {
-            throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
-          }
         }
+        /** Nothing answers on such a link: the setup ends, and a waiting command opens the next. */
+        const isTcpLinkClosed = (): boolean =>
+          meshcoreTcpBridgeDeadRef.current && !meshcoreTcpSocketOpenRef.current;
 
         // TCP: after session latch, peer FIN during contacts dump is tolerated (do not abort initConn).
         // Before latch (should not happen for TCP now), dead bridge still aborts.
@@ -4247,6 +4225,7 @@ export function useMeshcoreRuntime() {
             ? await awaitUnlessMeshcoreSetupCancelled(
                 setupGen,
                 fetchMeshcoreContactsForInit(conn, initContactsOpts),
+                isTcpLinkClosed,
               )
             : await parallelContactsPromise!;
           contactsDumpOk = true;
@@ -4544,9 +4523,9 @@ export function useMeshcoreRuntime() {
 
         let proactiveWaitingDrainTransportDead = false;
         try {
-          const proactiveDrainResult = await processWaitingMessagesRef.current?.({
-            showSyncBanner: false,
-          });
+          const proactiveDrainResult = isTcpLinkClosed()
+            ? undefined
+            : await processWaitingMessagesRef.current?.({ showSyncBanner: false });
           // Silent incremental path returns transport-dead without throwing — do not rely on
           // waitingMessagesCountRef (state commit) to decide the drain-only reopen.
           if (proactiveDrainResult === 'transport-dead') {
@@ -5625,6 +5604,7 @@ export function useMeshcoreRuntime() {
         ) {
           meshcoreDeferredReconnectRef.current = false;
           setMeshcoreTcpOpenHopDeadAccepted(true);
+          rejectMeshcoreTcpLiveForUserTx(new MeshcoreTcpClosedDuringSetupError());
           console.debug(
             '[useMeshcoreRuntime] TCP burst-complete reconnect attach — accepting dead bridge (configured)',
           );
@@ -5927,14 +5907,9 @@ export function useMeshcoreRuntime() {
     if (!openHop && !bridgeDead) {
       return;
     }
-    // The auto-reconnect has already let the waiting commands go, and its link closed since. Its
-    // setup would first wait 20 s for the contact list. End it, so that the next one opens a link.
-    const missedLiveWindow =
-      meshcoreIsReconnectingRef.current && meshcoreDeviceConfiguredRef.current;
     // Already opening — wait for the post-getSelfInfo live window (OpenHop quiet reopen or
     // reconnect). OpenHop reopen clears bridgeDead before connect settles; do not require live.
     if (
-      !missedLiveWindow &&
       meshcoreConnectTypeRef.current === 'tcp' &&
       (meshcoreInitConnInFlightRef.current ||
         meshcoreIsReconnectingRef.current ||
@@ -5945,7 +5920,7 @@ export function useMeshcoreRuntime() {
     }
     // OpenHop-accepted dead bridge: reopen via connect() — not handleMeshcoreConnectionLost.
     // Connection-lost sets connectionLoss + 2s backoff and looks like a drop on every chat send.
-    if (openHop && !missedLiveWindow) {
+    if (openHop) {
       const host = meshcoreConnectionParamsRef.current?.httpAddress?.trim();
       const connectFn = meshcoreConnectForOpenHopTxRef.current;
       if (!host || !connectFn) {
@@ -6026,10 +6001,15 @@ export function useMeshcoreRuntime() {
       };
       // Mid-session dead bridge (not OpenHop): reconnect then run op after live window.
       if (!openHopIntent) {
-        return runWithMeshcoreTcpDeadWriteRetry(async () => {
-          assertSameRadio();
-          await ensureTcpLiveForUserTx();
-        }, op);
+        try {
+          return await runWithMeshcoreTcpDeadWriteRetry(async () => {
+            assertSameRadio();
+            await ensureTcpLiveForUserTx();
+          }, op);
+        } catch (e) {
+          if (!(e instanceof MeshcoreTcpClosedDuringSetupError)) throw e;
+          // The link is now as an OpenHop one that has closed, so the command opens it below.
+        }
       }
 
       let lastErr: unknown;
@@ -6056,6 +6036,8 @@ export function useMeshcoreRuntime() {
           if (decision.action === 'return') return decision.value;
           if (decision.action === 'throw') throw decision.error;
           lastErr = opSettlement.status === 'rejected' ? opSettlement.reason : e;
+          // That was the end of the running setup. This command has not opened a link yet.
+          if (e instanceof MeshcoreTcpClosedDuringSetupError) attempt--;
           continue;
         }
       }
