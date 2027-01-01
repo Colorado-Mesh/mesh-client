@@ -428,7 +428,7 @@ function meshcoreTransportsAreCross(existing: ChatMessage, incoming: ChatMessage
 
 /** MQTT can bring a message once more after its radio copy, which names it by second and text. */
 function meshcoreIsRepeatedCopy(existing: ChatMessage, incoming: ChatMessage): boolean {
-  if (existing.receivedVia !== 'both') return false;
+  if (existing.receivedVia !== 'both' || incoming.receivedVia !== 'mqtt') return false;
   const existingWire = existing.meshcoreDedupeKey;
   const incomingWire = incoming.meshcoreDedupeKey;
   if (existingWire != null && incomingWire != null && existingWire !== incomingWire) return false;

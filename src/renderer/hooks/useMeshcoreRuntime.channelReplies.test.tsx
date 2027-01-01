@@ -179,6 +179,20 @@ describe('a MeshCore channel reply that comes over the radio and MQTT', () => {
     });
   });
 
+  it.each<[Transport[]]>([[['rf', 'mqtt', 'rf']], [['mqtt', 'rf', 'rf']]])(
+    'keeps the text without the name when the radio brings it again after both copies (%s)',
+    (steps) => {
+      for (const step of steps) hear(step, 'Bob', 'hello', START + 5_347);
+
+      const shown = listChatMessagesFromStore(OFFLINE_MESHCORE_IDENTITY_ID);
+      expect(shown.map((m) => [m.payload, m.timestamp - START, m.receivedVia])).toEqual([
+        ['hello', 5_000, 'both'],
+      ]);
+      const saved = vi.mocked(window.electronAPI.db.saveMeshcoreMessage).mock.calls;
+      expect(saved.at(-1)?.[0]).toMatchObject({ payload: 'hello', timestamp: START + 5_000 });
+    },
+  );
+
   it('keeps the same words to somebody and to everybody apart', () => {
     hear('rf', 'Bob', 'hello', START + 100);
     hear('mqtt', 'Bob', 'hello', START + 100);
