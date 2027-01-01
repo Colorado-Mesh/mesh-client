@@ -87,14 +87,21 @@ const serialOpenHolds = new Map<MeshProtocol, SerialPort>();
 /** The port that each protocol used last, in the order in which they did. */
 const lastUsedPorts = new Map<MeshProtocol, SerialPort>();
 
+/** How many connects the user has started for each protocol. */
+const startedConnects = new Map<MeshProtocol, number>();
+
 /** How long a radio has to answer a connect before another protocol may open it again. */
 const SERIAL_ANSWER_LIMIT_MS = 30_000;
 
 /**
  * Ports that a connect of each protocol has opened, until the radio answers it. The app's own
- * reconnects are not in here.
+ * reconnects are not in here. When the user has replaced the connect by then, only the other
+ * protocols still wait, until the port is closed.
  */
-const unansweredPorts = new Map<MeshProtocol, { port: SerialPort; openedAt: number }>();
+const unansweredPorts = new Map<
+  MeshProtocol,
+  { port: SerialPort; openedAt: number; isReplaced?: boolean }
+>();
 
 /** Epoch of the serial auto-connect attempt currently inside open(), if any. */
 const serialClaimAttemptEpoch = new Map<MeshProtocol, number>();
@@ -114,17 +121,38 @@ export function publishSerialOpenHold(
  */
 export function noteSerialPortUser(protocol: MeshProtocol, port: SerialPort): void {
   for (const [other, tried] of unansweredPorts) {
-    if (other === protocol || portConflictsWithClaim(tried.port, port))
-      unansweredPorts.delete(other);
+    if (portConflictsWithClaim(tried.port, port)) unansweredPorts.delete(other);
   }
   lastUsedPorts.delete(protocol);
   lastUsedPorts.set(protocol, port);
 }
 
-/** The user disconnects `protocol`. A later connect that fails does not give it the port again. */
-export function endSerialPortUse(protocol: MeshProtocol): void {
-  unansweredPorts.delete(protocol);
-  lastUsedPorts.delete(protocol);
+/**
+ * A connect of `protocol` starts. If the user has started it and it fails, the port that the
+ * protocol has used is free. Once the user has started the next one, this one gives the protocol no
+ * right to a port any more.
+ */
+export function startSerialPortUse(
+  protocol: MeshProtocol,
+  opts?: { reopen?: boolean },
+): { hasOpened: () => void; hasAnswered: (port: SerialPort) => void } {
+  if (!opts?.reopen) {
+    unansweredPorts.delete(protocol);
+    lastUsedPorts.delete(protocol);
+    startedConnects.set(protocol, (startedConnects.get(protocol) ?? 0) + 1);
+  }
+  const connect = startedConnects.get(protocol);
+  const isNewest = () => startedConnects.get(protocol) === connect;
+  return {
+    hasOpened: () => {
+      const tried = unansweredPorts.get(protocol);
+      if (tried && !isNewest()) tried.isReplaced = true;
+    },
+    hasAnswered: (port) => {
+      if (isNewest()) noteSerialPortUser(protocol, port);
+      else if (unansweredPorts.get(protocol)?.port === port) unansweredPorts.delete(protocol);
+    },
+  };
 }
 
 export function getSerialOpenHold(protocol: MeshProtocol): SerialPort | null {
@@ -252,6 +280,11 @@ async function runExclusiveSerialClaim<T>(
   }
 }
 
+/** The user has not disconnected `protocol` from USB. */
+function isStillWanted(protocol: MeshProtocol): boolean {
+  return getRegisteredSerialDisconnectTargets().get(protocol)?.keepsLastPort?.() === true;
+}
+
 /** A connect of `protocol` opened `port` a moment ago, and the radio has not answered yet. */
 function isUnanswered(protocol: MeshProtocol, port: SerialPort): boolean {
   const tried = unansweredPorts.get(protocol);
@@ -262,16 +295,18 @@ function isUnanswered(protocol: MeshProtocol, port: SerialPort): boolean {
   );
 }
 
-/** Another protocol used `port` last, and the user has not ended that. */
+/** Another protocol used `port` last, of those that the user has not disconnected. */
 function isTakenFrom(protocol: MeshProtocol, port: SerialPort): boolean {
-  if (isUnanswered(protocol, port)) return false;
-  const users = [...lastUsedPorts].filter(([, used]) => portConflictsWithClaim(used, port));
+  if (isUnanswered(protocol, port) && !unansweredPorts.get(protocol)?.isReplaced) return false;
+  const users = [...lastUsedPorts].filter(
+    ([user, used]) =>
+      portConflictsWithClaim(used, port) && (user === protocol || isStillWanted(user)),
+  );
   const [lastUser, used] = users.at(-1) ?? [];
   if (lastUser === undefined || lastUser === protocol) return false;
   // That was another radio of the same kind, and it is unplugged.
   const isOwnRadio = used !== port && lastClaimedPorts.get(protocol) === port;
-  if (isOwnRadio && used?.connected === false) return false;
-  return getRegisteredSerialDisconnectTargets().get(lastUser)?.keepsLastPort?.() === true;
+  return !(isOwnRadio && used?.connected === false);
 }
 
 /** Another protocol has just opened `port` for the user, and waits for the radio to answer. */
@@ -457,7 +492,6 @@ export async function withExclusiveSerialPortClaim<T>(
     if (opts?.reopen && isTriedByAnother(claimingProtocol, port)) {
       throw new Error('Another protocol is connecting to this serial device');
     }
-    if (!opts?.reopen) unansweredPorts.delete(claimingProtocol);
     await releaseConflictingSerialSessionsUnlocked(claimingProtocol, port);
     const opened = await open();
     publishSerialOpenHold(claimingProtocol, port, opts);
@@ -481,5 +515,6 @@ export function resetSerialClaimStateForTests(): void {
   serialOpenHolds.clear();
   lastUsedPorts.clear();
   unansweredPorts.clear();
+  startedConnects.clear();
   serialClaimAttemptEpoch.clear();
 }

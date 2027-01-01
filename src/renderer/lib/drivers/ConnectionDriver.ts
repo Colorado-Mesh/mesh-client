@@ -29,9 +29,9 @@ import {
 } from '../serialClaimPeerRelease';
 import {
   getSerialOpenHold,
-  noteSerialPortUser,
   releasePublishedSerialOpenHold,
   releasePublishedSerialOpenHoldIfMatch,
+  startSerialPortUse,
 } from '../serialPortClaim';
 import type {
   ConnectionType,
@@ -209,6 +209,9 @@ class ConnectionDriver {
     params: TransportParams,
     opts?: { skipDiscoverSelf?: boolean },
   ): Promise<ConnectionDriverConnectResult> {
+    const isReopen = params.type === 'serial' && params.reopen === true;
+    // Not only when its turn comes: another protocol can reopen a port before that.
+    const serialPortUse = startSerialPortUse(protocolType as MeshProtocol, { reopen: isReopen });
     let applyStoredMeshcomOperatorCallsign:
       ((handle: unknown, identityId: string) => void) | undefined;
     if (protocolType === 'meshcom') {
@@ -277,6 +280,7 @@ class ConnectionDriver {
         throw err;
       } finally {
         this.openingIdentityId = null;
+        serialPortUse.hasOpened();
       }
       // Each serial open publishes its port.
       const serialPort = params.type === 'serial' ? getSerialOpenHold(meshType) : null;
@@ -319,13 +323,12 @@ class ConnectionDriver {
         };
         // Only an answer shows that this is a radio of this protocol. MeshCom is connected without
         // one, so there it is enough that the user has chosen the port.
-        const isReopen = params.type === 'serial' && params.reopen === true;
         let isPortInUse = info !== undefined || (meshType === 'meshcom' && !isReopen);
         const onAnswer = () => {
           touch();
           if (!serialPort || isPortInUse) return;
           isPortInUse = true;
-          noteSerialPortUser(meshType, serialPort);
+          serialPortUse.hasAnswered(serialPort);
         };
         // protocol-specific: MeshCom KISS/NET Console replays bytes queued before onData.
         // Destination matching needs the stored operator callsign already on the handle.
@@ -369,7 +372,7 @@ class ConnectionDriver {
           serialPort,
         });
         slotRegistered = true;
-        if (serialPort && isPortInUse) noteSerialPortUser(meshType, serialPort);
+        if (serialPort && isPortInUse) serialPortUse.hasAnswered(serialPort);
 
         setConnection(identityId, {
           status: 'connecting',

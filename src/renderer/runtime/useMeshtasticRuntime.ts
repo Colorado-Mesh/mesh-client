@@ -322,7 +322,6 @@ import {
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
 import {
-  endSerialPortUse,
   forgetLostSerialPort,
   getSerialOpenHold,
   maySerialConnectRetry,
@@ -3165,6 +3164,9 @@ export function useMeshtasticRuntime() {
     reconnectGenerationRef.current += 1;
     isReconnectingRef.current = false;
     meshtasticRfReconnectRef.current.cancel();
+    // The recovery after the wake looks for the radio itself.
+    serialRediscoveryStopRef.current?.();
+    serialRediscoveryStopRef.current = null;
   }, []);
 
   const onPowerResume = useCallback(() => {
@@ -3187,6 +3189,9 @@ export function useMeshtasticRuntime() {
       beginSerialPostWakeUntrustedWindow();
     }
     console.debug('[useMeshtasticRuntime] power resume — resetting reconnect budget');
+    // Also one that has started since the sleep.
+    serialRediscoveryStopRef.current?.();
+    serialRediscoveryStopRef.current = null;
     reconnectAttemptRef.current = 0;
     reconnectGenerationRef.current += 1;
     isReconnectingRef.current = false;
@@ -3703,7 +3708,6 @@ export function useMeshtasticRuntime() {
       stopWatchdog();
       stopGpsInterval();
       meshtasticExplicitDisconnectRef.current = true;
-      endSerialPortUse('meshtastic');
       serialRediscoveryStopRef.current?.();
       serialRediscoveryStopRef.current = null;
       isReconnectingRef.current = false;

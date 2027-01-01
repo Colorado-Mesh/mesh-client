@@ -90,7 +90,6 @@ import {
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
 import {
-  endSerialPortUse,
   forgetLostSerialPort,
   getSerialOpenHold,
   releasePublishedSerialOpenHold,
@@ -558,7 +557,6 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   const finalizeDriverDisconnect = useCallback(
     async (opts?: { disconnectDriver?: boolean }) => {
       explicitDisconnectRef.current = true;
-      endSerialPortUse('meshcom');
       const openGen = ++rfOpenGenerationRef.current;
       rfReconnectRef.current.cancel();
       reconnectAttemptRef.current = 0;
@@ -1526,7 +1524,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
 
   const onPowerSuspend = useCallback(() => {
     rfReconnectRef.current.cancel();
-  }, []);
+    // The recovery after the wake looks for the radio itself.
+    stopSerialRediscovery();
+  }, [stopSerialRediscovery]);
 
   const onPowerResume = useCallback(() => {
     if (!connectionParamsRef.current) {
@@ -1541,6 +1541,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       beginSerialPostWakeUntrustedWindow();
     }
     console.debug('[useMeshcomRuntime] power resume — resetting reconnect budget');
+    // Also one that has started since the sleep.
+    stopSerialRediscovery();
     // Invalidate any pending first BLE/serial open so its failure cannot disconnect wake reconnect.
     rfOpenGenerationRef.current += 1;
     reconnectAttemptRef.current = 0;
@@ -1551,7 +1553,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     setState((prev) => (prev.serialNeedsReselect ? { ...prev, serialNeedsReselect: false } : prev));
     // Wake stagger is owned by usePowerRecovery (~12s); reconnect immediately when scheduled.
     handleConnectionLostRef.current();
-  }, []);
+  }, [stopSerialRediscovery]);
 
   const releaseSerialHoldRef = useRef<() => Promise<void>>(async () => {});
   releaseSerialHoldRef.current = async () => {

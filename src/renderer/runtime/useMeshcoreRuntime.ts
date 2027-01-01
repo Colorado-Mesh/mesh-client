@@ -715,7 +715,6 @@ import {
 } from '../lib/serialPortAutoRediscovery';
 import {
   bindSerialClaimAttemptEpoch,
-  endSerialPortUse,
   forgetLostSerialPort,
   getSerialOpenHold,
   maySerialConnectRetry,
@@ -5190,7 +5189,6 @@ export function useMeshcoreRuntime() {
     async (opts?: { disconnectDriver?: boolean }) => {
       const disconnectDriver = opts?.disconnectDriver !== false;
       meshcoreExplicitDisconnectRef.current = true;
-      endSerialPortUse('meshcore');
       meshcoreRadioSessionRef.current += 1;
       meshcoreReopeningIdentityRef.current = null;
       // Ends a connect that still waits for the older radio to close.
@@ -5962,6 +5960,9 @@ export function useMeshcoreRuntime() {
     meshcoreReconnectGenerationRef.current += 1;
     meshcoreIsReconnectingRef.current = false;
     meshcoreRfReconnectRef.current.cancel();
+    // The recovery after the wake looks for the radio itself.
+    serialRediscoveryStopRef.current?.();
+    serialRediscoveryStopRef.current = null;
   }, []);
 
   const onPowerResume = useCallback(() => {
@@ -5982,6 +5983,9 @@ export function useMeshcoreRuntime() {
       beginSerialPostWakeUntrustedWindow();
     }
     console.debug('[useMeshcoreRuntime] power resume — resetting reconnect budget');
+    // Also one that has started since the sleep.
+    serialRediscoveryStopRef.current?.();
+    serialRediscoveryStopRef.current = null;
     meshcoreReconnectAttemptRef.current = 0;
     meshcoreReconnectGenerationRef.current += 1;
     meshcoreIsReconnectingRef.current = false;

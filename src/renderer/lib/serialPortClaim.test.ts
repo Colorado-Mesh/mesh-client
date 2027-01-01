@@ -41,7 +41,6 @@ import {
 import {
   bindSerialClaimAttemptEpoch,
   cancelAllLoraRfAutoConnect,
-  endSerialPortUse,
   forgetLostSerialPort,
   getSerialOpenHold,
   listAnyInAppSerialHolders,
@@ -53,6 +52,7 @@ import {
   releasePublishedSerialOpenHold,
   resetSerialClaimStateForTests,
   snapshotLoraSerialConnected,
+  startSerialPortUse,
   withExclusiveSerialPortClaim,
 } from './serialPortClaim';
 import { loadLastSerialPortSignature } from './serialPortSignature';
@@ -447,6 +447,33 @@ describe('serialPortClaim', () => {
       await expect(reopen()).resolves.toBe('opened');
     });
 
+    it('goes back to the one that used it before the one that the user has disconnected', async () => {
+      meshcoreWithoutLink(false);
+      registerMeshtasticSerialDisconnectTarget({
+        isSerialConnected: () => false,
+        onDisconnected: vi.fn(),
+        keepsLastPort: () => true,
+      });
+
+      await expect(
+        withExclusiveSerialPortClaim('meshcom', port, open, { reopen: true }),
+      ).rejects.toThrow('taken');
+      await expect(reopen()).resolves.toBe('opened');
+    });
+
+    it.each(['connect', 'reconnect'])(
+      'is not for a %s that the radio answers after the user has started the next one',
+      async (kind) => {
+        noteSerialPortUser('meshtastic', port);
+        meshcoreWithoutLink(true);
+        const older = startSerialPortUse('meshcore', { reopen: kind === 'reconnect' });
+        startSerialPortUse('meshcore');
+        older.hasAnswered(port);
+
+        await expect(reopen()).resolves.toBe('opened');
+      },
+    );
+
     it('is opened again by the one that used it last', async () => {
       meshcoreWithoutLink(true);
       noteSerialPortUser('meshtastic', port);
@@ -502,6 +529,30 @@ describe('serialPortClaim', () => {
       await expect(reopen()).rejects.toThrow('taken');
     });
 
+    it('is left to the next connect of the other one when another device answers the one before', async () => {
+      noteSerialPortUser('meshtastic', port);
+      meshcoreWithoutLink(true);
+      const older = startSerialPortUse('meshcore');
+      startSerialPortUse('meshcore');
+      publishSerialOpenHold('meshcore', port);
+      older.hasAnswered(otherDevice);
+
+      await expect(reopen()).rejects.toThrow('Another protocol is connecting');
+    });
+
+    it('is left to the other one until the port of a connect that the user replaced is closed', async () => {
+      noteSerialPortUser('meshtastic', port);
+      meshcoreWithoutLink(true);
+      const older = startSerialPortUse('meshcore');
+      startSerialPortUse('meshcore');
+      publishSerialOpenHold('meshcore', port);
+      older.hasOpened();
+
+      await expect(reopen()).rejects.toThrow('Another protocol is connecting');
+      await releasePublishedSerialOpenHold('meshcore');
+      await expect(reopen()).resolves.toBe('opened');
+    });
+
     it('is left to a connect of the other one that had to open it again', async () => {
       noteSerialPortUser('meshtastic', port);
       meshcoreWithoutLink(true);
@@ -515,7 +566,7 @@ describe('serialPortClaim', () => {
       noteSerialPortUser('meshtastic', port);
       meshcoreWithoutLink(true);
       publishSerialOpenHold('meshcore', port);
-      endSerialPortUse('meshcore');
+      await releasePublishedSerialOpenHold('meshcore');
 
       await expect(reopen()).resolves.toBe('opened');
     });
@@ -551,6 +602,11 @@ describe('serialPortClaim', () => {
       const open = () => Promise.reject(new Error('Failed to open serial port.'));
       await expect(withExclusiveSerialPortClaim('meshcore', port, open)).rejects.toThrow('open');
     };
+    const answeredOnce = async () => {
+      await withExclusiveSerialPortClaim('meshcore', port, () => Promise.resolve());
+      noteSerialPortUser('meshcore', port);
+      await releasePublishedSerialOpenHold('meshcore');
+    };
     const openedFor = (held: SerialPort) => () => {
       publishSerialOpenHold('meshtastic', held, { reopen: true });
     };
@@ -575,11 +631,14 @@ describe('serialPortClaim', () => {
         may: true,
       },
       { first: 'not opened', fails: notOpened, since: 'opened', run: openedFor(port), may: true },
+      { first: 'answered', fails: answeredOnce, since: 'opened', run: openedFor(port), may: true },
       { first: 'not opened', fails: notOpened, since: 'answered', run: answered, may: false },
       {
         first: 'not opened, no answer to an earlier connect',
         fails: async () => {
           await noAnswer();
+          // The driver does this at the start of each connect.
+          startSerialPortUse('meshcore');
           await notOpened();
         },
         since: 'opened',
