@@ -2790,12 +2790,13 @@ describe('App accessibility', () => {
 });
 
 describe('App raw packet label callback', () => {
-  it('captures the active protocol and node map with plain useCallback for render-time labels', () => {
+  it('captures the active protocol and node map for render-time labels without App scope retention', () => {
     const source = readFileSync(join(__dirname, 'App.tsx'), 'utf-8');
-    expect(source).toContain('const rawPacketGetNodeLabel = useCallback(');
-    expect(source).toMatch(
-      /nodeLabelForRawPacket\(nodesForUi\.get\(id\), id, protocol\)[\s\S]*?\[nodesForUi, protocol\]/,
+    expect(source).toContain('const rawPacketGetNodeLabel = useMemo(');
+    expect(source).toContain(
+      'appScopedCallbacks.createRawPacketNodeLabelGetter(nodesForUi, protocol)',
     );
+    expect(source).not.toContain('const rawPacketGetNodeLabel = useCallback');
     expect(source).not.toContain('const rawPacketGetNodeLabel = useScopeSafeCallback');
   });
 });
