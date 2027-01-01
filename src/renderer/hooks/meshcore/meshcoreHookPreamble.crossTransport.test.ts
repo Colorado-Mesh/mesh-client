@@ -65,6 +65,17 @@ describe('meshcoreCrossTransportMatch', () => {
     expect(meshcoreCrossTransportMatch(first, second)).toBe(false);
   });
 
+  it('matches one more MQTT copy only when the row has a radio copy', () => {
+    const second = 1_700_000_000_000;
+    const again = baseMsg({ receivedVia: 'mqtt', timestamp: second + 900 });
+
+    const both = baseMsg({ receivedVia: 'both', timestamp: second });
+    expect(meshcoreCrossTransportMatch(both, again)).toBe(true);
+    // The milliseconds of MQTT tell two messages of one second apart.
+    const mqtt = baseMsg({ receivedVia: 'mqtt', timestamp: second + 100 });
+    expect(meshcoreCrossTransportMatch(mqtt, again)).toBe(false);
+  });
+
   it('matches stub senders by display name across transports', () => {
     const stubId = meshcoreChatStubNodeIdFromDisplayName('NVON 01');
     const mqtt = baseMsg({

@@ -148,6 +148,45 @@ describe('a MeshCore channel reply that comes over the radio and MQTT', () => {
     },
   );
 
+  describe.each([
+    ['a message', 'more', NaN],
+    ['a reply', '@[Alice] more', 0],
+  ])('%s', (_what, text, parent) => {
+    it.each<[(Transport | 'restart')[]]>([
+      [['mqtt', 'rf', 'mqtt']],
+      [['rf', 'mqtt', 'mqtt']],
+      [['mqtt', 'rf', 'restart', 'mqtt']],
+    ])('is one message when MQTT brings it again after both copies (%s)', async (steps) => {
+      hear('rf', 'Alice', 'first', START);
+      for (const step of steps) {
+        if (step === 'restart') await restart();
+        else hear(step, 'Bob', text, START + 5_347);
+      }
+
+      expect(rows('more')).toEqual([[5_000, parent, 'both']]);
+    });
+
+    it('stays apart from an equal one of the next second', () => {
+      hear('rf', 'Alice', 'first', START);
+      hear('rf', 'Bob', text, START + 5_347);
+      hear('mqtt', 'Bob', text, START + 5_347);
+      hear('mqtt', 'Bob', text, START + 6_100);
+
+      expect(rows('more')).toEqual([
+        [5_000, parent, 'both'],
+        [6_100, parent, 'mqtt'],
+      ]);
+    });
+  });
+
+  it('keeps the same words to somebody and to everybody apart', () => {
+    hear('rf', 'Bob', 'hello', START + 100);
+    hear('mqtt', 'Bob', 'hello', START + 100);
+    hear('mqtt', 'Bob', '@[Carol] hello', START + 900);
+
+    expect(rows('hello')).toHaveLength(2);
+  });
+
   it('is one message when this app does not have the answered message', () => {
     hear('rf', 'Alice', '@[Alice] more', START + 5_347);
     hear('mqtt', 'Alice', '@[Alice] more', START + 5_347);

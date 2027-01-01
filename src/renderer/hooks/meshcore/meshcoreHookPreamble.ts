@@ -426,6 +426,15 @@ function meshcoreTransportsAreCross(existing: ChatMessage, incoming: ChatMessage
   return true;
 }
 
+/** MQTT can bring a message once more after its radio copy, which names it by second and text. */
+function meshcoreIsRepeatedCopy(existing: ChatMessage, incoming: ChatMessage): boolean {
+  if (existing.receivedVia !== 'both') return false;
+  const existingWire = existing.meshcoreDedupeKey;
+  const incomingWire = incoming.meshcoreDedupeKey;
+  if (existingWire != null && incomingWire != null && existingWire !== incomingWire) return false;
+  return Math.floor(existing.timestamp / 1000) === Math.floor(incoming.timestamp / 1000);
+}
+
 function meshcoreReceivedViaMerged(
   existing: ChatMessage['receivedVia'],
   incoming: ChatMessage['receivedVia'],
@@ -474,7 +483,12 @@ export function meshcoreCrossTransportMatch(
   incoming: ChatMessage,
   windowMs: number = MESHCORE_CROSS_TRANSPORT_DEDUP_WINDOW_MS,
 ): boolean {
-  if (!meshcoreTransportsAreCross(existing, incoming)) return false;
+  if (
+    !meshcoreTransportsAreCross(existing, incoming) &&
+    !meshcoreIsRepeatedCopy(existing, incoming)
+  ) {
+    return false;
+  }
   if (!meshcoreSenderMatchesForDedup(existing, incoming)) return false;
   if (existing.channel !== incoming.channel) return false;
   if ((existing.to ?? undefined) !== (incoming.to ?? undefined)) return false;
