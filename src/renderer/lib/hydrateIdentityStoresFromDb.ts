@@ -38,6 +38,7 @@ import { loadPersistedMeshcoreSelfNodeId } from './meshcoreLastSelfNodeId';
 import { rebuildMeshcoreDedupeIndex } from './meshcoreMessageDedupeIndex';
 import { trimMeshcoreChatMessages } from './meshcoreMessageMemoryWindow';
 import { meshcoreMessageStoreId } from './meshcoreStoreDedup';
+import { getActiveMeshProfileHistoryIdentityId } from './meshProfiles/meshProfileHistoryIdentity';
 import { ensureMeshtasticChatSenderInNodeStore } from './meshtastic/meshtasticChatSenderNode';
 import {
   buildMeshtasticNodeMapFromDbRows,
@@ -48,6 +49,7 @@ import {
 import { getMeshtasticMessageLoadLimit } from './meshtasticMessageLoadLimit';
 import { trimNodeStoreWorkingSet } from './nodeRetentionPolicy';
 import { lastHeardToUnixSeconds } from './nodeStatus';
+import { OFFLINE_MESHCORE_IDENTITY_ID } from './offlineProtocolIdentities';
 import { measureRendererTimingAsync } from './rendererTimings';
 import { registerReticulumDestinationHash, reticulumHashToNodeId } from './reticulum/destHash';
 import { MAX_MESH_ENTITY_CAP } from './sessionMemoryCaps';
@@ -408,16 +410,26 @@ async function hydrateMeshtasticIdentity(
   const nodesMode = opts.nodesMode ?? 'upsert';
   const nodeHydrationLimit = opts.nodeHydrationLimit ?? IDENTITY_HYDRATION_INITIAL_NODE_LIMIT;
   if (loadNodes && loadMessages) {
-    const snap = await window.electronAPI.db.getMeshtasticIdentityHydration(
-      identityId,
-      getMeshtasticMessageLoadLimit(),
-      nodeHydrationLimit,
-    );
+    const meshcoreId = getActiveMeshProfileHistoryIdentityId('meshcore');
+    const [snap, profileContacts] = await Promise.all([
+      window.electronAPI.db.getMeshtasticIdentityHydration(
+        identityId,
+        getMeshtasticMessageLoadLimit(),
+        nodeHydrationLimit,
+      ),
+      // The MeshCore contacts in the snapshot are always those of Home.
+      meshcoreId === OFFLINE_MESHCORE_IDENTITY_ID
+        ? null
+        : window.electronAPI.db.getMeshcoreContacts(meshcoreId),
+    ]);
     if (isCurrent.nodes()) {
       applyMeshtasticNodesFromRows(
         identityId,
         snap.nodes,
-        snap.meshcoreContacts as { node_id: number; hops_away: number | null }[],
+        (profileContacts ?? snap.meshcoreContacts) as {
+          node_id: number;
+          hops_away: number | null;
+        }[],
         nodesMode,
       );
     }

@@ -865,6 +865,19 @@ describe('hydrateIdentityStoresFromDb', () => {
     expect(getMc).toHaveBeenCalled();
   });
 
+  it('does not read the MeshCore contacts of Home twice for the hops', async () => {
+    vi.spyOn(window.electronAPI.db, 'getMeshtasticIdentityHydration').mockResolvedValue({
+      nodes: [],
+      meshcoreContacts: [],
+      messages: [],
+    });
+    const getContacts = vi.spyOn(window.electronAPI.db, 'getMeshcoreContacts');
+
+    await hydrateIdentityStoresFromDb('meshtastic', ID_MT, { nodes: true, messages: true });
+
+    expect(getContacts).not.toHaveBeenCalled();
+  });
+
   it('syncNodesMapToIdentityStore upserts MeshCore runtime node map into Zustand', () => {
     const nodes = new Map([
       [

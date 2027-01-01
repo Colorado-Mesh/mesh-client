@@ -10,9 +10,9 @@ import { MAX_IN_MEMORY_CHAT_MESSAGES, trimChatMessagesToMax } from './chatInMemo
 import { observeSavedChatReceivedAt } from './chatReceiveOrder';
 import { meshtasticHwModelName } from './hardwareModels';
 import { meshcoreHwModelIsContactTypeLabel } from './meshcoreUtils';
+import { getActiveMeshProfileHistoryIdentityId } from './meshProfiles/meshProfileHistoryIdentity';
 import { getMeshtasticMessageLoadLimit } from './meshtasticMessageLoadLimit';
 import { normalizeLastHeardMs } from './nodeStatus';
-import { OFFLINE_MESHCORE_IDENTITY_ID } from './offlineProtocolIdentities';
 import type { ChatMessage, MeshNode } from './types';
 
 const LEGACY_ROLE_STRINGS: Record<string, number> = {
@@ -122,7 +122,7 @@ export async function loadMeshtasticNodeMapFromDb(
 ): Promise<Map<number, MeshNode>> {
   const [savedNodes, meshcoreContacts] = await Promise.all([
     window.electronAPI.db.getNodes(nodeHydrationLimit),
-    window.electronAPI.db.getMeshcoreContacts(OFFLINE_MESHCORE_IDENTITY_ID),
+    window.electronAPI.db.getMeshcoreContacts(getActiveMeshProfileHistoryIdentityId('meshcore')),
   ]);
   return buildMeshtasticNodeMapFromDbRows(savedNodes, meshcoreContacts as MeshcoreContactHopRow[]);
 }
