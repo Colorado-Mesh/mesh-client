@@ -86,6 +86,8 @@ export interface MeshTransportParamOptions {
   peripheralId?: string;
   portSignature?: string;
   host?: string;
+  /** See `TransportParams`. Only for serial. */
+  reopen?: boolean;
 }
 
 /**
@@ -102,7 +104,11 @@ function buildMeshTransportParams(
     case 'ble':
       return { type: 'ble', peripheralId: opts.peripheralId };
     case 'serial':
-      return { type: 'serial', portSignature: opts.portSignature };
+      return {
+        type: 'serial',
+        portSignature: opts.portSignature,
+        ...(opts.reopen ? { reopen: true } : {}),
+      };
     case 'http':
       return { type: 'http', host: opts.host ?? '' };
     case 'tcp':

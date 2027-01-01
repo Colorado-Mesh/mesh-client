@@ -38,6 +38,8 @@ export type TransportParams =
        * gesture). MeshCom serial auto-connect / reconnect sets this; manual Connect omits it.
        */
       allowPortPicker?: boolean;
+      /** The app opens a lost link again by itself, so it leaves a port that was taken since. */
+      reopen?: boolean;
     }
   | { type: 'http'; host: string }
   | { type: 'tcp'; host: string }

@@ -17,6 +17,9 @@ export const SERIAL_NO_MATCH_ERROR = 'No matching previously used serial device 
  */
 export const SERIAL_MULTIPLE_MATCH_ERROR = 'Multiple matching serial devices found';
 
+/** Thrown when a reconnect finds that its port belongs to another protocol by now. */
+export const SERIAL_PORT_TAKEN_ERROR = 'Another protocol uses this serial device now';
+
 export interface SerialPortSignature {
   usbVendorId?: number;
   usbProductId?: number;
@@ -130,6 +133,11 @@ export function isAmbiguousSerialPortMatchError(err: unknown): boolean {
 export function isSerialNoMatchError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
   return msg.includes(SERIAL_NO_MATCH_ERROR);
+}
+
+export function isSerialPortTakenError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.includes(SERIAL_PORT_TAKEN_ERROR);
 }
 
 /**

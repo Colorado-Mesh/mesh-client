@@ -321,10 +321,13 @@ import {
   startSerialBackoffNudge,
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
-import { getSerialOpenHold, releasePublishedSerialOpenHold } from '../lib/serialPortClaim';
+import {
+  forgetLostSerialPort,
+  getSerialOpenHold,
+  releasePublishedSerialOpenHold,
+} from '../lib/serialPortClaim';
 import {
   escalateSerialReconnectExhaustion,
-  forgetGrantedSerialPortBestEffort,
   SERIAL_DEAD_THRESHOLD_MS,
   SERIAL_STALE_THRESHOLD_MS,
 } from '../lib/serialPortRecovery';
@@ -2556,6 +2559,7 @@ export function useMeshtasticRuntime() {
         httpAddress?: string;
         blePeripheralId?: string;
         lastSerialPortId?: string | null;
+        reopen?: boolean;
       },
     ): Promise<{ device: MeshDevice; driverIdentityId: string; transportId: string }> => {
       const transportOpts = rfConnectionTransportOpts(type, fields);
@@ -2569,6 +2573,7 @@ export function useMeshtasticRuntime() {
           transportOpts.type === 'http' || transportOpts.type === 'tcp'
             ? transportOpts.httpAddress
             : undefined,
+        reopen: fields.reopen,
       });
       const { identityId, transportId } = await connectionDriver.connect('meshtastic', params);
       // Read this open's slot, not the identity's first slot: a superseded attempt can still be
@@ -3012,7 +3017,7 @@ export function useMeshtasticRuntime() {
               }
             },
             onTimeout: () => {
-              void forgetGrantedSerialPortBestEffort(exhaustedSerialPort);
+              void forgetLostSerialPort('meshtastic', exhaustedSerialPort);
             },
           });
         }
@@ -3044,6 +3049,7 @@ export function useMeshtasticRuntime() {
           httpAddress: params.httpAddress,
           blePeripheralId: params.blePeripheralId,
           lastSerialPortId: params.lastSerialPortId,
+          reopen: true,
         });
         const { device, driverIdentityId, transportId } = opened;
         if (isSuperseded()) {
@@ -3498,6 +3504,9 @@ export function useMeshtasticRuntime() {
         connectionParamsRef.current.serialPort = getSerialPortFromMeshTransport(
           activeDevice.transport,
         );
+        // The port that the user has just picked. Without an id, a reconnect asks them to pick again.
+        connectionParamsRef.current.lastSerialPortId =
+          loadLastSerialPortId() ?? connectionParamsRef.current.lastSerialPortId;
       }
       // Manual BLE connects (e.g. ConnectionPanel's Reconnect button) may call
       // prepareRfConnect without a peripheralId; backfill it here so a later automatic
@@ -6010,6 +6019,8 @@ export function useMeshtasticRuntime() {
       },
       onDisconnected: () => handleConnectionLostRef.current(),
       releaseHold: () => releaseSerialHoldRef.current(),
+      keepsLastPort: () =>
+        connectionParamsRef.current?.type === 'serial' && !meshtasticExplicitDisconnectRef.current,
     });
     return () => registerMeshtasticSerialDisconnectTarget(null);
   }, []);

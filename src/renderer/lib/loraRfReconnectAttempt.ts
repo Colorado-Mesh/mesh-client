@@ -17,6 +17,7 @@ import { createBleReconnectTransportCleanup } from './bleReconnectLateTransport'
 import { errLikeToLogString } from './errLikeToLogString';
 import type { RfReconnectController } from './rfReconnectController';
 import { rfMaxReconnectAttemptsForTransport } from './rfReconnectShared';
+import { isSerialPortTakenError } from './serialPortSignature';
 import { delayUnlessSuspended } from './systemPowerState';
 import { BLE_RECONNECT_ATTEMPT_BUDGET_MS } from './timeConstants';
 import { windowsBleAutoReconnectSkip } from './windowsBlePairing';
@@ -356,6 +357,15 @@ export async function runLoraRfReconnectAttempt<TParams>(
       lateTransport,
     });
     if (
+      isSerialPortTakenError(err) &&
+      deps.isReconnecting.get() &&
+      deps.generation.get() === generation
+    ) {
+      // The user gave the radio to another protocol. Another attempt could only take it back.
+      deps.attemptCounter.set(0);
+      deps.isReconnecting.set(false);
+      deps.setDisconnectedUi({ connectionLoss: true });
+    } else if (
       action === 'retry' &&
       !deps.deferredReconnect.get() &&
       deps.isReconnecting.get() &&

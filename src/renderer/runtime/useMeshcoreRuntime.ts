@@ -715,12 +715,12 @@ import {
 } from '../lib/serialPortAutoRediscovery';
 import {
   bindSerialClaimAttemptEpoch,
+  forgetLostSerialPort,
   getSerialOpenHold,
   releasePublishedSerialOpenHold,
 } from '../lib/serialPortClaim';
 import {
   escalateSerialReconnectExhaustion,
-  forgetGrantedSerialPortBestEffort,
   SERIAL_STALE_THRESHOLD_MS,
   SERIAL_WATCHDOG_INTERVAL_MS,
 } from '../lib/serialPortRecovery';
@@ -5468,7 +5468,7 @@ export function useMeshcoreRuntime() {
               }
             },
             onTimeout: () => {
-              void forgetGrantedSerialPortBestEffort(exhaustedSerialPort);
+              void forgetLostSerialPort('meshcore', exhaustedSerialPort);
             },
           });
         }
@@ -5497,6 +5497,7 @@ export function useMeshcoreRuntime() {
           host: params.rfType === 'tcp' ? (params.httpAddress ?? 'localhost') : undefined,
           portSignature:
             params.rfType === 'serial' ? (params.serialPortId ?? undefined) : undefined,
+          reopen: true,
         });
         const { driverIdentityId, transportId } = opened;
         if (isSuperseded()) {
@@ -12816,6 +12817,9 @@ export function useMeshcoreRuntime() {
       },
       onDisconnected: () => handleMeshcoreConnectionLostRef.current(),
       releaseHold: () => releaseSerialHoldRef.current(),
+      keepsLastPort: () =>
+        meshcoreConnectionParamsRef.current?.rfType === 'serial' &&
+        !meshcoreExplicitDisconnectRef.current,
     });
     return () => registerMeshcoreSerialDisconnectTarget(null);
   }, []);

@@ -9,6 +9,7 @@ vi.mock('./protocolRfAutoConnectGate', () => ({
 }));
 
 vi.mock('./serialPortSignature', () => ({
+  SERIAL_PORT_TAKEN_ERROR: 'taken',
   getPortSignature: vi.fn((port: SerialPort) => port.getInfo()),
   loadLastSerialPortSignature: vi.fn(() => null),
   signaturesEqual: vi.fn(
@@ -40,9 +41,11 @@ import {
 import {
   bindSerialClaimAttemptEpoch,
   cancelAllLoraRfAutoConnect,
+  forgetLostSerialPort,
   getSerialOpenHold,
   listAnyInAppSerialHolders,
   listInAppSerialHolders,
+  noteSerialPortUser,
   publishSerialOpenHold,
   releaseConflictingSerialSessions,
   resetSerialClaimStateForTests,
@@ -396,5 +399,120 @@ describe('serialPortClaim', () => {
     expect(releaseHold).toHaveBeenCalledTimes(1);
     expect(meshtasticStillHolding).toBe(false);
     await expect(open()).resolves.toBeUndefined();
+  });
+
+  describe('a port that another protocol has used since', () => {
+    const port = makePort({ usbVendorId: 0x303a, usbProductId: 0x1001 });
+    const samePortAgain = makePort({ usbVendorId: 0x303a, usbProductId: 0x1001 });
+    const otherDevice = makePort({ usbVendorId: 0x10c4, usbProductId: 0xea60 });
+    const open = vi.fn(() => Promise.resolve('opened'));
+    const reopen = (claimed = port) =>
+      withExclusiveSerialPortClaim('meshtastic', claimed, open, { reopen: true });
+    /** MeshCore has no link. */
+    function meshcoreWithoutLink(keepsLastPort: boolean) {
+      const releaseHold = vi.fn(() => Promise.resolve());
+      registerMeshcoreSerialDisconnectTarget({
+        isSerialConnected: () => false,
+        onDisconnected: vi.fn(),
+        releaseHold,
+        keepsLastPort: () => keepsLastPort,
+      });
+      return releaseHold;
+    }
+
+    beforeEach(() => {
+      open.mockClear();
+      vi.mocked(isProtocolSerialRfAutoConnectInFlight).mockReturnValue(false);
+      noteSerialPortUser('meshtastic', port);
+      noteSerialPortUser('meshcore', port);
+    });
+
+    it.each([
+      { which: 'the same port', claimed: port },
+      { which: 'a new port object of the device', claimed: samePortAgain },
+    ])('is not opened again: $which', async ({ claimed }) => {
+      const releaseHold = meshcoreWithoutLink(true);
+
+      await expect(reopen(claimed)).rejects.toThrow('taken');
+      expect(open).not.toHaveBeenCalled();
+      expect(releaseHold).not.toHaveBeenCalled();
+    });
+
+    it('is opened again when the user has disconnected the other one', async () => {
+      meshcoreWithoutLink(false);
+
+      await expect(reopen()).resolves.toBe('opened');
+    });
+
+    it('is opened again by the one that used it last', async () => {
+      meshcoreWithoutLink(true);
+      noteSerialPortUser('meshtastic', port);
+
+      await expect(reopen()).resolves.toBe('opened');
+    });
+
+    it('does not keep another USB device from being opened again', async () => {
+      meshcoreWithoutLink(true);
+
+      await expect(reopen(otherDevice)).resolves.toBe('opened');
+    });
+
+    it('is taken by a connect that is not a reconnect', async () => {
+      meshcoreWithoutLink(true);
+
+      await expect(withExclusiveSerialPortClaim('meshtastic', port, open)).resolves.toBe('opened');
+    });
+
+    it('is still opened again when the other one has only opened it', async () => {
+      noteSerialPortUser('meshtastic', port);
+      meshcoreWithoutLink(true);
+      publishSerialOpenHold('meshcore', port);
+
+      await expect(reopen()).resolves.toBe('opened');
+      expect(getSerialOpenHold('meshcore')).toBeNull();
+    });
+  });
+
+  describe('the permission for a port that a protocol no longer looks for', () => {
+    const lost = () => {
+      const forget = vi.fn(() => Promise.resolve());
+      const port = Object.assign(makePort({ usbVendorId: 0x303a, usbProductId: 0x1001 }), {
+        forget,
+      });
+      return { port, forget };
+    };
+
+    it('is given up', async () => {
+      const { port, forget } = lost();
+      noteSerialPortUser('meshtastic', port);
+      publishSerialOpenHold('meshtastic', port);
+
+      await forgetLostSerialPort('meshtastic', port);
+
+      expect(forget).toHaveBeenCalledOnce();
+    });
+
+    it('is kept while another protocol has the port open', async () => {
+      const { port, forget } = lost();
+      publishSerialOpenHold('meshcore', port);
+
+      await forgetLostSerialPort('meshtastic', port);
+
+      expect(forget).not.toHaveBeenCalled();
+    });
+
+    it('is kept while another protocol waits for it', async () => {
+      const { port, forget } = lost();
+      noteSerialPortUser('meshcore', port);
+      registerMeshcoreSerialDisconnectTarget({
+        isSerialConnected: () => false,
+        onDisconnected: vi.fn(),
+        keepsLastPort: () => true,
+      });
+
+      await forgetLostSerialPort('meshtastic', port);
+
+      expect(forget).not.toHaveBeenCalled();
+    });
   });
 });

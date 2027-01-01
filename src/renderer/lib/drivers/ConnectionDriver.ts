@@ -29,6 +29,7 @@ import {
 } from '../serialClaimPeerRelease';
 import {
   getSerialOpenHold,
+  noteSerialPortUser,
   releasePublishedSerialOpenHold,
   releasePublishedSerialOpenHoldIfMatch,
 } from '../serialPortClaim';
@@ -316,13 +317,24 @@ class ConnectionDriver {
           const slot = this.slots.get(transportId);
           if (slot) slot.lastDataAt = Date.now();
         };
+        // The user chose this port for this protocol. The app itself can open the wrong one: only
+        // an answer from the radio shows that it is not.
+        let isPortInUse = info !== undefined || !(params.type === 'serial' && params.reopen);
+        const onAnswer = () => {
+          touch();
+          if (!serialPort || isPortInUse) return;
+          isPortInUse = true;
+          noteSerialPortUser(meshType, serialPort);
+        };
         // protocol-specific: MeshCom KISS/NET Console replays bytes queued before onData.
         // Destination matching needs the stored operator callsign already on the handle.
         applyStoredMeshcomOperatorCallsign?.(handle, resolvedIdentityId);
         teardown = protocol.subscribe(
           handle,
           (event) => {
-            touch();
+            // The libraries report a status also without the radio.
+            if (event.type === 'device_status') touch();
+            else onAnswer();
             try {
               packetRouter.dispatch(event, resolvedIdentityId);
             } catch (err) {
@@ -356,6 +368,7 @@ class ConnectionDriver {
           serialPort,
         });
         slotRegistered = true;
+        if (serialPort && isPortInUse) noteSerialPortUser(meshType, serialPort);
 
         setConnection(identityId, {
           status: 'connecting',
@@ -384,6 +397,7 @@ class ConnectionDriver {
             'mcL0820 [ConnectionDriver] destroy after connect setup failure ' + String(e),
           );
         });
+        await releasePublishedSerialOpenHoldIfMatch(meshType, serialPort);
         if (createdProvisional) removeIdentityFromStore(identityId);
         throw err;
       }

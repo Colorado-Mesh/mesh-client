@@ -11,6 +11,7 @@ import {
   runLoraRfReconnectAttempt,
 } from './loraRfReconnectAttempt';
 import { createRfReconnectController } from './rfReconnectController';
+import { SERIAL_PORT_TAKEN_ERROR } from './serialPortSignature';
 import { loadRendererLibSource } from './sourceContractTestHelpers';
 import { setSystemSuspended } from './systemPowerState';
 import { BLE_RECONNECT_ATTEMPT_BUDGET_MS } from './timeConstants';
@@ -351,6 +352,29 @@ describe('runLoraRfReconnectAttempt', () => {
     await runAttempt();
     expect(onAttemptError).toHaveBeenCalled();
     expect(scheduleAttempt).toHaveBeenCalled();
+  });
+
+  it('stops when another protocol has taken its USB port', async () => {
+    params = { type: 'serial' };
+    runOpenAndAttach.mockRejectedValue(new Error(SERIAL_PORT_TAKEN_ERROR));
+    await runAttempt();
+    expect(onAttemptError).toHaveBeenCalledOnce();
+    expect(scheduleAttempt).not.toHaveBeenCalled();
+    expect(isReconnecting.get()).toBe(false);
+    expect(controller.isReconnecting).toBe(false);
+    expect(setDisconnectedUi).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the state to a newer connect when its USB port was taken', async () => {
+    params = { type: 'serial' };
+    runOpenAndAttach.mockRejectedValue(new Error(SERIAL_PORT_TAKEN_ERROR));
+    onAttemptError.mockImplementation(() => {
+      generation.set(generation.get() + 1);
+      return Promise.resolve('defer');
+    });
+    await runAttempt();
+    expect(setDisconnectedUi).not.toHaveBeenCalled();
+    expect(isReconnecting.get()).toBe(true);
   });
 
   it('does not log late reject for an in-budget open failure', async () => {

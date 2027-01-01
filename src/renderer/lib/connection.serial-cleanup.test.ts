@@ -132,12 +132,13 @@ describe('connection serial cleanup', () => {
       },
     );
 
-    const reconnectPromise = reconnectSerial('saved-port');
+    const reconnectPromise = reconnectSerial('saved-port', { reopen: true });
     await vi.waitFor(() => {
       expect(withExclusiveSerialPortClaim).toHaveBeenCalledWith(
         'meshtastic',
         port,
         expect.any(Function),
+        { reopen: true },
       );
     });
     expect(port.close).not.toHaveBeenCalled();

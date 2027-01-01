@@ -211,12 +211,13 @@ describe('createMeshCoreConnection serial', () => {
       },
     });
 
-    await reconnectMeshcoreSerial(portId);
+    await reconnectMeshcoreSerial(portId, { reopen: true });
 
     expect(withExclusiveSerialPortClaim).toHaveBeenCalledWith(
       'meshcore',
       port,
       expect.any(Function),
+      { reopen: true },
     );
     expect(closeSerialPortIfOpen).toHaveBeenCalledWith(port);
     expect(port.open).toHaveBeenCalledWith({ baudRate: 115200 });

@@ -90,13 +90,13 @@ import {
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
 import {
+  forgetLostSerialPort,
   getSerialOpenHold,
   releasePublishedSerialOpenHold,
   releasePublishedSerialOpenHoldIfMatch,
 } from '../lib/serialPortClaim';
 import {
   escalateSerialReconnectExhaustion,
-  forgetGrantedSerialPortBestEffort,
   SERIAL_STALE_THRESHOLD_MS,
   SERIAL_WATCHDOG_INTERVAL_MS,
 } from '../lib/serialPortRecovery';
@@ -955,7 +955,11 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       if (type === 'serial') {
         startMeshcomSerialWatchdog(driverIdentityId);
         if (isSerialPostWakeUntrusted()) {
-          const probeIdentityId = driverIdentityId;
+          // Not by the identity: all radios of a mesh profile have the same one.
+          const probedTransportId = lastRfTransportIdRef.current;
+          const isProbedLink = () =>
+            lastRfTransportIdRef.current === probedTransportId &&
+            connectionParamsRef.current?.rfType === 'serial';
           // Probe timeout must cover settle + --info collects + --wx + --mheard, including each command write.
           void runSerialDeliveryProbe(
             'meshcom',
@@ -965,18 +969,10 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             },
             {
               timeoutMs: MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS,
-              isCurrent: () =>
-                driverIdentityIdRef.current === probeIdentityId &&
-                connectionParamsRef.current?.rfType === 'serial',
+              isCurrent: isProbedLink,
             },
           ).then((result) => {
-            if (
-              result === 'failed' &&
-              driverIdentityIdRef.current === probeIdentityId &&
-              connectionParamsRef.current?.rfType === 'serial'
-            ) {
-              handleConnectionLostRef.current();
-            }
+            if (result === 'failed' && isProbedLink()) handleConnectionLostRef.current();
           });
         }
       } else {
@@ -1306,7 +1302,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
               }
             },
             onTimeout: () => {
-              void forgetGrantedSerialPortBestEffort(exhaustedSerialPort);
+              void forgetLostSerialPort('meshcom', exhaustedSerialPort);
             },
           });
           return;
@@ -1369,6 +1365,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
                 : undefined,
             portSignature: params.rfType === 'serial' ? params.serialPortId : undefined,
             allowPortPicker: params.rfType === 'serial' ? false : undefined,
+            reopen: true,
           });
         let opened: Awaited<ReturnType<typeof openTransport>>;
         const storedBleId = params.blePeripheralId;
@@ -1595,6 +1592,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         handleConnectionLostRef.current();
       },
       releaseHold: () => releaseSerialHoldRef.current(),
+      keepsLastPort: () =>
+        connectionParamsRef.current?.rfType === 'serial' && !explicitDisconnectRef.current,
     });
     return () => {
       registerMeshcomSerialDisconnectTarget(null);

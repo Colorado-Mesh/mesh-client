@@ -8,10 +8,11 @@ import {
 } from './protocolRfAutoConnectGate';
 import { closeReplacedLinksOn, runSerialClaimPeerRelease } from './serialClaimPeerRelease';
 import { getRegisteredSerialDisconnectTargets } from './serialDisconnectRouter';
-import { closeSerialPortIfOpen } from './serialPortRecovery';
+import { closeSerialPortIfOpen, forgetGrantedSerialPortBestEffort } from './serialPortRecovery';
 import {
   getPortSignature,
   loadLastSerialPortSignature,
+  SERIAL_PORT_TAKEN_ERROR,
   signaturesEqual,
 } from './serialPortSignature';
 import type { MeshProtocol } from './types';
@@ -72,11 +73,23 @@ export function peekLastSerialClaimPort(claimingProtocol: MeshProtocol): SerialP
  */
 const serialOpenHolds = new Map<MeshProtocol, SerialPort>();
 
+/** The port that each protocol used last, in the order in which they did. */
+const lastUsedPorts = new Map<MeshProtocol, SerialPort>();
+
 /** Epoch of the serial auto-connect attempt currently inside open(), if any. */
 const serialClaimAttemptEpoch = new Map<MeshProtocol, number>();
 
 export function publishSerialOpenHold(protocol: MeshProtocol, port: SerialPort): void {
   serialOpenHolds.set(protocol, port);
+}
+
+/**
+ * From now on `port` belongs to `protocol`: see {@link withExclusiveSerialPortClaim}. An open port
+ * alone does not show that. The radio may have other firmware, or the app opened the wrong one.
+ */
+export function noteSerialPortUser(protocol: MeshProtocol, port: SerialPort): void {
+  lastUsedPorts.delete(protocol);
+  lastUsedPorts.set(protocol, port);
 }
 
 export function getSerialOpenHold(protocol: MeshProtocol): SerialPort | null {
@@ -204,6 +217,29 @@ async function runExclusiveSerialClaim<T>(
   }
 }
 
+/** Another protocol used `port` last, and the user has not ended that. */
+function isTakenFrom(protocol: MeshProtocol, port: SerialPort): boolean {
+  const users = [...lastUsedPorts].filter(([, used]) => portConflictsWithClaim(used, port));
+  const lastUser = users.at(-1)?.[0];
+  if (lastUser === undefined || lastUser === protocol) return false;
+  return getRegisteredSerialDisconnectTargets().get(lastUser)?.keepsLastPort?.() === true;
+}
+
+/**
+ * `protocol` no longer looks for its lost `port`. Giving up the permission for it closes it, and
+ * the app cannot open it again by itself, so it is kept when another protocol uses the port.
+ */
+export async function forgetLostSerialPort(
+  protocol: MeshProtocol,
+  port: SerialPort | null,
+): Promise<void> {
+  if (!port || isTakenFrom(protocol, port)) return;
+  for (const [holder, held] of serialOpenHolds) {
+    if (holder !== protocol && portConflictsWithClaim(held, port)) return;
+  }
+  await forgetGrantedSerialPortBestEffort(port);
+}
+
 /** Cancel peer auto-connect only when this claim will tear down that peer's session. */
 function cancelConflictingPeerSerialAutoConnect(
   claimingProtocol: MeshProtocol,
@@ -309,11 +345,16 @@ export async function releaseConflictingSerialSessions(
  * When the caller is a serial RF auto-connect attempt, a cancel/supersede while waiting in
  * the claim queue aborts before peer release or open — so a canceled startup cannot close a
  * newer winner's port. Manual Connect is not marked in-flight, so it is unaffected.
+ *
+ * With `reopen`, the app opens a lost link again by itself. That does not take the port from a
+ * protocol that has used it since ({@link noteSerialPortUser}), unless the user has disconnected
+ * that one: it throws {@link SERIAL_PORT_TAKEN_ERROR}.
  */
 export async function withExclusiveSerialPortClaim<T>(
   claimingProtocol: MeshProtocol,
   port: SerialPort,
   open: () => Promise<T>,
+  opts?: { reopen?: boolean },
 ): Promise<T> {
   // Snapshot before awaiting the claim queue. A bound attempt epoch survives
   // cancel clearing the in-flight flag (the 2s serial retry re-enters after that).
@@ -328,6 +369,9 @@ export async function withExclusiveSerialPortClaim<T>(
         getProtocolSerialRfAutoConnectEpoch(claimingProtocol) !== epochAtEnqueue)
     ) {
       throw new DOMException('Serial auto-connect claim aborted', 'AbortError');
+    }
+    if (opts?.reopen && isTakenFrom(claimingProtocol, port)) {
+      throw new Error(SERIAL_PORT_TAKEN_ERROR);
     }
     await releaseConflictingSerialSessionsUnlocked(claimingProtocol, port);
     const opened = await open();
@@ -349,5 +393,6 @@ export function resetSerialClaimStateForTests(): void {
   serialClaimInFlight = null;
   serialClaimChain = Promise.resolve();
   serialOpenHolds.clear();
+  lastUsedPorts.clear();
   serialClaimAttemptEpoch.clear();
 }
