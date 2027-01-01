@@ -103,12 +103,16 @@ function pushBoundedPendingFrame(queue: Uint8Array[], frame: Uint8Array): void {
   queue.push(frame);
 }
 
+/** Counts the opens of main's one MeshCom TCP socket. Only the last one may close it. */
+let tcpSocketOpens = 0;
+
 /** Shared TCP (KISS / NET Console) auth + inbound delivery with pre-onData leftover queue. */
 abstract class IpcMeshcomTcpConnectionBase implements MeshComConnection {
   abstract readonly transport: 'tcp' | 'netconsole';
   private _onData: ((bytes: Uint8Array) => void) | null = null;
   onDisconnected: (() => void) | null = null;
   protected cleanupFns: (() => void)[] = [];
+  private socketOpen = 0;
   protected authGate = false;
   private authHandler: ((bytes: Uint8Array) => void) | null = null;
   private authAbort: AbortController | null = null;
@@ -160,6 +164,7 @@ abstract class IpcMeshcomTcpConnectionBase implements MeshComConnection {
       this.onDisconnected?.();
     });
     this.cleanupFns = [offData, offDisc];
+    this.socketOpen = ++tcpSocketOpens;
     // Own cleanup until auth finishes (incl. tcp.connect failure).
     try {
       await window.electronAPI.meshcom.tcp.connect(this.host, this.port);
@@ -216,6 +221,7 @@ abstract class IpcMeshcomTcpConnectionBase implements MeshComConnection {
 
   async close(): Promise<void> {
     this.releaseLocal();
+    if (this.socketOpen !== tcpSocketOpens) return;
     await window.electronAPI.meshcom.tcp.disconnect();
   }
 }
@@ -315,6 +321,14 @@ class IpcNetConsoleConnection extends IpcMeshcomTcpConnectionBase {
   }
 }
 
+/** MeshCom's open connection on a port. */
+const serialConnections = new WeakMap<SerialPort, MeshComConnection>();
+
+/** Closes MeshCom's connection on `port`, if any. The port itself cannot close while it is read. */
+export async function closeMeshcomSerialConnection(port: SerialPort): Promise<void> {
+  await serialConnections.get(port)?.close();
+}
+
 /** Web Serial console at {@link MESHCOM_SERIAL_BAUD}. */
 class WebSerialMeshComConnection implements MeshComConnection {
   readonly transport = 'serial' as const;
@@ -324,6 +338,7 @@ class WebSerialMeshComConnection implements MeshComConnection {
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   private writable: WritableStream<Uint8Array> | null = null;
   private closed = false;
+  private portClosing: Promise<void> | null = null;
   private disconnectListener: ((event: Event) => void) | null = null;
   private _onData: ((bytes: Uint8Array) => void) | null = null;
   /** Chunks that arrive after connect but before Protocol.subscribe sets onData. */
@@ -394,6 +409,8 @@ class WebSerialMeshComConnection implements MeshComConnection {
     }
 
     await withExclusiveSerialPortClaim('meshcom', port, async () => {
+      // A radio picked once more, or opened again after a wake that its USB link survived.
+      await closeMeshcomSerialConnection(port);
       await closeSerialPortIfOpen(port);
       persistSerialPortIdentity(port);
       try {
@@ -405,8 +422,10 @@ class WebSerialMeshComConnection implements MeshComConnection {
     });
 
     this.port = port;
+    serialConnections.set(port, this);
     const rawWritable = port.writable;
     if (!rawWritable) {
+      serialConnections.delete(port);
       await closeSerialPortIfOpen(port);
       this.port = null;
       throw new Error('MeshCom serial port has no writable stream');
@@ -467,7 +486,8 @@ class WebSerialMeshComConnection implements MeshComConnection {
     this.closed = true;
     this.detachDisconnectListener();
     this.onDisconnected?.();
-    await this.teardownPort();
+    this.portClosing ??= this.teardownPort();
+    await this.portClosing;
   }
 
   private detachDisconnectListener(): void {
@@ -497,6 +517,7 @@ class WebSerialMeshComConnection implements MeshComConnection {
     this.port = null;
     if (port) {
       await closeSerialPortIfOpen(port);
+      if (serialConnections.get(port) === this) serialConnections.delete(port);
     }
   }
 
@@ -517,10 +538,12 @@ class WebSerialMeshComConnection implements MeshComConnection {
   }
 
   async close(): Promise<void> {
-    if (this.closed) return;
-    this.closed = true;
-    this.detachDisconnectListener();
-    await this.teardownPort();
+    if (!this.closed) {
+      this.closed = true;
+      this.detachDisconnectListener();
+      this.portClosing = this.teardownPort();
+    }
+    await this.portClosing;
   }
 }
 
@@ -560,6 +583,11 @@ class IpcBleMeshComConnection implements MeshComConnection {
 
   async connect(): Promise<void> {
     const { sessionId } = this;
+    // Main has one MeshCom session, and reports its end before it answers. Listening before that,
+    // this connect would take the end of an older link for its own.
+    await window.electronAPI.disconnectGatt(sessionId).catch((e: unknown) => {
+      console.debug('[renderer/lib/protocols/meshcom/MeshComTransport] catch:', e);
+    });
     const connectAbortState: { disconnected: boolean } = { disconnected: false };
     let rejectOnDisconnect: ((err: Error) => void) | undefined;
     const disconnectAborts = new Promise<never>((_, reject) => {

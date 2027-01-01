@@ -551,6 +551,30 @@ describe('ConnectionDriver', () => {
     expect(destroy).toHaveBeenCalled();
   });
 
+  it('retireOpenTransport closes a serial open whose only possible sibling is ending too', async () => {
+    const params: TransportParams = { type: 'serial', portSignature: `port-${Date.now()}` };
+    const port = (name: string) => ({ name }) as unknown as SerialPort;
+    // The second link was closed already, and no longer knows its port.
+    const handles = [{ port: port('b') }, { port: null }, { port: port('a') }];
+    const create = vi.spyOn(meshtasticProtocol, 'createDevice');
+    for (const handle of handles) create.mockResolvedValueOnce(handle as unknown as MeshDevice);
+    vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+    const destroy = vi.spyOn(meshtasticProtocol, 'destroyDevice').mockResolvedValue(undefined);
+    const first = await connectionDriver.connect('meshtastic', params);
+    const second = await connectionDriver.connect('meshtastic', params);
+    await connectionDriver.connect('meshtastic', params);
+
+    const serialPortOf = (handle: unknown) => (handle as (typeof handles)[number]).port;
+    await Promise.all(
+      [first, second].map(({ transportId }) =>
+        connectionDriver.retireOpenTransport(transportId, { serialPortOf }),
+      ),
+    );
+
+    expect(destroy).toHaveBeenCalledWith(handles[0]);
+    expect(destroy).not.toHaveBeenCalledWith(handles[2]);
+  });
+
   describe('retireOpenTransport with sessionOf', () => {
     const sessionOf = (type: string) => (type === 'http' ? 'tcp' : type);
 

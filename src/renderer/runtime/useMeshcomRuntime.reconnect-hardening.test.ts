@@ -57,11 +57,9 @@ describe('useMeshcomRuntime reconnect hardening (regression)', () => {
     expect(start).toBeGreaterThan(-1);
     const body = extractBalancedBlock(SOURCE, SOURCE.indexOf('{', start));
     expect(body).toMatch(
-      /isReconnectingRef\.current && !reconnectOpenInFlightRef\.current[\s\S]*?reconnect owner teardown in progress[\s\S]*?return;/,
+      /isReconnectingRef\.current && !reconnectOpening\b[\s\S]*?reconnect owner teardown in progress[\s\S]*?return;/,
     );
-    expect(body).toMatch(
-      /reconnectOpenInFlightRef\.current[\s\S]*?reconnect open in flight[\s\S]*?return;/,
-    );
+    expect(body).toMatch(/if \(reconnectOpening\)[\s\S]*?reconnect open in flight[\s\S]*?return;/);
   });
 
   it('retires the lost BLE transport before reconnect open and owns in-flight clear', () => {
@@ -70,7 +68,7 @@ describe('useMeshcomRuntime reconnect hardening (regression)', () => {
       /params\.rfType === 'ble'[\s\S]*?disconnectTransport\(lostTransportId\)[\s\S]*?openMeshComTransport/,
     );
     // The runner clears the shared in-flight marker in its finally.
-    expect(body).toMatch(/connectInFlight:[\s\S]*?reconnectOpenInFlightRef\.current = v/);
+    expect(body).toMatch(/connectInFlight:[\s\S]*?reconnectOpeningGenerationRef\.current = v \?/);
   });
 
   it('prepareRfConnect preserve keeps ZapOff armed (reconnecting + connectionLoss)', () => {
