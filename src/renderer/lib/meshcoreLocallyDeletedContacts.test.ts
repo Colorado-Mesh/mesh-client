@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   clearMeshcoreLocallyDeletedContact,
@@ -9,6 +9,7 @@ import {
   restoreMeshcoreLocallyDeletedContactsFromStorage,
   shouldApplyMeshcoreContact,
 } from './meshcoreLocallyDeletedContacts';
+import { setMeshProfileState } from './meshProfiles/meshProfileStore';
 
 function stubLocalStorage(): void {
   const store = new Map<string, string>();
@@ -34,6 +35,36 @@ describe('meshcoreLocallyDeletedContacts', () => {
   beforeEach(() => {
     stubLocalStorage();
     resetMeshcoreLocallyDeletedContactsForTests();
+  });
+
+  afterEach(() => {
+    setMeshProfileState({ activeProfileId: null });
+  });
+
+  it('keeps the deleted contacts of each mesh profile apart, also across a restart', () => {
+    setMeshProfileState({ activeProfileId: 'home' });
+    markMeshcoreLocallyDeletedContact(0x11);
+    setMeshProfileState({ activeProfileId: 'travel' });
+    markMeshcoreLocallyDeletedContact(0x22);
+    markMeshcoreLocallyDeletedContact(0x33);
+    const deletedOn = (activeProfileId: string) => {
+      setMeshProfileState({ activeProfileId });
+      return [0x11, 0x22, 0x33].filter(isMeshcoreLocallyDeletedContact);
+    };
+    expect({ home: deletedOn('home'), travel: deletedOn('travel') }).toEqual({
+      home: [0x11],
+      travel: [0x22, 0x33],
+    });
+
+    // Cold start: wipe memory, keep storage. The reset also empties Home's key.
+    const saved = localStorage.getItem('mesh-client:meshcoreLocallyDeletedContacts');
+    resetMeshcoreLocallyDeletedContactsForTests();
+    localStorage.setItem('mesh-client:meshcoreLocallyDeletedContacts', saved!);
+
+    expect({ home: deletedOn('home'), travel: deletedOn('travel') }).toEqual({
+      home: [0x11],
+      travel: [0x22, 0x33],
+    });
   });
 
   it('tracks and filters deleted contact ids', () => {
