@@ -4,6 +4,7 @@ import {
   meshProfileMtMcIdentityIds,
 } from '@/shared/meshProfileIdentityIds';
 
+import { getIdentity, setActiveIdentity, useIdentityStore } from '../../stores/identityStore';
 import { errLikeToLogString } from '../errLikeToLogString';
 import { hydrateIdentityStoresFromDb } from '../hydrateIdentityStoresFromDb';
 import { meshcoreCancelAllRoomLogins } from '../meshcoreRoomSession';
@@ -90,6 +91,16 @@ async function hydrateMeshProfileMtMcStores(ids: {
   ]);
 }
 
+/**
+ * A connect makes the radio's identity the active one. After the switch that is the identity of
+ * the profile that was left, and the panels would go on showing that profile.
+ */
+function moveActiveIdentityToMeshProfile(ids: { meshtastic: string; meshcore: string }): void {
+  const { activeIdentityId } = useIdentityStore.getState();
+  const protocol = activeIdentityId ? getIdentity(activeIdentityId)?.protocol.type : undefined;
+  if (protocol === 'meshtastic' || protocol === 'meshcore') setActiveIdentity(ids[protocol]);
+}
+
 async function performMeshProfileSwitch(
   nextId: MeshProfileId,
   opts?: { fromProfileId?: MeshProfileId | null },
@@ -106,6 +117,7 @@ async function performMeshProfileSwitch(
   setMeshProfileState({ activeProfileId: nextId });
   ensureMeshProfileIdentitiesForProfile(nextId);
   const ids = meshProfileMtMcIdentityIds(nextId);
+  moveActiveIdentityToMeshProfile(ids);
   await hydrateMeshProfileMtMcStores(ids);
   notifyMeshProfileHistoryIdentity({
     meshtastic: ids.meshtastic,

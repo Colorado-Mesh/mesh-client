@@ -177,9 +177,9 @@ describe('LoRa GATT disconnect parity (Meshtastic + MeshCore + MeshCom)', () => 
     expect(MESHCOM).toContain('startMeshcomSerialWatchdog');
   });
 
-  it('MeshCom retires the lost network or BLE slot before a reconnect reopens', () => {
+  it('MeshCom retires the lost slot before a reconnect reopens', () => {
     expect(MESHCOM).toMatch(
-      /if \(params\.rfType !== 'serial'\) \{\s*const lostTransportId = lastRfTransportIdRef\.current;[\s\S]*?connectionDriver\.disconnectTransport\(lostTransportId\)/,
+      /const lostTransportId = lastRfTransportIdRef\.current;\s*lastRfTransportIdRef\.current = null;\s*if \(lostTransportId\) \{\s*await connectionDriver\.disconnectTransport\(lostTransportId\)[\s\S]*?openMeshComTransport\(params\.rfType/,
     );
   });
 

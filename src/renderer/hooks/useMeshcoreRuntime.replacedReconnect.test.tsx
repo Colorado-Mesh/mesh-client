@@ -111,7 +111,10 @@ import { getSerialOpenHold } from '../lib/serialPortClaim';
 import { BLE_RECONNECT_ATTEMPT_BUDGET_MS } from '../lib/timeConstants';
 import { mockConsoleWarn } from '../lib/vitestConsoleMock';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
+import { removeConnection, setConnection } from '../stores/connectionStore';
+import { addIdentity, removeIdentity } from '../stores/identityStore';
 import { resetMeshcoreRuntimeElectronMocks } from '../vitestClearHelpers';
+import { usePowerRecovery } from './usePowerRecovery';
 
 const SELF = {
   publicKey: new Uint8Array(32).fill(0x5a),
@@ -913,5 +916,170 @@ describe('useMeshcoreRuntime when an auto-reconnect is replaced', () => {
     rpc.getSelfInfo = () => Promise.resolve(SELF);
     await runUntil(() => tcp.opens.length === 3 && runtime.current.state.status === 'configured');
     expect(tcp.peer).toBe('10.0.0.7');
+  });
+
+  describe('a wake recovery that comes while the app waits to try the lost radio again', () => {
+    let suspend: () => void;
+    let resume: () => void;
+    let unmountRecovery: () => void;
+
+    beforeEach(() => {
+      const api = window.electronAPI;
+      vi.mocked(api.onPowerSuspend).mockImplementation((cb) => {
+        suspend = cb;
+        return () => {};
+      });
+      vi.mocked(api.onPowerResume).mockImplementation((cb) => {
+        resume = cb;
+        return () => {};
+      });
+      const other = { onPowerSuspend: () => {}, onPowerResume: () => {} };
+      // As in App.tsx: MeshCore's recovery runs 12 s after the wake.
+      unmountRecovery = renderHook(() => {
+        usePowerRecovery({
+          callbacksByProtocol: {
+            meshtastic: other,
+            meshcore: {
+              onPowerSuspend: () => {
+                runtime.current.onPowerSuspend();
+              },
+              onPowerResume: () => {
+                runtime.current.onPowerResume();
+              },
+            },
+            reticulum: other,
+            meshcom: other,
+          },
+        });
+      }).unmount;
+    });
+    afterEach(() => {
+      unmountRecovery();
+      removeConnection('mt');
+      removeIdentity('mt');
+      vi.mocked(window.electronAPI.onPowerSuspend).mockReturnValue(() => {});
+      vi.mocked(window.electronAPI.onPowerResume).mockReturnValue(() => {});
+    });
+
+    /** The newest connection has run its setup to the end. */
+    async function setupDone(): Promise<void> {
+      await runUntil(
+        () =>
+          runtime.current.state.status === 'configured' &&
+          exportPrivateKey.mock.contexts.at(-1) === connections.at(-1),
+      );
+    }
+
+    it.each([
+      { type: 'tcp', address: '10.0.0.7' },
+      { type: 'ble', address: 'aa:aa' },
+    ] as const)('opens the $type radio again after the first wait', async ({ type, address }) => {
+      const api = window.electronAPI;
+      await connectTo(type, address);
+      const session = type === 'ble' ? ble : tcp;
+      let reachable = false;
+      vi.mocked(api.meshcore.tcp.connect).mockImplementation((host) =>
+        reachable ? tcp.open(host) : Promise.reject(new Error('connection timeout')),
+      );
+      vi.mocked(api.connectGatt).mockImplementation(async (_session, id) => {
+        if (!reachable) return { ok: false, error: 'connection timeout' };
+        await ble.open(id);
+        return { ok: true };
+      });
+      act(() => {
+        suspend();
+        resume();
+      });
+      act(() => {
+        session.lose();
+      });
+      await runUntil(() => runtime.current.state.reconnectAttempt === 3);
+      reachable = true;
+      await runUntil(() => runtime.current.state.reconnectAttempt === 1, 7);
+
+      await advance(1_500);
+      expect(session.opens).toHaveLength(1);
+      await setupDone();
+
+      await expectOnlyLink(() => 'connected', { [type]: address });
+      expect(session.opens).toEqual([address, address]);
+    });
+
+    it('opens the radio once Meshtastic is done with the Bluetooth adapter', async () => {
+      const api = window.electronAPI;
+      addIdentity({
+        id: 'mt',
+        protocol: { type: 'meshtastic' } as never,
+        signature: 'mt',
+        transports: [],
+        createdAt: 0,
+        lastSeenAt: 0,
+      });
+      await connectTo('ble', 'aa:aa');
+      vi.mocked(api.connectGatt).mockResolvedValue({ ok: false, error: 'connection timeout' });
+      setConnection('mt', { connectionType: 'ble', status: 'connecting' });
+      act(() => {
+        suspend();
+        resume();
+      });
+      act(() => {
+        ble.lose();
+      });
+      await advance(20_000);
+      const tries = vi.mocked(api.connectGatt).mock.calls.length;
+      vi.mocked(api.connectGatt).mockImplementation(async (_session, id) => {
+        await ble.open(id);
+        return { ok: true };
+      });
+
+      act(() => {
+        setConnection('mt', { status: 'configured' });
+      });
+      await advance(1_500);
+      expect(api.connectGatt).toHaveBeenCalledTimes(tries);
+      await setupDone();
+
+      await expectOnlyLink(() => 'connected', { ble: 'aa:aa' });
+      expect(ble.opens).toEqual(['aa:aa', 'aa:aa']);
+    });
+
+    // OS-specific: only Windows checks the pairing before an auto-reconnect.
+    it('opens the radio after a wait when it comes during the Windows pairing check', async () => {
+      const api = window.electronAPI;
+      let answer: (() => void) | undefined;
+      const paired = { ok: true, paired: true } as const;
+      const pairState = vi
+        .spyOn(api, 'gattPairState')
+        .mockResolvedValue(paired)
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              answer = () => {
+                resolve(paired);
+              };
+            }),
+        );
+      spies.push(vi.spyOn(api, 'getPlatform').mockReturnValue('win32'), pairState);
+      await connectTo('ble', 'aa:aa');
+      act(() => {
+        suspend();
+        resume();
+      });
+      await advance(8_500);
+      act(() => {
+        ble.lose();
+      });
+      await runUntil(() => answer !== undefined, 3);
+      await advance(3_000);
+
+      answer?.();
+      await advance(1_500);
+      expect(ble.opens).toHaveLength(1);
+      await setupDone();
+
+      await expectOnlyLink(() => 'connected', { ble: 'aa:aa' });
+      expect(ble.opens).toEqual(['aa:aa', 'aa:aa']);
+      expect(pairState).toHaveBeenCalledTimes(2);
+    });
   });
 });

@@ -10,7 +10,6 @@ import { Computer, Crosshair, Search, TriangleAlert } from 'lucide-react-motion'
 import {
   startTransition,
   Suspense,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -21,7 +20,6 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { MESHCORE_ROOM_MESSAGE_CHANNEL } from '@/renderer/hooks/meshcore/meshcoreHookPreamble';
 import { useAutoResend } from '@/renderer/hooks/useAutoResend';
 import { type ChatOutboxSendFn, withOutboxIdentity } from '@/renderer/hooks/useChatOutbox';
 import {
@@ -31,6 +29,8 @@ import {
 import { useMecpAlertWatcher } from '@/renderer/hooks/useMecpAlertWatcher';
 import { useRetainedChannelRemapContext } from '@/renderer/hooks/useRetainedChannelRemapContext';
 import { useScheduledBroadcastScheduler } from '@/renderer/hooks/useScheduledBroadcastScheduler';
+import { useScopeSafeCallback } from '@/renderer/hooks/useScopeSafeCallback';
+import { appScopedCallbacks } from '@/renderer/lib/appScopedCallbacks';
 import { isAppWindowInactive } from '@/renderer/lib/appWindowActivity';
 import {
   buildMeshcoreChannelKeyByIndex,
@@ -49,8 +49,6 @@ import {
 } from '@/renderer/lib/chatInactiveNotifications';
 import { requestChatOutboxDrain } from '@/renderer/lib/chatOutboxDrain';
 import {
-  clearPersistedLastReadForProtocol,
-  clearPersistedRoomsLastRead,
   ensureMeshcomChatLastReadSanitized,
   ensureMeshcoreChatLastReadSanitized,
   ensureReticulumChatLastReadSanitized,
@@ -60,7 +58,6 @@ import {
   getSanitizedMeshtasticChatLastRead,
   getSanitizedReticulumChatLastRead,
   loadMutedViews,
-  removePersistedLastReadForChannel,
   subscribeMutedViewsChanged,
   subscribePersistedLastRead,
   subscribePersistedRoomsLastRead,
@@ -87,10 +84,7 @@ import { sendTextWithOutboxFallback } from '@/renderer/lib/emergencySend';
 import { ensureNodeRecordFromDb } from '@/renderer/lib/ensureNodeRecordFromDb';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { readStoredStaticGps, resolveOurPosition } from '@/renderer/lib/gpsSource';
-import {
-  hydrateIdentityStoresFromDb,
-  type MessageClearRefreshOptions,
-} from '@/renderer/lib/hydrateIdentityStoresFromDb';
+import { hydrateIdentityStoresFromDb } from '@/renderer/lib/hydrateIdentityStoresFromDb';
 import { ConnectIcon } from '@/renderer/lib/icons/connectIcon';
 import { MqttGlobeIcon } from '@/renderer/lib/icons/connectionIcons';
 import { ICON_MD, ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
@@ -552,7 +546,6 @@ import {
   type NavSectionId,
   resolveSectionTargetTab,
 } from './lib/navSections';
-import { nodeDisplayName, nodeLabelForRawPacket } from './lib/nodeLongNameOrHex';
 import { OPEN_NOMAD_PAGE_EVENT, type OpenNomadPageDetail } from './lib/nomad/openNomadPageFromLink';
 import { loadNotificationSoundSettings } from './lib/notificationSoundSettings';
 import { ensureOfflineProtocolIdentities } from './lib/offlineProtocolIdentities';
@@ -610,7 +603,7 @@ import { startReticulumVoiceMemo } from './lib/reticulum/reticulumVoiceMemo';
 import { sendReticulumVoiceMemo } from './lib/reticulum/sendReticulumVoiceMemo';
 import { useReticulumSidecarRunning } from './lib/reticulum/useReticulumSidecarRunning';
 import { logRfReconnectFailure, reconnectRfFromLastConnection } from './lib/rfReconnectHelper';
-import { buildSettingSearchItems, type SettingSearchEntry } from './lib/settingsSearch';
+import type { SettingSearchEntry } from './lib/settingsSearch';
 import { loadSettingSearchEntries } from './lib/settingsSearchEntriesLoader';
 import {
   scheduleDbMaintenanceIfNeeded,
@@ -865,7 +858,7 @@ export default function App() {
     return stub as MeshcomRuntime;
   }, []);
   const [liveMeshcomRuntime, setLiveMeshcomRuntime] = useState<MeshcomRuntime | null>(null);
-  const onMeshcomRuntime = useCallback((runtime: MeshcomRuntime) => {
+  const onMeshcomRuntime = useScopeSafeCallback((runtime: MeshcomRuntime) => {
     setLiveMeshcomRuntime(runtime);
   }, []);
 
@@ -982,7 +975,7 @@ function AppContent() {
     protocol: MeshProtocol;
     host: DetailPaneHost;
   } | null>(null);
-  const setSelectedNodeId = useCallback((nodeId: number | null) => {
+  const setSelectedNodeId = useScopeSafeCallback((nodeId: number | null) => {
     setNodeDetailPane(null);
     setSelectedNodeIdState(nodeId);
   }, []);
@@ -1009,14 +1002,14 @@ function AppContent() {
   const [selectedPeerHash, setSelectedPeerHashState] = useState<string | null>(null);
   /** Same rule as nodes: picked from the Peers list or the map on a wide window shows in a pane. */
   const [peerDetailPaneHost, setPeerDetailPaneHost] = useState<DetailPaneHost | null>(null);
-  const setSelectedPeerHash = useCallback((hash: string | null) => {
+  const setSelectedPeerHash = useScopeSafeCallback((hash: string | null) => {
     setPeerDetailPaneHost(null);
     setSelectedPeerHashState(hash);
   }, []);
   // Stable array ref from Map.get — safe for React 19 useSyncExternalStore (not latestPositionHistoryPoint).
   const selectedNodeHistoryPoints = usePositionHistoryStore(
-    useCallback(
-      (s) => (selectedNodeId == null ? undefined : s.history.get(selectedNodeId)),
+    useMemo(
+      () => appScopedCallbacks.createSelectedNodeHistorySelector(selectedNodeId),
       [selectedNodeId],
     ),
   );
@@ -1138,7 +1131,7 @@ function AppContent() {
   const [firmwareCheckByProtocol, setFirmwareCheckByProtocol] = useState<
     Partial<Record<MeshProtocol, FirmwareCheckResult>>
   >({});
-  const handleFirmwareResult = useCallback((p: MeshProtocol, r: FirmwareCheckResult) => {
+  const handleFirmwareResult = useScopeSafeCallback((p: MeshProtocol, r: FirmwareCheckResult) => {
     setFirmwareCheckByProtocol((prev) => {
       const cur = prev[p];
       // Keep badges visible while a re-check is in flight.
@@ -1160,7 +1153,7 @@ function AppContent() {
   const [telemetryNoticeDismissed, setTelemetryNoticeDismissed] = useState(false);
   const useFahrenheit = useDisplayUnitsStore((s) => s.units.temperature === 'f');
   const setTemperature = useDisplayUnitsStore((s) => s.setTemperature);
-  const toggleFahrenheit = useCallback(() => {
+  const toggleFahrenheit = useScopeSafeCallback(() => {
     setTemperature(useFahrenheit ? 'c' : 'f');
   }, [setTemperature, useFahrenheit]);
   const distanceUnit = useDisplayUnitsStore((s) => s.units.distance);
@@ -1204,7 +1197,7 @@ function AppContent() {
     () => subscribeMeshcoreContactsFullAlarmDismissed(setMeshcoreContactsFullAlarmDismissedState),
     [],
   );
-  const onMeshcoreContactsShowPublicKeysChange = useCallback((value: boolean) => {
+  const onMeshcoreContactsShowPublicKeysChange = useScopeSafeCallback((value: boolean) => {
     setMeshcoreContactsShowPublicKeysState(value);
     try {
       localStorage.setItem(MESHCORE_CONTACTS_SHOW_KEYS_KEY, String(value));
@@ -1212,7 +1205,7 @@ function AppContent() {
       console.debug('[renderer/App] catch:', e);
     }
   }, []);
-  const onMeshcoreContactsShowRefreshControlChange = useCallback((value: boolean) => {
+  const onMeshcoreContactsShowRefreshControlChange = useScopeSafeCallback((value: boolean) => {
     setMeshcoreContactsShowRefreshControlState(value);
     try {
       localStorage.setItem(MESHCORE_CONTACTS_SHOW_REFRESH_KEY, String(value));
@@ -1220,12 +1213,12 @@ function AppContent() {
       console.debug('[renderer/App] catch:', e);
     }
   }, []);
-  const onMeshcoreAutoOffloadWhenFullChange = useCallback((value: boolean) => {
+  const onMeshcoreAutoOffloadWhenFullChange = useScopeSafeCallback((value: boolean) => {
     setMeshcoreAutoOffloadWhenFullState(value);
     writeMeshcoreAutoOffloadWhenFull(value);
     if (value) setMeshcoreContactsFullAlarmDismissedState(false);
   }, []);
-  const onMeshcoreContactsFullAlarmDismissedChange = useCallback((value: boolean) => {
+  const onMeshcoreContactsFullAlarmDismissedChange = useScopeSafeCallback((value: boolean) => {
     setMeshcoreContactsFullAlarmDismissedState(value);
     writeMeshcoreContactsFullAlarmDismissed(value);
   }, []);
@@ -1262,7 +1255,7 @@ function AppContent() {
   const [meshcoreFloodScopePresets, setMeshcoreFloodScopePresets] = useState(() =>
     loadMeshcoreFloodScopePresets(),
   );
-  const handleMeshcoreFloodScopePresetsChange = useCallback((presets: string[]) => {
+  const handleMeshcoreFloodScopePresetsChange = useScopeSafeCallback((presets: string[]) => {
     setMeshcoreFloodScopePresets(saveMeshcoreFloodScopePresets(presets));
   }, []);
   const [meshcoreDiscoveredSession, setMeshcoreDiscoveredSession] = useState<{
@@ -1393,7 +1386,7 @@ function AppContent() {
   const [hiddenProtocols, setHiddenProtocols] = useState<MeshProtocol[]>(loadHiddenProtocols);
   const enabledProtocols = useMemo(() => enabledProtocolsFrom(hiddenProtocols), [hiddenProtocols]);
   const reticulumEnabled = enabledProtocols.includes('reticulum');
-  const handleHiddenProtocolsChange = useCallback((hidden: MeshProtocol[]) => {
+  const handleHiddenProtocolsChange = useScopeSafeCallback((hidden: MeshProtocol[]) => {
     setHiddenProtocols((prev) =>
       prev.length === hidden.length && prev.every((p) => hidden.includes(p)) ? prev : hidden,
     );
@@ -1413,13 +1406,13 @@ function AppContent() {
   const meshcoreConnection = allConnectionActions.meshcore;
   const reticulumConnection = allConnectionActions.reticulum;
   const meshcomConnection = allConnectionActions.meshcom;
-  const startReticulumStack = useCallback(
+  const startReticulumStack = useScopeSafeCallback(
     () => latest_allConnectionActionsRef.current.reticulum.connectAutomatic('http'),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [reticulumConnection],
   );
   /** UI Start after Stop — clears shared suppress so connect() is allowed. Autostart must not use this. */
-  const startReticulumStackManual = useCallback(() => {
+  const startReticulumStackManual = useScopeSafeCallback(() => {
     setReticulumManualStackStopSuppress(false);
     return latest_allConnectionActionsRef.current.reticulum.connectAutomatic('http');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
@@ -1839,7 +1832,7 @@ function AppContent() {
     meshcoreIdentityId,
     meshcoreRuntime.state.status,
   ]);
-  const discoverMeshcoreRegionsForRadio = useCallback(
+  const discoverMeshcoreRegionsForRadio = useScopeSafeCallback(
     async (
       signal: AbortSignal,
       onProgress: (progress: MeshcoreRegionDiscoveryProgress) => void,
@@ -1953,7 +1946,7 @@ function AppContent() {
   }, [protocol]);
 
   useAppStartupDbPrune(
-    useCallback(() => {
+    useScopeSafeCallback(() => {
       ensureOfflineProtocolIdentities();
       markLaunchMilestone('pruneDone');
       setStartupPruneDone(true);
@@ -2084,7 +2077,7 @@ function AppContent() {
 
   useRrcStartupAutoConnect();
   const openReticulumPropagationSettingsRef = useRef<() => void>(() => {});
-  const openReticulumPropagationSettings = useCallback(() => {
+  const openReticulumPropagationSettings = useScopeSafeCallback(() => {
     openReticulumPropagationSettingsRef.current();
   }, []);
   const sendMessage = useSendMessage(focusedIdentityId, openReticulumPropagationSettings);
@@ -2147,7 +2140,7 @@ function AppContent() {
       meshcomConnectionView.state.status === 'disconnected' &&
       loadLastConnection('meshcom') != null,
   }));
-  const handleRfAutoConnectPendingChange = useCallback(
+  const handleRfAutoConnectPendingChange = useScopeSafeCallback(
     (target: ProtocolRfAutoConnectId, pending: boolean) => {
       setRfAutoConnectPending((prev) =>
         prev[target] === pending ? prev : { ...prev, [target]: pending },
@@ -2372,7 +2365,7 @@ function AppContent() {
     sendingWindowMs,
     hasMeshtasticSendingRow,
   );
-  const handleSend = useCallback(
+  const handleSend = useScopeSafeCallback(
     (text: string, channel: number, destination?: number, replyRef?: number | string) => {
       if (protocolSwitchPending) return;
       const replyTo =
@@ -2957,12 +2950,11 @@ function AppContent() {
     return latest_nodesForUiRef.current;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [protocol, meshtasticUiNodes, meshcoreUiNodes, nodesForUi]);
-  const rawPacketGetNodeLabel = useCallback(
-    (id: number) => nodeLabelForRawPacket(latest_nodesForUiRef.current.get(id), id, protocol),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
+  const rawPacketGetNodeLabel = useMemo(
+    () => appScopedCallbacks.createRawPacketNodeLabelGetter(nodesForUi, protocol),
     [nodesForUi, protocol],
   );
-  const rawPacketGetNodeHwModel = useCallback(
+  const rawPacketGetNodeHwModel = useScopeSafeCallback(
     (id: number) => latest_nodesForUiRef.current.get(id)?.hw_model,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [nodesForUi],
@@ -2981,7 +2973,7 @@ function AppContent() {
   const showConnectionFirmwareCheck = capabilities.hasFirmwareUpdateCheck;
   // Active-protocol slice only — never show MeshCom/MeshCore/Meshtastic results on another tab.
   const firmwareCheckState = firmwareCheckByProtocol[protocol] ?? { phase: 'idle' as const };
-  const openFirmwareReleases = useCallback(() => {
+  const openFirmwareReleases = useScopeSafeCallback(() => {
     const fallbackReleasesUrl = capabilities.hasMeshcomDeviceCommands
       ? MESHCOM_FIRMWARE_RELEASES_URL
       : capabilities.prefersDeviceOwnerLongNameInHeader
@@ -3205,6 +3197,7 @@ function AppContent() {
   );
 
   /** Stable across App re-renders so search/inbox effects do not restart on unrelated updates. */
+
   // eslint-disable-next-line react-hooks/preserve-manual-memoization -- App uses latest-ref memoization for heavy store snapshots; compiler bailout is expected.
   const ownNodeIdsByProtocol = useMemo(
     () => ({
@@ -3221,7 +3214,7 @@ function AppContent() {
     return hash ? new Set<string>([hash]) : undefined;
   }, [reticulumIdentity?.lxmf_hash]);
 
-  const handleIncidentAck = useCallback(
+  const handleIncidentAck = useScopeSafeCallback(
     (incident: EmergencyIncident) => {
       useIncidentStore.getState().markSeen(incident.id);
       const route = resolveIncidentAckRoute(
@@ -3288,7 +3281,7 @@ function AppContent() {
     ],
   );
 
-  const handleIncidentResolve = useCallback(
+  const handleIncidentResolve = useScopeSafeCallback(
     (incident: EmergencyIncident) => {
       void resolveIncidentWithBeaconCancel(
         incident,
@@ -3404,6 +3397,7 @@ function AppContent() {
   );
   const latest_friendsMessagesByProtocolRef = useRef(friendsMessagesByProtocol);
   latest_friendsMessagesByProtocolRef.current = friendsMessagesByProtocol;
+
   // eslint-disable-next-line react-hooks/preserve-manual-memoization -- App uses latest-ref memoization for heavy store snapshots; compiler bailout is expected.
   const friendsOwnNodeIdsByProtocol = useMemo(
     () =>
@@ -3720,7 +3714,7 @@ function AppContent() {
     getDeviceAttentionAckVersion,
   );
 
-  const handleNavSectionSelect = useCallback(
+  const handleNavSectionSelect = useScopeSafeCallback(
     (id: NavSectionId) => {
       // Same guard as handleTabSelect: sections are scoped to the displayed
       // protocol, so ignore their selections while a protocol switch is
@@ -3735,7 +3729,7 @@ function AppContent() {
     [navSections, protocol, protocolSwitchPending],
   );
 
-  const openSlotPanel = useCallback(
+  const openSlotPanel = useScopeSafeCallback(
     (slot: TabSlotId) => {
       const tabIndex = findTabIndexForSlot(activeTabMappings, slot);
       if (tabIndex >= 0) setActiveTab(tabIndex);
@@ -3743,17 +3737,17 @@ function AppContent() {
     [activeTabMappings],
   );
 
-  const openIncidentPanel = useCallback(() => {
+  const openIncidentPanel = useScopeSafeCallback(() => {
     if (activePanelIndex === INCIDENT_PANEL_INDEX) useIncidentStore.getState().markAllSeen();
     else openSlotPanel('Incident');
   }, [activePanelIndex, openSlotPanel]);
 
-  const openTabFromLauncher = useCallback((tabIndex: number) => {
+  const openTabFromLauncher = useScopeSafeCallback((tabIndex: number) => {
     setActiveTab(tabIndex);
     setLauncherOpen(false);
   }, []);
 
-  const closeLauncher = useCallback(() => {
+  const closeLauncher = useScopeSafeCallback(() => {
     setLauncherOpen(false);
   }, []);
 
@@ -3798,57 +3792,29 @@ function AppContent() {
     };
   }, [launcherOpen, settingSearchEntries]);
   // Settings for the active protocol only; connection state never filters them.
-  const buildLauncherSettings = useCallback(
-    (): LauncherSettingItem[] =>
-      buildSettingSearchItems(
-        settingSearchEntries ?? [],
-        {
-          capabilities,
-          visibleSlots: new Set(tabIndexToPanelIndex.flatMap((i) => TAB_SLOT_IDS[i] ?? [])),
-        },
+  const buildLauncherSettings = useMemo(
+    () =>
+      appScopedCallbacks.createLauncherSettingsBuilder(
+        settingSearchEntries,
+        capabilities,
+        tabIndexToPanelIndex,
         t,
       ),
     [settingSearchEntries, capabilities, tabIndexToPanelIndex, t],
   );
-  const buildLauncherContacts = useCallback((): LauncherContactItem[] => {
-    const items: LauncherContactItem[] = [];
-    if (capabilities.hasReticulumPeersList) {
-      for (const node of latest_reticulumUiNodesRef.current.values()) {
-        const hash = node.reticulum_destination_hash;
-        if (!hash) continue;
-        const name = nodeDisplayName(node, 'reticulum') || hash.slice(0, 8);
-        items.push({
-          id: hash,
-          name,
-          detail: hash.slice(0, 8),
-          search: `${name} ${hash}`.toLowerCase(),
-        });
-      }
-      return items;
-    }
-    for (const node of latest_nodesForUiRef.current.values()) {
-      if (node.node_id === activeSelfNodeNum) continue;
-      const name = nodeDisplayName(node, protocol);
-      const hex = (node.node_id >>> 0).toString(16).padStart(8, '0');
-      const shortName = node.short_name?.trim() ?? '';
-      items.push({
-        id: String(node.node_id),
-        name,
-        detail: shortName || hex,
-        search: `${name} ${shortName} ${hex}`.toLowerCase(),
-      });
-    }
-    return items;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
-  }, [
-    capabilities.hasReticulumPeersList,
-    reticulumUiNodes,
-    nodesForUi,
-    protocol,
-    activeSelfNodeNum,
-  ]);
+  const buildLauncherContacts = useMemo(
+    () =>
+      appScopedCallbacks.createLauncherContactsBuilder({
+        hasReticulumPeersList: capabilities.hasReticulumPeersList,
+        reticulumUiNodes,
+        nodesForUi,
+        protocol,
+        activeSelfNodeNum,
+      }),
+    [capabilities.hasReticulumPeersList, reticulumUiNodes, nodesForUi, protocol, activeSelfNodeNum],
+  );
 
-  const toggleLauncher = useCallback(() => {
+  const toggleLauncher = useScopeSafeCallback(() => {
     if (!launcherOpen) {
       if (document.querySelector('[data-keyboard-owner]') !== null) return;
       setLauncherSnapshot({
@@ -3878,7 +3844,7 @@ function AppContent() {
     }
   }
 
-  const openSettingFromLauncher = useCallback(
+  const openSettingFromLauncher = useScopeSafeCallback(
     (item: Pick<LauncherSettingItem, 'id' | 'slot'>) => {
       const tabIndex = findTabIndexForSlot(activeTabMappings, item.slot);
       if (tabIndex < 0) return;
@@ -3901,7 +3867,7 @@ function AppContent() {
     [tabSlotIds, capabilities.hasReticulumDiscoveryMap, capabilities.hasMeshRadar, t],
   );
 
-  const openMapModeFromLauncher = useCallback(
+  const openMapModeFromLauncher = useScopeSafeCallback(
     (mode: LauncherMapModeItem['mode']) => {
       const tabIndex = findTabIndexForSlot(activeTabMappings, 'Map');
       if (tabIndex < 0) return;
@@ -3925,7 +3891,7 @@ function AppContent() {
     [protocol],
   );
 
-  const handleToggleLauncherPin = useCallback(
+  const handleToggleLauncherPin = useScopeSafeCallback(
     (slot: TabSlotId) => {
       const next = toggleLauncherPin(launcherPins, slot);
       writeLauncherPins(next);
@@ -3934,7 +3900,7 @@ function AppContent() {
     [launcherPins],
   );
 
-  const openPinnedPanel = useCallback(
+  const openPinnedPanel = useScopeSafeCallback(
     (position: number) => {
       const slot = launcherPins[position];
       if (!slot) return;
@@ -4102,7 +4068,7 @@ function AppContent() {
     };
   }, []);
 
-  const scrollMainToTop = useCallback(() => {
+  const scrollMainToTop = useScopeSafeCallback(() => {
     if (activePanelIndex === 1 && scrollToTopChatRef.current) {
       scrollToTopChatRef.current();
     } else if (activePanelIndex === ROOMS_PANEL_INDEX && scrollToTopRoomsRef.current) {
@@ -4112,7 +4078,7 @@ function AppContent() {
     }
   }, [activePanelIndex]);
 
-  const scheduleProtocolCommit = useCallback(
+  const scheduleProtocolCommit = useScopeSafeCallback(
     (input: {
       pending: MeshProtocol | null;
       nextProtocol: MeshProtocol;
@@ -4165,7 +4131,7 @@ function AppContent() {
     setPendingProtocolSelection(null);
   }, [protocol]);
 
-  const handleProtocolChange = useCallback(
+  const handleProtocolChange = useScopeSafeCallback(
     (newProtocol: MeshProtocol) => {
       const pending = getPendingProtocolSelection();
       if (newProtocol === pending) return;
@@ -4253,7 +4219,7 @@ function AppContent() {
    * protocol switcher so the tab lands with the protocol. When `target` has the Reticulum
    * stack (capability-gated), its setup guide opens too.
    */
-  const openProtocolConnectionForTour = useCallback(
+  const openProtocolConnectionForTour = useScopeSafeCallback(
     (target: MeshProtocol) => {
       const targetTabs = selectByProtocol(tabsByProtocol, target);
       const connectionTab = findFilteredTabIndexForPanel(targetTabs, 0);
@@ -4289,7 +4255,7 @@ function AppContent() {
     ],
   );
 
-  const handleFirstRunContinue = useCallback(
+  const handleFirstRunContinue = useScopeSafeCallback(
     (selected: MeshProtocol[]) => {
       const hidden = hiddenProtocolsForSelection(selected);
       if (!hidden) return;
@@ -4316,7 +4282,7 @@ function AppContent() {
   // whose commit can block for hundreds of ms after time away. Rendering the
   // switch as a transition keeps the current panel interactive while the
   // incoming panel's tree renders interruptibly.
-  const handleTabSelect = useCallback(
+  const handleTabSelect = useScopeSafeCallback(
     (tabIndex: number) => {
       // Tab indices are scoped to the protocol that rendered them. While a
       // protocol switch is pending the visible tabs still belong to the old
@@ -4387,7 +4353,7 @@ function AppContent() {
     }
   }, [hiddenProtocols, capabilitiesByProtocol, meshtasticConnectionView.mqttStatus]);
 
-  const handleShowOnMap = useCallback(
+  const handleShowOnMap = useScopeSafeCallback(
     (nodeId: number, lat: number, lon: number) => {
       useMapViewportStore.getState().requestFocus({ nodeId, lat, lon });
       setSelectedNodeId(null);
@@ -4412,7 +4378,7 @@ function AppContent() {
     }
   }, [identityIdByProtocol]);
 
-  const handleShowMessageRouteOnMap = useCallback(
+  const handleShowMessageRouteOnMap = useScopeSafeCallback(
     (route: ChatMessageRouteMapView) => {
       useMapTraceRouteStore.getState().clear();
       useMapMessageRouteStore.getState().setRoute(route, {
@@ -4441,7 +4407,7 @@ function AppContent() {
     [identityIdByProtocol, protocol, setSelectedNodeId, tabsByProtocol],
   );
 
-  const handleNavigateToReticulumConnection = useCallback(() => {
+  const handleNavigateToReticulumConnection = useScopeSafeCallback(() => {
     const connectionTabIndex = findFilteredTabIndexForPanel(
       selectByProtocol(tabsByProtocol, 'reticulum'),
       0,
@@ -4452,7 +4418,7 @@ function AppContent() {
   }, [tabsByProtocol]);
 
   const [reticulumPropagationNavKey, setReticulumPropagationNavKey] = useState(0);
-  const handleOpenReticulumPropagationSettings = useCallback(() => {
+  const handleOpenReticulumPropagationSettings = useScopeSafeCallback(() => {
     const reticulumTabs = selectByProtocol(tabsByProtocol, 'reticulum');
     const radioTabIndex = findFilteredTabIndexForPanel(reticulumTabs, RADIO_TAB_PANEL_INDEX);
     if (protocol !== 'reticulum') {
@@ -4487,7 +4453,7 @@ function AppContent() {
     openReticulumPropagationSettingsRef.current = handleOpenReticulumPropagationSettings;
   }, [handleOpenReticulumPropagationSettings]);
 
-  const handleRefreshReticulumDiagnostics = useCallback(() => {
+  const handleRefreshReticulumDiagnostics = useScopeSafeCallback(() => {
     void latest_reticulumRuntimeRef.current.syncDiagnostics?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [reticulumRuntime]);
@@ -4513,7 +4479,7 @@ function AppContent() {
     ourPositionReference,
   ]);
 
-  const refreshActiveOurPosition = useCallback(() => {
+  const refreshActiveOurPosition = useScopeSafeCallback(() => {
     // Prefer protocol identity over MeshCore-like capability flags — MeshCom also sets
     // prefersDeviceOwnerLongNameInHeader and must not call MeshCore's refresh.
     const refresh =
@@ -4565,22 +4531,22 @@ function AppContent() {
     meshtasticDeviceRoleFromConfigSlice(meshtasticRuntime.meshtasticConfigSlices?.device),
     meshtasticUiNodes.get(meshtasticConnectionView.state.myNodeNum)?.role ?? null,
   );
-  const shareLocationMeshtastic = useCallback(async () => {
+  const shareLocationMeshtastic = useScopeSafeCallback(async () => {
     const pos = await latest_meshtasticPanelActionsRef.current.refreshOurPosition();
     return pos ? { lat: pos.lat, lon: pos.lon } : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [meshtasticPanelActions]);
-  const shareLocationMeshcore = useCallback(async () => {
+  const shareLocationMeshcore = useScopeSafeCallback(async () => {
     const pos = await latest_meshcorePanelActionsRef.current.refreshOurPosition();
     return pos ? { lat: pos.lat, lon: pos.lon } : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [meshcorePanelActions]);
-  const shareLocationReticulum = useCallback(async () => {
+  const shareLocationReticulum = useScopeSafeCallback(async () => {
     const stored = readStoredStaticGps();
     const pos = await resolveOurPosition(undefined, undefined, stored?.lat, stored?.lon);
     return pos ? { lat: pos.lat, lon: pos.lon } : null;
   }, []);
-  const shareLocationMeshcom = useCallback(async () => {
+  const shareLocationMeshcom = useScopeSafeCallback(async () => {
     const pos = await latest_meshcomPanelActionsRef.current.refreshOurPosition();
     return pos ? { lat: pos.lat, lon: pos.lon } : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
@@ -4702,7 +4668,7 @@ function AppContent() {
   const effectiveRemoteChannelFailedIndices = isRemoteConfigureTarget
     ? (meshtasticRuntime.remoteConfigSnapshot?.failedChannelIndices ?? [])
     : undefined;
-  const handleRetryRemoteChannelsTail = useCallback(() => {
+  const handleRetryRemoteChannelsTail = useScopeSafeCallback(() => {
     if (latest_meshtasticRuntimeRef.current.configureTargetNodeNum == null) return;
     const route = remoteConfigChannelRetryRoute(
       latest_meshtasticRuntimeRef.current.remoteConfigSnapshot ?? {},
@@ -4884,7 +4850,7 @@ function AppContent() {
   const latest_selectedNodeHistoryRef = useRef(selectedNodeHistory);
   latest_selectedNodeHistoryRef.current = selectedNodeHistory;
 
-  const handleResend = useCallback(
+  const handleResend = useScopeSafeCallback(
     (msg: ChatMessage) => {
       if (protocolSwitchPending) return;
       const args = buildResendArgs(msg);
@@ -4920,7 +4886,7 @@ function AppContent() {
     protocol,
   ]);
 
-  const handleShowTraceRouteOnMap = useCallback(
+  const handleShowTraceRouteOnMap = useScopeSafeCallback(
     (nodeId: number) => {
       const result = asTraceRouteResultsMap(latest_activeRuntimeRef.current.traceRouteResults).get(
         nodeId,
@@ -5079,7 +5045,7 @@ function AppContent() {
     }
   }, [activePanelIndex]);
 
-  const handleOpenGamesSession = useCallback(
+  const handleOpenGamesSession = useScopeSafeCallback(
     (sessionId: string) => {
       // Gate on Reticulum capabilities — deep links must work while another protocol is active.
       if (!reticulumCapabilities.hasLrgpGames) return;
@@ -5139,7 +5105,7 @@ function AppContent() {
     };
   }, [handleOpenGamesSession]);
 
-  const handleOpenNomadPage = useCallback(
+  const handleOpenNomadPage = useScopeSafeCallback(
     (destinationHash: string, path: string) => {
       // Gate on Reticulum capabilities — links must work while another protocol is active.
       if (!reticulumCapabilities.hasNomadNetworkPanel) return;
@@ -5197,7 +5163,7 @@ function AppContent() {
     };
   }, [handleOpenNomadPage]);
 
-  const handleOpenRrcHubTab = useCallback(() => {
+  const handleOpenRrcHubTab = useScopeSafeCallback(() => {
     // Gate on Reticulum capabilities — micron rrc:// links must work while another protocol is active.
     if (!reticulumCapabilities.hasRrcPanel) return;
     if (!reticulumEnabled) {
@@ -5238,7 +5204,7 @@ function AppContent() {
     tabsByProtocol,
   ]);
 
-  const openChatFromNotification = useCallback(
+  const openChatFromNotification = useScopeSafeCallback(
     (target: ChatNotificationTarget) => {
       const targetProtocol = target.kind === 'rrc' ? 'reticulum' : target.protocol;
       if (!enabledProtocols.includes(targetProtocol)) {
@@ -5303,11 +5269,11 @@ function AppContent() {
   useEffect(() => {
     openChatFromNotificationRef.current = openChatFromNotification;
   }, [openChatFromNotification]);
-  const onChatNotificationClick = useCallback((target: ChatNotificationTarget) => {
+  const onChatNotificationClick = useScopeSafeCallback((target: ChatNotificationTarget) => {
     openChatFromNotificationRef.current(target);
   }, []);
 
-  const handleTeamRosterSendDm = useCallback(
+  const handleTeamRosterSendDm = useScopeSafeCallback(
     (args: {
       protocol: MeshProtocol;
       destination: number;
@@ -5497,7 +5463,7 @@ function AppContent() {
   ]);
 
   const syncWaitingMessages = meshcoreRuntime.syncWaitingMessages;
-  const handleMeshcoreSyncWaitingMessages = useCallback(async () => {
+  const handleMeshcoreSyncWaitingMessages = useScopeSafeCallback(async () => {
     try {
       await latest_meshcoreRuntimeRef.current.syncWaitingMessages();
     } catch (err: unknown) {
@@ -5537,20 +5503,19 @@ function AppContent() {
     meshcoreCapabilities.hasCompanionContactManagementConfig &&
     meshcoreWaitingMessagesVisibleForProtocol(meshcoreWaitingMessagesInput, protocol);
 
-  const handleDmTargetConsumed = useCallback(() => {
+  const handleDmTargetConsumed = useScopeSafeCallback(() => {
     setPendingDmTarget(null);
   }, []);
-  const handleChannelTargetConsumed = useCallback(() => {
+  const handleChannelTargetConsumed = useScopeSafeCallback(() => {
     setPendingChannelTarget(null);
   }, []);
-  const handleMessageFocusConsumed = useCallback(() => {
+  const handleMessageFocusConsumed = useScopeSafeCallback(() => {
     setPendingMessageFocus(null);
   }, []);
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- App uses latest-ref memoization for heavy store snapshots; compiler bailout is expected.
-  const openGlobalMessageSearch = useCallback(() => {
+  const openGlobalMessageSearch = useScopeSafeCallback(() => {
     setGlobalMessageSearchOpen(true);
   }, []);
-  const handleGlobalMessageSearchHit = useCallback(
+  const handleGlobalMessageSearchHit = useScopeSafeCallback(
     (hit: GlobalMessageSearchHit, query?: string) => {
       let dmPeer = hit.dmPeer;
       if (hit.protocol === 'reticulum' && hit.reticulumPeerHash) {
@@ -5594,78 +5559,35 @@ function AppContent() {
     refreshMessagesFromDb: refreshMeshcomMessagesInStore,
   } = meshcomDbRefresh;
 
-  const refreshNodesFromDb = useCallback(() => {
-    const protocolPanelActions =
-      protocol === 'meshtastic'
-        ? latest_meshtasticPanelActionsRef.current
-        : protocol === 'meshcore'
-          ? latest_meshcorePanelActionsRef.current
-          : protocol === 'reticulum'
-            ? latest_reticulumPanelActionsRef.current
-            : latest_meshcomPanelActionsRef.current;
-    if (protocol === 'meshcom') {
-      // MeshCom nodes are contacts; replace so a DB clear also empties the live bucket.
-      void refreshMeshcomNodesInStore({ nodesMode: 'replace' });
-    } else if (capabilities.hasRemoteAdmin) {
-      // Meshtastic runtime refresh already replace-syncs the identity node store.
-      void protocolPanelActions.refreshNodesFromDb();
-    } else {
-      void protocolPanelActions.refreshNodesFromDb();
-      void refreshMeshcoreNodesInStore({ nodesMode: 'replace' });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
-  }, [
-    capabilities.hasRemoteAdmin,
-    panelActions,
-    protocol,
-    refreshMeshcomNodesInStore,
-    refreshMeshcoreNodesInStore,
-  ]);
+  const refreshNodesFromDb = useMemo(
+    () =>
+      appScopedCallbacks.createRefreshNodesFromDb({
+        protocol,
+        hasRemoteAdmin: capabilities.hasRemoteAdmin,
+        panelActions,
+        refreshMeshcomNodesInStore,
+        refreshMeshcoreNodesInStore,
+      }),
+    [
+      capabilities.hasRemoteAdmin,
+      panelActions,
+      protocol,
+      refreshMeshcomNodesInStore,
+      refreshMeshcoreNodesInStore,
+    ],
+  );
 
-  const refreshMessagesFromDb = useCallback(
-    (opts?: MessageClearRefreshOptions) => {
-      const replace =
-        opts?.replaceFromDb === true ||
-        opts?.messagesMode === 'replace' ||
-        opts?.clearedAll === true ||
-        opts?.clearedChannel != null;
-      const messagesMode = replace ? 'replace' : 'upsert';
-      const replaceFromDb = replace;
-
-      const protocolPanelActions =
-        protocol === 'meshtastic'
-          ? latest_meshtasticPanelActionsRef.current
-          : protocol === 'meshcore'
-            ? latest_meshcorePanelActionsRef.current
-            : protocol === 'reticulum'
-              ? latest_reticulumPanelActionsRef.current
-              : latest_meshcomPanelActionsRef.current;
-      if (protocol === 'meshcom') {
-        void refreshMeshcomMessagesInStore({ messagesMode });
-      } else if (capabilities.hasRemoteAdmin) {
-        void protocolPanelActions.refreshMessagesFromDb({ replaceFromDb });
-        void refreshMeshtasticMessagesInStore({ messagesMode });
-      } else {
-        void protocolPanelActions.refreshMessagesFromDb({ replaceFromDb });
-        void refreshMeshcoreMessagesInStore({ messagesMode });
-      }
-
-      if (opts?.clearedAll) {
-        clearPersistedLastReadForProtocol(protocol);
-        if (capabilities.hasRoomServersPanel) {
-          clearPersistedRoomsLastRead();
-        }
-      } else if (opts?.clearedChannel != null) {
-        removePersistedLastReadForChannel(protocol, opts.clearedChannel);
-        if (
-          capabilities.hasRoomServersPanel &&
-          opts.clearedChannel === MESHCORE_ROOM_MESSAGE_CHANNEL
-        ) {
-          clearPersistedRoomsLastRead();
-        }
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
+  const refreshMessagesFromDb = useMemo(
+    () =>
+      appScopedCallbacks.createRefreshMessagesFromDb({
+        protocol,
+        hasRemoteAdmin: capabilities.hasRemoteAdmin,
+        hasRoomServersPanel: capabilities.hasRoomServersPanel,
+        panelActions,
+        refreshMeshtasticMessagesInStore,
+        refreshMeshcomMessagesInStore,
+        refreshMeshcoreMessagesInStore,
+      }),
     [
       protocol,
       panelActions,
@@ -5678,7 +5600,7 @@ function AppContent() {
   );
 
   // Chat's channel menu clears one MeshCore channel's saved messages, as App settings does.
-  const clearMeshcoreChatChannelMessages = useCallback(
+  const clearMeshcoreChatChannelMessages = useScopeSafeCallback(
     async (index: number, radioNodeId: number, channelKey?: string) => {
       await window.electronAPI.db.clearMeshcoreMessagesByChannel(
         index,
@@ -5733,7 +5655,7 @@ function AppContent() {
     refreshMeshcoreMessagesInStore,
     refreshMeshcomMessagesInStore,
   ]);
-  const clearDmForProtocol = useCallback(
+  const clearDmForProtocol = useScopeSafeCallback(
     async (targetProtocol: MeshProtocol, peerNodeId: number) => {
       const latest = clearDmInputsRef.current;
       await clearDmConversation({
@@ -5760,19 +5682,19 @@ function AppContent() {
     },
     [],
   );
-  const handleClearMeshtasticDm = useCallback(
+  const handleClearMeshtasticDm = useScopeSafeCallback(
     (peerNodeId: number) => clearDmForProtocol('meshtastic', peerNodeId),
     [clearDmForProtocol],
   );
-  const handleClearMeshcoreDm = useCallback(
+  const handleClearMeshcoreDm = useScopeSafeCallback(
     (peerNodeId: number) => clearDmForProtocol('meshcore', peerNodeId),
     [clearDmForProtocol],
   );
-  const handleClearReticulumDm = useCallback(
+  const handleClearReticulumDm = useScopeSafeCallback(
     (peerNodeId: number) => clearDmForProtocol('reticulum', peerNodeId),
     [clearDmForProtocol],
   );
-  const handleClearMeshcomDm = useCallback(
+  const handleClearMeshcomDm = useScopeSafeCallback(
     (peerNodeId: number) => clearDmForProtocol('meshcom', peerNodeId),
     [clearDmForProtocol],
   );
@@ -6228,7 +6150,7 @@ function AppContent() {
 
   // Manual reconnect from banner
   const reconnectInFlightRef = useRef(false);
-  const handleReconnect = useCallback(() => {
+  const handleReconnect = useScopeSafeCallback(() => {
     if (protocolSwitchPending) return;
     if (reconnectInFlightRef.current) return;
     reconnectInFlightRef.current = true;
@@ -6313,7 +6235,7 @@ function AppContent() {
     protocolDisconnect,
   ]);
 
-  const handleMessageNode = useCallback(
+  const handleMessageNode = useScopeSafeCallback(
     (nodeNum: number) => {
       const messageProtocol =
         detailModalProtocol === 'meshcore' ||
@@ -6332,7 +6254,7 @@ function AppContent() {
     [detailModalProtocol, protocol, tabsByProtocol],
   );
 
-  const handleOpenFriendDm = useCallback(
+  const handleOpenFriendDm = useScopeSafeCallback(
     (nodeNum: number) => {
       setPendingDmTarget({ protocol, peer: nodeNum });
       // Resolve Chat in this protocol's filtered tab list — index 1 is Nodes (or another tab)
@@ -6346,7 +6268,7 @@ function AppContent() {
     [protocol, tabsByProtocol],
   );
 
-  const handleDeleteNode = useCallback(
+  const handleDeleteNode = useScopeSafeCallback(
     async (nodeNum: number) => {
       if (detailModalProtocol === 'meshcore') {
         await latest_meshcorePanelActionsRef.current.deleteNode(nodeNum);
@@ -6367,7 +6289,7 @@ function AppContent() {
     ],
   );
 
-  const handleOpenReticulumDmByHash = useCallback(
+  const handleOpenReticulumDmByHash = useScopeSafeCallback(
     (hash: string) => {
       try {
         const nodeId = openReticulumDmFromHash(hash);
@@ -6389,7 +6311,7 @@ function AppContent() {
     [addToast, setActiveTab, t, tabsByProtocol.reticulum],
   );
 
-  const handleOpenMeshcoreDm = useCallback(
+  const handleOpenMeshcoreDm = useScopeSafeCallback(
     (nodeNum: number) => {
       setPendingDmTarget({ protocol: 'meshcore', peer: nodeNum });
       const chatTabIndex = findFilteredTabIndexForPanel(tabsByProtocol.meshcore, CHAT_PANEL_INDEX);
@@ -6398,7 +6320,7 @@ function AppContent() {
     [setActiveTab, tabsByProtocol.meshcore],
   );
 
-  const handleOpenRoom = useCallback(
+  const handleOpenRoom = useScopeSafeCallback(
     (nodeNum: number) => {
       setPendingRoomTarget(nodeNum);
       const filteredIndex = findFilteredTabIndexForPanel(
@@ -6416,7 +6338,7 @@ function AppContent() {
    * F-key / macro-bar room/channel jump. Mirrors notification navigation (protocol enable check +
    * scheduleProtocolCommit). Missing destination tab → debug + false (do not swallow the key).
    */
-  const openRoomMacroTarget = useCallback(
+  const openRoomMacroTarget = useScopeSafeCallback(
     (plan: RoomMacroPlan): boolean => {
       const targetProtocol = plan.protocol;
       if (!enabledProtocols.includes(targetProtocol)) {
@@ -6546,7 +6468,7 @@ function AppContent() {
    * Peer-name "Send file"/"Receive file" hand-off: open Remote → Transfer. The transfer section
    * applies the prefill from the same store; the panel clears the intent when it leaves Remote.
    */
-  const navigateReticulumTransfer = useCallback(
+  const navigateReticulumTransfer = useScopeSafeCallback(
     (request: ReticulumTransferRequest) => {
       const clearRequest = () => {
         useReticulumTransferIntentStore.getState().clear(request.nonce);
@@ -6604,7 +6526,7 @@ function AppContent() {
     [navigateReticulumTransfer],
   );
 
-  const handleOpenRepeaterOps = useCallback(
+  const handleOpenRepeaterOps = useScopeSafeCallback(
     (nodeNum: number) => {
       setPendingRepeaterFocusNodeId(nodeNum);
       const filteredIndex = findFilteredTabIndexForPanel(
@@ -6618,7 +6540,7 @@ function AppContent() {
     [tabsByProtocol.meshcore],
   );
 
-  const handleOpenRoomServers = useCallback(() => {
+  const handleOpenRoomServers = useScopeSafeCallback(() => {
     const filteredIndex = findFilteredTabIndexForPanel(
       tabsByProtocol.meshcore,
       ROOM_SERVERS_PANEL_INDEX,
@@ -6628,23 +6550,23 @@ function AppContent() {
     }
   }, [tabsByProtocol.meshcore]);
 
-  const handleRoomTargetConsumed = useCallback(() => {
+  const handleRoomTargetConsumed = useScopeSafeCallback(() => {
     setPendingRoomTarget(null);
   }, []);
 
-  const handleRepeaterFocusConsumed = useCallback(() => {
+  const handleRepeaterFocusConsumed = useScopeSafeCallback(() => {
     setPendingRepeaterFocusNodeId(null);
   }, []);
 
-  const handleLocationFilterChange = useCallback((f: LocationFilter) => {
+  const handleLocationFilterChange = useScopeSafeCallback((f: LocationFilter) => {
     setLocationFilter(f);
   }, []);
 
-  const handleChatCompactModeChange = useCallback((compact: boolean) => {
+  const handleChatCompactModeChange = useScopeSafeCallback((compact: boolean) => {
     setChatCompactMode(compact);
   }, []);
 
-  const handleAlwaysShowMessageActionsChange = useCallback((alwaysShow: boolean) => {
+  const handleAlwaysShowMessageActionsChange = useScopeSafeCallback((alwaysShow: boolean) => {
     setAlwaysShowMessageActions(alwaysShow);
   }, []);
 
@@ -6883,20 +6805,20 @@ function AppContent() {
     selectedNodeId !== null &&
     (nodeDetailPane === null || (!nodeDetailPaneFits && onNodePaneHostPanel));
   /** Node clicks on the list or the map: inline pane on a wide window, modal otherwise. */
-  const selectNodeFrom = useCallback(
+  const selectNodeFrom = useScopeSafeCallback(
     (host: DetailPaneHost, nodeId: number) => {
       setNodeDetailPane(nodeDetailPaneFits ? { protocol, host } : null);
       setSelectedNodeIdState(nodeId);
     },
     [nodeDetailPaneFits, protocol],
   );
-  const handleNodeListNodeClick = useCallback(
+  const handleNodeListNodeClick = useScopeSafeCallback(
     (node: { node_id: number }) => {
       selectNodeFrom('list', node.node_id);
     },
     [selectNodeFrom],
   );
-  const handleMapNodeClick = useCallback(
+  const handleMapNodeClick = useScopeSafeCallback(
     (nodeId: number) => {
       selectNodeFrom('map', nodeId);
     },
@@ -6914,35 +6836,35 @@ function AppContent() {
     capabilities.hasReticulumPeerDetailModal &&
     selectedPeerHash !== null &&
     (peerDetailPaneHost === null || (!nodeDetailPaneFits && onPeerPaneHostPanel));
-  const selectPeerFrom = useCallback(
+  const selectPeerFrom = useScopeSafeCallback(
     (host: DetailPaneHost, hash: string) => {
       setPeerDetailPaneHost(nodeDetailPaneFits ? host : null);
       setSelectedPeerHashState(hash);
     },
     [nodeDetailPaneFits],
   );
-  const handlePeerListPeerClick = useCallback(
+  const handlePeerListPeerClick = useScopeSafeCallback(
     (hash: string) => {
       selectPeerFrom('list', hash);
     },
     [selectPeerFrom],
   );
-  const handleMapPeerClick = useCallback(
+  const handleMapPeerClick = useScopeSafeCallback(
     (hash: string) => {
       selectPeerFrom('map', hash);
     },
     [selectPeerFrom],
   );
-  const handleOpenGroupsModal = useCallback(() => {
+  const handleOpenGroupsModal = useScopeSafeCallback(() => {
     setShowGroupsModal(true);
   }, []);
-  const handleOpenReticulumRmapSettings = useCallback(() => {
+  const handleOpenReticulumRmapSettings = useScopeSafeCallback(() => {
     const networkTabIdx = selectByProtocol(tabsByProtocol, 'reticulum').tabSlotIds.indexOf('Radio');
     if (networkTabIdx >= 0) {
       setActiveTab(networkTabIdx);
     }
   }, [tabsByProtocol]);
-  const handleOpenReticulumSetupDestination = useCallback(
+  const handleOpenReticulumSetupDestination = useScopeSafeCallback(
     (destination: TabSlotId) => {
       const target = selectByProtocol(tabsByProtocol, 'reticulum').tabSlotIds.indexOf(destination);
       if (target >= 0) setActiveTab(target);
@@ -6950,14 +6872,14 @@ function AppContent() {
     },
     [tabsByProtocol],
   );
-  const handleOpenReticulumAppGpsSettings = useCallback(() => {
+  const handleOpenReticulumAppGpsSettings = useScopeSafeCallback(() => {
     const appTabIdx = selectByProtocol(tabsByProtocol, 'reticulum').tabSlotIds.indexOf('App');
     if (appTabIdx >= 0) {
       setAppTabVisited(true);
       setActiveTab(appTabIdx);
     }
   }, [tabsByProtocol]);
-  const handleOpenReticulumAdminBluetooth = useCallback(() => {
+  const handleOpenReticulumAdminBluetooth = useScopeSafeCallback(() => {
     const adminTabIdx = findFilteredTabIndexForPanel(
       selectByProtocol(tabsByProtocol, 'reticulum'),
       ADMIN_PANEL_INDEX,
@@ -6967,7 +6889,7 @@ function AppContent() {
       requestReticulumAdminBluetoothFocus();
     }
   }, [tabsByProtocol]);
-  const handleLogPanelVisibleChange = useCallback((visible: boolean) => {
+  const handleLogPanelVisibleChange = useScopeSafeCallback((visible: boolean) => {
     setLogPanelVisible(visible);
     try {
       localStorage.setItem(LOG_PANEL_VISIBLE_KEY, visible ? 'true' : 'false');
@@ -7020,7 +6942,7 @@ function AppContent() {
     meshcoreUiNodes,
     meshcomSelfNodeNum,
   ]);
-  const sendChatForProtocol = useCallback(
+  const sendChatForProtocol = useScopeSafeCallback(
     (
       targetProtocol: MeshProtocol,
       text: string,
@@ -7040,22 +6962,22 @@ function AppContent() {
     },
     [],
   );
-  const handleSendMeshtasticChat = useCallback(
+  const handleSendMeshtasticChat = useScopeSafeCallback(
     (text: string, channel: number, destination?: number, replyRef?: number | string) =>
       sendChatForProtocol('meshtastic', text, channel, destination, replyRef),
     [sendChatForProtocol],
   );
-  const handleSendMeshcoreChat = useCallback(
+  const handleSendMeshcoreChat = useScopeSafeCallback(
     (text: string, channel: number, destination?: number, replyRef?: number | string) =>
       sendChatForProtocol('meshcore', text, channel, destination, replyRef),
     [sendChatForProtocol],
   );
-  const handleSendReticulumChat = useCallback(
+  const handleSendReticulumChat = useScopeSafeCallback(
     (text: string, channel: number, destination?: number, replyRef?: number | string) =>
       sendChatForProtocol('reticulum', text, channel, destination, replyRef),
     [sendChatForProtocol],
   );
-  const handleSendMeshcomChat = useCallback(
+  const handleSendMeshcomChat = useScopeSafeCallback(
     (text: string, channel: number, destination?: number, replyRef?: number | string) =>
       sendChatForProtocol('meshcom', text, channel, destination, replyRef),
     [sendChatForProtocol],
@@ -7076,39 +6998,42 @@ function AppContent() {
   );
   const latest_chatOnSendByProtocolRef = useRef(chatOnSendByProtocol);
   latest_chatOnSendByProtocolRef.current = chatOnSendByProtocol;
-  const resendChatForProtocol = useCallback((targetProtocol: MeshProtocol, msg: ChatMessage) => {
-    if (protocolRef.current === targetProtocol) {
-      handleResendRef.current(msg);
-      return;
-    }
-    const args = buildResendArgs(msg);
-    sendMessageByProtocolRef.current[targetProtocol](
-      args.text,
-      args.channelIndex,
-      args.destination,
-      args.replyTo,
-      args.retryOfStoreId,
-    );
-  }, []);
-  const handleResendMeshtasticChat = useCallback(
+  const resendChatForProtocol = useScopeSafeCallback(
+    (targetProtocol: MeshProtocol, msg: ChatMessage) => {
+      if (protocolRef.current === targetProtocol) {
+        handleResendRef.current(msg);
+        return;
+      }
+      const args = buildResendArgs(msg);
+      sendMessageByProtocolRef.current[targetProtocol](
+        args.text,
+        args.channelIndex,
+        args.destination,
+        args.replyTo,
+        args.retryOfStoreId,
+      );
+    },
+    [],
+  );
+  const handleResendMeshtasticChat = useScopeSafeCallback(
     (msg: ChatMessage) => {
       resendChatForProtocol('meshtastic', msg);
     },
     [resendChatForProtocol],
   );
-  const handleResendMeshcoreChat = useCallback(
+  const handleResendMeshcoreChat = useScopeSafeCallback(
     (msg: ChatMessage) => {
       resendChatForProtocol('meshcore', msg);
     },
     [resendChatForProtocol],
   );
-  const handleResendReticulumChat = useCallback(
+  const handleResendReticulumChat = useScopeSafeCallback(
     (msg: ChatMessage) => {
       resendChatForProtocol('reticulum', msg);
     },
     [resendChatForProtocol],
   );
-  const handleResendMeshcomChat = useCallback(
+  const handleResendMeshcomChat = useScopeSafeCallback(
     (msg: ChatMessage) => {
       resendChatForProtocol('meshcom', msg);
     },
@@ -7130,7 +7055,7 @@ function AppContent() {
   );
   const latest_chatOnResendByProtocolRef = useRef(chatOnResendByProtocol);
   latest_chatOnResendByProtocolRef.current = chatOnResendByProtocol;
-  const getMeshcoreReceptionStats = useCallback(
+  const getMeshcoreReceptionStats = useScopeSafeCallback(
     (message: ChatMessage) =>
       meshcoreMessageReceptionStats(
         message,
@@ -7140,7 +7065,7 @@ function AppContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreRuntime.rawPackets, meshcoreRuntime.channels],
   );
-  const getMeshcoreMessageRoute = useCallback(
+  const getMeshcoreMessageRoute = useScopeSafeCallback(
     (message: ChatMessage) =>
       meshcoreChatMessageRoute(
         message,
@@ -7150,11 +7075,11 @@ function AppContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshcoreRuntime.rawPackets, meshcoreRuntime.channels],
   );
-  const getMeshcomMessageRoute = useCallback(
+  const getMeshcomMessageRoute = useScopeSafeCallback(
     (message: ChatMessage) => meshcomChatMessageRoute(message),
     [],
   );
-  const getMeshtasticMessageRoute = useCallback(
+  const getMeshtasticMessageRoute = useScopeSafeCallback(
     (message: ChatMessage) =>
       meshtasticChatMessageRoute(message, latest_meshtasticRuntimeRef.current.rawPackets),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
@@ -7191,7 +7116,7 @@ function AppContent() {
     () => (meshcomSelfNodeNum > 0 ? [meshcomSelfNodeNum] : EMPTY_NUMBER_ARRAY),
     [meshcomSelfNodeNum],
   );
-  const handleMeshcomBookGrc = useCallback(async (ids: readonly number[]) => {
+  const handleMeshcomBookGrc = useScopeSafeCallback(async (ids: readonly number[]) => {
     const booked = ids.slice(0, MESHCOM_GRC_MAX_SLOTS);
     const arg = formatMeshcomGrcListenList(booked);
     const line = arg ? `--setgrc ${arg}` : '--setgrc';
@@ -7201,7 +7126,7 @@ function AppContent() {
     setMeshcomListenGroupIds(booked);
     await meshcomDeviceCommandsRef.current.refreshSettings();
   }, []);
-  const handleRemoveMeshcomGrc = useCallback(
+  const handleRemoveMeshcomGrc = useScopeSafeCallback(
     async (id: number, radioNodeId: number) => {
       // Local hide is independent of which radio is connected.
       removeMeshcomGrcLocalChannel(id);
@@ -7246,7 +7171,7 @@ function AppContent() {
     },
     [addToast, t],
   );
-  const handleReticulumVoiceMemo = useCallback(
+  const handleReticulumVoiceMemo = useScopeSafeCallback(
     (destination: number) => {
       if (!reticulumIdentityId) return;
       const phase = useReticulumVoiceMemoStore.getState().phase;
@@ -7304,10 +7229,10 @@ function AppContent() {
     },
     [reticulumIdentityId, addToast, openReticulumPropagationSettings, t],
   );
-  const handleRememberMeshcoreFloodScopePreset = useCallback((hashtag: string) => {
+  const handleRememberMeshcoreFloodScopePreset = useScopeSafeCallback((hashtag: string) => {
     setMeshcoreFloodScopePresets((prev) => rememberMeshcoreFloodScopePreset(prev, hashtag));
   }, []);
-  const handleApplyMeshcoreDefaultFloodScope = useCallback(async (name: string) => {
+  const handleApplyMeshcoreDefaultFloodScope = useScopeSafeCallback(async (name: string) => {
     const apply = latest_meshcorePanelActionsRef.current.applyMeshcoreDefaultFloodScope;
     if (typeof apply !== 'function') {
       throw new Error('Flood advert scope is unavailable');
@@ -7318,7 +7243,7 @@ function AppContent() {
       setMeshcoreFloodScopePresets((prev) => rememberMeshcoreFloodScopePreset(prev, normalized));
     }
   }, []);
-  const handleFetchMeshtasticStoreForwardHistory = useCallback(
+  const handleFetchMeshtasticStoreForwardHistory = useScopeSafeCallback(
     () =>
       latest_meshtasticPanelActionsRef.current.requestStoreForwardHistory({
         manual: true,
@@ -7326,7 +7251,7 @@ function AppContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
     [meshtasticPanelActions],
   );
-  const handleSendMeshtasticLocationWaypoint = useCallback(
+  const handleSendMeshtasticLocationWaypoint = useScopeSafeCallback(
     async (lat: number, lon: number, channel: number) => {
       const id = crypto.getRandomValues(new Uint32Array(1))[0] >>> 0 || 1;
       await latest_meshtasticPanelActionsRef.current.sendWaypoint(
@@ -7384,7 +7309,7 @@ function AppContent() {
   );
   const latest_locateMeByProtocolRef = useRef(locateMeByProtocol);
   latest_locateMeByProtocolRef.current = locateMeByProtocol;
-  const handleMapForecastSenderClickFor = useCallback(
+  const handleMapForecastSenderClickFor = useScopeSafeCallback(
     (mapProtocol: MeshProtocol, senderProtocol: MeshProtocol, senderId: number) => {
       if (senderProtocol === mapProtocol || meshcoreUiNodesRef.current.has(senderId)) {
         selectNodeFrom('map', senderId);
@@ -7392,19 +7317,19 @@ function AppContent() {
     },
     [selectNodeFrom],
   );
-  const handleMeshtasticMapForecastSenderClick = useCallback(
+  const handleMeshtasticMapForecastSenderClick = useScopeSafeCallback(
     (senderProtocol: MeshProtocol, senderId: number) => {
       handleMapForecastSenderClickFor('meshtastic', senderProtocol, senderId);
     },
     [handleMapForecastSenderClickFor],
   );
-  const handleMeshcoreMapForecastSenderClick = useCallback(
+  const handleMeshcoreMapForecastSenderClick = useScopeSafeCallback(
     (senderProtocol: MeshProtocol, senderId: number) => {
       handleMapForecastSenderClickFor('meshcore', senderProtocol, senderId);
     },
     [handleMapForecastSenderClickFor],
   );
-  const handleMeshcomMapForecastSenderClick = useCallback(
+  const handleMeshcomMapForecastSenderClick = useScopeSafeCallback(
     (senderProtocol: MeshProtocol, senderId: number) => {
       handleMapForecastSenderClickFor('meshcom', senderProtocol, senderId);
     },
@@ -7425,7 +7350,7 @@ function AppContent() {
   );
   const latest_mapForecastSenderClickByProtocolRef = useRef(mapForecastSenderClickByProtocol);
   latest_mapForecastSenderClickByProtocolRef.current = mapForecastSenderClickByProtocol;
-  const handleMapLiveWindowNodeClickFor = useCallback(
+  const handleMapLiveWindowNodeClickFor = useScopeSafeCallback(
     (mapProtocol: MeshProtocol, nodeId: number) => {
       // The modal shows on any panel; the map pane would stay
       // hidden until the Map tab was opened again.
@@ -7444,19 +7369,19 @@ function AppContent() {
     },
     [handleProtocolChange, setSelectedNodeId, startProtocolTransition],
   );
-  const handleMeshtasticMapLiveWindowNodeClick = useCallback(
+  const handleMeshtasticMapLiveWindowNodeClick = useScopeSafeCallback(
     (nodeId: number) => {
       handleMapLiveWindowNodeClickFor('meshtastic', nodeId);
     },
     [handleMapLiveWindowNodeClickFor],
   );
-  const handleMeshcoreMapLiveWindowNodeClick = useCallback(
+  const handleMeshcoreMapLiveWindowNodeClick = useScopeSafeCallback(
     (nodeId: number) => {
       handleMapLiveWindowNodeClickFor('meshcore', nodeId);
     },
     [handleMapLiveWindowNodeClickFor],
   );
-  const handleMeshcomMapLiveWindowNodeClick = useCallback(
+  const handleMeshcomMapLiveWindowNodeClick = useScopeSafeCallback(
     (nodeId: number) => {
       handleMapLiveWindowNodeClickFor('meshcom', nodeId);
     },
@@ -7548,7 +7473,7 @@ function AppContent() {
       });
     },
   });
-  const handleMeshcomSendPositionOnAir = useCallback(async () => {
+  const handleMeshcomSendPositionOnAir = useScopeSafeCallback(async () => {
     const startSelfNodeNum = meshcomSelfNodeNumRef.current;
     const pos = asOurPosition(meshcomOurPositionRef.current);
     if (pos && Number.isFinite(pos.lat) && Number.isFinite(pos.lon)) {

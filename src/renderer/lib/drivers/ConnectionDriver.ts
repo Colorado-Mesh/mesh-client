@@ -23,8 +23,15 @@ import { tryReuseOfflineProtocolIdentity } from '../offlineProtocolIdentities';
 import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
 import type { DiscoveryInfo, Protocol } from '../protocols/Protocol';
 import { getProtocolForType } from '../protocols/protocolRegistry';
-import { isSerialClaimPeerReleaseActive } from '../serialClaimPeerRelease';
-import { releasePublishedSerialOpenHold } from '../serialPortClaim';
+import {
+  isSerialClaimPeerReleaseActive,
+  registerReplacedLinkCloser,
+} from '../serialClaimPeerRelease';
+import {
+  getSerialOpenHold,
+  releasePublishedSerialOpenHold,
+  releasePublishedSerialOpenHoldIfMatch,
+} from '../serialPortClaim';
 import type {
   ConnectionType,
   IdentityId,
@@ -50,6 +57,17 @@ interface TransportSlot {
   params: TransportParams;
   teardown: () => void;
   lastDataAt: number;
+  /** The port this link was opened on. Null when unknown, and for other kinds of links. */
+  serialPort: SerialPort | null;
+}
+
+/** The close of one link, waiting for its turn. */
+interface QueuedClose {
+  transportId: string;
+  /** Null when unknown. */
+  port: SerialPort | null;
+  /** Closes the link the first time it is called. Later calls get the result of that. */
+  run: () => Promise<unknown>;
 }
 
 /**
@@ -95,6 +113,13 @@ class ConnectionDriver {
   private teardownByIdentity = new Map<IdentityId, Promise<void>>();
   /** Disconnects that wait for their turn. */
   private queuedDisconnects = new Set<{ identityId: IdentityId; protocolType?: string }>();
+  private queuedCloses = new Set<QueuedClose>();
+  /** The identity whose link is being opened. */
+  private openingIdentityId: IdentityId | null = null;
+
+  constructor() {
+    registerReplacedLinkCloser((port) => this.runQueuedClosesOn(port));
+  }
 
   private async withLifecycle<T>(fn: () => Promise<T>): Promise<T> {
     const prev = this.lifecycleGate;
@@ -243,12 +268,17 @@ class ConnectionDriver {
 
     return this.withLifecycle(async () => {
       let handle: unknown;
+      this.openingIdentityId = identityId;
       try {
         handle = await protocol.createDevice(params);
       } catch (err) {
         if (createdProvisional) removeIdentityFromStore(identityId);
         throw err;
+      } finally {
+        this.openingIdentityId = null;
       }
+      // Each serial open publishes its port.
+      const serialPort = params.type === 'serial' ? getSerialOpenHold(meshType) : null;
 
       let teardown: (() => void) | undefined;
       let slotRegistered = false;
@@ -323,6 +353,7 @@ class ConnectionDriver {
           params,
           teardown,
           lastDataAt: Date.now(),
+          serialPort,
         });
         slotRegistered = true;
 
@@ -364,11 +395,42 @@ class ConnectionDriver {
    * Use for superseded / raced opens that must not kill a concurrent live session.
    */
   async disconnectTransport(transportId: string): Promise<void> {
-    await this.withLifecycle(async () => {
+    const port = this.slots.get(transportId)?.serialPort ?? null;
+    await this.queueClose(transportId, port, async () => {
       const slot = this.slots.get(transportId);
       if (!slot) return;
       await this.destroySlot(slot);
     });
+  }
+
+  private async queueClose<T>(
+    transportId: string,
+    port: SerialPort | null,
+    close: () => Promise<T>,
+  ): Promise<T> {
+    let result: Promise<T> | undefined;
+    const run = () => (result ??= close());
+    const queued: QueuedClose = { transportId, port, run };
+    this.queuedCloses.add(queued);
+    try {
+      return await this.withLifecycle(run);
+    } finally {
+      this.queuedCloses.delete(queued);
+    }
+  }
+
+  /**
+   * For a serial claim that is about to open `port`, inside a connect and so inside the lifecycle
+   * lock. The closes that wait for that connect to end would free the port too late for it.
+   */
+  private async runQueuedClosesOn(port: SerialPort): Promise<void> {
+    for (const queued of [...this.queuedCloses]) {
+      if (this.slots.get(queued.transportId)?.type !== 'serial') continue;
+      if (queued.port !== null && queued.port !== port) continue;
+      await queued.run().catch((e: unknown) => {
+        console.debug('[ConnectionDriver] close for serial claim ' + errLikeToLogString(e));
+      });
+    }
   }
 
   /**
@@ -384,8 +446,10 @@ class ConnectionDriver {
    * with a stricter rule: only a link opened after this one, on that same session (or port), can
    * have taken it over. An older slot can be a dead link that is still registered.
    *
-   * @returns liveSibling true when another RF slot was preserved (do not close a shared socket);
-   * samePortSibling true when a serial sibling still owns this port (do not release its hold).
+   * A serial port that no sibling uses is also given up for other protocols. That is done here: once
+   * this returns, a newer link can have opened the port and published its own hold on it.
+   *
+   * @returns liveSibling true when another RF slot was preserved (do not close a shared socket).
    */
   async retireOpenTransport(
     transportId: string,
@@ -394,18 +458,19 @@ class ConnectionDriver {
       serialPortOf?: (handle: unknown) => SerialPort | null;
       sessionOf?: (type: TransportType, handle: unknown) => string;
     } = {},
-  ): Promise<{ liveSibling: boolean; samePortSibling: boolean }> {
+  ): Promise<{ liveSibling: boolean }> {
     this.retiring.add(transportId);
-    return this.withLifecycle(async () => {
+    const waiting = this.slots.get(transportId);
+    const port = (waiting && opts.serialPortOf?.(waiting.handle)) ?? null;
+    return this.queueClose(transportId, port, async () => {
       const slot = this.slots.get(transportId);
       if (!slot) {
         // Already retired. Another protocol's serial slot is not this port's sibling.
         const anyRf = [...this.slots.values()].some((s) => s.type !== 'mqtt');
-        return { liveSibling: anyRf, samePortSibling: false };
+        return { liveSibling: anyRf };
       }
       // Unless both ports are known to differ, a serial sibling on the same identity is the same
       // port. BLE/TCP/HTTP siblings must not keep an exclusive serial device open.
-      const port = opts.serialPortOf?.(slot.handle) ?? null;
       const usesAnotherPort = (other: TransportSlot): boolean => {
         const otherPort = opts.serialPortOf?.(other.handle) ?? null;
         return port !== null && otherPort !== null && port !== otherPort;
@@ -439,10 +504,11 @@ class ConnectionDriver {
             );
       if (liveSibling) {
         await this.removeSlotWithoutDestroy(slot);
-        return { liveSibling: true, samePortSibling };
+        return { liveSibling: true };
       }
       await this.destroySlot(slot);
-      return { liveSibling: false, samePortSibling };
+      await releasePublishedSerialOpenHoldIfMatch(slot.protocol.type as MeshProtocol, port);
+      return { liveSibling: false };
     }).finally(() => this.retiring.delete(transportId));
   }
 
@@ -478,7 +544,10 @@ class ConnectionDriver {
       (s) => s.identityId === slot.identityId && s.type !== 'mqtt',
     );
     if (!stillLive) {
-      setConnection(slot.identityId, { status: 'disconnected' });
+      // A connect that closes the link it replaces is still connecting.
+      if (this.openingIdentityId !== slot.identityId) {
+        setConnection(slot.identityId, { status: 'disconnected' });
+      }
       await this.releaseSerialHoldIfIdle(slot);
     }
   }
@@ -634,6 +703,7 @@ class ConnectionDriver {
       params,
       teardown,
       lastDataAt: Date.now(),
+      serialPort: null,
     });
     this.registerTransportKeys(identityId, protocol.identitySignature(params));
     return () => {

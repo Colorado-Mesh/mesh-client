@@ -42,7 +42,7 @@ describe('useMeshcomRuntime disconnect during open', () => {
   it('does not attach an open that resolves after disconnect', async () => {
     const release = vi
       .spyOn(connectionDriver, 'retireOpenTransport')
-      .mockResolvedValue({ liveSibling: false, samePortSibling: false });
+      .mockResolvedValue({ liveSibling: false });
     const { result, unmount } = renderHook(() => useMeshcomRuntime());
     let connectPromise: Promise<void> = Promise.resolve();
     act(() => {
