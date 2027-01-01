@@ -7,10 +7,20 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
+import { OFFLINE_MESHCORE_IDENTITY_ID } from '@/shared/offlineProtocolIdentityIds';
 
+import { packetRouter } from '../lib/drivers/PacketRouter';
+import {
+  flushMeshcoreMessageWrites,
+  type MeshcoreMessageWriteRow,
+  resetCoalescedMeshcoreMessageWritesForTests,
+} from '../lib/ingest/coalescedMeshcoreMessageWrites';
+import { attachMeshcoreIngest } from '../lib/ingest/meshcoreIngest';
 import { meshcoreChatStubNodeIdFromDisplayName } from '../lib/meshcoreUtils';
 import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
+import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
+import { clearMessageIdentity } from '../stores/messageStore';
 
 const SENDER_ID = 0x12345678;
 
@@ -530,6 +540,92 @@ describe('useMeshcoreRuntime mount hydration', () => {
         }),
       ],
     ]);
+  });
+});
+
+describe('a MeshCore channel message that MQTT brings while its radio copy waits to be saved', () => {
+  const RADIO_TIME = 1_700_000_010_000;
+  let hearMqtt: ((raw: unknown) => void) | undefined;
+  /** `received_via` of each save, in the order main gets them. */
+  let saved: [payload: string, channel: number, via: unknown][];
+  let detach: () => void;
+
+  beforeEach(async () => {
+    resetCoalescedMeshcoreMessageWritesForTests();
+    ensureOfflineProtocolIdentities();
+    clearMessageIdentity(OFFLINE_MESHCORE_IDENTITY_ID);
+    mockMountHydration({ messages: [] });
+    saved = [];
+    const save = (row: MeshcoreMessageWriteRow) =>
+      saved.push([row.payload, row.channel_idx ?? 0, row.received_via]);
+    vi.mocked(window.electronAPI.db.saveMeshcoreMessage).mockImplementation((row) => {
+      save(row);
+      return Promise.resolve();
+    });
+    vi.mocked(window.electronAPI.db.saveMeshcoreMessages).mockImplementation((rows) => {
+      rows.forEach(save);
+      return Promise.resolve({ changes: rows.length });
+    });
+    vi.mocked(window.electronAPI.mqtt.onMeshcoreChat).mockImplementation((cb) => {
+      hearMqtt = cb;
+      return () => {};
+    });
+    detach = attachMeshcoreIngest(OFFLINE_MESHCORE_IDENTITY_ID);
+    renderHook(() => useMeshcoreRuntime());
+    await waitFor(() => {
+      expect(hearMqtt).toBeDefined();
+    });
+    vi.stubEnv('VITEST', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    detach();
+    resetCoalescedMeshcoreMessageWritesForTests();
+    vi.mocked(window.electronAPI.db.saveMeshcoreMessage).mockReset().mockResolvedValue(undefined);
+    vi.mocked(window.electronAPI.db.saveMeshcoreMessages)
+      .mockReset()
+      .mockResolvedValue({ changes: 0 });
+  });
+
+  function hearRadio(channelIndex: number, text: string): void {
+    act(() => {
+      packetRouter.dispatch(
+        {
+          type: 'text_message',
+          payload: {
+            id: `ch:${channelIndex}:${RADIO_TIME / 1000}:${text}`,
+            from: 0,
+            to: 0,
+            payload: text,
+            channelIndex,
+            timestamp: RADIO_TIME,
+          },
+        },
+        OFFLINE_MESHCORE_IDENTITY_ID,
+      );
+    });
+  }
+
+  it('is not saved as radio only after that', async () => {
+    hearRadio(0, 'Alice: hello');
+    hearRadio(1, 'Alice: hello');
+    hearRadio(0, 'Alice: bye');
+    act(() => {
+      hearMqtt?.({
+        text: 'Alice: hello',
+        channelIdx: 0,
+        senderName: 'Alice',
+        timestamp: RADIO_TIME + 347,
+      });
+    });
+    await flushMeshcoreMessageWrites();
+
+    const states = (payload: string, channel: number) =>
+      saved.filter((row) => row[0] === payload && row[1] === channel).map((row) => row[2]);
+    expect(states('hello', 0).at(-1)).toBe('both');
+    expect(states('hello', 1)).toEqual(['rf']);
+    expect(states('bye', 0)).toEqual(['rf']);
   });
 });
 

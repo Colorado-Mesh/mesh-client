@@ -155,6 +155,7 @@ import {
   getIdentityNode,
   getIdentityNodeMap,
 } from '../lib/identityStoreReads';
+import { dropQueuedMeshcoreMessageWrite } from '../lib/ingest/coalescedMeshcoreMessageWrites';
 import { discardNodeWrites } from '../lib/ingest/coalescedNodeWrites';
 import {
   attachMeshcoreIngest,
@@ -2770,19 +2771,17 @@ export function useMeshcoreRuntime() {
         const skipSendingRoomPersist =
           result.message.status === 'sending' && isMeshcoreRoomChatMessage(result.message);
         if (!skipSendingRoomPersist) {
-          void window.electronAPI.db
-            .saveMeshcoreMessage(
-              messageToDbRow(
-                result.message,
-                myNodeNumRef.current,
-                meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
-              ),
-            )
-            .catch((e: unknown) => {
-              console.warn(
-                'mcL1195 [useMeshcoreRuntime] saveMeshcoreMessage error ' + errLikeToLogString(e),
-              );
-            });
+          const row = messageToDbRow(
+            result.message,
+            myNodeNumRef.current,
+            meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+          );
+          dropQueuedMeshcoreMessageWrite(row);
+          void window.electronAPI.db.saveMeshcoreMessage(row).catch((e: unknown) => {
+            console.warn(
+              'mcL1195 [useMeshcoreRuntime] saveMeshcoreMessage error ' + errLikeToLogString(e),
+            );
+          });
         }
       }
       return {
