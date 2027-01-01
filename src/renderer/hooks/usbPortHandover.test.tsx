@@ -1339,6 +1339,67 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     );
   });
 
+  describe.each([
+    { first: 'meshtastic', second: 'meshcore', third: 'meshcom' },
+    { first: 'meshcore', second: 'meshtastic', third: 'meshcom' },
+    { first: 'meshcom', second: 'meshtastic', third: 'meshcore' },
+    { first: 'meshcom', second: 'meshcore', third: 'meshtastic' },
+  ] as const)(
+    'a radio in use for $first that an automatic connect of $second cannot open',
+    ({ first, second, third }) => {
+      let connect: () => string;
+
+      beforeEach(async () => {
+        await connectTo(second, radio1);
+        await connectTo(first, radio1);
+        radio1.broken = true;
+        connect = await automatic(second);
+        await runUntil(() => radio1.state === 'closed');
+      });
+
+      function expectFirstError(): void {
+        expect(connect()).toContain('failed');
+        expect(connect()).not.toContain('Another protocol');
+      }
+
+      it(`goes back to ${first} once after the second try`, async () => {
+        await advance(1_000);
+        expect(connect()).toBe('pending');
+        await runUntil(() => connect() !== 'pending');
+        radio1.broken = false;
+        const opened = vi.spyOn(radio1, 'open');
+        await advance(60_000);
+
+        expectFirstError();
+        expect(opened).toHaveBeenCalledTimes(1);
+        expect(app.current[first].state.status).toBe('configured');
+        expect(app.current[second].state.status).toBe('disconnected');
+        expect(getSerialOpenHold(first)).toBe(radio1);
+      });
+
+      it.each([first, third])(
+        'stays with %s when the user picks it before that',
+        async (picked) => {
+          await advance(1_000);
+          radio1.broken = false;
+          await connectTo(picked, radio1);
+          const opened = vi.spyOn(radio1, 'open');
+          await runUntil(() => connect() !== 'pending');
+          await advance(60_000);
+          expect(opened).not.toHaveBeenCalled();
+          await sleepAndWake();
+          await advance(60_000);
+
+          expectFirstError();
+          expect(getSerialOpenHold(picked)).toBe(radio1);
+          expect(app.current[picked].state.status).toBe('configured');
+          expect(app.current[second].state.status).toBe('disconnected');
+          if (picked === third) expect(app.current[first].state.status).toBe('disconnected');
+        },
+      );
+    },
+  );
+
   describe('two boards of the same kind', () => {
     beforeEach(() => {
       radio2 = new UsbRadio('radio 2', 0x1001);
