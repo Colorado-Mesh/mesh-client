@@ -196,7 +196,7 @@ export function isSerialPortTakenError(err: unknown): boolean {
  * so callers open the picker instead of binding the wrong Dual CP2105 interface.
  *
  * With `ownPort`, the port the caller had, only that device matches. Otherwise the one that is
- * saved for `protocol` does.
+ * saved for `protocol` does, or without that the one that the app opened last.
  */
 export function selectGrantedSerialPort(
   ports: SerialPort[],

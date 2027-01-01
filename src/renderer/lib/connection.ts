@@ -18,6 +18,7 @@ import { notifyBlePrimaryRfLinkReady } from './meshcoreDualNobleBleInit';
 import { armMeshtasticLateConfigureRetryableSwallow } from './meshtastic/meshtasticLateConfigureRetryableSwallow';
 import { sendMeshtasticPhoneApiDisconnect } from './meshtastic/meshtasticPhoneApiDisconnect';
 import { parseMeshtasticTcpAddress } from './parseMeshtasticTcpAddress';
+import { isProtocolSerialRfAutoConnectInFlight } from './protocolRfAutoConnectGate';
 import {
   isBlePeripheralConflictErrorMessage,
   isBleScanBusyErrorMessage,
@@ -444,7 +445,7 @@ export function getBlePeripheralIdFromMeshTransport(transport: unknown): string 
  *
  * @param lastPortId - The portId stored from the last manual selection when
  *   Chromium exposes it; otherwise matching uses the USB/Bluetooth signature
- *   that `serialPortSignature.ts` has saved for Meshtastic.
+ *   that `serialPortSignature.ts` has saved.
  */
 export async function reconnectSerial(
   lastPortId?: string | null,
@@ -457,13 +458,15 @@ export async function reconnectSerial(
   console.debug(
     `[connection] reconnectSerial: getPorts returned ${ports.length} port(s), lastPortId=${lastPortId ?? 'none'}`,
   );
+  // A click on a saved radio means the one picked last, which may not have answered yet.
+  const isByTheApp = opts?.reopen || isProtocolSerialRfAutoConnectInFlight('meshtastic');
   let port: SerialPort;
   try {
     port = selectGrantedSerialPort(
       ports,
       lastPortId,
       opts?.reopen ? getLastClaimedSerialPort('meshtastic') : null,
-      'meshtastic',
+      isByTheApp ? 'meshtastic' : undefined,
     );
   } catch (err) {
     // Dual CP2105 (Standard + Enhanced) share VID/PID — open the picker instead of

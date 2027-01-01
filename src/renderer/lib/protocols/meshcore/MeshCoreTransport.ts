@@ -21,6 +21,7 @@ import { patchMeshcoreCompanionTxEchoFilter } from '../../meshcoreCompanionTxEch
 import { notifyBlePrimaryRfLinkReady } from '../../meshcoreDualNobleBleInit';
 import { createSerializedWritableStream } from '../../meshtastic/meshtasticTransportLossDetection';
 import { parseTcpAddress } from '../../parseTcpAddress';
+import { isProtocolSerialRfAutoConnectInFlight } from '../../protocolRfAutoConnectGate';
 import { getReticulumBleBondDesyncActive } from '../../reticulum/reticulumBleBondDesync';
 import {
   getLastClaimedSerialPort,
@@ -558,13 +559,15 @@ export async function reconnectMeshcoreSerial(
     throw new Error('Web Serial API not available');
   }
   const ports = await navigator.serial.getPorts();
+  // A click on a saved radio means the one picked last, which may not have answered yet.
+  const isByTheApp = opts?.reopen || isProtocolSerialRfAutoConnectInFlight('meshcore');
   let port: SerialPort;
   try {
     port = selectGrantedSerialPort(
       ports,
       lastPortId,
       opts?.reopen ? getLastClaimedSerialPort('meshcore') : null,
-      'meshcore',
+      isByTheApp ? 'meshcore' : undefined,
     );
   } catch (err) {
     if (isAmbiguousSerialPortMatchError(err)) {

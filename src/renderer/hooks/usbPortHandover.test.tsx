@@ -1102,7 +1102,48 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
       expect(getSerialOpenHold(second)).toBe(radio2);
       expect(flashed.state).toBe('closed');
     });
+
+    it(`${first} opens its own radio after a wake when that was unplugged at app start`, async () => {
+      granted.delete(radio1);
+      const connect = await atAppStart(first);
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      granted.add(radio1);
+
+      await sleepAndWake();
+      await runUntil(() => getSerialOpenHold(first) !== null);
+
+      expect(getSerialOpenHold(first)).toBe(radio1);
+    });
   });
+
+  it.each([
+    { protocol: 'meshtastic', last: 'gave no answer' },
+    { protocol: 'meshtastic', last: 'was cancelled' },
+    { protocol: 'meshcore', last: 'gave no answer' },
+    { protocol: 'meshcore', last: 'was cancelled' },
+    { protocol: 'meshcore', last: 'did not open' },
+  ] as const)(
+    'a click on a saved radio opens the one picked last for $protocol, which $last',
+    async ({ protocol, last }) => {
+      await connectTo(protocol, radio1);
+      if (last === 'did not open') radio2.broken = true;
+      else radio2.firmware = 'another one';
+      const connect = await overUsb(protocol, radio2);
+      await runUntil(() => radio2.state === 'open' || connect() !== 'pending');
+      await advance(last === 'was cancelled' ? 1_000 : 45_000);
+      // Meshtastic waits without an end.
+      if (connect() === 'pending') await disconnect(protocol);
+      radio2.broken = false;
+      radio2.firmware = null;
+
+      const row = await automatic(protocol);
+      await runUntil(() => row() !== 'pending');
+
+      expect(row()).toBe('connected');
+      expect(getSerialOpenHold(protocol)).toBe(radio2);
+    },
+  );
 
   it('the name of a MeshCore radio is saved for its own port, not for the one picked last', async () => {
     saveLastConnection('meshcore', { type: 'serial', serialPortId: radio1.name });
