@@ -1,6 +1,7 @@
 import type { Connection } from '@liamcottle/meshcore.js';
 import { describe, expect, it, vi } from 'vitest';
 
+import { meshcoreUsbConnection, UsbRadio } from '../usbRadioTestHelpers';
 import {
   attachMeshcoreSerialTransportLossWatch,
   getSerialPortFromMeshcoreConnection,
@@ -31,26 +32,16 @@ describe('meshcoreSerialTransportLoss', () => {
   });
 
   describe('getSerialPortFromMeshcoreConnection', () => {
-    it('resolves a `port` property when it exposes close()', () => {
-      const { port } = makeMockPort();
-      expect(getSerialPortFromMeshcoreConnection({ port })).toBe(port);
+    it('finds the port of a USB connection of meshcore.js', async () => {
+      const radio = new UsbRadio('radio', 1);
+      await radio.open();
+      const conn = meshcoreUsbConnection(radio);
+
+      expect(getSerialPortFromMeshcoreConnection(conn)).toBe(radio);
+      await conn.close();
     });
 
-    it('falls back to a `connection` property when it exposes close()', () => {
-      const { port } = makeMockPort();
-      expect(getSerialPortFromMeshcoreConnection({ connection: port })).toBe(port);
-    });
-
-    it('prefers `port` over `connection` when both are present', () => {
-      const { port: primary } = makeMockPort();
-      const { port: secondary } = makeMockPort();
-      expect(getSerialPortFromMeshcoreConnection({ port: primary, connection: secondary })).toBe(
-        primary,
-      );
-    });
-
-    it('returns null when neither property exposes a close() method', () => {
-      expect(getSerialPortFromMeshcoreConnection({ port: {} })).toBeNull();
+    it('returns null for a connection without a serial port', () => {
       expect(getSerialPortFromMeshcoreConnection({})).toBeNull();
       expect(getSerialPortFromMeshcoreConnection(null)).toBeNull();
       expect(getSerialPortFromMeshcoreConnection(undefined)).toBeNull();
@@ -62,7 +53,7 @@ describe('meshcoreSerialTransportLoss', () => {
       const onLost = vi.fn();
       const { port, handlers } = makeMockPort();
       const inner = new WritableStream<Uint8Array>({ write: vi.fn() });
-      const conn = { port, writable: inner } as unknown as MeshcoreWritableConn;
+      const conn = { serialPort: port, writable: inner } as unknown as MeshcoreWritableConn;
 
       attachMeshcoreSerialTransportLossWatch(conn, onLost);
       handlers.get('disconnect')?.(new Event('disconnect'));
@@ -95,7 +86,7 @@ describe('meshcoreSerialTransportLoss', () => {
           throw new DOMException('The device has been lost.', 'NetworkError');
         },
       });
-      const conn = { port, writable: inner } as unknown as MeshcoreWritableConn;
+      const conn = { serialPort: port, writable: inner } as unknown as MeshcoreWritableConn;
 
       attachMeshcoreSerialTransportLossWatch(conn, onLost);
       handlers.get('disconnect')?.(new Event('disconnect'));
@@ -126,15 +117,10 @@ describe('meshcoreSerialTransportLoss', () => {
       expect(innerWriteCount).toBe(2);
     });
 
-    it('removes the disconnect listener and restores the port writable on cleanup', () => {
-      // Cleanup restores from `port.writable` (the underlying hardware Web Serial port's own
-      // getter), not from the conn's pre-wrap value — that is how real Web Serial connections
-      // are wired (conn.writable === port.writable before wrapping).
+    it('removes the disconnect listener and its own wrapper on cleanup', () => {
       const { port, handlers } = makeMockPort();
-      const portWritable = new WritableStream<Uint8Array>({ write: vi.fn() });
-      (port as unknown as { writable: WritableStream<Uint8Array> }).writable = portWritable;
       const inner = new WritableStream<Uint8Array>({ write: vi.fn() });
-      const conn = { port, writable: inner } as unknown as MeshcoreWritableConn;
+      const conn = { serialPort: port, writable: inner } as unknown as MeshcoreWritableConn;
 
       const detach = attachMeshcoreSerialTransportLossWatch(conn, vi.fn());
       expect(conn.writable).not.toBe(inner);
@@ -143,7 +129,25 @@ describe('meshcoreSerialTransportLoss', () => {
 
       expect(port.removeEventListener).toHaveBeenCalledWith('disconnect', expect.any(Function));
       expect(handlers.size).toBe(0);
-      expect(conn.writable).toBe(portWritable);
+      expect(conn.writable).toBe(inner);
+    });
+
+    it('does not give a closed connection the stream of the next one on that port', async () => {
+      const radio = new UsbRadio('radio', 1);
+      await radio.open();
+      const older = meshcoreUsbConnection(radio) as unknown as MeshcoreWritableConn;
+      const detach = attachMeshcoreSerialTransportLossWatch(older, vi.fn());
+      await older.close();
+      await radio.open();
+      const newer = meshcoreUsbConnection(radio) as unknown as MeshcoreWritableConn;
+
+      detach();
+      await older.writable.abort().catch(() => {});
+
+      const writer = newer.writable.getWriter();
+      await expect(writer.write(new Uint8Array([1]))).resolves.toBeUndefined();
+      writer.releaseLock();
+      await newer.close();
     });
 
     it('is a no-op cleanup when there is no port and no writable stream', () => {
@@ -174,7 +178,7 @@ describe('meshcoreSerialTransportLoss', () => {
       const onLost = vi.fn();
       const { port, handlers } = makeMockPort();
       const inner = new WritableStream<Uint8Array>({ write: vi.fn() });
-      const conn = { port, writable: inner } as unknown as MeshcoreWritableConn;
+      const conn = { serialPort: port, writable: inner } as unknown as MeshcoreWritableConn;
 
       const detach = attachMeshcoreSerialTransportLossWatch(conn, onLost);
       const disconnectHandler = handlers.get('disconnect');

@@ -1009,6 +1009,87 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       });
     });
 
+    describe('the last used USB radio cannot be opened', () => {
+      it.each([
+        { inUse: 'ble', why: 'its port is gone', port: 'port-gone', reselect: true },
+        { inUse: 'ble', why: 'its port does not open', port: 'port-b', reselect: false },
+        { inUse: 'tcp', why: 'its port is gone', port: 'port-gone', reselect: true },
+        { inUse: 'tcp', why: 'its port does not open', port: 'port-b', reselect: false },
+      ] as const)(
+        'because $why: the $inUse radio it replaces stays closed',
+        async ({ inUse, port, reselect }) => {
+          await connectTo(inUse, '10.0.0.7', 1);
+          portB.unplugged = true;
+
+          const settled = await pickAutomatic(new FakePort(port));
+          await runUntil(() => settled() !== 'pending');
+          await advance(60_000);
+
+          expect(settled()).toContain('failed');
+          const { status, serialNeedsReselect } = app.current.state;
+          expect({ status, serialNeedsReselect, opens: opens.length, links }).toEqual({
+            status: 'disconnected',
+            serialNeedsReselect: reselect,
+            opens: 1,
+            links: { tcp: null, udp: null, ble: null },
+          });
+        },
+      );
+
+      it.each([
+        { how: 'picked', inUse: 'tcp' },
+        { how: 'picked', inUse: 'ble' },
+        { how: 'picked', inUse: 'usb' },
+        { how: 'automatic', inUse: 'tcp' },
+        { how: 'automatic', inUse: 'ble' },
+        { how: 'automatic', inUse: 'usb' },
+      ] as const)(
+        '($how) and the computer wakes meanwhile: the $inUse radio it replaces is closed',
+        async ({ how, inUse }) => {
+          if (inUse === 'usb') await connectPortA();
+          else await connectTo(inUse, '10.0.0.7', 1);
+          saveLastConnection('meshcom', { type: 'serial', serialPortId: 'port-b' });
+          portB.hold = true;
+          const settled = how === 'picked' ? await pick('serial', '') : await pickAutomatic(portB);
+          await runUntil(() => portB.opening);
+
+          act(() => {
+            app.current.onPowerResume?.();
+          });
+          portB.unplugged = true;
+          portB.succeed();
+          await runUntil(() => settled() !== 'pending');
+          await runUntil(() => app.current.state.status === 'disconnected', 400);
+          await advance(5_000);
+
+          expect({ a: portA.isOpen, b: portB.isOpen, links }).toEqual({
+            a: false,
+            b: false,
+            links: { tcp: null, udp: null, ble: null },
+          });
+        },
+      );
+
+      it('and no USB radio is opened later by itself', async () => {
+        await connectPortA();
+        portB.unplugged = true;
+        const settled = await pickAutomatic(portB);
+        await runUntil(() => settled() !== 'pending');
+        portB.unplugged = false;
+        const state = () => ({
+          a: portA.isOpen,
+          b: portB.isOpen,
+          status: app.current.state.status,
+        });
+        expect(state()).toEqual({ a: false, b: false, status: 'disconnected' });
+
+        // Longer than a USB radio may be silent before the app opens it again.
+        await advance(400_000);
+
+        expect(state()).toEqual({ a: false, b: false, status: 'disconnected' });
+      });
+    });
+
     describe.each(['is opening', 'has just opened'] as const)(
       'while the network radio that replaces a USB radio %s',
       (when) => {

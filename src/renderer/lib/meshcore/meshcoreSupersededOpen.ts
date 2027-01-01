@@ -1,10 +1,8 @@
 import { connectionDriver } from '../drivers/ConnectionDriver';
-import { errLikeToLogString } from '../errLikeToLogString';
 import {
   isMeshcoreWebSocketConnection,
   retireMeshcoreConnectionInbound,
 } from '../protocols/meshcore/MeshCoreTransport';
-import { releasePublishedSerialOpenHoldIfMatch } from '../serialPortClaim';
 import type { TransportType } from '../types';
 import { getSerialPortFromMeshcoreConnection } from './meshcoreSerialTransportLoss';
 
@@ -30,15 +28,9 @@ export async function releaseMeshcoreOpen(opened: {
   conn: unknown;
 }): Promise<void> {
   const { transportId, conn } = opened;
-  const { liveSibling, samePortSibling } = await connectionDriver.retireOpenTransport(transportId, {
+  const { liveSibling } = await connectionDriver.retireOpenTransport(transportId, {
     sessionOf: mainSessionOf,
     serialPortOf: getSerialPortFromMeshcoreConnection,
   });
   if (liveSibling) retireMeshcoreConnectionInbound(conn);
-  const port = getSerialPortFromMeshcoreConnection(conn);
-  if (port && !samePortSibling) {
-    await releasePublishedSerialOpenHoldIfMatch('meshcore', port).catch((e: unknown) => {
-      console.debug('[meshcoreSupersededOpen] serial hold release ' + errLikeToLogString(e));
-    });
-  }
 }
