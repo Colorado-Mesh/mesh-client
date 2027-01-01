@@ -27,6 +27,22 @@ export async function runSerialClaimPeerRelease<T>(
   }
 }
 
+let closeReplacedLinks: (port: SerialPort) => Promise<void> = () => Promise.resolve();
+
+/** The driver's way to close replaced links at once. See {@link closeReplacedLinksOn}. */
+export function registerReplacedLinkCloser(closer: (port: SerialPort) => Promise<void>): void {
+  closeReplacedLinks = closer;
+}
+
+/**
+ * Close the replaced links that are still on `port`, so that a serial claim can open it.
+ *
+ * Their close waits in the driver for the lifecycle lock, which the claiming connect holds.
+ */
+export function closeReplacedLinksOn(port: SerialPort): Promise<void> {
+  return closeReplacedLinks(port);
+}
+
 /** True while a serial claim is releasing `protocol`'s hold. */
 export function isSerialClaimPeerReleaseActive(protocol: string): boolean {
   return activeReleases.has(protocol);

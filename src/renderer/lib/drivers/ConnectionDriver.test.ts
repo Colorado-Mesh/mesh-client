@@ -19,7 +19,12 @@ import { setMeshProfileState } from '../meshProfiles/meshProfileStore';
 import { ensureOfflineProtocolIdentities } from '../offlineProtocolIdentities';
 import { meshcoreProtocol } from '../protocols/MeshCoreProtocol';
 import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
-import { getSerialOpenHold, publishSerialOpenHold } from '../serialPortClaim';
+import { fakeUsbPort } from '../serialClaimTestHelpers';
+import {
+  getSerialOpenHold,
+  publishSerialOpenHold,
+  withExclusiveSerialPortClaim,
+} from '../serialPortClaim';
 import type { TransportParams } from '../types';
 import { connectionDriver } from './ConnectionDriver';
 
@@ -406,7 +411,7 @@ describe('ConnectionDriver', () => {
 
     await expect(
       connectionDriver.retireOpenTransport(firstOpen.transportId, { sharedSession: true }),
-    ).resolves.toEqual({ liveSibling: true, samePortSibling: false });
+    ).resolves.toEqual({ liveSibling: true });
 
     expect(destroy).not.toHaveBeenCalled();
     expect(connectionDriver.getSlot(firstOpen.transportId)).toBeUndefined();
@@ -488,7 +493,7 @@ describe('ConnectionDriver', () => {
 
     await expect(
       connectionDriver.retireOpenTransport(first.transportId, { sharedSession: true }),
-    ).resolves.toEqual({ liveSibling: true, samePortSibling: false });
+    ).resolves.toEqual({ liveSibling: true });
 
     expect(destroy).not.toHaveBeenCalled();
     expect(connectionDriver.getHandle(second.identityId)).not.toBeNull();
@@ -504,7 +509,7 @@ describe('ConnectionDriver', () => {
     const opened = await connectionDriver.connect('meshtastic', params);
     await expect(
       connectionDriver.retireOpenTransport(opened.transportId, { sharedSession: false }),
-    ).resolves.toEqual({ liveSibling: false, samePortSibling: false });
+    ).resolves.toEqual({ liveSibling: false });
 
     expect(destroy).toHaveBeenCalledWith(handle);
     expect(connectionDriver.getSlot(opened.transportId)).toBeUndefined();
@@ -527,7 +532,7 @@ describe('ConnectionDriver', () => {
     await connectionDriver.connect('meshtastic', params);
     await expect(
       connectionDriver.retireOpenTransport(first.transportId, { sharedSession: false }),
-    ).resolves.toEqual({ liveSibling: true, samePortSibling: true });
+    ).resolves.toEqual({ liveSibling: true });
 
     expect(destroy).not.toHaveBeenCalled();
     expect(connectionDriver.getSlot(first.transportId)).toBeUndefined();
@@ -546,7 +551,7 @@ describe('ConnectionDriver', () => {
     await connectionDriver.connect('meshtastic', secondParams);
     await expect(
       connectionDriver.retireOpenTransport(first.transportId, { sharedSession: false }),
-    ).resolves.toEqual({ liveSibling: false, samePortSibling: false });
+    ).resolves.toEqual({ liveSibling: false });
 
     expect(destroy).toHaveBeenCalled();
   });
@@ -616,10 +621,174 @@ describe('ConnectionDriver', () => {
     });
   });
 
+  describe('a serial claim inside a connect', () => {
+    const serialPortOf = (handle: unknown) => (handle as { port: SerialPort | null }).port;
+    const params: TransportParams = { type: 'serial', portSignature: 'replaced-links' };
+    let closed: unknown[];
+
+    beforeEach(() => {
+      closed = [];
+      vi.spyOn(meshtasticProtocol, 'subscribe').mockReturnValue(() => {});
+      vi.spyOn(meshtasticProtocol, 'destroyDevice').mockImplementation((handle) => {
+        closed.push(handle);
+        return Promise.resolve();
+      });
+    });
+
+    async function openLink(port: SerialPort | null, linkParams = params, onOpen = () => {}) {
+      const handle = { port };
+      vi.spyOn(meshtasticProtocol, 'createDevice').mockImplementationOnce(() => {
+        onOpen();
+        return Promise.resolve(handle as unknown as MeshDevice);
+      });
+      return { handle, ...(await connectionDriver.connect('meshtastic', linkParams)) };
+    }
+
+    /** A connect that claims `port`, and is in the driver before `whileItWaits` runs. */
+    async function claimInConnect(port: SerialPort, whileItWaits: () => void): Promise<unknown[]> {
+      let closedForClaim: unknown[] = [];
+      vi.spyOn(meshtasticProtocol, 'createDevice').mockImplementationOnce(async () => {
+        whileItWaits();
+        await withExclusiveSerialPortClaim('meshtastic', port, () => {
+          closedForClaim = [...closed];
+          return Promise.resolve();
+        });
+        return { port } as unknown as MeshDevice;
+      });
+      await connectionDriver.connect('meshtastic', params);
+      return closedForClaim;
+    }
+
+    it.each(['on its port', 'on an unknown port'])(
+      'closes a replaced link %s first, and only once',
+      async (where) => {
+        const port = fakeUsbPort();
+        const older = await openLink(where === 'on its port' ? port : null);
+        let retired: Promise<unknown> | undefined;
+
+        const closedForClaim = await claimInConnect(port, () => {
+          retired = connectionDriver.retireOpenTransport(older.transportId, { serialPortOf });
+        });
+
+        expect(closedForClaim).toEqual([older.handle]);
+        await expect(retired).resolves.toEqual({ liveSibling: false });
+        expect(closed).toEqual([older.handle]);
+        // The claimed port is the newer link's now.
+        expect(getSerialOpenHold('meshtastic')).toBe(port);
+      },
+    );
+
+    it('closes a link of a failed connect first', async () => {
+      const older = await openLink(null);
+
+      const closedForClaim = await claimInConnect(fakeUsbPort(), () => {
+        void connectionDriver.disconnectTransport(older.transportId);
+      });
+
+      expect(closedForClaim).toEqual([older.handle]);
+    });
+
+    it('leaves a replaced link on another port for later', async () => {
+      const older = await openLink(fakeUsbPort());
+      let retired: Promise<unknown> | undefined;
+
+      const closedForClaim = await claimInConnect(fakeUsbPort(), () => {
+        retired = connectionDriver.retireOpenTransport(older.transportId, { serialPortOf });
+      });
+
+      expect(closedForClaim).toEqual([]);
+      await retired;
+      expect(closed).toEqual([older.handle]);
+    });
+
+    it('leaves a link of a failed connect on another port for later', async () => {
+      const otherPort = fakeUsbPort();
+      const older = await openLink(otherPort, params, () => {
+        publishSerialOpenHold('meshtastic', otherPort);
+      });
+      let disconnected: Promise<unknown> | undefined;
+
+      const closedForClaim = await claimInConnect(fakeUsbPort(), () => {
+        disconnected = connectionDriver.disconnectTransport(older.transportId);
+      });
+
+      expect(closedForClaim).toEqual([]);
+      await disconnected;
+      expect(closed).toEqual([older.handle]);
+    });
+
+    it('goes on when a replaced link cannot be closed', async () => {
+      const older = await openLink(null);
+      vi.spyOn(meshtasticProtocol, 'destroyDevice').mockImplementationOnce(() => {
+        throw new Error('close failed');
+      });
+      let retired: Promise<unknown> | undefined;
+      const port = fakeUsbPort();
+
+      await claimInConnect(port, () => {
+        retired = connectionDriver.retireOpenTransport(older.transportId, { serialPortOf });
+        retired.catch(() => {});
+      });
+
+      expect(getSerialOpenHold('meshtastic')).toBe(port);
+      await expect(retired).rejects.toThrow('close failed');
+    });
+
+    it('does not show the radio as disconnected while it closes the replaced link', async () => {
+      const older = await openLink(null);
+      const shown = () => useConnectionStore.getState().connections[older.identityId].status;
+      const seen: unknown[] = [];
+      const stop = useConnectionStore.subscribe(() => seen.push(shown()));
+
+      await claimInConnect(fakeUsbPort(), () => {
+        void connectionDriver.retireOpenTransport(older.transportId, { serialPortOf });
+      });
+      stop();
+
+      expect(closed).toEqual([older.handle]);
+      expect(seen).not.toContain('disconnected');
+    });
+
+    it('leaves a replaced network link for later', async () => {
+      const older = await openLink(null, { type: 'tcp', host: '10.0.0.7' });
+      let retired: Promise<unknown> | undefined;
+
+      const closedForClaim = await claimInConnect(fakeUsbPort(), () => {
+        retired = connectionDriver.disconnectTransport(older.transportId);
+      });
+
+      expect(closedForClaim).toEqual([]);
+      await retired;
+      expect(closed).toEqual([older.handle]);
+    });
+
+    it('gives up the port of a link that dropped while it waited', async () => {
+      const port = fakeUsbPort();
+      const older = await openLink(port);
+      publishSerialOpenHold('meshtastic', port);
+      await openLink(null, { type: 'tcp', host: '10.0.0.7' });
+
+      const retired = connectionDriver.retireOpenTransport(older.transportId, { serialPortOf });
+      older.handle.port = null;
+      await retired;
+
+      expect(getSerialOpenHold('meshtastic')).toBeNull();
+    });
+
+    it('leaves a link alone that is in use', async () => {
+      const inUse = await openLink(null);
+
+      await claimInConnect(fakeUsbPort(), () => {});
+
+      expect(connectionDriver.getSlot(inUse.transportId)).toBeDefined();
+      expect(closed).toEqual([]);
+    });
+  });
+
   it('retireOpenTransport keeps the slot untouched when it was already retired', async () => {
     await expect(
       connectionDriver.retireOpenTransport(`t-missing-${Date.now()}`, { sharedSession: true }),
-    ).resolves.toEqual({ liveSibling: false, samePortSibling: false });
+    ).resolves.toEqual({ liveSibling: false });
   });
 
   it('retireOpenTransport does not treat another protocol serial slot as a same-port sibling', async () => {
@@ -633,7 +802,7 @@ describe('ConnectionDriver', () => {
 
     await expect(
       connectionDriver.retireOpenTransport(`t-gone-${Date.now()}`, { sharedSession: false }),
-    ).resolves.toEqual({ liveSibling: true, samePortSibling: false });
+    ).resolves.toEqual({ liveSibling: true });
   });
 
   it('disconnect releases a published serial hold when no RF slot of that protocol remains', async () => {
