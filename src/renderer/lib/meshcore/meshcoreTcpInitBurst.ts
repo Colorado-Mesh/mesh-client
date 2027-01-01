@@ -65,7 +65,7 @@ export function isMeshcoreTcpOpenHopDeadAccepted(): boolean {
 }
 
 /** OpenHop user TX: wait for getSelfInfo live window before getContacts / peer FIN. */
-const MESHCORE_TCP_USER_TX_LIVE_TIMEOUT_MS = 20 * MS_PER_SECOND;
+export const MESHCORE_TCP_USER_TX_LIVE_TIMEOUT_MS = 20 * MS_PER_SECOND;
 
 /**
  * OpenHop often FINs a reconnect that starts immediately after the prior session.
@@ -146,15 +146,12 @@ export function rejectMeshcoreTcpLiveForUserTx(err: Error): void {
 
 /** Track an in-flight OpenHop user send so initConn can await it before getContacts. */
 export function trackMeshcoreTcpUserTxSend(sendPromise: Promise<unknown>): void {
-  // Attach immediately so mockRejectedValue / sync rejects are not unhandled before await.
-  void sendPromise.then(
-    () => undefined,
-    () => undefined,
-  );
-  inFlightUserTxSends.push(sendPromise);
-  void sendPromise.finally(() => {
+  const forget = (): void => {
     inFlightUserTxSends = inFlightUserTxSends.filter((p) => p !== sendPromise);
-  });
+  };
+  inFlightUserTxSends.push(sendPromise);
+  // Attach immediately so mockRejectedValue / sync rejects are not unhandled before await.
+  void sendPromise.then(forget, forget);
 }
 
 /**

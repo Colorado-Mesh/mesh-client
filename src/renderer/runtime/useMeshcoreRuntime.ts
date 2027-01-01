@@ -305,6 +305,7 @@ import {
   isMeshcoreTcpBurstDeadBridge,
   isMeshcoreTcpOpenHopDeadAccepted,
   MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS,
+  MESHCORE_TCP_USER_TX_LIVE_TIMEOUT_MS,
   type MeshcoreUserTxOptions,
   notifyMeshcoreTcpLiveForUserTx,
   pauseMeshcoreTcpLiveDeadline,
@@ -1553,6 +1554,11 @@ function limitMeshcoreSetupReply<T>(reply: Promise<T>, label: string): Promise<T
   return withTimeout(reply, MESHCORE_SETUP_REPLY_TIMEOUT_MS, label);
 }
 
+/** The user left the radio these commands wait for: the next one must never get them. */
+function endWaitingMeshcoreUserTx(): void {
+  rejectMeshcoreTcpLiveForUserTx(new Error('Not connected to radio'));
+}
+
 function readMeshcoreFloodScopeHashtagSetting(): string {
   const settings = parseStoredJson<{ meshcoreFloodScopeHashtag?: string }>(
     getAppSettingsRaw(),
@@ -1808,6 +1814,8 @@ export function useMeshcoreRuntime() {
    * reopen (not handleMeshcoreConnectionLost). Concurrent sends await the same live window.
    */
   const meshcoreOpenHopUserTxReopenInFlightRef = useRef(false);
+  /** The newest such reopen. Settles once the flag above is cleared, and never rejects. */
+  const meshcoreOpenHopUserTxReopenRef = useRef<Promise<void> | null>(null);
   /**
    * True for the duration of `initConn`. After configure-before-dump, peer FIN once the contacts
    * burst is held must defer reconnect (not bump setup gen) until init finishes.
@@ -1845,7 +1853,10 @@ export function useMeshcoreRuntime() {
    * nothing replaced the attempt (link lost, power suspend).
    */
   const meshcoreConnectRequestRef = useRef(0);
-  /** Changes with every connect and disconnect, but not when an OpenHop send reopens its link. */
+  /**
+   * Changes when the user or the app picks a radio or disconnects, but not when the same link comes
+   * back: by auto-reconnect, or reopened for an OpenHop send.
+   */
   const meshcoreRadioSessionRef = useRef(0);
   /** The identity whose link an OpenHop send reopens. There is no live one until that is done. */
   const meshcoreReopeningIdentityRef = useRef<string | null>(null);
@@ -3864,6 +3875,40 @@ export function useMeshcoreRuntime() {
           observeMeshcoreSetupAbort(parallelContactsPromise);
         }
 
+        /** Runs the commands parked for an OpenHop link, then lets the other waiting ones go. */
+        const runWaitingUserTx = async (): Promise<void> => {
+          try {
+            const bridgeDeadBefore = meshcoreTcpBridgeDeadRef.current;
+            // The user can disconnect, or connect elsewhere, while the send waits for its reply.
+            const resumeDeadline = pauseMeshcoreTcpLiveDeadline();
+            try {
+              await awaitUnlessMeshcoreSetupCancelled(setupGen, runMeshcoreOpenHopPendingUserTx());
+            } finally {
+              resumeDeadline();
+            }
+            // meshcore.js may resolve Ok while peer FIN latches write-dead — reject so OpenHop
+            // retry runs (do not notify live on this path).
+            throwIfMeshcoreTcpBridgeDiedDuringOpenHopOp(
+              bridgeDeadBefore,
+              meshcoreTcpBridgeDeadRef.current,
+            );
+            notifyMeshcoreTcpLiveForUserTx();
+          } catch (e: unknown) {
+            // No longer this session's link: what follows would mark the ended session connected
+            // again and close the newer one's socket.
+            if (meshcoreSetupGenerationRef.current !== setupGen) throw e;
+            const err =
+              e instanceof Error
+                ? e
+                : new Error(errLikeToLogString(e) || 'OpenHop pending user TX failed');
+            console.warn(
+              'mcL1211 [useMeshcoreRuntime] OpenHop user-TX first-RPC failed ' +
+                errLikeToLogString(err),
+            );
+            rejectMeshcoreTcpLiveForUserTx(err);
+          }
+        };
+
         // OpenHop user-TX reopen: skip getSelfInfo / contacts — run parked user command as the
         // first companion RPC (peer FINs ~160ms after self-info; notify→setChannel always loses).
         const openHopUserTxReopen = meshcoreOpenHopUserTxReopenInFlightRef.current;
@@ -3916,36 +3961,7 @@ export function useMeshcoreRuntime() {
               });
             }
           };
-          try {
-            const bridgeDeadBefore = meshcoreTcpBridgeDeadRef.current;
-            // The user can disconnect, or connect elsewhere, while the send waits for its reply.
-            const resumeDeadline = pauseMeshcoreTcpLiveDeadline();
-            try {
-              await awaitUnlessMeshcoreSetupCancelled(setupGen, runMeshcoreOpenHopPendingUserTx());
-            } finally {
-              resumeDeadline();
-            }
-            // meshcore.js may resolve Ok while peer FIN latches write-dead — reject so OpenHop
-            // retry runs (do not notify live on this path).
-            throwIfMeshcoreTcpBridgeDiedDuringOpenHopOp(
-              bridgeDeadBefore,
-              meshcoreTcpBridgeDeadRef.current,
-            );
-            notifyMeshcoreTcpLiveForUserTx();
-          } catch (e: unknown) {
-            // No longer this session's link: what follows would mark the ended session connected
-            // again and close the newer one's socket.
-            if (meshcoreSetupGenerationRef.current !== setupGen) throw e;
-            const err =
-              e instanceof Error
-                ? e
-                : new Error(errLikeToLogString(e) || 'OpenHop pending user TX failed');
-            console.warn(
-              'mcL1211 [useMeshcoreRuntime] OpenHop user-TX first-RPC failed ' +
-                errLikeToLogString(err),
-            );
-            rejectMeshcoreTcpLiveForUserTx(err);
-          }
+          await runWaitingUserTx();
           console.debug(
             '[useMeshcoreRuntime] OpenHop user-TX reopen — skip contacts dump after live send',
           );
@@ -4134,8 +4150,9 @@ export function useMeshcoreRuntime() {
         // OpenHop user TX: release waiters while the socket is still live — companions often
         // FIN immediately after getContacts. Await tracked sends before starting the dump.
         // (OpenHop user-TX reopen returns earlier via first-RPC path above.)
+        // An auto-reconnect can find commands parked for such a reopen.
         if (transportType === 'tcp' && !meshcoreTcpBridgeDeadRef.current) {
-          notifyMeshcoreTcpLiveForUserTx();
+          await runWaitingUserTx();
           await yieldToMeshcoreTcpUserTxSends();
         }
 
@@ -4861,18 +4878,15 @@ export function useMeshcoreRuntime() {
         meshcoreReopeningIdentityRef.current =
           meshcoreIdentityIdRef.current ?? meshcoreReopeningIdentityRef.current;
       } else {
-        meshcoreRadioSessionRef.current += 1;
         meshcoreReopeningIdentityRef.current = null;
       }
       if (!opts?.preserveReconnectState) {
         meshcoreConnectRequestRef.current += 1;
-        // An OpenHop send may still be reopening the old link. It must not wait for this one, and
-        // this connect is a full one, not that reopen.
-        if (meshcoreOpenHopUserTxReopenInFlightRef.current && !opts?.openHopUserTxReopen) {
+        if (!opts?.openHopUserTxReopen) {
+          meshcoreRadioSessionRef.current += 1;
+          // An OpenHop send may still be reopening the old link. This connect is not that reopen.
           meshcoreOpenHopUserTxReopenInFlightRef.current = false;
-          rejectMeshcoreTcpLiveForUserTx(
-            new Error('MeshCore OpenHop user-TX reopen aborted (newer connect)'),
-          );
+          endWaitingMeshcoreUserTx();
         }
         meshcoreWaitingConnectRequestRef.current = meshcoreConnectRequestRef.current;
       }
@@ -5192,6 +5206,7 @@ export function useMeshcoreRuntime() {
       const disconnectDriver = opts?.disconnectDriver !== false;
       meshcoreExplicitDisconnectRef.current = true;
       meshcoreRadioSessionRef.current += 1;
+      endWaitingMeshcoreUserTx();
       meshcoreReopeningIdentityRef.current = null;
       // Ends a connect that still waits for the older radio to close.
       meshcoreConnectRequestRef.current += 1;
@@ -5876,24 +5891,33 @@ export function useMeshcoreRuntime() {
       // Keep OpenHop latch during settle so background writes stay suppressed. Immediate
       // reconnect FINs in <200ms (post-fix); match reconnect attempt-1 backoff.
       meshcoreOpenHopUserTxReopenInFlightRef.current = true;
-      const connectRequest = meshcoreConnectRequestRef.current;
       console.debug(
         `[useMeshcoreRuntime] OpenHop user TX — settle ${MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS}ms before quiet reopen`,
       );
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS);
-      });
-      if (meshcoreExplicitDisconnectRef.current) {
+      const live = waitForMeshcoreTcpLiveForUserTx(
+        MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS + MESHCORE_TCP_USER_TX_LIVE_TIMEOUT_MS,
+      );
+      try {
+        // Rejects at once when the user picks another radio or disconnects.
+        await Promise.race([
+          live,
+          new Promise<void>((resolve) => {
+            setTimeout(resolve, MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS);
+          }),
+        ]);
+        if (meshcoreExplicitDisconnectRef.current) {
+          throw new Error('MeshCore OpenHop user-TX reopen aborted (user disconnect)');
+        }
+      } catch (e) {
         meshcoreOpenHopUserTxReopenInFlightRef.current = false;
-        throw new Error('MeshCore OpenHop user-TX reopen aborted (user disconnect)');
-      }
-      if (meshcoreConnectRequestRef.current !== connectRequest) {
-        throw new Error('MeshCore OpenHop user-TX reopen aborted (newer connect)');
+        throw e;
       }
       setMeshcoreTcpOpenHopDeadAccepted(false);
       meshcoreTcpBridgeDeadRef.current = false;
       console.debug('[useMeshcoreRuntime] OpenHop user TX — quiet TCP reopen (no connection-lost)');
-      void connectFn('tcp', host, undefined, { openHopUserTxReopen: true })
+      meshcoreOpenHopUserTxReopenRef.current = connectFn('tcp', host, undefined, {
+        openHopUserTxReopen: true,
+      })
         .catch((e: unknown) => {
           console.warn(
             'mcL1230 [useMeshcoreRuntime] OpenHop user-TX reopen failed ' + errLikeToLogString(e),
@@ -5905,7 +5929,7 @@ export function useMeshcoreRuntime() {
         .finally(() => {
           meshcoreOpenHopUserTxReopenInFlightRef.current = false;
         });
-      await waitForMeshcoreTcpLiveForUserTx();
+      await live;
       return;
     }
     // Mid-session dead bridge (not OpenHop-accepted): normal reconnect recovery.
@@ -5924,13 +5948,25 @@ export function useMeshcoreRuntime() {
       if (!openHopIntent && !meshcoreTcpBridgeDeadRef.current) {
         return op();
       }
+      const session = meshcoreRadioSessionRef.current;
+      /** Leaving the radio can itself fail the first write. Its retry must not reach the next one. */
+      const assertSameRadio = (): void => {
+        if (meshcoreRadioSessionRef.current !== session) throw new Error('Not connected to radio');
+      };
       // Mid-session dead bridge (not OpenHop): reconnect then run op after live window.
       if (!openHopIntent) {
-        return runWithMeshcoreTcpDeadWriteRetry(ensureTcpLiveForUserTx, op);
+        return runWithMeshcoreTcpDeadWriteRetry(async () => {
+          assertSameRadio();
+          await ensureTcpLiveForUserTx();
+        }, op);
       }
 
       let lastErr: unknown;
       for (let attempt = 0; attempt < 2; attempt++) {
+        // The reopen that failed is still ending. Before that, this attempt would wait for it
+        // instead of opening the link again.
+        if (attempt > 0) await meshcoreOpenHopUserTxReopenRef.current;
+        assertSameRadio();
         // OpenHop quiet reopen must stay OpenHop across retries (clearing accepted mid-open
         // sent attempt 2 into handleMeshcoreConnectionLost + discoverSelf reuse).
         setMeshcoreTcpOpenHopDeadAccepted(true);

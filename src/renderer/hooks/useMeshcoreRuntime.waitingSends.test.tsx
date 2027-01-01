@@ -1,0 +1,623 @@
+/**
+ * A MeshCore command that waits for its radio's TCP link belongs to that radio. These run the real
+ * runtime, driver, transport and meshcore.js. Only main's TCP bridge and the radios are stand-ins.
+ */
+import { Connection } from '@liamcottle/meshcore.js';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+
+import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
+
+import { getIdentityChatMessages } from '../lib/identityStoreReads';
+import {
+  isMeshcoreTcpOpenHopDeadAccepted,
+  setMeshcoreTcpOpenHopDeadAccepted,
+} from '../lib/meshcore/meshcoreTcpInitBurst';
+import { pubkeyToNodeId } from '../lib/meshcoreUtils';
+import { ensureMeshProfileIdentitiesForProfile } from '../lib/meshProfiles/ensureMeshProfileIdentities';
+import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
+import { switchMeshProfile } from '../lib/meshProfiles/switchMeshProfile';
+import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
+import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
+import { mockConsoleWarn } from '../lib/vitestConsoleMock';
+import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
+import { useMessageStore } from '../stores/messageStore';
+import { resetMeshcoreRuntimeElectronMocks } from '../vitestClearHelpers';
+
+const u32 = (n: number) => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >>> 24) & 0xff];
+const padded = (text: string, length: number) => {
+  const bytes = [...new TextEncoder().encode(text)];
+  return [...bytes, ...new Array<number>(length - bytes.length).fill(0)];
+};
+
+/** Command codes of the companion protocol (meshcore.js `Constants.CommandCodes`). */
+const COMMAND = {
+  dm: 2,
+  channelText: 3,
+  contacts: 4,
+  syncNextMessage: 10,
+  deviceQuery: 22,
+  setChannel: 32,
+} as const;
+const publicKey = (first: number) => [first, 1, 2, 3, ...new Array<number>(28).fill(0)];
+const CONTACT_KEY = publicKey(0xc7);
+const CONTACT = pubkeyToNodeId(new Uint8Array(CONTACT_KEY));
+
+/** A companion radio: gets one command frame, returns its reply frames. */
+class CompanionRadio {
+  /** Commands that carry something of the user's, as `<command>:<text>`. */
+  readonly got: string[] = [];
+
+  constructor(private readonly keyByte: number) {}
+
+  handle(frame: number[]): number[][] {
+    const text = (from: number, to?: number) =>
+      new TextDecoder().decode(new Uint8Array(frame.slice(from, to))).replace(/\0.*$/s, '');
+    switch (frame[0]) {
+      case 1: // AppStart -> SelfInfo
+        return [
+          [
+            5,
+            1,
+            20,
+            22,
+            ...publicKey(this.keyByte),
+            ...u32(0),
+            ...u32(0),
+            ...[0, 0, 0, 0],
+            ...u32(910_525),
+            ...u32(62_500),
+            ...[7, 5],
+            ...padded('Test radio', 10),
+          ],
+        ];
+      case COMMAND.dm:
+        this.got.push(`dm:${text(13)}`);
+        return [[6, 0, ...u32(0x1234), ...u32(2_000)]];
+      case COMMAND.channelText:
+        this.got.push(`channel:${text(7)}`);
+        return [[0]];
+      case COMMAND.contacts:
+        return [
+          [2, ...u32(1)],
+          [
+            3,
+            ...CONTACT_KEY,
+            ...[1, 0, 0],
+            ...new Array<number>(64).fill(0),
+            ...padded('Friend', 32),
+            ...u32(1_700_000_000),
+            ...u32(0),
+            ...u32(0),
+            ...u32(1_700_000_000),
+          ],
+          [4, ...u32(1_700_000_000)],
+        ];
+      case 5: // GetDeviceTime
+        return [[9, ...u32(Math.floor(Date.now() / 1000))]];
+      case COMMAND.syncNextMessage:
+        return [[10]];
+      case 20: // GetBatteryVoltage
+        return [[12, 0x68, 0x10]];
+      case COMMAND.deviceQuery:
+        return [[13, 3, 50, 2, ...u32(0), ...padded('1 Jan 2026', 12), ...padded('Test', 40)]];
+      case 23: // ExportPrivateKey
+        return [[15]];
+      case 31: {
+        // GetChannel
+        const index = frame[1];
+        return index > 1
+          ? [[1, 2]]
+          : [
+              [
+                18,
+                index,
+                ...padded(index === 0 ? 'Public' : 'Second', 32),
+                ...new Array<number>(16).fill(index + 1),
+              ],
+            ];
+      }
+      case COMMAND.setChannel:
+        this.got.push(`set-channel:${frame[1]}:${text(2, 34)}`);
+        return [[0]];
+      case 6: // SetDeviceTime
+      case 7: // SendSelfAdvert
+      case 54: // SetFloodScope
+        return [[0]];
+      default:
+        return [[1, 1]]; // UnsupportedCmd
+    }
+  }
+}
+
+interface BridgeSocket {
+  host: string;
+}
+
+/**
+ * Main's TCP bridge (`src/main/ipc/tcp-bridge.ts`) as the preload presents it: one socket, a new
+ * connect replaces it, only a close main did not ask for is reported, and a write without a socket
+ * is refused.
+ */
+class MainTcpBridge {
+  readonly radios: Record<string, CompanionRadio> = {
+    'radio-a': new CompanionRadio(0xa1),
+    'radio-b': new CompanionRadio(0xb2),
+  };
+  /** Hosts main was asked to connect to, refused ones included. */
+  readonly opens: string[] = [];
+  reachable: (host: string) => boolean = () => true;
+  /** The radio closes its side just before the next write of this command. */
+  closesBefore: number | null = null;
+  /** How long an open takes. */
+  openMs = 1;
+  /** An OpenHop companion closes its side once it has sent its contact list. */
+  openHop = false;
+  /** The write of this command reaches the radio, which then closes before its reply. */
+  closesAfter: number | null = null;
+  /** From the next write of this command on, the radio takes no more bytes: every write waits. */
+  stuckOn: number | null = null;
+  private stuck: (() => void)[] = [];
+  get hasStuckWrite(): boolean {
+    return this.stuck.length > 0;
+  }
+  private socket: BridgeSocket | null = null;
+  private readonly dataListeners = new Set<(bytes: Uint8Array) => void>();
+  private readonly closeListeners = new Set<() => void>();
+
+  install(): void {
+    const tcp = window.electronAPI.meshcore.tcp;
+    vi.mocked(tcp.connect).mockImplementation(async (host: string) => {
+      this.opens.push(host);
+      const socket = { host };
+      this.setSocket(socket);
+      await ipc(this.openMs);
+      if (this.socket !== socket) throw new Error('meshcore:tcp-connect: closed before connect');
+      if (!this.reachable(host)) {
+        // 'error' rejects the invoke; 'close' comes in a later turn of main's event loop.
+        setTimeout(() => {
+          this.radioCloses(socket);
+        }, 1);
+        throw new Error(`connect ECONNREFUSED ${host}:5000`);
+      }
+    });
+    vi.mocked(tcp.disconnect).mockImplementation(async () => {
+      this.setSocket(null);
+      await ipc();
+    });
+    vi.mocked(tcp.write).mockImplementation(async (bytes: number[]) => {
+      const { socket } = this;
+      const command = bytes.slice(3);
+      if (command[0] === this.closesBefore) {
+        this.closesBefore = null;
+        this.drop();
+      }
+      // Node gives a write its result once the radio has taken the bytes. Closing the socket before
+      // that fails the write.
+      await (this.hasStuckWrite || command[0] === this.stuckOn
+        ? new Promise<void>((release) => this.stuck.push(release))
+        : ipc());
+      if (!socket || this.socket !== socket) {
+        throw new Error('meshcore:tcp-write: no active socket');
+      }
+      const replies = this.radios[socket.host].handle(command);
+      if (command[0] === this.closesAfter) {
+        this.radioCloses(socket);
+        return;
+      }
+      setTimeout(() => {
+        if (this.socket !== socket) return;
+        for (const reply of replies) this.deliver(reply);
+        if (this.openHop && command[0] === COMMAND.contacts) this.radioCloses(socket);
+      }, 5);
+    });
+    vi.mocked(tcp.onData).mockImplementation((cb) => listen(this.dataListeners, cb));
+    vi.mocked(tcp.onDisconnected).mockImplementation((cb) => listen(this.closeListeners, cb));
+  }
+
+  /** The radio closes the link that is open now. */
+  drop(): void {
+    if (this.socket) this.radioCloses(this.socket);
+  }
+
+  private setSocket(socket: BridgeSocket | null): void {
+    this.socket = socket;
+    for (const release of this.stuck.splice(0)) release();
+  }
+
+  private radioCloses(socket: BridgeSocket): void {
+    if (this.socket !== socket) return;
+    this.setSocket(null);
+    for (const cb of [...this.closeListeners]) cb();
+  }
+
+  private deliver(reply: number[]): void {
+    const frame = [0x3e, reply.length & 0xff, reply.length >> 8, ...reply];
+    for (const cb of [...this.dataListeners]) cb(new Uint8Array(frame));
+  }
+}
+
+const ipc = (ms = 1) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+function listen<T>(listeners: Set<T>, cb: T): () => void {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+}
+
+/** meshcore.js never handles a failed write of these two; the command just gets no answer. */
+function ignoreFailedWriteOf(
+  name: 'sendCommandSyncNextMessage' | 'sendCommandGetContacts',
+): MockInstance {
+  const library = Connection.prototype as unknown as Record<
+    typeof name,
+    (...args: unknown[]) => Promise<void>
+  >;
+  const send = library[name];
+  return vi.spyOn(library, name).mockImplementation(async function (
+    this: typeof library,
+    ...args: unknown[]
+  ) {
+    await send.apply(this, args).catch(() => {});
+  });
+}
+
+const CHANNEL_KEY = new Uint8Array(16).fill(9);
+const HOME = 'home';
+const TRAVEL = 'travel-uuid-1';
+const HOME_ID = meshProfileMtMcIdentityIds(HOME).meshcore;
+
+describe('a MeshCore command that waits for its TCP link', () => {
+  let bridge: MainTcpBridge;
+  let spies: MockInstance[];
+  let runtime: { current: ReturnType<typeof useMeshcoreRuntime> };
+  let unmount: (() => void) | undefined;
+
+  beforeEach(() => {
+    resetMeshcoreRuntimeElectronMocks();
+    vi.mocked(window.electronAPI.db.saveMeshcoreMessage).mockClear();
+    setMeshcoreTcpOpenHopDeadAccepted(false);
+    useMessageStore.setState({ messages: {} });
+    ensureOfflineProtocolIdentities();
+    setMeshProfileState({
+      profiles: [
+        { id: HOME, name: 'Home', createdAt: 1 },
+        { id: TRAVEL, name: 'Travel', createdAt: 2 },
+      ],
+      activeProfileId: HOME,
+      loaded: true,
+    });
+    ensureMeshProfileIdentitiesForProfile(HOME);
+    bridge = new MainTcpBridge();
+    bridge.install();
+    spies = [
+      mockConsoleWarn().spy,
+      vi.spyOn(console, 'error').mockImplementation(() => {}),
+      ignoreFailedWriteOf('sendCommandSyncNextMessage'),
+      ignoreFailedWriteOf('sendCommandGetContacts'),
+    ];
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const rendered = renderHook(() => useMeshcoreRuntime());
+    unmount = rendered.unmount;
+    runtime = rendered.result;
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      void runtime.current.disconnect();
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    unmount?.();
+    unmount = undefined;
+    vi.useRealTimers();
+    for (const spy of spies) spy.mockRestore();
+    setMeshcoreTcpOpenHopDeadAccepted(false);
+    setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
+  });
+
+  async function advance(ms: number): Promise<void> {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  async function runUntil(done: () => boolean, seconds = 60): Promise<void> {
+    for (let i = 0; i < seconds * 4 && !done(); i++) await advance(250);
+  }
+
+  /** Starts `work`. Returns how it has ended so far. */
+  async function start(work: () => Promise<unknown>): Promise<() => string> {
+    let ended = 'pending';
+    await act(async () => {
+      void work().then(
+        () => (ended = 'done'),
+        (e: unknown) => (ended = e instanceof Error ? e.message : String(e)),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    return () => ended;
+  }
+
+  async function connectTo(host: string): Promise<void> {
+    const connect = await start(() => runtime.current.connect('tcp', `${host}:5000`));
+    await runUntil(() => connect() !== 'pending');
+    expect(connect()).toBe('done');
+    await advance(5_000);
+    expect(runtime.current.state.status).toBe('configured');
+  }
+
+  /** How a command that waits is started, by what it is. */
+  const commands: Record<string, () => Promise<unknown>> = {
+    'a reaction': () => runtime.current.sendReaction('👍', sentAt('hello'), 0),
+    'a reaction to a direct message': () => runtime.current.sendReaction('👍', sentAt('hi'), 0),
+    'a channel message': () => runtime.current.sendMessage('later', 0),
+    'a chat message': () => chat('later'),
+    'a channel edit': () => runtime.current.setMeshcoreChannel(1, 'Later', CHANNEL_KEY),
+    'a channel removal': () => runtime.current.deleteMeshcoreChannel(1),
+    'a read of the waiting messages': () => runtime.current.syncWaitingMessages(),
+  };
+  const commandNames = Object.keys(commands);
+
+  const leaves: Record<string, () => Promise<unknown>> = {
+    'picks another radio': () => runtime.current.connect('tcp', 'radio-b:5000'),
+    disconnects: () => runtime.current.disconnect(),
+    'switches the mesh profile': () => switchMeshProfile(TRAVEL),
+  };
+
+  function sentAt(text: string): number {
+    const message = getIdentityChatMessages(HOME_ID).find((m) => m.payload === text);
+    expect(message).toBeDefined();
+    return message?.timestamp ?? 0;
+  }
+
+  const got = (host: string) => bridge.radios[host].got;
+  const saved = () =>
+    vi
+      .mocked(window.electronAPI.db.saveMeshcoreMessage)
+      .mock.calls.map(([row]) => `${row.identity_id}:${row.payload}`);
+
+  /** Sends as Chat does, and ends as the message does. */
+  async function chat(text: string): Promise<void> {
+    sendChatOnIdentity(HOME_ID, { text, channelIndex: 0 });
+    for (;;) {
+      const message = getIdentityChatMessages(HOME_ID).find((m) => m.payload === text);
+      if (message?.status === 'failed') throw new Error(message.error);
+      if (message?.status === 'acked') return;
+      await ipc(10);
+    }
+  }
+
+  /** On radio A, with a channel message and a direct message sent. */
+  async function readyOnRadioA(openHop: boolean): Promise<void> {
+    await connectTo('radio-a');
+    for (const request of [{ text: 'hello' }, { text: 'hi', destination: CONTACT }]) {
+      sendChatOnIdentity(HOME_ID, { channelIndex: 0, ...request });
+      const before = got('radio-a').length;
+      await runUntil(() => got('radio-a').length > before);
+    }
+    expect(got('radio-a')).toEqual(['channel:hello', 'dm:hi']);
+    if (openHop) {
+      bridge.openHop = true;
+      await connectTo('radio-a');
+      await advance(15_000);
+      expect(isMeshcoreTcpOpenHopDeadAccepted()).toBe(true);
+    }
+    got('radio-a').length = 0;
+    bridge.opens.length = 0;
+    vi.mocked(window.electronAPI.db.saveMeshcoreMessage).mockClear();
+  }
+
+  /** The link drops, and the radio cannot be reached until told otherwise. */
+  async function loseRadioA(): Promise<void> {
+    bridge.reachable = (host) => host !== 'radio-a';
+    await act(async () => {
+      bridge.drop();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+
+  const SENT: Record<string, string[]> = {
+    'a reaction': ['channel:@[Test radio] 👍'],
+    'a reaction to a direct message': ['dm:@[Test radio] 👍'],
+    'a channel message': ['channel:later'],
+    'a chat message': ['channel:later'],
+    'a channel edit': ['set-channel:1:Later'],
+    'a channel removal': ['set-channel:1:'],
+    'a read of the waiting messages': [],
+  };
+  const links = [
+    {
+      link: 'a dropped link',
+      openHop: false,
+      // A chat message fails at once on a dropped link, and so does this reaction.
+      names: commandNames.filter(
+        (name) => name !== 'a chat message' && name !== 'a reaction to a direct message',
+      ),
+    },
+    { link: 'a closed OpenHop link', openHop: true, names: commandNames },
+    {
+      // After the computer wakes up, the app reconnects to an OpenHop radio too.
+      link: 'an OpenHop link that reconnects',
+      openHop: true,
+      wakeUp: true,
+      names: commandNames.filter((name) => name !== 'a reaction to a direct message'),
+    },
+  ];
+
+  describe.each(links)('on $link', ({ openHop, wakeUp, names }) => {
+    async function startWaiting(name: string): Promise<() => string> {
+      await readyOnRadioA(openHop);
+      if (!openHop) await loseRadioA();
+      if (wakeUp) {
+        await act(async () => {
+          runtime.current.onPowerResume();
+          await vi.advanceTimersByTimeAsync(0);
+        });
+      }
+      const ended = await start(commands[name]);
+      await advance(500);
+      expect(ended()).toBe('pending');
+      return ended;
+    }
+
+    const cases = names.flatMap((name) => Object.keys(leaves).map((leave) => [name, leave]));
+    it.each(cases)('%s ends when the user %s', async (name, leave) => {
+      const ended = await startWaiting(name);
+
+      bridge.openMs = 1_000;
+      const left = await start(leaves[leave]);
+      await advance(100);
+      const endedAt = ended();
+      await runUntil(() => left() !== 'pending');
+      if (leave !== 'picks another radio') await connectTo('radio-b');
+      await advance(60_000);
+
+      expect(got('radio-b')).toEqual([]);
+      expect(got('radio-a')).toEqual([]);
+      expect(saved()).toEqual(name === 'a chat message' ? [`${HOME_ID}:later`] : []);
+      expect(endedAt).toBe('Not connected to radio');
+    });
+
+    it.each(names)('%s goes out once when the same radio is back', async (name) => {
+      const ended = await startWaiting(name);
+
+      bridge.reachable = () => true;
+      await runUntil(() => ended() !== 'pending');
+      await advance(30_000);
+
+      expect(ended()).toBe('done');
+      expect(got('radio-a')).toEqual(SENT[name]);
+    });
+
+    // The app sends reactions one after the other, and messages whenever they come.
+    const pair = wakeUp ? 'a channel message' : 'a reaction';
+    it(`${pair} and one more both go out when the same radio is back`, async () => {
+      const first = await startWaiting(pair);
+      const second = await start(commands[pair]);
+
+      bridge.reachable = () => true;
+      await runUntil(() => first() !== 'pending' && second() !== 'pending');
+
+      expect([first(), second()]).toEqual(['done', 'done']);
+      expect(got('radio-a')).toEqual([...SENT[pair], ...SENT[pair]]);
+    });
+
+    it.each(Object.keys(leaves))(
+      'a reaction the radio has not taken yet is not repeated when the user %s',
+      async (leave) => {
+        const ended = await startWaiting('a reaction');
+        bridge.stuckOn = COMMAND.channelText;
+        bridge.reachable = () => true;
+        await runUntil(() => bridge.hasStuckWrite, 30);
+        expect(bridge.hasStuckWrite).toBe(true);
+
+        bridge.openMs = 1_000;
+        const left = await start(leaves[leave]);
+        bridge.stuckOn = null;
+        await advance(100);
+        const endedAt = ended();
+        await runUntil(() => left() !== 'pending');
+        if (leave !== 'picks another radio') await connectTo('radio-b');
+        await advance(60_000);
+
+        expect(got('radio-b')).toEqual([]);
+        expect(got('radio-a')).toEqual([]);
+        expect(saved()).toEqual([]);
+        expect(endedAt).toBe('Not connected to radio');
+      },
+    );
+  });
+
+  describe('on an OpenHop link that reopens', () => {
+    it.each(Object.keys(leaves))('a reaction ends when the user %s', async (leave) => {
+      await readyOnRadioA(true);
+      bridge.openMs = 1_000;
+      const ended = await start(commands['a reaction']);
+      await runUntil(() => bridge.opens.length > 0);
+      expect(ended()).toBe('pending');
+
+      const left = await start(leaves[leave]);
+      await advance(100);
+      const endedAt = ended();
+      await runUntil(() => left() !== 'pending');
+      if (leave !== 'picks another radio') await connectTo('radio-b');
+      await advance(60_000);
+
+      expect(got('radio-b')).toEqual([]);
+      expect(got('radio-a')).toEqual([]);
+      expect(saved()).toEqual([]);
+      expect(endedAt).toBe('Not connected to radio');
+    });
+
+    it.each([
+      ['a reaction', COMMAND.channelText],
+      ['a reaction to a direct message', COMMAND.dm],
+      ['a channel message', COMMAND.channelText],
+      ['a chat message', COMMAND.channelText],
+      ['a channel edit', COMMAND.setChannel],
+      ['a channel removal', COMMAND.setChannel],
+    ])('%s goes out once when that link closes just before it', async (name, command) => {
+      await readyOnRadioA(true);
+      const startedAt = Date.now();
+      bridge.closesBefore = command;
+      const ended = await start(commands[name]);
+      await runUntil(() => ended() !== 'pending');
+
+      expect(ended()).toBe('done');
+      expect(Date.now() - startedAt).toBeLessThan(10_000);
+      expect(bridge.opens).toEqual(['radio-a', 'radio-a']);
+      await advance(60_000);
+      expect(got('radio-a')).toEqual(SENT[name]);
+    });
+
+    it('two messages are each sent once when that link closes just before them', async () => {
+      await readyOnRadioA(true);
+      bridge.closesBefore = COMMAND.channelText;
+      const first = await start(() => runtime.current.sendMessage('one', 0));
+      const second = await start(() => runtime.current.sendMessage('two', 0));
+      await runUntil(() => first() !== 'pending' && second() !== 'pending');
+
+      expect([first(), second()]).toEqual(['done', 'done']);
+      expect(got('radio-a')).toEqual(['channel:one', 'channel:two']);
+    });
+
+    it('a message goes out when that link takes 19 seconds to open', async () => {
+      await readyOnRadioA(true);
+      bridge.openMs = 19_000;
+      const ended = await start(commands['a chat message']);
+      await runUntil(() => ended() !== 'pending');
+
+      expect(ended()).toBe('done');
+      expect(got('radio-a')).toEqual(['channel:later']);
+    });
+
+    it('a message is not repeated when only its reply is lost', async () => {
+      await readyOnRadioA(true);
+      bridge.closesAfter = COMMAND.channelText;
+      const ended = await start(commands['a chat message']);
+      await runUntil(() => ended() !== 'pending');
+      bridge.closesAfter = null;
+      await advance(60_000);
+
+      expect(ended()).not.toBe('done');
+      expect(got('radio-a')).toEqual(['channel:later']);
+    });
+  });
+
+  it('a command after a disconnect fails at once, also when one was waiting for an OpenHop link', async () => {
+    await readyOnRadioA(true);
+    await start(commands['a reaction']);
+    await advance(500);
+    const left = await start(leaves.disconnects);
+    await runUntil(() => left() !== 'pending');
+
+    const ended = await start(commands['a channel edit']);
+    await advance(100);
+
+    expect(ended()).not.toBe('pending');
+  });
+});
