@@ -1073,6 +1073,18 @@ export function useMeshtasticRuntime() {
     return virtualId;
   }, []);
 
+  /**
+   * Store bucket the node list and Chat show: live or pending identity, else the active mesh
+   * profile's, as while the app reconnects to the radio.
+   */
+  const resolveMeshtasticStoreIdentityId = useCallback(
+    (): string =>
+      meshtasticIdentityIdRef.current ??
+      meshtasticPendingDriverIdentityRef.current ??
+      getActiveMeshProfileHistoryIdentityId('meshtastic'),
+    [],
+  );
+
   const updateNodes = useCallback(
     (updater: (prev: Map<number, MeshNode>) => Map<number, MeshNode>) => {
       // Identity-scoped nodeStore is canonical once an identity exists. Hook-local
@@ -1101,25 +1113,25 @@ export function useMeshtasticRuntime() {
   );
 
   const readIdentityMessages = useCallback(
-    (): ChatMessage[] => getIdentityChatMessages(meshtasticIdentityIdRef.current),
-    [],
+    (): ChatMessage[] => getIdentityChatMessages(resolveMeshtasticStoreIdentityId()),
+    [resolveMeshtasticStoreIdentityId],
   );
 
-  const ensureNodeExists = useCallback((nodeNum: number, source: 'rf' | 'mqtt') => {
-    // Mirror updateNodes' identity fallback so inbound senders still get a stub during the
-    // attach window (pending driver identity set, bound identity not yet assigned).
-    const identityId =
-      meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
-    if (!identityId || nodeNum === 0 || getIdentityNode(identityId, nodeNum) != null) {
-      return;
-    }
-    if (shouldSuppressMeshtasticNodeHear(nodeNum, getConnectedMeshcoreBleMac())) {
-      return;
-    }
-    const created = createChatStubNode(nodeNum, source);
-    upsertNodeRecord(identityId, meshNodeToNodeRecord(created));
-    persistMeshtasticNode(created);
-  }, []);
+  const ensureNodeExists = useCallback(
+    (nodeNum: number, source: 'rf' | 'mqtt') => {
+      const identityId = resolveMeshtasticStoreIdentityId();
+      if (nodeNum === 0 || getIdentityNode(identityId, nodeNum) != null) {
+        return;
+      }
+      if (shouldSuppressMeshtasticNodeHear(nodeNum, getConnectedMeshcoreBleMac())) {
+        return;
+      }
+      const created = createChatStubNode(nodeNum, source);
+      upsertNodeRecord(identityId, meshNodeToNodeRecord(created));
+      persistMeshtasticNode(created);
+    },
+    [resolveMeshtasticStoreIdentityId],
+  );
 
   // Announce this radio to publish-only uplink feeds (e.g. Liam's map) while one is connected.
   // Keyed on the connected feed ids (not just "any feed") so a feed that connects or reconnects
@@ -1766,6 +1778,8 @@ export function useMeshtasticRuntime() {
       setChannels([{ index: 0, name: 'Primary' }]);
       setChannelConfigs([]);
       channelConfigsRef.current = [];
+      // An empty profile would show the messages of the one that was left.
+      setMessages([]);
       meshtasticIdentityIdRef.current = detail.meshtastic;
       setMeshtasticIdentityId(detail.meshtastic);
     };
@@ -2011,48 +2025,25 @@ export function useMeshtasticRuntime() {
         if (neighborIdentityId) upsertNeighborInfo(neighborIdentityId, record);
       }
 
-      const mqttIdentityId =
-        meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
-      let updatedMqttNode: MeshNode | undefined;
-      if (mqttIdentityId) {
-        const existing =
-          getIdentityNode(mqttIdentityId, nodeUpdate.node_id) ?? emptyNode(nodeUpdate.node_id);
-        const node = buildMeshtasticMqttNode({
-          existing,
-          update: nodeUpdate,
-          heardViaRF: rfHeardNodeIds.current.has(nodeUpdate.node_id),
-          isActiveVirtualIdentity:
-            !deviceRef.current && nodeUpdate.node_id === virtualNodeIdRef.current,
-        });
-        // Commit now rather than via the coalesced queue: a deferred full-record snapshot would
-        // overwrite newer RF fields at flush and could resurrect a node deleted in the window.
-        commitNodeRecordNow(mqttIdentityId, meshNodeToNodeRecord(node));
-        persistMeshtasticNode(node);
-        updatedMqttNode = node;
-      } else {
-        let mqttNodeToPersist: MeshNode | undefined;
-        updateNodes((prev) => {
-          const existing = prev.get(nodeUpdate.node_id) ?? emptyNode(nodeUpdate.node_id);
-          const updated = new Map(prev);
-          const node = buildMeshtasticMqttNode({
-            existing,
-            update: nodeUpdate,
-            heardViaRF: rfHeardNodeIds.current.has(nodeUpdate.node_id),
-            isActiveVirtualIdentity:
-              !deviceRef.current && nodeUpdate.node_id === virtualNodeIdRef.current,
-          });
-          updated.set(nodeUpdate.node_id, node);
-          mqttNodeToPersist = node;
-          updatedMqttNode = node;
-          return updated;
-        });
-        if (mqttNodeToPersist) persistMeshtasticNode(mqttNodeToPersist);
-      }
-      if (updatedMqttNode && getStoredMeshProtocol() === 'meshtastic') {
+      const mqttIdentityId = resolveMeshtasticStoreIdentityId();
+      const existing =
+        getIdentityNode(mqttIdentityId, nodeUpdate.node_id) ?? emptyNode(nodeUpdate.node_id);
+      const node = buildMeshtasticMqttNode({
+        existing,
+        update: nodeUpdate,
+        heardViaRF: rfHeardNodeIds.current.has(nodeUpdate.node_id),
+        isActiveVirtualIdentity:
+          !deviceRef.current && nodeUpdate.node_id === virtualNodeIdRef.current,
+      });
+      // Commit now rather than via the coalesced queue: a deferred full-record snapshot would
+      // overwrite newer RF fields at flush and could resurrect a node deleted in the window.
+      commitNodeRecordNow(mqttIdentityId, meshNodeToNodeRecord(node));
+      persistMeshtasticNode(node);
+      if (getStoredMeshProtocol() === 'meshtastic') {
         useDiagnosticsStore
           .getState()
           .processNodeUpdate(
-            updatedMqttNode,
+            node,
             getIdentityNode(meshtasticIdentityIdRef.current, myNodeNumRef.current) ?? null,
             myNodeNumRef.current,
             MESHTASTIC_CAPABILITIES,
@@ -2122,7 +2113,7 @@ export function useMeshtasticRuntime() {
         if (getStoredMeshProtocol() === 'meshtastic') {
           useDiagnosticsStore.getState().recordDuplicate(msg.sender_id);
         }
-        const storeId = meshtasticIdentityIdRef.current;
+        const storeId = resolveMeshtasticStoreIdentityId();
         // Upgrade receivedVia to 'both' if this packet was already saved via RF
         setMessages((prev) =>
           prev.map((m) =>
@@ -2172,7 +2163,7 @@ export function useMeshtasticRuntime() {
         receivedVia: 'mqtt',
         isHistory: mqttTreatAsBacklog || undefined,
       };
-      const storeId = meshtasticIdentityIdRef.current;
+      const storeId = resolveMeshtasticStoreIdentityId();
       const dedupSource = getIdentityChatMessages(storeId);
       const mqttWithPreviews = enrichMeshtasticReplyPreviews(mqttMsg, dedupSource, getNodeName);
 
@@ -2274,6 +2265,9 @@ export function useMeshtasticRuntime() {
       });
       if (storeId) {
         upsertMessage(storeId, chatMessageToMessageRecord(mqttReceived));
+      }
+      // TAK gets it only under a bound identity, not while the app reconnects to the radio.
+      if (meshtasticIdentityIdRef.current) {
         if (!mqttTreatAsBacklog && !alreadyStored) {
           relayMeshtasticChatToTak(storeId, mqttWithPreviews);
         }
@@ -2338,6 +2332,7 @@ export function useMeshtasticRuntime() {
     ensureNodeExists,
     getNodeName,
     ensureNonConflictingVirtualNodeId,
+    resolveMeshtasticStoreIdentityId,
     state.myNodeNum,
     pushMqttChannelKeys,
   ]);
@@ -3968,7 +3963,7 @@ export function useMeshtasticRuntime() {
   const handleTransportStatus = useCallback(
     (event: StatusUpdateEvent) => {
       const { tempId, transport, status, finalPacketId, error } = event;
-      const identityId = meshtasticIdentityIdRef.current;
+      const identityId = resolveMeshtasticStoreIdentityId();
       const tempIdStr = String(tempId);
 
       const applyDeviceTransportAck = (): void => {
@@ -4111,7 +4106,7 @@ export function useMeshtasticRuntime() {
       }
       applyMqttTransportStatus();
     },
-    [isDuplicate, meshtasticOutboundSendMatchesTempId],
+    [isDuplicate, meshtasticOutboundSendMatchesTempId, resolveMeshtasticStoreIdentityId],
   );
 
   // Keep the ref in sync so TransportManager always invokes the latest handler
@@ -4183,7 +4178,7 @@ export function useMeshtasticRuntime() {
       });
       setMessages((prev) => trimChatMessagesToMax([...prev, msg], MAX_IN_MEMORY_CHAT_MESSAGES));
       persistMeshtasticMessage(msg, meshtasticDbIdentityId(meshtasticIdentityIdRef.current));
-      const identityId = meshtasticIdentityIdRef.current;
+      const identityId = resolveMeshtasticStoreIdentityId();
       if (identityId) {
         trackMeshtasticOutboundTempId(tempId, String(tempId));
         addMessage(identityId, chatMessageToMessageRecord(msg));
@@ -4216,7 +4211,7 @@ export function useMeshtasticRuntime() {
       );
       return String(tempId);
     },
-    [getNodeName, isDuplicate, readIdentityMessages],
+    [getNodeName, isDuplicate, readIdentityMessages, resolveMeshtasticStoreIdentityId],
   );
 
   const clearRemoteAdminLoadingIfNoForegroundInflight = (): void => {
@@ -5193,43 +5188,36 @@ export function useMeshtasticRuntime() {
     pendingTracePacketIdToTargetRef.current.set(packetId >>> 0, nodeNum);
   }, []);
 
-  const deleteNode = useCallback(async (nodeId: number) => {
-    const activeVirtualNodeId = virtualNodeIdRef.current;
-    if (nodeId === activeVirtualNodeId && mqttStatusRef.current === 'connected') {
-      throw markDeleteActiveMqttIdentityError(
-        'Cannot delete active MQTT identity while MQTT is connected',
+  const deleteNode = useCallback(
+    async (nodeId: number) => {
+      const activeVirtualNodeId = virtualNodeIdRef.current;
+      if (nodeId === activeVirtualNodeId && mqttStatusRef.current === 'connected') {
+        throw markDeleteActiveMqttIdentityError(
+          'Cannot delete active MQTT identity while MQTT is connected',
+        );
+      }
+      if (nodeId === activeVirtualNodeId) {
+        clearVirtualNodeId();
+        virtualNodeIdRef.current = getOrCreateVirtualNodeId();
+      }
+      const storeId = resolveMeshtasticStoreIdentityId();
+      // Drop queued radio and MQTT writes before the row is deleted, so a flush cannot recreate it.
+      discardNodeWrites(storeId, nodeId);
+      await window.electronAPI.db.deleteNode(nodeId);
+      console.debug(
+        `[useMeshtasticRuntime] deleteNode: removed 0x${nodeId.toString(16).toUpperCase()} from memory`,
       );
-    }
-    if (nodeId === activeVirtualNodeId) {
-      clearVirtualNodeId();
-      virtualNodeIdRef.current = getOrCreateVirtualNodeId();
-    }
-    const storeId = meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
-    // Drop queued radio and MQTT writes before the row is deleted, so a flush cannot recreate it.
-    if (storeId) discardNodeWrites(storeId, nodeId);
-    await window.electronAPI.db.deleteNode(nodeId);
-    console.debug(
-      `[useMeshtasticRuntime] deleteNode: removed 0x${nodeId.toString(16).toUpperCase()} from memory`,
-    );
-    if (storeId) {
       removeNode(storeId, nodeId);
-    } else {
-      setNodes((prev) => {
-        const updated = new Map(prev);
-        updated.delete(nodeId);
-        return updated;
-      });
-    }
-  }, []);
+    },
+    [resolveMeshtasticStoreIdentityId],
+  );
 
   const refreshNodesFromDb = useCallback(() => {
-    const storeIdAtStart =
-      meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
+    const storeIdAtStart = resolveMeshtasticStoreIdentityId();
     const generationAtStart = reconnectGenerationRef.current;
     void loadMeshtasticNodeMapFromDb()
       .then((nodeMap) => {
-        const storeIdNow =
-          meshtasticIdentityIdRef.current ?? meshtasticPendingDriverIdentityRef.current;
+        const storeIdNow = resolveMeshtasticStoreIdentityId();
         if (
           !sameIdentityRefreshSession(
             { identityId: storeIdAtStart, generation: generationAtStart },
@@ -5240,21 +5228,22 @@ export function useMeshtasticRuntime() {
         }
         console.debug(`[useMeshtasticRuntime] refreshNodesFromDb: loaded ${nodeMap.size} nodes`);
         setNodes(nodeMap);
-        if (storeIdNow) {
-          replaceNodesMapInIdentityStore(storeIdNow, nodeMap);
-        }
+        replaceNodesMapInIdentityStore(storeIdNow, nodeMap);
       })
       .catch((err: unknown) => {
         console.error(
           'mcL1361 [useMeshtasticRuntime] Failed to refresh nodes: ' + errLikeToLogString(err),
         );
       });
-  }, []);
+  }, [resolveMeshtasticStoreIdentityId]);
 
   const refreshMessagesFromDb = useCallback(
     (opts?: { replaceFromDb?: boolean }) => {
+      const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshtastic');
       void loadMeshtasticMessagesFromDb(meshtasticDbIdentityId(meshtasticIdentityIdRef.current))
         .then((fromDb) => {
+          // These rows belong to a mesh profile that was left during the load.
+          if (getActiveMeshProfileHistoryIdentityId('meshtastic') !== profileIdentityId) return;
           console.debug(
             `[useMeshtasticRuntime] refreshMessagesFromDb: loaded ${fromDb.length} messages`,
           );
@@ -5544,7 +5533,7 @@ export function useMeshtasticRuntime() {
         myNodeNumRef.current = from;
         setState((prev) => ({ ...prev, myNodeNum: from }));
       }
-      const identityId = meshtasticIdentityIdRef.current;
+      const identityId = resolveMeshtasticStoreIdentityId();
       const storeMsgs = readIdentityMessages();
       const repliedMsg =
         storeMsgs.find((m) => m.packetId === replyId) ??
@@ -5615,20 +5604,6 @@ export function useMeshtasticRuntime() {
           { ...msg, packetId: reactionTempId },
           meshtasticDbIdentityId(meshtasticIdentityIdRef.current),
         );
-      } else {
-        // No identity bound yet — fall back to the hook-local message state.
-        setMessages((prev) => {
-          const isDup = prev.some(
-            (m) =>
-              m.emoji === safeScalar &&
-              m.replyId === wireReplyId &&
-              m.sender_id === from &&
-              m.payload === tapPayload,
-          );
-          if (isDup) return prev;
-          return trimChatMessagesToMax([...prev, msg], MAX_IN_MEMORY_CHAT_MESSAGES);
-        });
-        persistMeshtasticMessage(msg, meshtasticDbIdentityId(meshtasticIdentityIdRef.current));
       }
 
       // Device transport — mesh.proto: `emoji` is a boolean flag; the glyph is UTF-8 in `payload`.
@@ -5679,7 +5654,7 @@ export function useMeshtasticRuntime() {
 
       return Promise.resolve();
     },
-    [getNodeName, isDuplicate, readIdentityMessages],
+    [getNodeName, isDuplicate, readIdentityMessages, resolveMeshtasticStoreIdentityId],
   );
 
   const sendStatusEvents = useCallback(() => {

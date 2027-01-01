@@ -75,8 +75,8 @@ interface TrackedOutbound {
 
 /**
  * How a tracked send's lineage ended: acknowledged, or given up on (still failed after the last
- * automatic resend, or a resend that could not start). A manual Resend or a cancelled retry
- * ends it without an outcome.
+ * automatic resend, a resend that could not start, or {@link giveUpAutoResend}). A manual Resend or
+ * a cancelled retry ends it without an outcome.
  */
 export interface AutoResendOutcome {
   identityId: IdentityId;
@@ -321,6 +321,13 @@ export function cancelAutoResend(protocol: MeshProtocol, messageId: string): voi
   const key = autoResendKey(protocol, messageId);
   clearEntry(key);
   tracked.delete(key);
+}
+
+/** As {@link cancelAutoResend} when it was not the user's choice: whoever follows it hears that. */
+export function giveUpAutoResend(protocol: MeshProtocol, messageId: string): void {
+  const info = tracked.get(autoResendKey(protocol, messageId));
+  cancelAutoResend(protocol, messageId);
+  if (info) emitOutcome(info, 'gave-up');
 }
 
 function onRenamed(identityId: IdentityId, fromId: string, toId: string): void {

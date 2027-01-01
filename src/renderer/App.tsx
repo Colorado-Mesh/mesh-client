@@ -10,7 +10,6 @@ import { Computer, Crosshair, Search, TriangleAlert } from 'lucide-react-motion'
 import {
   startTransition,
   Suspense,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -21,7 +20,6 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { MESHCORE_ROOM_MESSAGE_CHANNEL } from '@/renderer/hooks/meshcore/meshcoreHookPreamble';
 import { useAutoResend } from '@/renderer/hooks/useAutoResend';
 import { type ChatOutboxSendFn, withOutboxIdentity } from '@/renderer/hooks/useChatOutbox';
 import {
@@ -32,6 +30,7 @@ import { useMecpAlertWatcher } from '@/renderer/hooks/useMecpAlertWatcher';
 import { useRetainedChannelRemapContext } from '@/renderer/hooks/useRetainedChannelRemapContext';
 import { useScheduledBroadcastScheduler } from '@/renderer/hooks/useScheduledBroadcastScheduler';
 import { useScopeSafeCallback } from '@/renderer/hooks/useScopeSafeCallback';
+import { appScopedCallbacks } from '@/renderer/lib/appScopedCallbacks';
 import { isAppWindowInactive } from '@/renderer/lib/appWindowActivity';
 import {
   buildMeshcoreChannelKeyByIndex,
@@ -50,8 +49,6 @@ import {
 } from '@/renderer/lib/chatInactiveNotifications';
 import { requestChatOutboxDrain } from '@/renderer/lib/chatOutboxDrain';
 import {
-  clearPersistedLastReadForProtocol,
-  clearPersistedRoomsLastRead,
   ensureMeshcomChatLastReadSanitized,
   ensureMeshcoreChatLastReadSanitized,
   ensureReticulumChatLastReadSanitized,
@@ -61,7 +58,6 @@ import {
   getSanitizedMeshtasticChatLastRead,
   getSanitizedReticulumChatLastRead,
   loadMutedViews,
-  removePersistedLastReadForChannel,
   subscribeMutedViewsChanged,
   subscribePersistedLastRead,
   subscribePersistedRoomsLastRead,
@@ -88,10 +84,7 @@ import { sendTextWithOutboxFallback } from '@/renderer/lib/emergencySend';
 import { ensureNodeRecordFromDb } from '@/renderer/lib/ensureNodeRecordFromDb';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { readStoredStaticGps, resolveOurPosition } from '@/renderer/lib/gpsSource';
-import {
-  hydrateIdentityStoresFromDb,
-  type MessageClearRefreshOptions,
-} from '@/renderer/lib/hydrateIdentityStoresFromDb';
+import { hydrateIdentityStoresFromDb } from '@/renderer/lib/hydrateIdentityStoresFromDb';
 import { ConnectIcon } from '@/renderer/lib/icons/connectIcon';
 import { MqttGlobeIcon } from '@/renderer/lib/icons/connectionIcons';
 import { ICON_MD, ICON_SM_PLUS } from '@/renderer/lib/icons/iconClass';
@@ -553,7 +546,6 @@ import {
   type NavSectionId,
   resolveSectionTargetTab,
 } from './lib/navSections';
-import { nodeDisplayName, nodeLabelForRawPacket } from './lib/nodeLongNameOrHex';
 import { OPEN_NOMAD_PAGE_EVENT, type OpenNomadPageDetail } from './lib/nomad/openNomadPageFromLink';
 import { loadNotificationSoundSettings } from './lib/notificationSoundSettings';
 import { ensureOfflineProtocolIdentities } from './lib/offlineProtocolIdentities';
@@ -611,7 +603,7 @@ import { startReticulumVoiceMemo } from './lib/reticulum/reticulumVoiceMemo';
 import { sendReticulumVoiceMemo } from './lib/reticulum/sendReticulumVoiceMemo';
 import { useReticulumSidecarRunning } from './lib/reticulum/useReticulumSidecarRunning';
 import { logRfReconnectFailure, reconnectRfFromLastConnection } from './lib/rfReconnectHelper';
-import { buildSettingSearchItems, type SettingSearchEntry } from './lib/settingsSearch';
+import type { SettingSearchEntry } from './lib/settingsSearch';
 import { loadSettingSearchEntries } from './lib/settingsSearchEntriesLoader';
 import {
   scheduleDbMaintenanceIfNeeded,
@@ -1016,8 +1008,8 @@ function AppContent() {
   }, []);
   // Stable array ref from Map.get — safe for React 19 useSyncExternalStore (not latestPositionHistoryPoint).
   const selectedNodeHistoryPoints = usePositionHistoryStore(
-    useCallback(
-      (s) => (selectedNodeId == null ? undefined : s.history.get(selectedNodeId)),
+    useMemo(
+      () => appScopedCallbacks.createSelectedNodeHistorySelector(selectedNodeId),
       [selectedNodeId],
     ),
   );
@@ -2958,8 +2950,8 @@ function AppContent() {
     return latest_nodesForUiRef.current;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [protocol, meshtasticUiNodes, meshcoreUiNodes, nodesForUi]);
-  const rawPacketGetNodeLabel = useCallback(
-    (id: number) => nodeLabelForRawPacket(nodesForUi.get(id), id, protocol),
+  const rawPacketGetNodeLabel = useMemo(
+    () => appScopedCallbacks.createRawPacketNodeLabelGetter(nodesForUi, protocol),
     [nodesForUi, protocol],
   );
   const rawPacketGetNodeHwModel = useScopeSafeCallback(
@@ -3205,6 +3197,7 @@ function AppContent() {
   );
 
   /** Stable across App re-renders so search/inbox effects do not restart on unrelated updates. */
+
   // eslint-disable-next-line react-hooks/preserve-manual-memoization -- App uses latest-ref memoization for heavy store snapshots; compiler bailout is expected.
   const ownNodeIdsByProtocol = useMemo(
     () => ({
@@ -3404,6 +3397,7 @@ function AppContent() {
   );
   const latest_friendsMessagesByProtocolRef = useRef(friendsMessagesByProtocol);
   latest_friendsMessagesByProtocolRef.current = friendsMessagesByProtocol;
+
   // eslint-disable-next-line react-hooks/preserve-manual-memoization -- App uses latest-ref memoization for heavy store snapshots; compiler bailout is expected.
   const friendsOwnNodeIdsByProtocol = useMemo(
     () =>
@@ -3798,55 +3792,27 @@ function AppContent() {
     };
   }, [launcherOpen, settingSearchEntries]);
   // Settings for the active protocol only; connection state never filters them.
-  const buildLauncherSettings = useCallback(
-    (): LauncherSettingItem[] =>
-      buildSettingSearchItems(
-        settingSearchEntries ?? [],
-        {
-          capabilities,
-          visibleSlots: new Set(tabIndexToPanelIndex.flatMap((i) => TAB_SLOT_IDS[i] ?? [])),
-        },
+  const buildLauncherSettings = useMemo(
+    () =>
+      appScopedCallbacks.createLauncherSettingsBuilder(
+        settingSearchEntries,
+        capabilities,
+        tabIndexToPanelIndex,
         t,
       ),
     [settingSearchEntries, capabilities, tabIndexToPanelIndex, t],
   );
-  const buildLauncherContacts = useCallback((): LauncherContactItem[] => {
-    const items: LauncherContactItem[] = [];
-    if (capabilities.hasReticulumPeersList) {
-      for (const node of latest_reticulumUiNodesRef.current.values()) {
-        const hash = node.reticulum_destination_hash;
-        if (!hash) continue;
-        const name = nodeDisplayName(node, 'reticulum') || hash.slice(0, 8);
-        items.push({
-          id: hash,
-          name,
-          detail: hash.slice(0, 8),
-          search: `${name} ${hash}`.toLowerCase(),
-        });
-      }
-      return items;
-    }
-    for (const node of latest_nodesForUiRef.current.values()) {
-      if (node.node_id === activeSelfNodeNum) continue;
-      const name = nodeDisplayName(node, protocol);
-      const hex = (node.node_id >>> 0).toString(16).padStart(8, '0');
-      const shortName = node.short_name?.trim() ?? '';
-      items.push({
-        id: String(node.node_id),
-        name,
-        detail: shortName || hex,
-        search: `${name} ${shortName} ${hex}`.toLowerCase(),
-      });
-    }
-    return items;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
-  }, [
-    capabilities.hasReticulumPeersList,
-    reticulumUiNodes,
-    nodesForUi,
-    protocol,
-    activeSelfNodeNum,
-  ]);
+  const buildLauncherContacts = useMemo(
+    () =>
+      appScopedCallbacks.createLauncherContactsBuilder({
+        hasReticulumPeersList: capabilities.hasReticulumPeersList,
+        reticulumUiNodes,
+        nodesForUi,
+        protocol,
+        activeSelfNodeNum,
+      }),
+    [capabilities.hasReticulumPeersList, reticulumUiNodes, nodesForUi, protocol, activeSelfNodeNum],
+  );
 
   const toggleLauncher = useScopeSafeCallback(() => {
     if (!launcherOpen) {
@@ -5593,78 +5559,35 @@ function AppContent() {
     refreshMessagesFromDb: refreshMeshcomMessagesInStore,
   } = meshcomDbRefresh;
 
-  const refreshNodesFromDb = useCallback(() => {
-    const protocolPanelActions =
-      protocol === 'meshtastic'
-        ? latest_meshtasticPanelActionsRef.current
-        : protocol === 'meshcore'
-          ? latest_meshcorePanelActionsRef.current
-          : protocol === 'reticulum'
-            ? latest_reticulumPanelActionsRef.current
-            : latest_meshcomPanelActionsRef.current;
-    if (protocol === 'meshcom') {
-      // MeshCom nodes are contacts; replace so a DB clear also empties the live bucket.
-      void refreshMeshcomNodesInStore({ nodesMode: 'replace' });
-    } else if (capabilities.hasRemoteAdmin) {
-      // Meshtastic runtime refresh already replace-syncs the identity node store.
-      void protocolPanelActions.refreshNodesFromDb();
-    } else {
-      void protocolPanelActions.refreshNodesFromDb();
-      void refreshMeshcoreNodesInStore({ nodesMode: 'replace' });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
-  }, [
-    capabilities.hasRemoteAdmin,
-    panelActions,
-    protocol,
-    refreshMeshcomNodesInStore,
-    refreshMeshcoreNodesInStore,
-  ]);
+  const refreshNodesFromDb = useMemo(
+    () =>
+      appScopedCallbacks.createRefreshNodesFromDb({
+        protocol,
+        hasRemoteAdmin: capabilities.hasRemoteAdmin,
+        panelActions,
+        refreshMeshcomNodesInStore,
+        refreshMeshcoreNodesInStore,
+      }),
+    [
+      capabilities.hasRemoteAdmin,
+      panelActions,
+      protocol,
+      refreshMeshcomNodesInStore,
+      refreshMeshcoreNodesInStore,
+    ],
+  );
 
-  const refreshMessagesFromDb = useCallback(
-    (opts?: MessageClearRefreshOptions) => {
-      const replace =
-        opts?.replaceFromDb === true ||
-        opts?.messagesMode === 'replace' ||
-        opts?.clearedAll === true ||
-        opts?.clearedChannel != null;
-      const messagesMode = replace ? 'replace' : 'upsert';
-      const replaceFromDb = replace;
-
-      const protocolPanelActions =
-        protocol === 'meshtastic'
-          ? latest_meshtasticPanelActionsRef.current
-          : protocol === 'meshcore'
-            ? latest_meshcorePanelActionsRef.current
-            : protocol === 'reticulum'
-              ? latest_reticulumPanelActionsRef.current
-              : latest_meshcomPanelActionsRef.current;
-      if (protocol === 'meshcom') {
-        void refreshMeshcomMessagesInStore({ messagesMode });
-      } else if (capabilities.hasRemoteAdmin) {
-        void protocolPanelActions.refreshMessagesFromDb({ replaceFromDb });
-        void refreshMeshtasticMessagesInStore({ messagesMode });
-      } else {
-        void protocolPanelActions.refreshMessagesFromDb({ replaceFromDb });
-        void refreshMeshcoreMessagesInStore({ messagesMode });
-      }
-
-      if (opts?.clearedAll) {
-        clearPersistedLastReadForProtocol(protocol);
-        if (capabilities.hasRoomServersPanel) {
-          clearPersistedRoomsLastRead();
-        }
-      } else if (opts?.clearedChannel != null) {
-        removePersistedLastReadForChannel(protocol, opts.clearedChannel);
-        if (
-          capabilities.hasRoomServersPanel &&
-          opts.clearedChannel === MESHCORE_ROOM_MESSAGE_CHANNEL
-        ) {
-          clearPersistedRoomsLastRead();
-        }
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
+  const refreshMessagesFromDb = useMemo(
+    () =>
+      appScopedCallbacks.createRefreshMessagesFromDb({
+        protocol,
+        hasRemoteAdmin: capabilities.hasRemoteAdmin,
+        hasRoomServersPanel: capabilities.hasRoomServersPanel,
+        panelActions,
+        refreshMeshtasticMessagesInStore,
+        refreshMeshcomMessagesInStore,
+        refreshMeshcoreMessagesInStore,
+      }),
     [
       protocol,
       panelActions,

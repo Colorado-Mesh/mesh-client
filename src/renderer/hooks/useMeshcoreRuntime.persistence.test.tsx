@@ -516,7 +516,20 @@ describe('useMeshcoreRuntime mount hydration', () => {
       expect(result.current.messages.length).toBe(1);
     });
     expect(result.current.messages[0].receivedVia).toBe('both');
-    expect(window.electronAPI.db.saveMeshcoreMessage).not.toHaveBeenCalled();
+    // Saved under the key of the RF row, so SQLite updates that row and does not add a second one.
+    expect(vi.mocked(window.electronAPI.db.saveMeshcoreMessage).mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          identity_id: 'offline-meshcore',
+          sender_id: meshcoreChatStubNodeIdFromDisplayName(senderName),
+          timestamp: baseTs,
+          channel_idx: 0,
+          to_node: null,
+          payload: 'same dedup body',
+          received_via: 'both',
+        }),
+      ],
+    ]);
   });
 });
 
