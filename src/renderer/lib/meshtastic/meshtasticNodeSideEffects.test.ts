@@ -18,8 +18,11 @@ import {
 import { packetRouter } from '../drivers/PacketRouter';
 import { getIdentityNode } from '../identityStoreReads';
 import { flushNodeWrites, resetCoalescedNodeWritesForTests } from '../ingest/coalescedNodeWrites';
+import { saveLastConnection } from '../lastConnectionStorage';
 import { getNodeStatus } from '../nodeStatus';
 import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
+import { SERIAL_PORT_NODE_NAMES_KEY } from '../serialPortNodeNames';
+import { LAST_SERIAL_PORT_KEY } from '../serialPortSignature';
 import { MESH_PROTOCOL_STORAGE_KEY } from '../storedMeshProtocol';
 import { meshNodeToNodeRecord } from '../storeRecordAdapters';
 import { MS_PER_DAY } from '../timeConstants';
@@ -134,6 +137,31 @@ describe('attachMeshtasticNodeSideEffects', () => {
     expect(getIdentityNode(IDENTITY, PEER)?.short_name).toBe('PEER');
     await flushNodeWrites();
     expect(window.electronAPI.db.saveNodes).toHaveBeenCalled();
+    detach();
+  });
+
+  it('caches the name of a USB radio for its own port, not for the one of another protocol', () => {
+    saveLastConnection('meshtastic', { type: 'serial', serialPortId: 'own-port' });
+    localStorage.setItem(LAST_SERIAL_PORT_KEY, 'port-of-another-protocol');
+    const { deps } = makeDeps({ connectionType: 'serial' });
+    const detach = attachMeshtasticNodeSideEffects(IDENTITY, deps);
+    packetRouter.dispatch(
+      {
+        type: 'node_info',
+        payload: {
+          nodeId: MY_NODE,
+          longName: 'Own Node',
+          shortName: 'OWN',
+          hwModel: 'TBEAM',
+          fromUserPacket: false,
+          lastHeardAt: Date.now(),
+        },
+      },
+      IDENTITY,
+    );
+    expect(JSON.parse(localStorage.getItem(SERIAL_PORT_NODE_NAMES_KEY) ?? '{}')).toEqual({
+      'own-port': 'OWN',
+    });
     detach();
   });
 

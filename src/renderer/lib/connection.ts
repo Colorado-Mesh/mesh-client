@@ -443,8 +443,8 @@ export function getBlePeripheralIdFromMeshTransport(transport: unknown): string 
  * enumerate ports that were previously granted permission.
  *
  * @param lastPortId - The portId stored from the last manual selection when
- *   Chromium exposes it; otherwise matching uses saved USB/Bluetooth signature
- *   from `serialPortSignature.ts` (same store as MeshCore).
+ *   Chromium exposes it; otherwise matching uses the USB/Bluetooth signature
+ *   that `serialPortSignature.ts` has saved for Meshtastic.
  */
 export async function reconnectSerial(
   lastPortId?: string | null,
@@ -463,6 +463,7 @@ export async function reconnectSerial(
       ports,
       lastPortId,
       opts?.reopen ? getLastClaimedSerialPort('meshtastic') : null,
+      'meshtastic',
     );
   } catch (err) {
     // Dual CP2105 (Standard + Enhanced) share VID/PID — open the picker instead of

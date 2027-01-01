@@ -1027,6 +1027,86 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     );
   });
 
+  describe.each([
+    { first: 'meshtastic', second: 'meshcore' },
+    { first: 'meshcore', second: 'meshtastic' },
+  ] as const)('after a restart, with a radio of $first and one of $second', ({ first, second }) => {
+    /** The app starts again. Nothing is left but what it has saved. */
+    async function restart(): Promise<void> {
+      for (const protocol of [first, second]) await disconnect(protocol);
+      await advance(3_000);
+      resetSerialClaimStateForTests();
+      radio1 = new UsbRadio(radio1.name, 0x1001);
+      radio2 = new UsbRadio(radio2.name, 0x1002);
+      granted = new Set([radio1, radio2]);
+    }
+
+    async function startApp(): Promise<void> {
+      for (const protocol of [first, second]) {
+        const connect = await atAppStart(protocol);
+        await runUntil(() => connect() !== 'pending');
+      }
+      await advance(3_000);
+    }
+
+    beforeEach(async () => {
+      for (const [protocol, radio] of [
+        [first, radio1],
+        [second, radio2],
+      ] as const) {
+        saveLastConnection(protocol, { type: 'serial', serialPortId: radio.name });
+        await connectTo(protocol, radio);
+      }
+      await restart();
+    });
+
+    it('each protocol opens its own radio', async () => {
+      await startApp();
+
+      expect(getSerialOpenHold(first)).toBe(radio1);
+      expect(getSerialOpenHold(second)).toBe(radio2);
+    });
+
+    it('what an older version saved for all protocols still opens the last radio', async () => {
+      for (const protocol of [first, second]) {
+        localStorage.removeItem(`mesh-client:lastSerialPortSignature:${protocol}`);
+      }
+
+      const connect = await atAppStart(second);
+      await runUntil(() => connect() !== 'pending');
+      await advance(3_000);
+
+      expect(getSerialOpenHold(second)).toBe(radio2);
+    });
+
+    it('each protocol opens its own radio, also when another one was flashed since', async () => {
+      const flashed = new UsbRadio('radio 3', 0x1003);
+      granted.add(flashed);
+      persistSerialPortIdentity(flashed.asPort());
+
+      await startApp();
+
+      expect(getSerialOpenHold(first)).toBe(radio1);
+      expect(getSerialOpenHold(second)).toBe(radio2);
+      expect(flashed.state).toBe('closed');
+    });
+  });
+
+  it('the name of a MeshCore radio is saved for its own port, not for the one picked last', async () => {
+    saveLastConnection('meshcore', { type: 'serial', serialPortId: radio1.name });
+    await connectTo('meshcore', radio1);
+    await connectTo('meshtastic', radio2);
+    localStorage.removeItem('mesh-client:serialPortNodeNames');
+
+    pullCable(radio1);
+    await advance(30_000);
+
+    expect(getSerialOpenHold('meshcore')).toBe(radio1);
+    expect(JSON.parse(localStorage.getItem('mesh-client:serialPortNodeNames') ?? '{}')).toEqual({
+      [radio1.name]: 'Radio',
+    });
+  });
+
   describe.each(['meshtastic', 'meshcore'] as const)('a radio with %s firmware', (firmware) => {
     const other = firmware === 'meshtastic' ? 'meshcore' : 'meshtastic';
 

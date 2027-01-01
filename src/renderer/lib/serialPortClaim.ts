@@ -14,6 +14,7 @@ import {
   getPortSignature,
   loadLastSerialPortSignature,
   noteDifferentDevices,
+  saveLastSerialPortSignature,
   SERIAL_PORT_TAKEN_ERROR,
   signaturesEqual,
   wasUnpluggedFirst,
@@ -136,6 +137,7 @@ export function noteSerialPortUser(protocol: MeshProtocol, port: SerialPort): vo
   }
   lastUsedPorts.delete(protocol);
   lastUsedPorts.set(protocol, port);
+  saveLastSerialPortSignature(port, protocol);
 }
 
 /**

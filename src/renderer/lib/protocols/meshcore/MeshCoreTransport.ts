@@ -564,6 +564,7 @@ export async function reconnectMeshcoreSerial(
       ports,
       lastPortId,
       opts?.reopen ? getLastClaimedSerialPort('meshcore') : null,
+      'meshcore',
     );
   } catch (err) {
     if (isAmbiguousSerialPortMatchError(err)) {

@@ -30,6 +30,7 @@ import { attachTypedPacketListeners } from '../drivers/attachTypedPacketListener
 import { shouldPreserveStaticGpsForSelfNode } from '../gpsSource';
 import { getIdentityNode } from '../identityStoreReads';
 import { enqueueNodeWrite } from '../ingest/coalescedNodeWrites';
+import { resolveLastSerialPortId } from '../lastConnectionStorage';
 import { shouldSuppressMeshtasticNodeHear } from '../meshcoreBleMacMeshtasticNodeId';
 import {
   computeNodeInfoLastHeardMs,
@@ -41,7 +42,6 @@ import type { NodeInfoEvent, PositionEvent, TelemetryEvent } from '../protocols/
 import { MESHTASTIC_CAPABILITIES } from '../radio/BaseRadioProvider';
 import { recordRadioSelfPosition } from '../radioSelfPosition';
 import { isPlausibleNoiseFloorDbm } from '../rfNoiseFloor';
-import { LAST_SERIAL_PORT_KEY } from '../serialPortSignature';
 import { MAX_TELEMETRY_POINTS } from '../sessionMemoryCaps';
 import { meshNodeToNodeRecord } from '../storeRecordAdapters';
 import type {
@@ -223,7 +223,7 @@ function cacheSelfNodeTransportName(
     return;
   }
   if (deps.connectionType === 'serial') {
-    const portId = localStorage.getItem(LAST_SERIAL_PORT_KEY);
+    const portId = resolveLastSerialPortId('meshtastic');
     const shortName =
       preferNonEmptyTrimmedString(info.shortName, preferNonEmptyTrimmedString(info.longName, '')) ||
       null;

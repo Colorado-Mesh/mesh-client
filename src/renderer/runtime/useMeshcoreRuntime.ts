@@ -171,6 +171,7 @@ import {
   rehydrateMeshcoreConnectionParamsFromStorage,
   resolveLastBlePeripheralId,
   resolveLastHttpAddress,
+  resolveLastSerialPortId,
 } from '../lib/lastConnectionStorage';
 import {
   meshcoreIdentityHasFullKeyPair,
@@ -5164,7 +5165,7 @@ export function useMeshcoreRuntime() {
             }
           });
         }
-        const portId = localStorage.getItem(LAST_SERIAL_PORT_KEY);
+        const portId = resolveLastSerialPortId('meshcore');
         const nodeName = selfInfoRef.current?.name?.trim() || null;
         if (portId && nodeName) {
           try {
