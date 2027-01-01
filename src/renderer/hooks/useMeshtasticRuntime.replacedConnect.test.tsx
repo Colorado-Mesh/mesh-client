@@ -31,6 +31,7 @@ import { TransportTcpIpc } from '../lib/transportTcpIpc';
 import { resetWindowsBleReconnectSkipState } from '../lib/windowsBlePairing';
 import { useMeshtasticRuntime } from '../runtime/useMeshtasticRuntime';
 import { getConnection } from '../stores/connectionStore';
+import { usePowerRecovery } from './usePowerRecovery';
 import { useProtocolConnect, useProtocolDisconnect } from './useProtocolConnection';
 
 vi.mock('../lib/connection', () => ({
@@ -1470,6 +1471,107 @@ describe('useMeshtasticRuntime when an older open ends after the newer connect s
         for (const cb of [...bleClosed]) cb('meshtastic');
       });
       await expectOnlyLink(second, newerOpen.succeed(), { ble: 'bb:bb' });
+    });
+  });
+
+  describe('a wake recovery that comes while the app waits to try the lost radio again', () => {
+    let suspend: () => void;
+    let resume: () => void;
+    let unmountRecovery: () => void;
+
+    beforeEach(() => {
+      const api = window.electronAPI;
+      spies.push(
+        vi.spyOn(api, 'onPowerSuspend').mockImplementation((cb) => {
+          suspend = cb;
+          return () => {};
+        }),
+        vi.spyOn(api, 'onPowerResume').mockImplementation((cb) => {
+          resume = cb;
+          return () => {};
+        }),
+      );
+      const other = { onPowerSuspend: () => {}, onPowerResume: () => {} };
+      // As in App.tsx: Meshtastic's recovery runs 4 s after the wake.
+      unmountRecovery = renderHook(() => {
+        usePowerRecovery({
+          callbacksByProtocol: {
+            meshtastic: {
+              onPowerSuspend: () => {
+                app.current.runtime.onPowerSuspend?.();
+              },
+              onPowerResume: () => {
+                app.current.runtime.onPowerResume?.();
+              },
+            },
+            meshcore: other,
+            reticulum: other,
+            meshcom: other,
+          },
+        });
+      }).unmount;
+    });
+    afterEach(() => {
+      unmountRecovery();
+    });
+
+    it.each([
+      { type: 'tcp', address: '10.0.0.7' },
+      { type: 'ble', address: 'aa:aa' },
+    ] as const)('opens the $type radio again after the first wait', async ({ type, address }) => {
+      await inUse(type, address);
+      act(() => {
+        suspend();
+        resume();
+      });
+      loseLink(type);
+      (await openNumber(2, address)).fail();
+      await runUntil(() => app.current.runtime.state.reconnectAttempt === 2, 1);
+      await runUntil(() => app.current.runtime.state.reconnectAttempt === 1, 3);
+
+      await advance(1_500);
+      expect(opens).toHaveLength(2);
+      const again = (await openNumber(3, address)).succeed();
+
+      await expectOnlyLink(() => 'connected', again, { [type]: address });
+      expect(opens).toHaveLength(3);
+    });
+
+    // OS-specific: only Windows checks the pairing before an auto-reconnect.
+    it('opens the radio after a wait when it comes during the Windows pairing check', async () => {
+      const api = window.electronAPI;
+      let answer: (() => void) | undefined;
+      const paired = { ok: true, paired: true } as const;
+      const pairState = vi
+        .spyOn(api, 'gattPairState')
+        .mockResolvedValue(paired)
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              answer = () => {
+                resolve(paired);
+              };
+            }),
+        );
+      spies.push(vi.spyOn(api, 'getPlatform').mockReturnValue('win32'), pairState);
+      await inUse('ble', 'aa:aa');
+      act(() => {
+        suspend();
+        resume();
+      });
+      await advance(500);
+      loseLink('ble');
+      await runUntil(() => answer !== undefined, 3);
+      await advance(3_000);
+
+      answer?.();
+      await advance(1_500);
+      expect(opens).toHaveLength(1);
+      const again = (await openNumber(2, 'aa:aa')).succeed();
+
+      await expectOnlyLink(() => 'connected', again, { ble: 'aa:aa' });
+      expect(opens).toHaveLength(2);
+      expect(pairState).toHaveBeenCalledTimes(2);
     });
   });
 });
