@@ -1640,6 +1640,8 @@ function ChatPanel({
   const isPinnedToBottomRef = useRef(true);
   const savedScrollTopRef = useRef<number | null>(null);
   const savedWasPinnedToBottomRef = useRef(false);
+  /** Last visible scrollTop; the hidden panel reports 0 before the tab-return restore reads it. */
+  const lastKnownScrollTopRef = useRef(0);
   /** After returning to a thread with unread traffic, require real scroll-to-bottom before auto-read. */
   const autoReadHoldRef = useRef(false);
   /** Mounted/view-switched with an empty async message list; position at unread once it hydrates. */
@@ -3229,6 +3231,9 @@ function ChatPanel({
 
   // Scroll tracking for scroll-to-bottom button + mark-as-read when at bottom
   const handleScroll = useCallback(() => {
+    if (scrollContainerRef.current) {
+      lastKnownScrollTopRef.current = scrollContainerRef.current.scrollTop;
+    }
     const userScroll = userScrollIntentRef.current;
     if (userScroll) markUserScrollIntent();
     if (
@@ -3379,10 +3384,15 @@ function ChatPanel({
     const el = scrollContainerRef.current;
     const wasActive = wasActiveRef.current;
     wasActiveRef.current = isActive;
+    if (isActive && wasActive && el) {
+      lastKnownScrollTopRef.current = el.scrollTop;
+    }
 
     if (!isActive) {
       if (el) {
-        savedScrollTopRef.current = el.scrollTop;
+        // The parent panel gets `hidden` in this commit before layout effects run, so reading
+        // `el.scrollTop` here returns 0 and would discard the user's scroll position.
+        savedScrollTopRef.current = lastKnownScrollTopRef.current;
         savedWasPinnedToBottomRef.current = isPinnedToBottomRef.current;
       }
       return;
@@ -3395,6 +3405,7 @@ function ChatPanel({
         isPinnedToBottomRef.current = false;
         if (el && savedScrollTopRef.current !== null) {
           el.scrollTop = savedScrollTopRef.current;
+          lastKnownScrollTopRef.current = savedScrollTopRef.current;
         }
         savedScrollTopRef.current = null;
         savedWasPinnedToBottomRef.current = false;
@@ -3406,6 +3417,7 @@ function ChatPanel({
           isPinnedToBottomRef.current = true;
         } else if (el) {
           el.scrollTop = savedScrollTopRef.current;
+          lastKnownScrollTopRef.current = savedScrollTopRef.current;
         }
         savedScrollTopRef.current = null;
         savedWasPinnedToBottomRef.current = false;

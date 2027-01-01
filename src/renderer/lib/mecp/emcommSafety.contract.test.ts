@@ -131,7 +131,8 @@ describe('EMCOMM safety invariants (source contracts)', () => {
 
   it('S15: incident ACKs queue as normal priority and only record ACK when actually sent', () => {
     const app = readSrc('renderer/App.tsx');
-    const ack = /const handleIncidentAck = useCallback\([\s\S]*?\n {2}\);/.exec(app)?.[0] ?? '';
+    const ack =
+      /const handleIncidentAck = useScopeSafeCallback\([\s\S]*?\n {2}\);/.exec(app)?.[0] ?? '';
     expect(ack).toMatch(/sendTextWithOutboxFallback\(/);
     expect(ack).toMatch(/'normal',\s*\)/);
     expect(ack).not.toMatch(/sendEmergencyText\(/);
