@@ -28,7 +28,7 @@ import {
 } from './autoResendController';
 import { AUTO_RESEND_DELAYS_MS, REGULAR_MESSAGE_MAX_AUTO_RESENDS } from './autoResendPolicy';
 
-const PROTOCOLS = ['meshtastic', 'meshcore', 'reticulum'] as const;
+const PROTOCOLS = ['meshtastic', 'meshcore', 'reticulum', 'meshcom'] as const;
 
 function identityFor(protocol: MeshProtocol): string {
   return `id-${protocol}`;
@@ -159,7 +159,7 @@ describe('startAutoResend', () => {
       expect(useAutoResendStore.getState().entries).toEqual({});
       vi.advanceTimersByTime(60 * 60 * 1000);
       expect(send).toHaveBeenCalledTimes(REGULAR_MESSAGE_MAX_AUTO_RESENDS);
-      if (protocol !== 'reticulum') {
+      if (protocol === 'meshtastic' || protocol === 'meshcore') {
         expect(deleteFailedOutboundMessage).toHaveBeenCalledWith(protocol, identityId, 1);
       }
     },
