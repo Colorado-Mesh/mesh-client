@@ -1517,6 +1517,42 @@ describe('a MeshCore command that waits for its TCP link', () => {
     },
   );
 
+  it.each([false, true])(
+    'a channel removal while the link closes after a disconnect fails at once (OpenHop: %s)',
+    async (openHop) => {
+      await readyOnRadioA(openHop);
+      // The radio gets such a command, and the link closes before its reply.
+      bridge.writeEndsLate = COMMAND.setChannel;
+      if (openHop) {
+        // Its link is open only while it has something to send.
+        bridge.silentOn = COMMAND.channelText;
+        await start(commands['a channel message']);
+        await runUntil(() => bridge.hasSilentCommand);
+      }
+      const before = [...got('radio-a')];
+
+      const ended = await start(() => {
+        void runtime.current.disconnect();
+        return commands['a channel removal']();
+      });
+      await advance(1_000);
+
+      expect(ended()).toMatch(/^Not connected/);
+      expect(got('radio-a')).toEqual(before);
+    },
+  );
+
+  it('a disconnect while the contact list is asked for leaves no OpenHop link behind', async () => {
+    bridge.stuckOn = COMMAND.contacts;
+    await start(() => runtime.current.connect('tcp', 'radio-a:5000'));
+    await runUntil(() => bridge.hasStuckWrite);
+
+    await start(leaves.disconnects);
+    await advance(1_000);
+
+    expect(isMeshcoreTcpOpenHopDeadAccepted()).toBe(false);
+  });
+
   it('a command after a disconnect fails at once, also when one was waiting for an OpenHop link', async () => {
     await readyOnRadioA(true);
     await start(commands['a reaction']);

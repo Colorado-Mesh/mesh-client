@@ -5979,6 +5979,8 @@ export function useMeshcoreRuntime() {
   /** OpenHop / dead-bridge user TX: park op for OpenHop first-RPC reopen; retry once on dead write. */
   const runMeshcoreUserTxWithLiveTcp = useCallback(
     async <T>(op: () => Promise<T>, opts?: MeshcoreUserTxOptions): Promise<T> => {
+      // The link is still closing. A reply that gets lost with it would be waited for without end.
+      if (meshcoreExplicitDisconnectRef.current) throw new MeshcoreRadioLeftError();
       // While the link reopens for another command, this one joins the queue: that link closes
       // when the queue is empty, and the radio's Ok does not say which command it answers.
       const openHopIntent =
