@@ -303,8 +303,10 @@ import {
   clearMeshcoreOpenHopPendingUserTx,
   decideOpenHopUserTxAfterEnsureFailure,
   forgetMeshcoreTcpUserTxSends,
+  hasMeshcoreTcpLiveWaiters,
   isMeshcoreTcpBurstDeadBridge,
   isMeshcoreTcpOpenHopDeadAccepted,
+  MESHCORE_TCP_OPENHOP_BRIDGE_DIED_DURING_OP,
   MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS,
   MESHCORE_TCP_USER_TX_LIVE_TIMEOUT_MS,
   MeshcoreRadioLeftError,
@@ -4184,6 +4186,14 @@ export function useMeshcoreRuntime() {
         // FIN immediately after getContacts. Await tracked sends before starting the dump.
         // (OpenHop user-TX reopen returns earlier via first-RPC path above.)
         // An auto-reconnect can find commands parked for such a reopen.
+        if (
+          meshcoreIsReconnectingRef.current &&
+          meshcoreTcpBridgeDeadRef.current &&
+          hasMeshcoreTcpLiveWaiters()
+        ) {
+          // The link closed before they could go. End this reconnect, for the reason below.
+          throw new Error(MESHCORE_TCP_OPENHOP_BRIDGE_DIED_DURING_OP);
+        }
         if (transportType === 'tcp' && !meshcoreTcpBridgeDeadRef.current) {
           const stoppedBy = await runWaitingUserTx();
           // The link closed before the radio took a command, which now waits for its second try.
@@ -4198,6 +4208,10 @@ export function useMeshcoreRuntime() {
             throw stoppedBy;
           }
           await yieldToMeshcoreTcpUserTxSends();
+          // A command that found the link closed has ended this reconnect.
+          if (meshcoreSetupGenerationRef.current !== setupGen) {
+            throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
+          }
         }
 
         // TCP: after session latch, peer FIN during contacts dump is tolerated (do not abort initConn).
@@ -5909,9 +5923,14 @@ export function useMeshcoreRuntime() {
     if (!openHop && !bridgeDead) {
       return;
     }
+    // The auto-reconnect has already let the waiting commands go, and its link closed since. Its
+    // setup would first wait 20 s for the contact list. End it, so that the next one opens a link.
+    const missedLiveWindow =
+      meshcoreIsReconnectingRef.current && meshcoreDeviceConfiguredRef.current;
     // Already opening — wait for the post-getSelfInfo live window (OpenHop quiet reopen or
     // reconnect). OpenHop reopen clears bridgeDead before connect settles; do not require live.
     if (
+      !missedLiveWindow &&
       meshcoreConnectTypeRef.current === 'tcp' &&
       (meshcoreInitConnInFlightRef.current ||
         meshcoreIsReconnectingRef.current ||
@@ -5922,7 +5941,7 @@ export function useMeshcoreRuntime() {
     }
     // OpenHop-accepted dead bridge: reopen via connect() — not handleMeshcoreConnectionLost.
     // Connection-lost sets connectionLoss + 2s backoff and looks like a drop on every chat send.
-    if (openHop) {
+    if (openHop && !missedLiveWindow) {
       const host = meshcoreConnectionParamsRef.current?.httpAddress?.trim();
       const connectFn = meshcoreConnectForOpenHopTxRef.current;
       if (!host || !connectFn) {

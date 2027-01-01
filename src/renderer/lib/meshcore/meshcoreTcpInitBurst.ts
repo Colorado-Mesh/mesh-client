@@ -135,6 +135,10 @@ export function notifyMeshcoreTcpLiveForUserTx(): void {
   }
 }
 
+export function hasMeshcoreTcpLiveWaiters(): boolean {
+  return tcpLiveWaiters.length > 0;
+}
+
 /** A command waited for its radio, and the user picked another one or disconnected. */
 export class MeshcoreRadioLeftError extends Error {
   constructor() {
