@@ -10,6 +10,7 @@ import {
   buildMeshcoreOutboundSendText,
   buildMeshcoreOutboundTapbackWire,
   findMeshcoreDmReplyParent,
+  findMeshcoreParentMessageForReply,
   formatMeshcoreWireReplyPrefix,
   formatMeshcoreWireTapbackPrefix,
   meshcoreBracketDisplayNamesMatch,
@@ -778,6 +779,28 @@ describe('meshcoreMessageMatchesReplyKey', () => {
 
   it('rejects unrelated keys', () => {
     expect(meshcoreMessageMatchesReplyKey(parentMs, 1_780_240_709)).toBe(false);
+  });
+});
+
+describe('findMeshcoreParentMessageForReply', () => {
+  const second = 1_780_240_708_000;
+
+  it.each([
+    ['takes a parent from the same second as the reply', second + 347, true],
+    ['leaves a parent from the next second out', second + 1_000, false],
+  ])('%s', (_what, timestamp, found) => {
+    const parent: ChatMessage = {
+      sender_id: 1,
+      sender_name: 'Ann',
+      payload: 'question',
+      channel: 0,
+      timestamp,
+      status: 'acked',
+    };
+    const match = findMeshcoreParentMessageForReply([parent], timestamp, {
+      beforeTimestamp: second,
+    });
+    expect(match).toBe(found ? parent : undefined);
   });
 });
 

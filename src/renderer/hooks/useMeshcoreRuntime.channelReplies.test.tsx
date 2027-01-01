@@ -6,7 +6,10 @@ import { OFFLINE_MESHCORE_IDENTITY_ID } from '@/shared/offlineProtocolIdentityId
 import { packetRouter } from '../lib/drivers/PacketRouter';
 import { attachMeshcoreIngest } from '../lib/ingest/meshcoreIngest';
 import { meshcoreChatMessagesForDisplay } from '../lib/meshcoreChannelText';
-import { listChatMessagesFromStore } from '../lib/meshcoreStoreDedup';
+import {
+  listChatMessagesFromStore,
+  upsertMeshcoreMessageWithDedup,
+} from '../lib/meshcoreStoreDedup';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
 import { clearMessageIdentity } from '../stores/messageStore';
@@ -101,6 +104,51 @@ describe('a MeshCore channel reply that comes over the radio and MQTT', () => {
     hear('mqtt', 'Alice', '@[Alice] more', START + 5_347);
 
     expect(rows('more')).toEqual([[5_000, NaN, 'both']]);
+  });
+
+  /** Messages this app sends carry milliseconds. */
+  function send(payload: string, sentAt: number): void {
+    upsertMeshcoreMessageWithDedup(OFFLINE_MESHCORE_IDENTITY_ID, {
+      sender_id: 42,
+      sender_name: 'Me',
+      payload,
+      channel: 0,
+      timestamp: sentAt,
+      status: 'acked',
+    });
+  }
+
+  it.each<[Transport[]]>([[['rf', 'mqtt']], [['mqtt', 'rf']]])(
+    'is one message when it answers a message that this app sent in the same second (%s)',
+    (copies) => {
+      send('older', START - 60_000);
+      send('question', START + 347);
+      for (const via of copies) hear(via, 'Bob', '@[Me] answer', START + 900);
+
+      expect(rows('answer')).toEqual([[0, 347, 'both']]);
+      expect(shownQuotes('answer')).toEqual(['question']);
+      expect(new Set(savedParents('answer'))).toEqual(new Set([347]));
+    },
+  );
+
+  it('does not answer a message with a time in the next second', () => {
+    send('question', START + 1_000);
+    hear('rf', 'Bob', '@[Me] answer', START + 900);
+
+    expect(rows('answer')).toEqual([[0, NaN, 'rf']]);
+    expect(shownQuotes('answer')).toEqual([undefined]);
+  });
+
+  it('keeps equal answers to two messages apart', () => {
+    hear('rf', 'Alice', 'first', START);
+    hear('rf', 'Bob', '@[Alice] yes', START + 5_347);
+    hear('rf', 'Alice', 'second', START + 10_000);
+    hear('mqtt', 'Bob', '@[Alice] yes', START + 15_347);
+
+    expect(rows('yes')).toEqual([
+      [5_000, 0, 'rf'],
+      [15_347, 10_000, 'mqtt'],
+    ]);
   });
 
   it.each<[string, Transport[], Transport, number]>([

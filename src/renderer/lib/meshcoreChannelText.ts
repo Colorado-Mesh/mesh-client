@@ -363,6 +363,14 @@ function compareMeshcoreDisplayTie(a: ChatMessage, b: ChatMessage): number {
   return (a.packetId ?? 0) - (b.packetId ?? 0) || a.sender_id - b.sender_id;
 }
 
+/**
+ * The radio gives whole seconds: its copy of a reply can look older than a parent with milliseconds.
+ * So a parent from the same second counts as sent before, for each copy of the reply.
+ */
+function isSentAfterSecondOf(m: ChatMessage, timestamp: number): boolean {
+  return Math.floor(m.timestamp / 1000) > Math.floor(timestamp / 1000);
+}
+
 function latestMeshcoreMessageBefore(
   messages: readonly ChatMessage[],
   beforeTimestamp: number,
@@ -373,9 +381,8 @@ function latestMeshcoreMessageBefore(
   for (const m of messages) {
     if (!matchesThread(m)) continue;
     if (m.emoji != null && m.replyId != null) continue;
-    // Equal timestamps are allowed: channel/DM decoders round sender seconds to ms, so a parent
-    // and its reply often share a second. Callers pass only rows received before this one.
-    if (m.timestamp > beforeTimestamp) continue;
+    // Callers pass only rows received before this one.
+    if (isSentAfterSecondOf(m, beforeTimestamp)) continue;
     if (!meshcoreBracketDisplayNamesMatch(targetName, m.sender_name)) continue;
     if (!best || m.timestamp > best.timestamp) best = m;
   }
@@ -462,7 +469,7 @@ export function findMeshcoreParentMessageForReply(
     if (threaded.length > 0) matches = threaded;
   }
   if (opts?.beforeTimestamp != null) {
-    matches = matches.filter((m) => m.timestamp <= opts.beforeTimestamp!);
+    matches = matches.filter((m) => !isSentAfterSecondOf(m, opts.beforeTimestamp!));
   }
   if (opts?.excludeSenderId != null && matches.length > 1) {
     const without = matches.filter((m) => m.sender_id !== opts.excludeSenderId);
@@ -1358,21 +1365,37 @@ function repairMeshcoreBracketMessage(
   return msg;
 }
 
+/** With the radio's whole second, a reply can sort before the parent that it names. */
+function findParentLaterInSecond(
+  messages: readonly ChatMessage[],
+  index: number,
+): ChatMessage | undefined {
+  const { replyId, timestamp } = messages[index];
+  if (replyId == null) return undefined;
+  for (let i = index + 1; i < messages.length; i++) {
+    if (isSentAfterSecondOf(messages[i], timestamp)) return undefined;
+    if (meshcoreMessageMatchesReplyKey(messages[i], replyId)) return messages[i];
+  }
+  return undefined;
+}
+
 function repairMeshcoreDisplayMessages(
   messages: readonly ChatMessage[],
   opts: MeshcoreDisplayRepairOpts = {},
 ): ChatMessage[] {
   const prior: ChatMessage[] = [];
   const out: ChatMessage[] = [];
-  for (const msg of messages) {
+  for (const [index, msg] of messages.entries()) {
     if (msg.emoji != null && msg.replyId != null) {
       prior.push(msg);
       out.push(msg);
       continue;
     }
-    let next = repairMeshcoreReplyPreviewFromParent(msg, prior);
-    next = repairMeshcoreBracketMessage(next, prior);
-    next = refreshMeshcoreReplyParent(next, prior, opts.selfNodeId);
+    const laterParent = findParentLaterInSecond(messages, index);
+    const known = laterParent ? [...prior, laterParent] : prior;
+    let next = repairMeshcoreReplyPreviewFromParent(msg, known);
+    next = repairMeshcoreBracketMessage(next, known);
+    next = refreshMeshcoreReplyParent(next, known, opts.selfNodeId);
     next = meshcorePromoteEmojiOnlyReplyToTapback(next);
     prior.push(next);
     out.push(next);
