@@ -2044,6 +2044,43 @@ describe('ChatPanel scroll pinning', () => {
     expect((scrollContainer as HTMLDivElement).scrollTop).toBe(400);
   });
 
+  it('keeps the visible scroll position when the hidden panel reports scrollTop 0 at tab exit', () => {
+    mockIsAtEnd = false;
+    const ts = Date.now();
+    localStorage.setItem(lastReadStorageKey('meshtastic'), JSON.stringify({ 'ch:0': ts - 5000 }));
+    const messages = [{ ...makeMsg(0), timestamp: ts }];
+    const view = (active: boolean) => (
+      <div hidden={!active}>
+        <ToastProvider>
+          <ChatPanel {...baseProps} messages={messages} isActive={active} />
+        </ToastProvider>
+      </div>
+    );
+    const { container, rerender } = render(view(true));
+    const wrapper = container.firstElementChild as HTMLElement;
+    const scrollContainer = container.querySelector('[data-chat-scroll-root]')!;
+    let storedTop = 250;
+    Object.defineProperty(scrollContainer, 'scrollHeight', { value: 2000, configurable: true });
+    Object.defineProperty(scrollContainer, 'clientHeight', { value: 400, configurable: true });
+    // Chromium reports scrollTop 0 while an ancestor has the `hidden` attribute, but restores
+    // the layout scroll offset once visible again.
+    Object.defineProperty(scrollContainer, 'scrollTop', {
+      configurable: true,
+      get: () => (wrapper.hasAttribute('hidden') ? 0 : storedTop),
+      set: (value: number) => {
+        storedTop = value;
+      },
+    });
+    fireEvent.scroll(scrollContainer);
+    mockScrollToIndex.mockClear();
+
+    rerender(view(false));
+    expect(scrollContainer.scrollTop).toBe(0);
+    rerender(view(true));
+
+    expect(scrollContainer.scrollTop).toBe(250);
+  });
+
   it('restores raw scrollTop on tab re-entry instead of re-centering on a still-present unread divider', () => {
     mockIsAtEnd = false;
     const ts = Date.now();

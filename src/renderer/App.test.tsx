@@ -2789,6 +2789,17 @@ describe('App accessibility', () => {
   });
 });
 
+describe('App raw packet label callback', () => {
+  it('captures the active protocol and node map with plain useCallback for render-time labels', () => {
+    const source = readFileSync(join(__dirname, 'App.tsx'), 'utf-8');
+    expect(source).toContain('const rawPacketGetNodeLabel = useCallback(');
+    expect(source).toMatch(
+      /nodeLabelForRawPacket\(nodesForUi\.get\(id\), id, protocol\)[\s\S]*?\[nodesForUi, protocol\]/,
+    );
+    expect(source).not.toContain('const rawPacketGetNodeLabel = useScopeSafeCallback');
+  });
+});
+
 describe('App ConnectionPanel facade wiring', () => {
   afterEach(() => {
     registerMeshcoreSession(null);
@@ -3105,6 +3116,62 @@ describe('App ConnectionPanel facade wiring', () => {
       }
     },
   );
+  it('keeps refresh callbacks bound to the protocol active when the clear started', async () => {
+    stubRadioCapabilities();
+    ensureOfflineProtocolIdentities();
+    const meshtasticRuntime = createDeviceMock();
+    const meshcoreRuntime = createMeshCoreMock();
+    useDeviceMock.mockReturnValue({
+      ...meshtasticRuntime,
+      state: { status: 'disconnected', myNodeNum: 0, connectionType: 'serial' },
+    });
+    useMeshCoreMock.mockReturnValue({
+      ...meshcoreRuntime,
+      state: { status: 'disconnected', myNodeNum: 0, connectionType: 'serial' },
+    });
+    registerMeshtasticSession({
+      prepareRfConnect: vi.fn().mockResolvedValue(undefined),
+      attachRfSession: vi.fn().mockResolvedValue(undefined),
+      handleRfConnectFailure: vi.fn().mockResolvedValue(undefined),
+      finalizeDriverDisconnect: vi.fn().mockResolvedValue(undefined),
+      connectAutomatic: vi.fn().mockResolvedValue(undefined),
+      sendChatMessage: vi.fn(),
+    });
+    registerMeshcoreSession(createMeshcoreSessionStub());
+    setConnection(MESHTASTIC_TEST_IDENTITY, {
+      status: 'disconnected',
+      connectionType: 'serial',
+      myNodeNum: 0,
+    });
+
+    renderApp();
+    await waitFor(() => {
+      expect(screen.getByTestId('connection-panel-mock')).toBeInTheDocument();
+    });
+    openPanel('App');
+    await waitFor(() => {
+      expect(lastAppPanelProps.current?.onMessagesPruned).toEqual(expect.any(Function));
+    });
+    const onNodesPruned = lastAppPanelProps.current?.onNodesPruned as () => void;
+    const onMessagesPruned = lastAppPanelProps.current?.onMessagesPruned as () => void;
+
+    fireEvent.click(screen.getByRole('radio', { name: /Switch to MeshCore/ }));
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: /Switch to MeshCore/ })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+    });
+
+    act(() => {
+      onNodesPruned();
+      onMessagesPruned();
+    });
+    expect(meshtasticRuntime.refreshNodesFromDb).toHaveBeenCalled();
+    expect(meshtasticRuntime.refreshMessagesFromDb).toHaveBeenCalled();
+    expect(meshcoreRuntime.refreshNodesFromDb).not.toHaveBeenCalled();
+    expect(meshcoreRuntime.refreshMessagesFromDb).not.toHaveBeenCalled();
+  });
 });
 
 describe('App phone layout (bottom bar)', () => {
