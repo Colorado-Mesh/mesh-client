@@ -1004,6 +1004,28 @@ describe('a MeshCore command that waits for its TCP link', () => {
       });
     });
 
+    it.each([
+      { link: 'an open link', openHop: false },
+      { link: 'an OpenHop link', openHop: true },
+    ])(
+      'a direct message that failed stays as it is after a disconnect from $link',
+      async ({ openHop }) => {
+        await readyOnRadioA(openHop);
+        await sendTakDm();
+        await runUntil(() => dm()?.status === 'failed');
+        const failed = dm();
+        const left = await start(leaves.disconnects);
+        await runUntil(() => left() !== 'pending');
+        bridge.opens.length = 0;
+        await advance(300_000);
+
+        expect(dm()).toEqual(failed);
+        expect(bridge.opens).toEqual([]);
+        expect(runtime.current.state.status).toBe('disconnected');
+        expect(takHeard()).toEqual([{ dmRef: 'ref-1', outcome: 'unconfirmed' }]);
+      },
+    );
+
     it.each(['disconnects', 'switches the mesh profile'])(
       'a direct message is not resent on the next radio after the user %s and a resend failed without a radio',
       async (leave) => {
@@ -1022,20 +1044,23 @@ describe('a MeshCore command that waits for its TCP link', () => {
       },
     );
 
-    it('a direct message is resent when the user disconnects and comes back to the same radio', async () => {
-      await readyOnRadioA(true);
-      sendDm();
-      await runUntil(() => dm()?.status === 'failed');
-      const left = await start(leaves.disconnects);
-      await runUntil(() => left() !== 'pending');
-      // A resend fails meanwhile.
-      await advance(30_000);
-      expect(got('radio-a')).toEqual(['dm:later']);
-      await connectTo('radio-a');
-      await advance(300_000);
+    it.each([
+      { link: 'an open link', openHop: false },
+      { link: 'an OpenHop link', openHop: true },
+    ])(
+      'a direct message is resent when the user disconnects from $link and comes right back',
+      async ({ openHop }) => {
+        await readyOnRadioA(openHop);
+        sendDm();
+        await runUntil(() => dm()?.status === 'failed');
+        const left = await start(leaves.disconnects);
+        await runUntil(() => left() !== 'pending');
+        await connectTo('radio-a');
+        await advance(400_000);
 
-      expect(got('radio-a')).toEqual(new Array(3).fill('dm:later'));
-    });
+        expect(got('radio-a')).toEqual(new Array(4).fill('dm:later'));
+      },
+    );
 
     it('a direct message that the same radio missed is resent to it', async () => {
       await readyOnRadioA(true);
@@ -1178,6 +1203,49 @@ describe('a MeshCore command that waits for its TCP link', () => {
       expect(ended()).not.toBe('done');
       expect(got('radio-a')).toEqual(['channel:later']);
     });
+  });
+
+  describe.each([
+    { link: 'an open link', openHop: false },
+    { link: 'a closed OpenHop link', openHop: true },
+    { link: 'an OpenHop link that is reopening', openHop: true, isReopening: true },
+  ])('after a disconnect from $link', ({ openHop, isReopening }) => {
+    async function disconnected(): Promise<void> {
+      await readyOnRadioA(openHop);
+      if (isReopening) {
+        bridge.openMs = 5_000;
+        await start(commands['a reaction']);
+        await runUntil(() => bridge.opens.length > 0);
+      }
+      const left = await start(leaves.disconnects);
+      await runUntil(() => left() !== 'pending');
+      bridge.opens.length = 0;
+    }
+
+    it('a chat message is not taken, and nothing is opened for it', async () => {
+      await disconnected();
+      expect(sendChatOnIdentity(HOME_ID, { text: 'later', channelIndex: 0 })).toBeUndefined();
+      await advance(60_000);
+
+      expect(getIdentityChatMessages(HOME_ID).some((m) => m.payload === 'later')).toBe(false);
+      expect(bridge.opens).toEqual([]);
+      expect(runtime.current.state.status).toBe('disconnected');
+    });
+
+    it.each(commandNames.filter((name) => SENT[name].length > 0 && name !== 'a chat message'))(
+      '%s fails at once, and nothing is opened for it',
+      async (name) => {
+        await disconnected();
+        const ended = await start(commands[name]);
+        await advance(100);
+        const endedAt = ended();
+        await advance(60_000);
+
+        expect(endedAt).toMatch(/^Not connected/);
+        expect(bridge.opens).toEqual([]);
+        expect(runtime.current.state.status).toBe('disconnected');
+      },
+    );
   });
 
   it('a command after a disconnect fails at once, also when one was waiting for an OpenHop link', async () => {

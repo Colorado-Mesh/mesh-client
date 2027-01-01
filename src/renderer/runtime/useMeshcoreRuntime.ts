@@ -5265,6 +5265,10 @@ export function useMeshcoreRuntime() {
       meshcoreExplicitDisconnectRef.current = true;
       meshcoreRadioSessionRef.current += 1;
       endWaitingMeshcoreUserTx();
+      // A closed OpenHop link reopens for the next command. Not once the user has left the radio.
+      meshcoreOpenHopUserTxReopenInFlightRef.current = false;
+      setMeshcoreTcpOpenHopDeadAccepted(false);
+      meshcoreTcpBridgeDeadRef.current = false;
       meshcoreReopeningIdentityRef.current = null;
       // Ends a connect that still waits for the older radio to close.
       meshcoreConnectRequestRef.current += 1;
