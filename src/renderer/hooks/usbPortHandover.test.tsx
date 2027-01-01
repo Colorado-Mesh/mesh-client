@@ -1145,6 +1145,36 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     },
   );
 
+  it.each([
+    { protocol: 'meshtastic', last: 'did not open' },
+    { protocol: 'meshcore', last: 'did not open' },
+    { protocol: 'meshcore', last: 'gave no answer' },
+  ] as const)(
+    '$protocol finds its radio on a new port when another one of the same model $last',
+    async ({ protocol, last }) => {
+      radio2 = new UsbRadio('radio 2', radio1.getInfo().usbProductId);
+      await connectTo(protocol, radio1);
+      if (last === 'did not open') radio2.broken = true;
+      else radio2.firmware = 'another one';
+      const connect = await overUsb(protocol, radio2);
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      radio2.broken = false;
+      radio2.firmware = null;
+      await advance(1_000);
+
+      const again = new UsbRadio('radio 1 again', radio1.getInfo().usbProductId);
+      await sleepAndWake(() => {
+        granted.delete(radio1);
+        pullCable();
+        granted.add(again);
+      });
+      await runUntil(() => getSerialOpenHold(protocol) !== null);
+
+      expect(getSerialOpenHold(protocol)).toBe(again);
+    },
+  );
+
   it('the name of a MeshCore radio is saved for its own port, not for the one picked last', async () => {
     saveLastConnection('meshcore', { type: 'serial', serialPortId: radio1.name });
     await connectTo('meshcore', radio1);

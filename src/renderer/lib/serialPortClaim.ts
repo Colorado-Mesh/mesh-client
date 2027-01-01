@@ -166,7 +166,12 @@ export function giveBackPort(protocol: MeshProtocol): void {
 /** The newest connect of `protocol` has failed. A wake opens the port that worked before again. */
 export function noteConnectFailed(protocol: MeshProtocol): void {
   const port = workingPorts.get(protocol);
-  if (port) lastClaimedPorts.set(protocol, port);
+  const failed = lastClaimedPorts.get(protocol);
+  if (port) {
+    // Remembers that they are two radios, for when this one comes back on a new port.
+    if (failed) areDifferentDevices(port, failed);
+    lastClaimedPorts.set(protocol, port);
+  }
   giveBackPort(protocol);
 }
 
