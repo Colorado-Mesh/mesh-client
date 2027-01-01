@@ -137,8 +137,8 @@ function resaveMeshcoreRowWithOtherTime(
   if (resaved.changes === 0) return undefined;
   // A message that still has the old time can be the one that they name.
   db.prepareOnce(
-    `UPDATE meshcore_messages SET reply_id = @timestamp ${inChannel} ${receipt} >= @received_at ` +
-      'AND reply_id = @saved_timestamp AND NOT EXISTS ' +
+    `UPDATE meshcore_messages SET reply_id = @timestamp ${inChannel} ` +
+      'reply_id = @saved_timestamp AND NOT EXISTS ' +
       `(SELECT 1 FROM meshcore_messages ${inChannel} timestamp = @saved_timestamp)`,
   ).run({ ...rowParams, saved_timestamp: saved.timestamp });
   return resaved;

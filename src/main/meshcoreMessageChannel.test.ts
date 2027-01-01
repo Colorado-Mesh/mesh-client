@@ -653,11 +653,20 @@ describe('MeshCore message that the radio hears after MQTT', () => {
     expect(links).toEqual([null, RADIO_TIME, RADIO_TIME]);
   });
 
+  it('keeps a reply that arrived before its message', () => {
+    // Chat links it once the MQTT copy is there. It keeps its own, earlier receipt.
+    const early = { ...reaction, payload: 'hi', emoji: null, received_at: RADIO_TIME + 800 };
+    const rows = savedRows([{ ...early, reply_id: null }, mqttCopy, early, merged]);
+    expect(rows.map((row) => [row.payload, row.reply_id, row.received_at])).toEqual([
+      ['hi', RADIO_TIME, RADIO_TIME + 800],
+      ['hello', null, RADIO_TIME + 900],
+    ]);
+  });
+
   it.each([
     ['in another channel', { channel_idx: 1 }],
     ['in another mesh profile', { identity_id: 'travel' }],
     ['to another message', { reply_id: MQTT_TIME + 1 }],
-    ['from before the message', { received_at: RADIO_TIME + 800 }],
   ])('leaves a reaction %s alone', (_where, other) => {
     const kept = { ...reaction, ...other };
     expect(savedRows([mqttCopy, kept, merged])[1].reply_id).toBe(kept.reply_id);
