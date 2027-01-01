@@ -2,6 +2,7 @@ import {
   isReticulumManualStackStopSuppress,
   setReticulumManualStackStopSuppress,
 } from './reticulum/reticulumManualStackStopSuppress';
+import { noteDisconnected } from './serialPortClaim';
 import { tryGetMeshcomSession } from './sessions/meshcomSession';
 import { tryGetMeshcoreSession } from './sessions/meshcoreSession';
 import { tryGetMeshtasticSession } from './sessions/meshtasticSession';
@@ -23,6 +24,8 @@ export function latchHiddenProtocolStop(protocol: MeshProtocol): boolean {
     setReticulumManualStackStopSuppress(true);
     return true;
   }
+  // Nor may it get a USB radio back from another protocol.
+  noteDisconnected(protocol);
   return rfSessionFor(protocol)?.latchExplicitDisconnect?.() ?? false;
 }
 

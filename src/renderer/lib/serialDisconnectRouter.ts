@@ -11,6 +11,8 @@ export interface SerialDisconnectTarget {
    * so another protocol can open the same USB device.
    */
   releaseHold?: () => Promise<void>;
+  /** Called before `releaseHold`. Returns what opens the radio again after it, as after a lost link. */
+  rememberLink?: () => () => void;
   /** It uses its last USB port, or the app opens that again by itself: at the latest at a wake. */
   keepsLastPort?: () => boolean;
 }

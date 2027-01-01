@@ -6017,6 +6017,14 @@ export function useMeshtasticRuntime() {
       },
       onDisconnected: () => handleConnectionLostRef.current(),
       releaseHold: () => releaseSerialHoldRef.current(),
+      rememberLink: () => {
+        const params = connectionParamsRef.current;
+        return () => {
+          connectionParamsRef.current = params;
+          meshtasticExplicitDisconnectRef.current = false;
+          handleConnectionLostRef.current();
+        };
+      },
       keepsLastPort: () =>
         connectionParamsRef.current?.type === 'serial' && !meshtasticExplicitDisconnectRef.current,
     });

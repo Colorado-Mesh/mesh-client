@@ -20,6 +20,7 @@ import {
 
 import { MESH_PROFILE_DEFAULT_ID } from '@/shared/meshProfileIdentityIds';
 
+import { latchHiddenProtocolStop } from '../lib/hiddenProtocolStop';
 import { saveLastConnection } from '../lib/lastConnectionStorage';
 import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
@@ -1650,6 +1651,341 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
 
       expect(isTaken).toBe(false);
       expect(getSerialOpenHold('meshcore')).toBe(radio1);
+    },
+  );
+
+  describe.each([
+    { first: 'meshtastic', second: 'meshcore' },
+    { first: 'meshtastic', second: 'meshcom' },
+    { first: 'meshcore', second: 'meshtastic' },
+    { first: 'meshcore', second: 'meshcom' },
+    { first: 'meshcom', second: 'meshtastic' },
+    { first: 'meshcom', second: 'meshcore' },
+  ] as const)('a radio in use for $first that is picked for $second', ({ first, second }) => {
+    const users = () => ({
+      [first]: app.current[first].state.status,
+      [second]: app.current[second].state.status,
+      radio1: (['meshtastic', 'meshcore', 'meshcom'] as const).filter(
+        (p) => getSerialOpenHold(p) === radio1.asPort(),
+      ),
+    });
+    const isBack = { [first]: 'configured', [second]: 'disconnected', radio1: [first] };
+
+    /** `second` opens the radio, which gives it no answer. */
+    async function openWithoutAnswer(): Promise<void> {
+      radio1.firmware = first;
+      await overUsb(second, radio1);
+      await runUntil(() => getSerialOpenHold(second) !== null);
+      await advance(1_000);
+      expect(users()).toMatchObject({ [first]: 'disconnected', radio1: [second] });
+    }
+
+    /** From now on, the next close of its port takes a while. */
+    function closeSlowly(): MockInstance {
+      const close = radio1.close.bind(radio1);
+      return vi.spyOn(radio1, 'close').mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 2_500));
+        await close();
+      });
+    }
+
+    beforeEach(async () => {
+      await connectTo(first, radio1);
+    });
+
+    it.each([0, 1_000, 3_000])(
+      `goes back to ${first} when it does not open twice, %i ms apart`,
+      async (pause) => {
+        radio1.broken = true;
+        for (let i = 0; i < 2; i++) {
+          const connect = await overUsb(second, radio1);
+          await runUntil(() => connect() !== 'pending');
+          expect(connect()).toContain('failed');
+          await advance(pause);
+        }
+        radio1.broken = false;
+        await advance(60_000);
+
+        expect(users()).toEqual(isBack);
+      },
+    );
+
+    it.each([0, 1_000, 3_000])(
+      `goes back to ${first} when the user cancels twice while it opens, %i ms apart`,
+      async (pause) => {
+        radio1.openMs = 3_000;
+        for (let i = 0; i < 2; i++) {
+          const connect = await overUsb(second, radio1);
+          await runUntil(() => radio1.state === 'opening');
+          await advance(1_000);
+          await cancel(second);
+          await runUntil(() => connect() !== 'pending');
+          await advance(pause);
+        }
+        radio1.openMs = 50;
+        await advance(60_000);
+
+        expect(users()).toEqual(isBack);
+      },
+    );
+
+    if (second !== 'meshcom') {
+      it.each([0, 1_000, 3_000])(
+        `goes back to ${first} when it gives ${second} no answer twice, %i ms apart`,
+        async (pause) => {
+          await openWithoutAnswer();
+          await cancel(second);
+          await advance(pause);
+          await overUsb(second, radio1);
+          await advance(100_000);
+
+          expect(users()).toEqual(isBack);
+        },
+      );
+    }
+
+    it(`goes back to ${first} when its port does not open`, async () => {
+      radio1.broken = true;
+      const connect = await overUsb(second, radio1);
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      radio1.broken = false;
+      await advance(30_000);
+
+      expect(users()).toEqual(isBack);
+    });
+
+    if (second !== 'meshcom') {
+      it(`goes back to ${first} when it does not answer ${second}`, async () => {
+        await openWithoutAnswer();
+        await advance(60_000);
+
+        expect(users()).toEqual(isBack);
+      });
+
+      it(`goes back to ${first} when the user cancels before it has answered ${second}`, async () => {
+        await openWithoutAnswer();
+        await cancel(second);
+        await advance(10_000);
+
+        expect(users()).toEqual(isBack);
+      });
+
+      it(`goes back to ${first} when the user picks another one before it has answered ${second}`, async () => {
+        await openWithoutAnswer();
+        await connectTo(second, radio2);
+        await advance(7_000);
+
+        expect(users()).toEqual({ ...isBack, [second]: 'configured' });
+        expect(getSerialOpenHold(second)).toBe(radio2);
+      });
+
+      it(`is for ${second} when it restarts there before its first answer`, async () => {
+        await openWithoutAnswer();
+        radio1.firmware = null;
+        pullCable();
+        await advance(60_000);
+
+        expect(users()).toEqual({
+          [first]: 'disconnected',
+          [second]: 'configured',
+          radio1: [second],
+        });
+      });
+
+      it(`is not for ${first} while the user tries ${second} once more`, async () => {
+        await openWithoutAnswer();
+        await cancel(second);
+        await advance(24_500);
+        expect(users()).toEqual(isBack);
+
+        // Half a minute after the first try, the second one still waits for an answer.
+        await openWithoutAnswer();
+        await advance(3_000);
+
+        expect(users()).toMatchObject({ [first]: 'disconnected', radio1: [second] });
+      });
+
+      it(`is not for ${second} after that, when ${first} cannot open it any more`, async () => {
+        await openWithoutAnswer();
+        radio1.broken = true;
+        const opened = vi.spyOn(radio1, 'open');
+        await runUntil(() => opened.mock.calls.length > 0, 600);
+        await disconnect(first);
+        radio1.broken = false;
+        await advance(30_000);
+
+        expect(users()).toEqual({ [first]: 'disconnected', [second]: 'disconnected', radio1: [] });
+      });
+    }
+
+    it.each(['cancels', 'picks another one'])(
+      `goes back to ${first} when the user %s while it still closes`,
+      async (how) => {
+        const closed = closeSlowly();
+        await overUsb(second, radio1);
+        await runUntil(() => closed.mock.calls.length > 0);
+        await advance(500);
+        if (how === 'cancels') await cancel(second);
+        else await overUsb(second, radio2);
+        await advance(30_000);
+
+        expect(users()).toMatchObject({ [first]: 'configured', radio1: [first] });
+      },
+    );
+
+    it.each(['while the picker is open', 'while it still closes'])(
+      `stays closed when the user disconnects ${first} %s`,
+      async (when) => {
+        saveLastConnection(first, { type: 'serial', serialPortId: radio1.name });
+        closeSlowly();
+        const isPicking = when === 'while the picker is open';
+        let pick = () => {};
+        if (isPicking) {
+          const requestPort = navigator.serial!.requestPort.bind(navigator.serial);
+          vi.spyOn(navigator.serial!, 'requestPort').mockImplementationOnce(async () => {
+            await new Promise<void>((resolve) => (pick = resolve));
+            return requestPort();
+          });
+        } else await cancel(first);
+        radio1.broken = true;
+        const connect = await overUsb(second, radio1);
+        if (isPicking) await cancel(first);
+        await advance(1_000);
+        pick();
+        await runUntil(() => connect() !== 'pending');
+        radio1.broken = false;
+        await disconnect(second);
+        await sleepAndWake();
+        await advance(30_000);
+
+        expect(users()).toEqual({ [first]: 'disconnected', [second]: 'disconnected', radio1: [] });
+      },
+    );
+
+    it(`is not opened when ${first} goes on to another one, and it still closes`, async () => {
+      radio1.broken = true;
+      const connect = await overUsb(second, radio1);
+      closeSlowly();
+      const next = await overUsb(first, radio2);
+      await runUntil(() => connect() !== 'pending' && next() !== 'pending');
+      radio1.broken = false;
+      const opened = vi.spyOn(radio2, 'open');
+      await advance(30_000);
+
+      expect(users()).toEqual({ [first]: 'configured', [second]: 'disconnected', radio1: [] });
+      expect(getSerialOpenHold(first)).toBe(radio2);
+      expect(opened).not.toHaveBeenCalled();
+    });
+
+    it(`is not opened when the user has turned off ${first} meanwhile`, async () => {
+      radio1.openMs = 3_000;
+      await overUsb(second, radio1);
+      await runUntil(() => radio1.state === 'opening');
+      latchHiddenProtocolStop(first);
+      await cancel(second);
+      radio1.openMs = 50;
+      await advance(30_000);
+
+      expect(users()).toEqual({ [first]: 'disconnected', [second]: 'disconnected', radio1: [] });
+    });
+
+    it(`goes back to ${first} when the user cancels while it opens`, async () => {
+      radio1.openMs = 3_000;
+      await overUsb(second, radio1);
+      await runUntil(() => radio1.state === 'opening');
+      await cancel(second);
+      radio1.openMs = 50;
+      await advance(30_000);
+
+      expect(users()).toEqual(isBack);
+    });
+
+    it(`goes back to ${first} when the user picks another one for ${second} while it opens`, async () => {
+      radio1.openMs = 3_000;
+      await overUsb(second, radio1);
+      await runUntil(() => radio1.state === 'opening');
+      const connect = await overUsb(second, radio2);
+      radio1.openMs = 50;
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toBe('connected');
+      await advance(30_000);
+
+      expect(users()).toMatchObject({ [first]: 'configured', radio1: [first] });
+      expect(getSerialOpenHold(second)).toBe(radio2);
+    });
+
+    it(`is not for ${first} while it opens, and not after it has answered ${second}`, async () => {
+      radio1.openMs = 9_000;
+      const connect = await overUsb(second, radio1);
+      await runUntil(() => connect() !== 'pending');
+      radio1.openMs = 50;
+      expect(connect()).toBe('connected');
+      await advance(5_000);
+      expect(users()).toEqual({
+        [first]: 'disconnected',
+        [second]: 'configured',
+        radio1: [second],
+      });
+
+      await disconnect(second);
+      await sleepAndWake();
+      await advance(30_000);
+
+      expect(users().radio1).toEqual([]);
+    });
+
+    it(`stays with ${first} when the picker is closed`, async () => {
+      const opened = vi.spyOn(radio1, 'open');
+      choice = null;
+      const connect = await start(() => app.current.connect(second, 'serial'));
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      await advance(5_000);
+
+      expect(users()).toEqual(isBack);
+      expect(opened).not.toHaveBeenCalled();
+    });
+
+    it(`is not opened when the user has connected ${first} over TCP meanwhile`, async () => {
+      radio1.openMs = 9_000;
+      const connect = await overUsb(second, radio1);
+      await runUntil(() => radio1.state === 'opening');
+      const overNetwork = await overTcp(first);
+      radio1.broken = true;
+      await runUntil(() => connect() !== 'pending' && overNetwork() !== 'pending');
+      radio1.broken = false;
+      await advance(30_000);
+
+      expect(overNetwork()).toBe('connected');
+      expect(users()).toEqual({ [first]: 'configured', [second]: 'disconnected', radio1: [] });
+    });
+  });
+
+  it.each(['meshcore', 'meshcom'] as const)(
+    'a radio of %s that is picked for Meshtastic does not depend on a third protocol',
+    async (first) => {
+      const third = first === 'meshcore' ? 'meshcom' : 'meshcore';
+      await connectTo(first, radio1);
+      radio1.firmware = first;
+      await overUsb('meshtastic', radio1);
+      await runUntil(() => getSerialOpenHold('meshtastic') !== null);
+
+      radio2.broken = true;
+      const connect = await overUsb(third, radio2);
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      await advance(1_000);
+      expect(app.current[first].state.status).toBe('disconnected');
+
+      radio2.broken = false;
+      await connectTo(third, radio2);
+      await cancel('meshtastic');
+      await advance(10_000);
+
+      expect(getSerialOpenHold(first)).toBe(radio1);
+      expect(app.current[first].state.status).toBe('configured');
+      expect(getSerialOpenHold(third)).toBe(radio2);
     },
   );
 

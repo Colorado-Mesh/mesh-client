@@ -12943,6 +12943,14 @@ export function useMeshcoreRuntime() {
       },
       onDisconnected: () => handleMeshcoreConnectionLostRef.current(),
       releaseHold: () => releaseSerialHoldRef.current(),
+      rememberLink: () => {
+        const params = meshcoreConnectionParamsRef.current;
+        return () => {
+          meshcoreConnectionParamsRef.current = params;
+          meshcoreExplicitDisconnectRef.current = false;
+          handleMeshcoreConnectionLostRef.current();
+        };
+      },
       keepsLastPort: () =>
         meshcoreConnectionParamsRef.current?.rfType === 'serial' &&
         !meshcoreExplicitDisconnectRef.current,

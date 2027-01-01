@@ -95,7 +95,13 @@ const lastUsedPorts = new Map<MeshProtocol, SerialPort>();
 /** The port that worked for each protocol last, until the user disconnects it. */
 const workingPorts = new Map<MeshProtocol, SerialPort>();
 
-/** How many connects the user has started for each protocol. */
+/**
+ * Protocols that have given their radio to a connect of another one, `to`. That one has neither
+ * failed nor got an answer yet.
+ */
+const lentPorts = new Map<MeshProtocol, { to: MeshProtocol; takeBack: () => void }>();
+
+/** How often the user has started or ended a connect of each protocol. */
 const startedConnects = new Map<MeshProtocol, number>();
 
 /** How long a radio has to answer a connect before another protocol may open it again. */
@@ -141,18 +147,32 @@ export function noteSerialPortUser(protocol: MeshProtocol, port: SerialPort): vo
   lastUsedPorts.delete(protocol);
   lastUsedPorts.set(protocol, port);
   workingPorts.set(protocol, port);
+  for (const [lender, { to }] of lentPorts) if (to === protocol) lentPorts.delete(lender);
   saveLastSerialPortSignature(port, protocol);
+}
+
+/** The connect of `protocol` is over. Whoever has lent it a radio gets that back. */
+function giveBackPort(protocol: MeshProtocol): void {
+  for (const [lender, { to, takeBack }] of lentPorts) {
+    if (to !== protocol) continue;
+    lentPorts.delete(lender);
+    takeBack();
+  }
 }
 
 /** The newest connect of `protocol` has failed. A wake opens the port that worked before again. */
 export function noteConnectFailed(protocol: MeshProtocol): void {
   const port = workingPorts.get(protocol);
   if (port) lastClaimedPorts.set(protocol, port);
+  giveBackPort(protocol);
 }
 
 /** The user has disconnected `protocol`, or has picked its radio for another one. */
 export function noteDisconnected(protocol: MeshProtocol): void {
+  startedConnects.set(protocol, (startedConnects.get(protocol) ?? 0) + 1);
   workingPorts.delete(protocol);
+  lentPorts.delete(protocol);
+  giveBackPort(protocol);
 }
 
 /**
@@ -168,13 +188,24 @@ export function startSerialPortUse(
     unansweredPorts.delete(protocol);
     lastUsedPorts.delete(protocol);
     startedConnects.set(protocol, (startedConnects.get(protocol) ?? 0) + 1);
+    lentPorts.delete(protocol);
+    giveBackPort(protocol);
   }
   const connect = startedConnects.get(protocol);
   const isNewest = () => startedConnects.get(protocol) === connect;
   return {
     hasOpened: () => {
+      if (isNewest()) {
+        // Meshtastic waits for an answer without an end.
+        setTimeout(() => {
+          if (isNewest()) giveBackPort(protocol);
+        }, SERIAL_ANSWER_LIMIT_MS);
+        return;
+      }
       const tried = unansweredPorts.get(protocol);
-      if (tried && !isNewest()) tried.isReplaced = true;
+      if (tried) tried.isReplaced = true;
+      // It was replaced or cancelled while another protocol still closed the port for it.
+      giveBackPort(protocol);
     },
     hasAnswered: (port) => {
       if (isNewest()) noteSerialPortUser(protocol, port);
@@ -452,9 +483,15 @@ export async function releaseConflictingSerialSessionsUnlocked(
           (held ? ' (matched open port)' : ' (matched USB signature)'),
       );
       cancelProtocolRfAutoConnect(protocol);
+      const isInUse = lastUsedPorts.has(protocol) && isStillWanted(protocol);
+      const takeBack = isInUse && target.rememberLink?.();
       try {
         // Runs inside the claimer's ConnectionDriver.connect: see serialClaimPeerRelease.
         await runSerialClaimPeerRelease(protocol, releaseHold);
+        // It can still be wanted: only an older link was on the port then.
+        if (takeBack && !isStillWanted(protocol)) {
+          lentPorts.set(protocol, { to: claimingProtocol, takeBack });
+        }
       } catch (e) {
         console.warn(
           `mcL1139 [serialPortClaim] ${protocol} releaseHold failed for ${claimingProtocol}: ${errLikeToLogString(e)}`,
@@ -569,6 +606,7 @@ export function resetSerialClaimStateForTests(): void {
   serialOpenHolds.clear();
   lastUsedPorts.clear();
   workingPorts.clear();
+  lentPorts.clear();
   unansweredPorts.clear();
   startedConnects.clear();
   serialClaimAttemptEpoch.clear();

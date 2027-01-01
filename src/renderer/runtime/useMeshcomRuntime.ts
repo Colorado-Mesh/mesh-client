@@ -1601,6 +1601,14 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         handleConnectionLostRef.current();
       },
       releaseHold: () => releaseSerialHoldRef.current(),
+      rememberLink: () => {
+        const params = connectionParamsRef.current;
+        return () => {
+          connectionParamsRef.current = params;
+          explicitDisconnectRef.current = false;
+          handleConnectionLostRef.current();
+        };
+      },
       keepsLastPort: () =>
         connectionParamsRef.current?.rfType === 'serial' && !explicitDisconnectRef.current,
     });
