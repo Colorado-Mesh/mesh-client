@@ -566,6 +566,15 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     },
   );
 
+  it('Meshtastic waits on for a radio that does not answer it and that no other protocol uses', async () => {
+    radio1.firmware = 'meshcore';
+    const connect = await overUsb('meshtastic', radio1);
+    await advance(45_000);
+
+    expect(connect()).toBe('pending');
+    expect(getSerialOpenHold('meshtastic')).toBe(radio1);
+  });
+
   it('MeshCore leaves a radio that does not answer it', async () => {
     radio1.firmware = 'meshtastic';
     const connect = await overUsb('meshcore', radio1);
@@ -1760,6 +1769,29 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
       it(`goes back to ${first} when it does not answer ${second}`, async () => {
         await openWithoutAnswer();
         await advance(60_000);
+
+        expect(users()).toEqual(isBack);
+      });
+
+      it(`goes back to ${first}, and a wake opens the one that ${second} had before`, async () => {
+        await connectTo(second, radio2);
+        radio1.firmware = first;
+        const connect = await overUsb(second, radio1);
+        await advance(60_000);
+        expect(connect()).toContain('serialNoAnswer');
+        expect(users()).toEqual(isBack);
+
+        await sleepAndWake();
+        await advance(60_000);
+
+        expect(users()).toEqual({ ...isBack, [second]: 'configured' });
+        expect(getSerialOpenHold(second)).toBe(radio2);
+      });
+
+      it(`goes back to ${first} when it does not answer ${second} after a restart either`, async () => {
+        await openWithoutAnswer();
+        pullCable();
+        await advance(90_000);
 
         expect(users()).toEqual(isBack);
       });

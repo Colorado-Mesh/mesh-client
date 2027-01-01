@@ -203,9 +203,12 @@ export function startSerialPortUse(
   return {
     hasOpened: () => {
       if (isNewest()) {
-        // Meshtastic waits for an answer without an end.
+        // Meshtastic waits for an answer without an end. Nobody else may have to wait for that.
         setTimeout(() => {
-          if (isNewest()) giveBackPort(protocol);
+          const isLent = [...lentPorts.values()].some(({ to }) => to === protocol);
+          if (!isNewest() || !isLent) return;
+          const target = getRegisteredSerialDisconnectTargets().get(protocol);
+          if (!target?.endUnansweredConnect?.()) giveBackPort(protocol);
         }, SERIAL_ANSWER_LIMIT_MS);
         return;
       }

@@ -3480,6 +3480,8 @@ export function useMeshtasticRuntime() {
     setState((s) => ({ ...s, status: 'disconnected', myNodeNum: 0, connectionType: null }));
   }, []);
 
+  const endUnansweredConnectRef = useRef<(() => boolean) | null>(null);
+
   const attachRfSession = useCallback(
     async (
       driverIdentityId: string,
@@ -3592,9 +3594,17 @@ export function useMeshtasticRuntime() {
         }
       })();
 
+      const noAnswer = new Promise<never>((_resolve, reject) => {
+        endUnansweredConnectRef.current = () => {
+          if (reconnectGenerationRef.current !== generation) return false;
+          reject(new Error('meshcore.errors.serialNoAnswer'));
+          return true;
+        };
+      });
       try {
         await configureMeshtasticDeviceWithRetry(activeDevice, {
           logTag: 'useMeshtasticRuntime attachRfSession',
+          noAnswer,
         });
       } catch (err) {
         // Configure failed after a newer connect bumped generation — surface as superseded so
@@ -6027,6 +6037,7 @@ export function useMeshtasticRuntime() {
           handleConnectionLostRef.current();
         };
       },
+      endUnansweredConnect: () => endUnansweredConnectRef.current?.() ?? false,
       keepsLastPort: () =>
         connectionParamsRef.current?.type === 'serial' && !meshtasticExplicitDisconnectRef.current,
     });

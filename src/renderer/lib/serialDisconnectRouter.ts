@@ -13,6 +13,8 @@ export interface SerialDisconnectTarget {
   releaseHold?: () => Promise<void>;
   /** Called before `releaseHold`. Returns what opens the radio again after it, as after a lost link. */
   rememberLink?: () => () => void;
+  /** Ends its connect that still waits for the first answer. False when none does. */
+  endUnansweredConnect?: () => boolean;
   /** It uses its last USB port, or the app opens that again by itself: at the latest at a wake. */
   keepsLastPort?: () => boolean;
 }

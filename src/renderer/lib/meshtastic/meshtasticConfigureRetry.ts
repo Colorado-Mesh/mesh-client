@@ -19,17 +19,21 @@ export {
   shouldSwallowLateMeshtasticConfigureRetryableRejection,
 };
 
-/** Retry configure when the radio is still booting after a settings commit reboot. */
+/**
+ * Retry configure when the radio is still booting after a settings commit reboot. Without an answer
+ * it waits on, unless `noAnswer` rejects.
+ */
 export async function configureMeshtasticDeviceWithRetry(
   device: MeshDevice,
-  options?: { maxAttempts?: number; logTag?: string },
+  options?: { maxAttempts?: number; logTag?: string; noAnswer?: Promise<never> },
 ): Promise<void> {
   const maxAttempts = options?.maxAttempts ?? MESHTASTIC_CONFIGURE_RETRY_MAX_ATTEMPTS;
   const logTag = options?.logTag ?? 'configureMeshtasticDeviceWithRetry';
   let lastErr: unknown;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      await device.configure();
+      const configured = device.configure();
+      await (options?.noAnswer ? Promise.race([configured, options.noAnswer]) : configured);
       if (attempt > 1) {
         console.debug(`[${logTag}] configure succeeded on attempt ${attempt}`);
       }

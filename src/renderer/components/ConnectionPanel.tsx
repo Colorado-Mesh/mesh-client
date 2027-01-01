@@ -2829,6 +2829,7 @@ function LoraConnectionPanelImpl({
         let errorMsg: string;
         if (selectedType === 'serial') {
           errorMsg = humanizeSerialError(err, t, {
+            protocol,
             inAppHolders: listInAppSerialHolders(protocol, peekLastSerialClaimPort(protocol)),
           });
         } else if (
@@ -3366,6 +3367,7 @@ function LoraConnectionPanelImpl({
         onAutoConnect('serial', undefined, target.serialPortId).catch((err: unknown) => {
           if (isReplacedConnect(ownership, err)) return;
           const serialErr = humanizeSerialError(err, t, {
+            protocol,
             inAppHolders: listInAppSerialHolders(protocol, peekLastSerialClaimPort(protocol)),
           });
           showConnectFailure(() => {

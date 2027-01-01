@@ -65,6 +65,8 @@ export interface HumanizeSerialErrorOptions {
    * port (or any serial hold when the port is unknown). Prefer over "other app" copy.
    */
   inAppHolders?: readonly MeshProtocol[];
+  /** The protocol of the connect that failed. */
+  protocol?: MeshProtocol;
 }
 
 /** Localized “X still has a USB serial connection…” for connect errors and Connecting banners. */
@@ -83,7 +85,7 @@ export function humanizeSerialError(
 ): string {
   if (isDeviceChooserCancel(err)) return '';
   const msg = err instanceof Error ? err.message : String(err);
-  if (msg === 'meshcore.errors.serialNoAnswer') {
+  if (msg === 'meshcore.errors.serialNoAnswer' && options?.protocol !== 'meshtastic') {
     // MeshCore-specific: companion firmware ships as separate Bluetooth and USB builds.
     return t('connectionPanel.humanize.prefixedHint', {
       message: t(msg),
