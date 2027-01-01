@@ -45,9 +45,11 @@ import {
   bindSerialClaimAttemptEpoch,
   cancelAllLoraRfAutoConnect,
   forgetLostSerialPort,
+  getLastClaimedSerialPort,
   getSerialOpenHold,
   listAnyInAppSerialHolders,
   listInAppSerialHolders,
+  noteConnectFailed,
   noteSerialPortUser,
   publishSerialOpenHold,
   releaseConflictingSerialSessions,
@@ -834,6 +836,17 @@ describe('serialPortClaim', () => {
 
       await expect(again).rejects.toThrow('taken');
     });
+  });
+
+  it('the USB port that works is kept when an older connect over TCP gets its answer late', () => {
+    const port = makePort({ usbVendorId: 0x303a, usbProductId: 0x1001 });
+    const overTcp = startSerialPortUse('meshcore');
+    startSerialPortUse('meshcore').hasAnswered(port);
+
+    overTcp.hasAnswered(null);
+
+    noteConnectFailed('meshcore');
+    expect(getLastClaimedSerialPort('meshcore')).toBe(port);
   });
 
   describe('the permission for a port that a protocol no longer looks for', () => {

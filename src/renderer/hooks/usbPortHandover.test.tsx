@@ -2012,6 +2012,27 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
         expect(app.current[protocol].state.status).toBe('configured');
       });
 
+      it.each([
+        { link: 'works', opened: 'the one picked last' },
+        { link: 'fails', opened: 'the one that worked before' },
+      ])('a wake opens $opened after a TCP link that $link', async ({ link }) => {
+        await connectTo(protocol, radio1);
+        if (link === 'fails') {
+          const { tcp } = window.electronAPI[protocol];
+          vi.mocked(tcp.connect).mockRejectedValueOnce(new Error('ECONNREFUSED'));
+        }
+        const connect = await overTcp(protocol);
+        await runUntil(() => connect() !== 'pending');
+        expect(connect()).toContain(link === 'works' ? 'connected' : 'failed');
+        await advance(5_000);
+        await failToOpen(radio2);
+
+        await sleepAndWake();
+        await advance(60_000);
+
+        expect(getSerialOpenHold(protocol)).toBe(link === 'works' ? radio2 : radio1);
+      });
+
       it('a wake does not open one that the user has disconnected', async () => {
         await connectTo(protocol, radio1);
         await disconnect(protocol);

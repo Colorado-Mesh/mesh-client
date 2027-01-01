@@ -92,7 +92,7 @@ const serialOpenHolds = new Map<MeshProtocol, SerialPort>();
 /** The port that each protocol used last, in the order in which they did. */
 const lastUsedPorts = new Map<MeshProtocol, SerialPort>();
 
-/** The port that worked for each protocol last, until the user disconnects it. */
+/** The port that worked for each protocol last, until the user disconnects it or leaves USB. */
 const workingPorts = new Map<MeshProtocol, SerialPort>();
 
 /**
@@ -183,7 +183,7 @@ export function noteDisconnected(protocol: MeshProtocol): void {
 export function startSerialPortUse(
   protocol: MeshProtocol,
   opts?: { reopen?: boolean; retry?: boolean },
-): { hasOpened: () => void; hasAnswered: (port: SerialPort) => void } {
+): { hasOpened: () => void; hasAnswered: (port: SerialPort | null) => void } {
   if (!opts?.reopen && !opts?.retry) {
     unansweredPorts.delete(protocol);
     lastUsedPorts.delete(protocol);
@@ -208,8 +208,10 @@ export function startSerialPortUse(
       giveBackPort(protocol);
     },
     hasAnswered: (port) => {
-      if (isNewest()) noteSerialPortUser(protocol, port);
-      else if (unansweredPorts.get(protocol)?.port === port) unansweredPorts.delete(protocol);
+      if (!isNewest()) {
+        if (unansweredPorts.get(protocol)?.port === port) unansweredPorts.delete(protocol);
+      } else if (port) noteSerialPortUser(protocol, port);
+      else workingPorts.delete(protocol);
     },
   };
 }
