@@ -13,7 +13,7 @@ import { meshcoreHwModelIsContactTypeLabel } from './meshcoreUtils';
 import { getActiveMeshProfileHistoryIdentityId } from './meshProfiles/meshProfileHistoryIdentity';
 import { getMeshtasticMessageLoadLimit } from './meshtasticMessageLoadLimit';
 import { normalizeLastHeardMs } from './nodeStatus';
-import type { ChatMessage, MeshNode } from './types';
+import type { ChatMessage, IdentityId, MeshNode } from './types';
 
 const LEGACY_ROLE_STRINGS: Record<string, number> = {
   Client: 0,
@@ -119,10 +119,11 @@ export function buildMeshtasticNodeMapFromDbRows(
 /** Loads persisted nodes for connect-time UI cache (before `configure()` completes). */
 export async function loadMeshtasticNodeMapFromDb(
   nodeHydrationLimit: number = IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
+  meshcoreIdentityId: IdentityId = getActiveMeshProfileHistoryIdentityId('meshcore'),
 ): Promise<Map<number, MeshNode>> {
   const [savedNodes, meshcoreContacts] = await Promise.all([
     window.electronAPI.db.getNodes(nodeHydrationLimit),
-    window.electronAPI.db.getMeshcoreContacts(getActiveMeshProfileHistoryIdentityId('meshcore')),
+    window.electronAPI.db.getMeshcoreContacts(meshcoreIdentityId),
   ]);
   return buildMeshtasticNodeMapFromDbRows(savedNodes, meshcoreContacts as MeshcoreContactHopRow[]);
 }

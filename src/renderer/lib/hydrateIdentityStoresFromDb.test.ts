@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
+
 import { MESHCORE_ROOM_MESSAGE_CHANNEL } from '../hooks/meshcore/meshcoreHookPreamble';
 import { upsertMessageRecordsForIdentity, useMessageStore } from '../stores/messageStore';
 import { upsertNodeRecordsForIdentity, useNodeStore } from '../stores/nodeStore';
@@ -22,6 +24,7 @@ import {
   buildMeshcoreRoomIncomingMessage,
 } from './meshcoreChannelText';
 import { meshcoreMessageStoreId } from './meshcoreStoreDedup';
+import { setMeshProfileState } from './meshProfiles/meshProfileStore';
 import { messageRecordsToChatMessages } from './storeRecordAdapters';
 
 const ID_MT = 'id-hydrate-mt';
@@ -33,6 +36,7 @@ describe('hydrateIdentityStoresFromDb', () => {
     useNodeStore.setState({ nodes: {} });
     useMessageStore.setState({ messages: {} });
     resetIdentityHydrationCoordinatorForTests();
+    setMeshProfileState({ activeProfileId: null });
     vi.restoreAllMocks();
   });
 
@@ -876,6 +880,38 @@ describe('hydrateIdentityStoresFromDb', () => {
     await hydrateIdentityStoresFromDb('meshtastic', ID_MT, { nodes: true, messages: true });
 
     expect(getContacts).not.toHaveBeenCalled();
+  });
+
+  describe.each([
+    ['nodes and messages', true],
+    ['only nodes', false],
+  ])('a load of %s during which the user switches the mesh profile', (_what, messages) => {
+    it.each([
+      ['home', 'travel', 1],
+      ['travel', 'home', 7],
+    ])('takes the hops of %s, where it began, not of %s', async (from, to, hops) => {
+      const nodes = [{ node_id: 1, long_name: 'Alpha', source: 'rf' }] as never[];
+      const contactsOf = (id?: string) =>
+        [
+          { node_id: 1, hops_away: id === meshProfileMtMcIdentityIds('travel').meshcore ? 7 : 1 },
+        ] as never[];
+      vi.spyOn(window.electronAPI.db, 'getNodes').mockResolvedValue(nodes);
+      vi.spyOn(window.electronAPI.db, 'getMeshcoreContacts').mockImplementation((id) =>
+        Promise.resolve(contactsOf(id)),
+      );
+      vi.spyOn(window.electronAPI.db, 'getMeshtasticIdentityHydration').mockResolvedValue({
+        nodes,
+        meshcoreContacts: contactsOf(),
+        messages: [],
+      });
+      setMeshProfileState({ activeProfileId: from });
+
+      const loaded = hydrateIdentityStoresFromDb('meshtastic', ID_MT, { nodes: true, messages });
+      setMeshProfileState({ activeProfileId: to });
+      await loaded;
+
+      expect(useNodeStore.getState().nodes[ID_MT][1].hopsAway).toBe(hops);
+    });
   });
 
   it('syncNodesMapToIdentityStore upserts MeshCore runtime node map into Zustand', () => {
