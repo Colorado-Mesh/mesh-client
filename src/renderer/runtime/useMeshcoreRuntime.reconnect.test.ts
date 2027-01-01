@@ -741,10 +741,10 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
     const syncBody = extractUseCallbackBody(RUNTIME_SOURCE, 'syncWaitingMessages');
     expect(syncBody).toContain('runMeshcoreUserTxWithLiveTcpRef');
     // Both reads of waiting messages (this one and the MsgWaiting reopen) opt out of the send limit.
-    expect(RUNTIME_SOURCE.match(/await runTx\(/g)).toHaveLength(2);
+    expect(RUNTIME_SOURCE.match(/\brunTx\(\s*async/g)).toHaveLength(2);
     expect(RUNTIME_SOURCE.match(/\{ noTimeLimit: true \}/g)).toHaveLength(2);
     expect(syncBody).toMatch(
-      /await runTx\(\s*async \(\) => \{[\s\S]*?processWaitingMessagesRef\.current/,
+      /runTx\(\s*async \(\) => \{[\s\S]*?processWaitingMessagesRef\.current/,
     );
   });
 

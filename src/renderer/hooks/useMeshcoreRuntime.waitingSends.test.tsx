@@ -162,6 +162,11 @@ class MainTcpBridge {
   closesWithReplyTo: number | null = null;
   /** The radio answers this command with an error. */
   refuses: number | null = null;
+  /** The radio gets this command, and its write ends only when that link is gone. */
+  writeEndsLate: number | null = null;
+  /** The radio gets this command and does not answer it. */
+  silentOn: number | null = null;
+  hasSilentCommand = false;
   /** From the next write of this command on, the radio takes no more bytes: every write waits. */
   stuckOn: number | null = null;
   private stuck: (() => void)[] = [];
@@ -199,6 +204,11 @@ class MainTcpBridge {
         this.closesBefore = null;
         this.drop();
       }
+      if (socket && command[0] === this.writeEndsLate) {
+        this.radios[socket.host].handle(command);
+        while (this.socket === socket) await ipc();
+        return;
+      }
       // Node gives a write its result once the radio has taken the bytes. Closing the socket before
       // that fails the write.
       await (this.hasStuckWrite || command[0] === this.stuckOn
@@ -211,6 +221,10 @@ class MainTcpBridge {
         command[0] === this.refuses ? [[1, 2]] : this.radios[socket.host].handle(command);
       if (command[0] === this.closesAfter) {
         this.radioCloses(socket);
+        return;
+      }
+      if (command[0] === this.silentOn) {
+        this.hasSilentCommand = true;
         return;
       }
       setTimeout(() => {
@@ -791,6 +805,59 @@ describe('a MeshCore command that waits for its TCP link', () => {
       await runUntil(() => got('radio-a').length > 0);
       expect(got('radio-a')).toEqual(['dm:later']);
     });
+  });
+
+  describe.each([
+    { link: 'an open link', openHop: false },
+    { link: 'an OpenHop link that reopened for it', openHop: true },
+  ])('a read of the waiting messages that the radio does not answer, on $link', ({ openHop }) => {
+    it.each(Object.keys(leaves))(
+      'ends when the user %s, and the next radio is read',
+      async (leave) => {
+        await readyOnRadioA(openHop);
+        bridge.silentOn = COMMAND.syncNextMessage;
+        const ended = await start(commands['a read of the waiting messages']);
+        await runUntil(() => bridge.hasSilentCommand);
+        expect(bridge.hasSilentCommand).toBe(true);
+        expect(ended()).toBe('pending');
+
+        const left = await start(leaves[leave]);
+        await advance(100);
+        const endedAt = ended();
+        bridge.silentOn = null;
+        await runUntil(() => left() !== 'pending');
+        if (leave !== 'picks another radio') await connectTo('radio-b');
+        const again = await start(commands['a read of the waiting messages']);
+        await runUntil(() => again() !== 'pending');
+
+        expect(endedAt).toBe('Not connected to radio');
+        expect(again()).toBe('done');
+      },
+    );
+  });
+
+  describe.each([
+    { link: 'an open link', openHop: false },
+    { link: 'an OpenHop link that reopened for it', openHop: true },
+  ])('a message that the radio got, on $link', ({ openHop }) => {
+    it.each(Object.keys(leaves))(
+      'is not repeated when its write ends after the user %s',
+      async (leave) => {
+        await readyOnRadioA(openHop);
+        bridge.writeEndsLate = COMMAND.channelText;
+        await start(commands['a channel message']);
+        await runUntil(() => got('radio-a').length > 0);
+
+        const left = await start(leaves[leave]);
+        await runUntil(() => left() !== 'pending');
+        bridge.writeEndsLate = null;
+        if (leave !== 'picks another radio') await connectTo('radio-b');
+        await advance(60_000);
+
+        expect(got('radio-a')).toEqual(['channel:later']);
+        expect(got('radio-b')).toEqual([]);
+      },
+    );
   });
 
   describe('on an OpenHop link that reopens', () => {

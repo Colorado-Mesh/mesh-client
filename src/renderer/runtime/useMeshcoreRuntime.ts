@@ -1557,7 +1557,19 @@ function limitMeshcoreSetupReply<T>(reply: Promise<T>, label: string): Promise<T
 
 /** The user left the radio these commands wait for: the next one must never get them. */
 function endWaitingMeshcoreUserTx(): void {
-  rejectMeshcoreTcpLiveForUserTx(new MeshcoreRadioLeftError());
+  const left = new MeshcoreRadioLeftError();
+  rejectMeshcoreTcpLiveForUserTx(left);
+  for (const end of meshcoreReadsToEnd) end(left);
+}
+
+const meshcoreReadsToEnd = new Set<(left: MeshcoreRadioLeftError) => void>();
+
+/** Ends `read` for its caller when the user leaves the radio, which may never answer it. */
+function endMeshcoreReadWithRadio(read: Promise<void>): Promise<void> {
+  return new Promise((resolve, reject) => {
+    meshcoreReadsToEnd.add(reject);
+    void read.then(resolve, reject).finally(() => meshcoreReadsToEnd.delete(reject));
+  });
 }
 
 function readMeshcoreFloodScopeHashtagSetting(): string {
@@ -12401,11 +12413,13 @@ export function useMeshcoreRuntime() {
       await processWaitingMessagesRef.current?.({ showSyncBanner: true });
       return;
     }
-    await runTx(
-      async () => {
-        await processWaitingMessagesRef.current?.({ showSyncBanner: true });
-      },
-      { noTimeLimit: true },
+    await endMeshcoreReadWithRadio(
+      runTx(
+        async () => {
+          await processWaitingMessagesRef.current?.({ showSyncBanner: true });
+        },
+        { noTimeLimit: true },
+      ),
     );
   }, []);
 
