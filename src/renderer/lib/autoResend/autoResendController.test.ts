@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  getConnection,
+  setConnection,
+  useConnectionStore,
+} from '@/renderer/stores/connectionStore';
+import { type IdentityRecord, useIdentityStore } from '@/renderer/stores/identityStore';
+import {
   addMessage,
   type MessageRecord,
   renameMessageId,
@@ -107,6 +113,8 @@ describe('startAutoResend', () => {
     vi.useFakeTimers();
     resetAutoResendForTests();
     useMessageStore.setState({ messages: {} });
+    useConnectionStore.setState({ connections: {} });
+    useIdentityStore.setState({ identities: {}, activeIdentityId: null });
     deleteFailedOutboundMessage.mockClear();
     vi.stubGlobal('window', { electronAPI: { db: { deleteFailedOutboundMessage } } });
     send = vi.fn<AutoResendSendFn>((protocol, args) => {
@@ -168,6 +176,44 @@ describe('startAutoResend', () => {
     expect(send).not.toHaveBeenCalled();
     expect(hasMessage(identityId, '1')).toBe(true);
   });
+
+  it.each([
+    { written: 'by the node that is connected', from: 2, sends: 1 },
+    { written: 'by another node', from: 1, sends: 0 },
+    { written: 'before the own node was known', from: 0, sends: 1 },
+  ])('resends a message written $written: $sends', ({ from, sends }) => {
+    for (const protocol of PROTOCOLS) {
+      send.mockClear();
+      const identityId = identityFor(protocol);
+      setConnection(identityId, { myNodeNum: 2 });
+      addMessage(identityId, dm('1', { from }));
+      setStatus(identityId, '1', 'failed');
+      vi.advanceTimersByTime(AUTO_RESEND_DELAYS_MS[0]);
+      expect(send).toHaveBeenCalledTimes(sends);
+      if (sends === 0) expect(hasMessage(identityId, '1')).toBe(true);
+    }
+  });
+
+  it.each([
+    { protocol: 'meshtastic', sends: 0 },
+    { protocol: 'meshcore', sends: 0 },
+    // Has no identity per mesh profile.
+    { protocol: 'reticulum', sends: 1 },
+  ] as const)(
+    '$protocol: resends after a change of the identity: $sends',
+    ({ protocol, sends }) => {
+      const identityId = identityFor(protocol);
+      addMessage(identityId, dm('1'));
+      setStatus(identityId, '1', 'failed');
+      const next = { id: 'id-next', protocol: { type: protocol }, transports: [] };
+      useIdentityStore.setState({
+        identities: { 'id-next': next as unknown as IdentityRecord },
+        activeIdentityId: 'id-next',
+      });
+      vi.advanceTimersByTime(AUTO_RESEND_DELAYS_MS[0]);
+      expect(send).toHaveBeenCalledTimes(sends);
+    },
+  );
 
   it('advances attempt + backoff when send fails immediately inside sendFn (sending→failed)', () => {
     // Mirrors MeshCore DM auto-resend when companion send fails before ACK (e.g. missing key):
@@ -286,6 +332,18 @@ describe('startAutoResend', () => {
       expect(outcomes).toEqual([
         { identityId, protocol: 'meshtastic', originId: '1', outcome: 'gave-up' },
       ]);
+    });
+
+    it('reports giving up on a message of another node, which says nothing about the serial link', () => {
+      const identityId = identityFor('meshcore');
+      addMessage(identityId, dm('1'));
+      setStatus(identityId, '1', 'failed');
+      setConnection(identityId, { myNodeNum: 2, connectionType: 'serial', status: 'configured' });
+      vi.advanceTimersByTime(60 * 60 * 1000);
+      expect(outcomes).toEqual([
+        { identityId, protocol: 'meshcore', originId: '1', outcome: 'gave-up' },
+      ]);
+      expect(getConnection(identityId)?.status).toBe('configured');
     });
 
     it('emits gave-up exactly once when sendFn synchronously fails at the last attempt', () => {

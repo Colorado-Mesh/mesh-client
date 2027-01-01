@@ -13,6 +13,7 @@ import {
 import { omitRecordKey } from '../../stores/storeUtils';
 import { isEncryptionBlockedSendError } from '../chatSendErrorI18n';
 import { errLikeToLogString } from '../errLikeToLogString';
+import { getIdentityIdForProtocol } from '../identityByProtocol';
 import { tryParseMecp } from '../mecp/mecpMessages';
 import { getRadioCapabilities } from '../radio/providerFactory';
 import { noteSerialDeliveryFailure } from '../serialDeliveryHealth';
@@ -71,12 +72,14 @@ interface TrackedOutbound {
   resendsUsed: number;
   /** Store id of the lineage's first send, before any re-key or resend. */
   originId: string;
+  /** Own node the lineage's first send was written for; 0 when it was not known then. */
+  ownNodeNum: number;
 }
 
 /**
  * How a tracked send's lineage ended: acknowledged, or given up on (still failed after the last
- * automatic resend, a resend that could not start, or {@link giveUpAutoResend}). A manual Resend or
- * a cancelled retry ends it without an outcome.
+ * automatic resend, a resend that could not start, another radio in the meantime, or
+ * {@link giveUpAutoResend}). A manual Resend or a cancelled retry ends it without an outcome.
  */
 export interface AutoResendOutcome {
   identityId: IdentityId;
@@ -98,14 +101,18 @@ export function subscribeAutoResendOutcomes(
   };
 }
 
-function emitOutcome(info: TrackedOutbound, outcome: AutoResendOutcome['outcome']): void {
+function emitOutcome(
+  info: TrackedOutbound,
+  outcome: AutoResendOutcome['outcome'],
+  isDeliveryFailure = outcome === 'gave-up',
+): void {
   const event: AutoResendOutcome = {
     identityId: info.identityId,
     protocol: info.protocol,
     originId: info.originId,
     outcome,
   };
-  if (outcome === 'gave-up') {
+  if (isDeliveryFailure) {
     const connectionType = getConnection(info.identityId)?.connectionType ?? null;
     noteSerialDeliveryFailure({ reason: 'auto-resend-gave-up', connectionType });
   }
@@ -205,6 +212,17 @@ function removeSupersededBubble(protocol: MeshProtocol, identityId: IdentityId, 
     });
 }
 
+/** Whether a resend would still carry the name its message was written in. */
+function isFromSameNode({ identityId, protocol, ownNodeNum }: TrackedOutbound): boolean {
+  // Protocol-specific: these have an identity for each mesh profile, which all its radios share.
+  if (protocol === 'meshtastic' || protocol === 'meshcore') {
+    const activeId = getIdentityIdForProtocol(protocol);
+    if (activeId != null && activeId !== identityId) return false;
+  }
+  const current = getConnection(identityId)?.myNodeNum;
+  return !current || !ownNodeNum || current === ownNodeNum;
+}
+
 function fireResend(key: string): void {
   const entry = useAutoResendStore.getState().entries[key] as AutoResendEntry | undefined;
   clearEntry(key);
@@ -215,6 +233,7 @@ function fireResend(key: string): void {
     protocol: entry.protocol,
     resendsUsed: entry.attempt - 1,
     originId: entry.messageId,
+    ownNodeNum: record?.from ?? 0,
   };
   // Superseded meanwhile (manual Resend, Reticulum announce resend, late ACK).
   if (record?.status !== 'failed') {
@@ -226,11 +245,16 @@ function fireResend(key: string): void {
     return;
   }
   tracked.delete(key);
+  if (!isFromSameNode(info)) {
+    emitOutcome(info, 'gave-up', false);
+    return;
+  }
   const nextLineage: TrackedOutbound = {
     identityId: entry.identityId,
     protocol: entry.protocol,
     resendsUsed: entry.attempt,
     originId: info.originId,
+    ownNodeNum: info.ownNodeNum,
   };
   let newId: string | null | undefined;
   pendingResendLineage = nextLineage;
@@ -374,12 +398,14 @@ export function startAutoResend(
               protocol,
               resendsUsed: lineage.resendsUsed,
               originId: lineage.originId,
+              ownNodeNum: lineage.ownNodeNum,
             }
           : {
               identityId: event.identityId,
               protocol,
               resendsUsed: 0,
               originId: record.id,
+              ownNodeNum: record.from,
             },
       );
     }

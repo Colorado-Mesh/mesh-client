@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 
 import { resetAutoResendForTests, startAutoResend } from '../lib/autoResend/autoResendController';
+import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { getIdentityChatMessages } from '../lib/identityStoreReads';
 import {
   isMeshcoreTcpOpenHopDeadAccepted,
@@ -855,7 +856,8 @@ describe('a MeshCore command that waits for its TCP link', () => {
     let stopTak: () => void;
     beforeEach(() => {
       stop = startAutoResend(
-        (_protocol, args) => sendChatOnIdentity(HOME_ID, args),
+        // As App does: on the identity that is active then.
+        (protocol, args) => sendChatOnIdentity(getIdentityIdForProtocol(protocol) ?? HOME_ID, args),
         () => 'meshcore',
       );
       stopTak = startTakDmStatus();
@@ -943,6 +945,96 @@ describe('a MeshCore command that waits for its TCP link', () => {
 
       expect(got('radio-b')).not.toContain('dm:later');
       expect(takHeard()).toEqual([{ dmRef: 'ref-1', outcome: 'unconfirmed' }]);
+    });
+
+    describe.each([
+      { link: 'an open link', openHop: false },
+      { link: 'an OpenHop link', openHop: true },
+    ])('on $link', ({ openHop }) => {
+      it.each(Object.keys(leaves))(
+        'a direct message that the radio got is not resent on the next one when the user %s',
+        async (leave) => {
+          await readyOnRadioA(openHop);
+          bridge.silentOn = COMMAND.dm;
+          sendDm();
+          await runUntil(() => bridge.hasSilentCommand);
+          expect(dm()?.status).toBe('sending');
+
+          const left = await start(leaves[leave]);
+          bridge.silentOn = null;
+          await runUntil(() => left() !== 'pending');
+          if (leave !== 'picks another radio') await connectTo('radio-b');
+          await advance(300_000);
+
+          expect(got('radio-a')).toEqual(['dm:later']);
+          expect(got('radio-b')).toEqual([]);
+        },
+      );
+
+      it.each(Object.keys(leaves))(
+        'a direct message that has failed is not resent on the next radio when the user %s',
+        async (leave) => {
+          await readyOnRadioA(openHop);
+          await sendTakDm();
+          await runUntil(() => dm()?.status === 'failed');
+          expect(got('radio-a')).toEqual(['dm:later']);
+
+          const left = await start(leaves[leave]);
+          await runUntil(() => left() !== 'pending');
+          if (leave !== 'picks another radio') await connectTo('radio-b');
+          await advance(300_000);
+
+          expect(got('radio-a')).toEqual(['dm:later']);
+          expect(got('radio-b')).toEqual([]);
+          expect(dm()?.status).toBe('failed');
+          expect(takHeard()).toEqual([{ dmRef: 'ref-1', outcome: 'unconfirmed' }]);
+        },
+      );
+
+      it('a direct message that has failed is resent when the same radio is back on another host', async () => {
+        await readyOnRadioA(openHop);
+        bridge.radios['radio-a-lan'] = bridge.radios['radio-a'];
+        sendDm();
+        await runUntil(() => dm()?.status === 'failed');
+        await connectTo('radio-a-lan');
+        await advance(400_000);
+
+        expect(bridge.opens).toContain('radio-a-lan');
+        expect(got('radio-a')).toEqual(new Array(4).fill('dm:later'));
+      });
+    });
+
+    it.each(['disconnects', 'switches the mesh profile'])(
+      'a direct message is not resent on the next radio after the user %s and a resend failed without a radio',
+      async (leave) => {
+        await readyOnRadioA(true);
+        sendDm();
+        await runUntil(() => dm()?.status === 'failed');
+        const left = await start(leaves[leave]);
+        await runUntil(() => left() !== 'pending');
+        await advance(30_000);
+        await connectTo('radio-b');
+        await advance(300_000);
+
+        expect(got('radio-a')).toEqual(['dm:later']);
+        expect(got('radio-b')).toEqual([]);
+        expect(dm()?.status).toBe('failed');
+      },
+    );
+
+    it('a direct message is resent when the user disconnects and comes back to the same radio', async () => {
+      await readyOnRadioA(true);
+      sendDm();
+      await runUntil(() => dm()?.status === 'failed');
+      const left = await start(leaves.disconnects);
+      await runUntil(() => left() !== 'pending');
+      // A resend fails meanwhile.
+      await advance(30_000);
+      expect(got('radio-a')).toEqual(['dm:later']);
+      await connectTo('radio-a');
+      await advance(300_000);
+
+      expect(got('radio-a')).toEqual(new Array(3).fill('dm:later'));
     });
 
     it('a direct message that the same radio missed is resent to it', async () => {
