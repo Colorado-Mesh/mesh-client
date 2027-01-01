@@ -14,7 +14,7 @@ import {
 import { type NodeRecord, upsertNodeRecord, useNodeStore } from '../stores/nodeStore';
 import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
 import { isMeshcoreOpenWireCompatEnabled } from './appSettingsStorage';
-import { cancelAutoResend } from './autoResend/autoResendController';
+import { giveUpAutoResend } from './autoResend/autoResendController';
 import { withMeshtasticChannelIdentity } from './channelIdentity';
 import { nextChatReceivedAt } from './chatReceiveOrder';
 import { CHAT_SEND_ERROR_DEST_KEY_KEY } from './chatSendErrorI18n';
@@ -634,7 +634,7 @@ export function sendChatOnIdentity(
           const errMsg = errLikeToLogString(e);
           console.warn('mcL1127 [useSendMessage] OpenHop live reopen failed ' + errMsg);
           // An automatic resend would go to the next radio.
-          if (e instanceof MeshcoreRadioLeftError) cancelAutoResend('meshcore', provisionalId);
+          if (e instanceof MeshcoreRadioLeftError) giveUpAutoResend('meshcore', provisionalId);
           updateMessageStatus(identityId, provisionalId, 'failed', errMsg);
           persistMeshcoreOutboundRow(identityId, record, myNodeNum, meshcoreSenderName, 'failed');
           abandonMeshcoreHeardRepeat();

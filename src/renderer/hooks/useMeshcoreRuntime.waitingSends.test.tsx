@@ -20,6 +20,8 @@ import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { switchMeshProfile } from '../lib/meshProfiles/switchMeshProfile';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
 import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
+import { resetTakDmStatus, startTakDmStatus } from '../lib/tak/takDmStatus';
+import { sendTakTextOnMesh } from '../lib/tak/takMeshSend';
 import { mockConsoleWarn } from '../lib/vitestConsoleMock';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
 import { useMessageStore } from '../stores/messageStore';
@@ -561,20 +563,38 @@ describe('a MeshCore command that waits for its TCP link', () => {
 
   describe('with automatic resends', () => {
     let stop: () => void;
+    let stopTak: () => void;
     beforeEach(() => {
       stop = startAutoResend(
         (_protocol, args) => sendChatOnIdentity(HOME_ID, args),
         () => 'meshcore',
       );
+      stopTak = startTakDmStatus();
+      vi.mocked(window.electronAPI.tak.dmStatus).mockClear();
     });
     afterEach(() => {
+      stopTak();
+      resetTakDmStatus();
       stop();
       resetAutoResendForTests();
     });
 
     const sendDm = () =>
       sendChatOnIdentity(HOME_ID, { text: 'later', channelIndex: 0, destination: CONTACT });
+    const sendTakDm = () =>
+      sendTakTextOnMesh(
+        {
+          protocol: 'meshcore',
+          identityId: HOME_ID,
+          channelIndex: 0,
+          destination: CONTACT,
+          dmRef: 'ref-1',
+        },
+        'later',
+      );
     const dm = () => getIdentityChatMessages(HOME_ID).find((m) => m.payload === 'later');
+    const takHeard = () =>
+      vi.mocked(window.electronAPI.tak.dmStatus).mock.calls.map(([status]) => status);
 
     const cases = Object.keys(leaves).flatMap((leave) => [
       [leave, 'waits for the link'],
@@ -599,6 +619,42 @@ describe('a MeshCore command that waits for its TCP link', () => {
         expect(dm()).toMatchObject({ status: 'failed', error: 'Not connected to radio' });
       },
     );
+
+    it.each(cases)(
+      'a TAK client hears once that its message is not confirmed when the user %s while it %s',
+      async (leave, when) => {
+        await readyOnRadioA(true);
+        if (when === 'waits for the radio to take it') bridge.stuckOn = COMMAND.dm;
+        await sendTakDm();
+        await runUntil(() => bridge.hasStuckWrite, bridge.stuckOn === null ? 0.25 : 30);
+        expect(takHeard()).toEqual([]);
+
+        const left = await start(leaves[leave]);
+        bridge.stuckOn = null;
+        await runUntil(() => left() !== 'pending');
+        if (leave !== 'picks another radio') await connectTo('radio-b');
+        await advance(300_000);
+
+        expect(got('radio-b')).toEqual([]);
+        expect(takHeard()).toEqual([{ dmRef: 'ref-1', outcome: 'unconfirmed' }]);
+      },
+    );
+
+    it('a TAK client hears the same when a resend of its message waits for the link', async () => {
+      await readyOnRadioA(true);
+      bridge.reachable = () => false;
+      await sendTakDm();
+      await runUntil(() => dm()?.status === 'failed');
+      await runUntil(() => dm()?.status === 'sending');
+      bridge.reachable = () => true;
+      expect(takHeard()).toEqual([]);
+
+      await connectTo('radio-b');
+      await advance(300_000);
+
+      expect(got('radio-b')).not.toContain('dm:later');
+      expect(takHeard()).toEqual([{ dmRef: 'ref-1', outcome: 'unconfirmed' }]);
+    });
 
     it('a direct message that the same radio missed is resent to it', async () => {
       await readyOnRadioA(true);
