@@ -2789,6 +2789,17 @@ describe('App accessibility', () => {
   });
 });
 
+describe('App raw packet label callback', () => {
+  it('captures the active protocol and node map with plain useCallback for render-time labels', () => {
+    const source = readFileSync(join(__dirname, 'App.tsx'), 'utf-8');
+    expect(source).toContain('const rawPacketGetNodeLabel = useCallback(');
+    expect(source).toMatch(
+      /nodeLabelForRawPacket\(nodesForUi\.get\(id\), id, protocol\)[\s\S]*?\[nodesForUi, protocol\]/,
+    );
+    expect(source).not.toContain('const rawPacketGetNodeLabel = useScopeSafeCallback');
+  });
+});
+
 describe('App ConnectionPanel facade wiring', () => {
   afterEach(() => {
     registerMeshcoreSession(null);

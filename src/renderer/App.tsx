@@ -2958,9 +2958,8 @@ function AppContent() {
     return latest_nodesForUiRef.current;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
   }, [protocol, meshtasticUiNodes, meshcoreUiNodes, nodesForUi]);
-  const rawPacketGetNodeLabel = useScopeSafeCallback(
-    (id: number) => nodeLabelForRawPacket(latest_nodesForUiRef.current.get(id), id, protocol),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current App snapshots; original deps still drive recompute timing.
+  const rawPacketGetNodeLabel = useCallback(
+    (id: number) => nodeLabelForRawPacket(nodesForUi.get(id), id, protocol),
     [nodesForUi, protocol],
   );
   const rawPacketGetNodeHwModel = useScopeSafeCallback(
