@@ -3,7 +3,6 @@ import type { MeshDevice } from '@meshtastic/core';
 import { getSerialPortFromMeshTransport } from '../connection';
 import { connectionDriver } from '../drivers/ConnectionDriver';
 import { errLikeToLogString } from '../errLikeToLogString';
-import { releasePublishedSerialOpenHoldIfMatch } from '../serialPortClaim';
 
 /** Thrown by `attachRfSession` when a newer connect bumped reconnect generation mid-configure. */
 export const MESHTASTIC_ATTACH_SUPERSEDED_MESSAGE = 'Attach superseded during configure';
@@ -87,11 +86,9 @@ export async function releaseMeshtasticOpen(transportId: string): Promise<void> 
   const slot = connectionDriver.getSlot(transportId);
   if (!slot) return;
   const device = slot.handle as MeshDevice;
-  const { liveSibling, samePortSibling } = await connectionDriver.retireOpenTransport(transportId, {
+  const { liveSibling } = await connectionDriver.retireOpenTransport(transportId, {
     sessionOf: (type) => type,
     serialPortOf: (handle) => getSerialPortFromMeshTransport((handle as MeshDevice).transport),
   });
   if (liveSibling) await softRetireMeshtasticDeviceWithoutSessionDisconnect(device);
-  const port = slot.type === 'serial' ? getSerialPortFromMeshTransport(device.transport) : null;
-  if (port && !samePortSibling) await releasePublishedSerialOpenHoldIfMatch('meshtastic', port);
 }

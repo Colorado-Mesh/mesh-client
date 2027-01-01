@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Connection } from '@liamcottle/meshcore.js';
+import type { Connection, WebSerialConnection } from '@liamcottle/meshcore.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createElectronAPIMock } from '@/renderer/vitest.electronApiMock';
@@ -28,6 +28,7 @@ import {
   publishSerialOpenHold,
   releasePublishedSerialOpenHold,
 } from '../serialPortClaim';
+import { meshcoreUsbConnection, UsbRadio } from '../usbRadioTestHelpers';
 import { releaseMeshcoreOpen } from './meshcoreSupersededOpen';
 
 type LinkKind = 'tcp' | 'ws' | 'ble' | 'serial';
@@ -59,12 +60,15 @@ describe('releaseMeshcoreOpen', () => {
     setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
   });
 
-  function serialPort(): SerialPort {
-    return { close: vi.fn().mockResolvedValue(undefined) } as unknown as SerialPort;
+  /** A connection of meshcore.js to an open USB radio. */
+  async function usbConnection(radio: UsbRadio) {
+    if (radio.state === 'closed') await radio.open();
+    return meshcoreUsbConnection(radio);
   }
 
-  async function open(kind: LinkKind, port?: SerialPort) {
-    const conn = { close: vi.fn().mockResolvedValue(undefined), ...(port ? { port } : {}) };
+  async function open(kind: LinkKind, usb?: WebSerialConnection) {
+    const conn = usb ?? { close: () => Promise.resolve() };
+    vi.spyOn(conn, 'close');
     if (kind === 'ws') webSockets.add(conn);
     vi.spyOn(meshcoreProtocol, 'createDevice').mockResolvedValueOnce(conn as unknown as Connection);
     const type = kind === 'ws' ? 'tcp' : kind;
@@ -131,34 +135,48 @@ describe('releaseMeshcoreOpen', () => {
     expect(window.electronAPI.meshcore.ws.disconnect).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['closes its own port when the newer link uses another one', false],
-    ['leaves the port open when the newer link uses the same one', true],
-  ])('%s', async (_name, samePort) => {
-    const ownPort = serialPort();
-    const newerPort = samePort ? ownPort : serialPort();
-    const own = await open('serial', ownPort);
-    const newer = await open('serial', newerPort);
-    publishSerialOpenHold('meshcore', newerPort);
+  it('closes its own port when the newer link uses another one', async () => {
+    const [ownRadio, newerRadio] = [new UsbRadio('own', 1), new UsbRadio('newer', 2)];
+    const own = await open('serial', await usbConnection(ownRadio));
+    const newer = await open('serial', await usbConnection(newerRadio));
+    publishSerialOpenHold('meshcore', newerRadio.asPort());
 
     await releaseMeshcoreOpen(own);
 
-    expect(own.conn.close).toHaveBeenCalledTimes(samePort ? 0 : 1);
-    expect(newer.conn.close).not.toHaveBeenCalled();
+    expect({ own: ownRadio.state, newer: newerRadio.state }).toEqual({
+      own: 'closed',
+      newer: 'open',
+    });
     expect(connectionDriver.getSlot(own.transportId)).toBeUndefined();
     expect(connectionDriver.getHandle(identityId)).toBe(newer.conn);
-    expect(getSerialOpenHold('meshcore')).toBe(newerPort);
+    expect(getSerialOpenHold('meshcore')).toBe(newerRadio);
+  });
+
+  it('leaves the port open when the newer link uses the same one', async () => {
+    const radio = new UsbRadio('radio', 1);
+    const conn = await usbConnection(radio);
+    const own = await open('serial', conn);
+    await conn.close();
+    const newer = await open('serial', await usbConnection(radio));
+    publishSerialOpenHold('meshcore', radio.asPort());
+
+    await releaseMeshcoreOpen(own);
+
+    expect(radio.state).toBe('open');
+    expect(connectionDriver.getSlot(own.transportId)).toBeUndefined();
+    expect(connectionDriver.getHandle(identityId)).toBe(newer.conn);
+    expect(getSerialOpenHold('meshcore')).toBe(radio);
   });
 
   it('gives up its serial port for other protocols', async () => {
-    const port = serialPort();
-    const own = await open('serial', port);
-    publishSerialOpenHold('meshcore', port);
+    const radio = new UsbRadio('radio', 1);
+    const own = await open('serial', await usbConnection(radio));
+    publishSerialOpenHold('meshcore', radio.asPort());
     await open('tcp');
 
     await releaseMeshcoreOpen(own);
 
-    expect(own.conn.close).toHaveBeenCalledTimes(1);
+    expect(radio.state).toBe('closed');
     expect(getSerialOpenHold('meshcore')).toBeNull();
   });
 });
