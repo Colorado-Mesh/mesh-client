@@ -6177,6 +6177,7 @@ export function useMeshcoreRuntime() {
         if (type === 'tcp' && meshcoreDeferredReconnectRef.current) {
           meshcoreDeferredReconnectRef.current = false;
           setMeshcoreTcpOpenHopDeadAccepted(true);
+          rejectMeshcoreTcpLiveForUserTx(new MeshcoreTcpClosedDuringSetupError());
           console.debug(
             '[useMeshcoreRuntime] TCP burst-complete configure — accepting dead bridge',
           );
