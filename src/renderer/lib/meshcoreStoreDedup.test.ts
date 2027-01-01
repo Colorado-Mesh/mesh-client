@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MESHCORE_ROOM_MESSAGE_CHANNEL } from '../hooks/meshcore/meshcoreHookPreamble';
+import {
+  MESHCORE_ROOM_MESSAGE_CHANNEL,
+  messageToDbRow,
+} from '../hooks/meshcore/meshcoreHookPreamble';
 import {
   upsertMessage,
   upsertMessageRecordsForIdentity,
@@ -12,6 +15,7 @@ import {
 } from './meshcoreChannelText';
 import { meshcoreRoomMessageId } from './meshcoreRoomMessageRouting';
 import {
+  listChatMessagesFromStore,
   meshcoreChannelMessageStoreId,
   meshcoreMessageStoreId,
   syncMeshcoreDisplayReplyRepairs,
@@ -25,6 +29,100 @@ const ID = 'meshcore-dedup-test';
 describe('meshcoreStoreDedup', () => {
   afterEach(() => {
     useMessageStore.setState({ messages: {} });
+  });
+
+  describe('a channel message that the radio hears after MQTT', () => {
+    const RADIO_TIME = 1_700_000_010_000;
+    const MQTT_TIME = RADIO_TIME + 347;
+
+    function hear(receivedVia: 'mqtt' | 'rf', senderId = 0x11): ChatMessage {
+      return upsertMeshcoreMessageWithDedup(
+        ID,
+        buildMeshcoreChannelIncomingMessage([], {
+          rawText: 'Alice: hello',
+          senderId,
+          displayName: 'Alice',
+          channel: 0,
+          timestamp: receivedVia === 'rf' ? RADIO_TIME : MQTT_TIME,
+          receivedVia,
+        }),
+      ).message;
+    }
+
+    it.each([
+      ['known', 0x11],
+      ['unknown', 0],
+    ])('is saved under its first receipt (%s sender)', (_sender, senderId) => {
+      const overMqtt = messageToDbRow(hear('mqtt', senderId), 5, ID);
+      const fromRadio = messageToDbRow(hear('rf', senderId), 5, ID);
+
+      // persistMeshcoreMessage finds the saved row by these fields, as the time has changed.
+      const { received_at, sender_id, payload, channel_idx, to_node, reply_id } = overMqtt;
+      expect(received_at).toEqual(expect.any(Number));
+      expect(fromRadio).toMatchObject({
+        timestamp: RADIO_TIME,
+        received_via: 'both',
+        received_at,
+        sender_id,
+        payload,
+        channel_idx,
+        to_node,
+        reply_id,
+      });
+    });
+
+    it.each([
+      ['a reaction', { payload: '👍', emoji: 0x1f44d }],
+      ['a reply', { payload: 'hi back' }],
+    ])('keeps %s that was sent before', (_what, content) => {
+      const own: ChatMessage = {
+        sender_id: 5,
+        sender_name: 'Me',
+        channel: 0,
+        timestamp: RADIO_TIME + 4_000,
+        status: 'acked',
+        replyId: hear('mqtt').timestamp,
+        ...content,
+      };
+      upsertMeshcoreMessageWithDedup(ID, own);
+      upsertMeshcoreMessageWithDedup(ID, { ...own, channel: 1 });
+      const toAnother = { ...own, timestamp: RADIO_TIME + 9_000, replyId: MQTT_TIME + 1 };
+      upsertMeshcoreMessageWithDedup(ID, toAnother);
+      hear('rf');
+
+      const links = listChatMessagesFromStore(ID)
+        .filter((message) => message.payload === content.payload)
+        .map((message) => [message.channel, message.replyId]);
+      expect(links).toEqual(
+        expect.arrayContaining([
+          [0, RADIO_TIME],
+          [1, MQTT_TIME],
+          [0, MQTT_TIME + 1],
+        ]),
+      );
+      expect(links).toHaveLength(3);
+    });
+
+    it('leaves a reaction alone when another message has the same time', () => {
+      const first = hear('mqtt');
+      upsertMeshcoreMessageWithDedup(ID, { ...first, sender_id: 0x22, payload: 'bye' });
+      const own: ChatMessage = {
+        sender_id: 5,
+        sender_name: 'Me',
+        payload: '👍',
+        emoji: 0x1f44d,
+        channel: 0,
+        timestamp: RADIO_TIME + 4_000,
+        status: 'acked',
+        replyId: first.timestamp,
+      };
+      upsertMeshcoreMessageWithDedup(ID, own);
+      hear('rf');
+
+      const messages = listChatMessagesFromStore(ID);
+      expect(messages.find((message) => message.payload === 'hello')?.timestamp).toBe(RADIO_TIME);
+      expect(messages.find((message) => message.payload === '👍')?.replyId).toBe(MQTT_TIME);
+    });
   });
 
   it('uses ch: channel ids aligned with PacketRouter', () => {
