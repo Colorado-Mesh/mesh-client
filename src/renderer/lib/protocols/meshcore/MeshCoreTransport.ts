@@ -23,6 +23,7 @@ import { createSerializedWritableStream } from '../../meshtastic/meshtasticTrans
 import { parseTcpAddress } from '../../parseTcpAddress';
 import { getReticulumBleBondDesyncActive } from '../../reticulum/reticulumBleBondDesync';
 import {
+  getLastClaimedSerialPort,
   logLoraSerialConnectedSnapshot,
   withExclusiveSerialPortClaim,
 } from '../../serialPortClaim';
@@ -559,7 +560,11 @@ export async function reconnectMeshcoreSerial(
   const ports = await navigator.serial.getPorts();
   let port: SerialPort;
   try {
-    port = selectGrantedSerialPort(ports, lastPortId);
+    port = selectGrantedSerialPort(
+      ports,
+      lastPortId,
+      opts?.reopen ? getLastClaimedSerialPort('meshcore') : null,
+    );
   } catch (err) {
     if (isAmbiguousSerialPortMatchError(err)) {
       console.warn(

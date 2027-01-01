@@ -30,6 +30,7 @@ vi.mock('../../serialPortClaim', () => ({
   withExclusiveSerialPortClaim: vi.fn(
     async (_protocol: string, _port: SerialPort, open: () => Promise<unknown>) => open(),
   ),
+  getLastClaimedSerialPort: vi.fn(() => null),
   logLoraSerialConnectedSnapshot: vi.fn(),
 }));
 

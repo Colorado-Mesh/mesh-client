@@ -5081,12 +5081,9 @@ export function useMeshcoreRuntime() {
       meshcoreConnEventListenersTeardownRef.current = setupEventListeners(conn);
       await initConn(conn, setupGen, { driverIdentityId });
       if (type === 'serial') {
-        const serialPort =
-          meshcoreConnectionParamsRef.current?.serialPort ??
-          (conn as { port?: SerialPort }).port ??
-          null;
         if (meshcoreConnectionParamsRef.current) {
-          meshcoreConnectionParamsRef.current.serialPort = serialPort;
+          meshcoreConnectionParamsRef.current.serialPort =
+            getSerialPortFromMeshcoreConnection(conn);
         }
         startMeshcoreSerialWatchdog(conn);
         if (isSerialPostWakeUntrusted()) {
@@ -6069,7 +6066,7 @@ export function useMeshcoreRuntime() {
           httpAddress: type === 'tcp' ? tcpHost : undefined,
           blePeripheralId: type === 'ble' ? (bleId ?? undefined) : undefined,
           serialPortId: type === 'serial' ? localStorage.getItem(LAST_SERIAL_PORT_KEY) : undefined,
-          serialPort: null,
+          serialPort: getSerialPortFromMeshcoreConnection(connRef.current),
         };
         if (bleIdentityOpts) {
           commitConnectedMeshcoreBleSuppression(bleIdentityOpts);
@@ -6208,7 +6205,7 @@ export function useMeshcoreRuntime() {
           meshcoreConnectionParamsRef.current = {
             rfType: 'serial',
             serialPortId: lastSerialPortId ?? localStorage.getItem(LAST_SERIAL_PORT_KEY),
-            serialPort: null,
+            serialPort: getSerialPortFromMeshcoreConnection(connRef.current),
           };
           clearMeshcoreBleMacSuppression();
           meshcoreExplicitDisconnectRef.current = false;

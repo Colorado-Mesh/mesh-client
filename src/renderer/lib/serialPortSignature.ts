@@ -145,19 +145,25 @@ export function isSerialPortTakenError(err: unknown): boolean {
  * saved USB/Bluetooth signature. Does not fall back to an arbitrary port.
  * When 2+ ports share the saved signature, throws {@link SERIAL_MULTIPLE_MATCH_ERROR}
  * so callers open the picker instead of binding the wrong Dual CP2105 interface.
+ *
+ * All protocols share the saved id and signature, so they name the radio that any of them opened
+ * last. With `ownPort`, the port the caller had, only that device matches.
  */
 export function selectGrantedSerialPort(
   ports: SerialPort[],
   lastPortId?: string | null,
+  ownPort?: SerialPort | null,
 ): SerialPort {
   if (ports.length === 0) {
     throw new Error('No previously granted serial ports found');
   }
+  if (ownPort && ports.includes(ownPort)) return ownPort;
   let port: SerialPort | undefined;
-  if (lastPortId) {
-    port = (ports as (SerialPort & { portId?: string })[]).find((p) => p.portId === lastPortId);
+  const wantedId = ownPort ? (ownPort as SerialPort & { portId?: string }).portId : lastPortId;
+  if (wantedId) {
+    port = (ports as (SerialPort & { portId?: string })[]).find((p) => p.portId === wantedId);
   }
-  const lastSignature = loadLastSerialPortSignature();
+  const lastSignature = ownPort ? getPortSignature(ownPort) : loadLastSerialPortSignature();
   if (!port && lastSignature) {
     const matches = ports.filter((candidate) =>
       signaturesEqual(lastSignature, getPortSignature(candidate)),

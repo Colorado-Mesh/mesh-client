@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   getPortSignature,
@@ -115,6 +115,43 @@ describe('serialPortSignature', () => {
       serialNumber: 'right-sn',
     });
     expect(selectGrantedSerialPort([wrong, right], null)).toBe(right);
+  });
+
+  describe('selectGrantedSerialPort for a caller that had a port', () => {
+    const usb = { usbVendorId: 4292, usbProductId: 60000 };
+    // Saved by another protocol, which opened its own radio since.
+    const other = mockPort({ portId: 'other', usbVendorId: 1, usbProductId: 2 });
+
+    beforeEach(() => {
+      localStorage.setItem(
+        LAST_SERIAL_PORT_SIGNATURE_KEY,
+        JSON.stringify({ usbVendorId: 1, usbProductId: 2 }),
+      );
+      vi.spyOn(console, 'debug').mockImplementation(() => {});
+    });
+
+    it('takes that port, also when another one has the same USB signature', () => {
+      const own = mockPort(usb);
+      expect(selectGrantedSerialPort([other, mockPort(usb), own], 'other', own)).toBe(own);
+    });
+
+    it('finds the device by its own id after it got a new port', () => {
+      const own = mockPort({ portId: 'own', ...usb });
+      const again = mockPort({ portId: 'own', ...usb });
+      const twin = mockPort({ portId: 'twin', ...usb });
+      expect(selectGrantedSerialPort([other, twin, again], 'other', own)).toBe(again);
+    });
+
+    it('finds the device by its own USB signature after it got a new port', () => {
+      const own = mockPort(usb);
+      const again = mockPort(usb);
+      expect(selectGrantedSerialPort([other, again], 'other', own)).toBe(again);
+    });
+
+    it('does not take the radio of the other protocol when its own one is away', () => {
+      const own = mockPort(usb);
+      expect(() => selectGrantedSerialPort([other], 'other', own)).toThrow(SERIAL_NO_MATCH_ERROR);
+    });
   });
 
   it('getPortSignature includes serialNumber when present', () => {

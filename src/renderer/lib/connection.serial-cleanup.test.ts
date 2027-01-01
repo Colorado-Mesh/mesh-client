@@ -28,6 +28,7 @@ vi.mock('./serialPortClaim', () => ({
   ),
   beginExclusiveSerialClaim: vi.fn(() => Promise.resolve(() => {})),
   releaseConflictingSerialSessionsUnlocked: vi.fn().mockResolvedValue(undefined),
+  getLastClaimedSerialPort: vi.fn(() => null),
   logLoraSerialConnectedSnapshot: vi.fn(),
   publishSerialOpenHold: vi.fn(),
 }));

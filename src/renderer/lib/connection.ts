@@ -25,6 +25,7 @@ import {
 import { getReticulumBleBondDesyncActive } from './reticulum/reticulumBleBondDesync';
 import {
   beginExclusiveSerialClaim,
+  getLastClaimedSerialPort,
   logLoraSerialConnectedSnapshot,
   publishSerialOpenHold,
   releaseConflictingSerialSessionsUnlocked,
@@ -458,7 +459,11 @@ export async function reconnectSerial(
   );
   let port: SerialPort;
   try {
-    port = selectGrantedSerialPort(ports, lastPortId);
+    port = selectGrantedSerialPort(
+      ports,
+      lastPortId,
+      opts?.reopen ? getLastClaimedSerialPort('meshtastic') : null,
+    );
   } catch (err) {
     // Dual CP2105 (Standard + Enhanced) share VID/PID — open the picker instead of
     // binding the first match (Configure hangs on the non-companion UART).

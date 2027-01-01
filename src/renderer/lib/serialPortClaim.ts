@@ -54,6 +54,9 @@ export function logLoraSerialConnectedSnapshot(
 
 let lastSerialClaimAttempt: { protocol: MeshProtocol; port: SerialPort } | null = null;
 
+/** The port that each protocol tried to open last, whether or not that worked. */
+const lastClaimedPorts = new Map<MeshProtocol, SerialPort>();
+
 /** Protocol currently inside {@link releaseConflictingSerialSessions} / open claim. */
 let serialClaimInFlight: MeshProtocol | null = null;
 
@@ -64,6 +67,14 @@ let serialClaimChain: Promise<unknown> = Promise.resolve();
 export function peekLastSerialClaimPort(claimingProtocol: MeshProtocol): SerialPort | null {
   if (lastSerialClaimAttempt?.protocol !== claimingProtocol) return null;
   return lastSerialClaimAttempt.port;
+}
+
+/**
+ * The port to open again for `protocol` after a lost link. The saved port is the wrong one when
+ * another protocol has opened its own radio since.
+ */
+export function getLastClaimedSerialPort(protocol: MeshProtocol): SerialPort | null {
+  return lastClaimedPorts.get(protocol) ?? null;
 }
 
 /**
@@ -270,6 +281,7 @@ export async function releaseConflictingSerialSessionsUnlocked(
   port: SerialPort,
 ): Promise<void> {
   lastSerialClaimAttempt = { protocol: claimingProtocol, port };
+  lastClaimedPorts.set(claimingProtocol, port);
   logLoraSerialConnectedSnapshot('open', claimingProtocol);
 
   cancelConflictingPeerSerialAutoConnect(claimingProtocol, port);
@@ -390,6 +402,7 @@ export function cancelAllLoraRfAutoConnect(): void {
 /** Test seam: reset claim mutex / in-flight marker. */
 export function resetSerialClaimStateForTests(): void {
   lastSerialClaimAttempt = null;
+  lastClaimedPorts.clear();
   serialClaimInFlight = null;
   serialClaimChain = Promise.resolve();
   serialOpenHolds.clear();
