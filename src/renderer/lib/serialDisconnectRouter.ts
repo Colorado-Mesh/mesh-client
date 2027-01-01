@@ -11,7 +11,10 @@ export interface SerialDisconnectTarget {
    * so another protocol can open the same USB device.
    */
   releaseHold?: () => Promise<void>;
-  /** Called before `releaseHold`. Returns what opens the radio again after it, as after a lost link. */
+  /**
+   * Called before `releaseHold`. Returns what opens the radio again after it, as after a lost link.
+   * Without it, the protocol stays disconnected.
+   */
   rememberLink?: () => () => void;
   /** Ends its connect that still waits for the first answer. False when none does. */
   endUnansweredConnect?: () => boolean;

@@ -155,7 +155,7 @@ export function noteSerialPortUser(protocol: MeshProtocol, port: SerialPort): vo
 }
 
 /** The connect of `protocol` is over. Whoever has lent it a radio gets that back. */
-function giveBackPort(protocol: MeshProtocol): void {
+export function giveBackPort(protocol: MeshProtocol): void {
   for (const [lender, { to, takeBack, isClosing }] of lentPorts) {
     if (to !== protocol || isClosing) continue;
     lentPorts.delete(lender);
