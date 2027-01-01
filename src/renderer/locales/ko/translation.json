@@ -2657,6 +2657,8 @@
     "title": "문제가 발생했습니다.",
     "unexpectedError": "예상치 못한 오류가 발생했습니다.",
     "tryAgain": "다시 시도",
+    "staleChunk": "이 창을 연 뒤 앱 파일이 변경되었습니다. 다시 로드하여 최신 버전을 불러오세요.",
+    "reloadApp": "앱 다시 로드",
     "persistHint": "문제가 지속되면 다른 탭으로 전환하거나 애플리케이션을 다시 시작해 보세요."
   },
   "firmwareStatus": {

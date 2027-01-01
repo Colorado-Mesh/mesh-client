@@ -2657,6 +2657,8 @@
     "title": "Er is iets misgegaan",
     "unexpectedError": "Er is een onverwachte fout opgetreden",
     "tryAgain": "Probeer het opnieuw",
+    "staleChunk": "Sommige app-bestanden zijn gewijzigd sinds dit venster werd geopend. Laad opnieuw om de nieuwste versie te laden.",
+    "reloadApp": "App opnieuw laden",
     "persistHint": "Als het probleem zich blijft voordoen, probeer dan over te schakelen naar een ander tabblad of start de toepassing opnieuw."
   },
   "firmwareStatus": {

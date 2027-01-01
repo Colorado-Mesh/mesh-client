@@ -2652,6 +2652,8 @@
     "title": "出了点问题",
     "unexpectedError": "发生意外错误",
     "tryAgain": "再试一次",
+    "staleChunk": "自打开此窗口以来，部分应用文件已更改。请重新加载以获取最新版本。",
+    "reloadApp": "重新加载应用",
     "persistHint": "如果问题仍然存在，请尝试切换到其他选项卡或重新启动应用程序。"
   },
   "firmwareStatus": {

@@ -3046,6 +3046,8 @@ export type AppTranslationKey =
   | 'diagnosticsPing.stop'
   | 'diagnosticsPing.title'
   | 'errorBoundary.persistHint'
+  | 'errorBoundary.reloadApp'
+  | 'errorBoundary.staleChunk'
   | 'errorBoundary.title'
   | 'errorBoundary.tryAgain'
   | 'errorBoundary.unexpectedError'
