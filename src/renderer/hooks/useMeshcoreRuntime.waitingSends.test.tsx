@@ -48,6 +48,8 @@ const CONTACT = pubkeyToNodeId(new Uint8Array(CONTACT_KEY));
 
 /** A companion radio: gets one command frame, returns its reply frames. */
 class CompanionRadio {
+  /** How often its waiting messages were asked for. */
+  reads = 0;
   /** Commands that carry something of the user's, as `<command>:<text>`. */
   readonly got: string[] = [];
 
@@ -99,6 +101,7 @@ class CompanionRadio {
       case 5: // GetDeviceTime
         return [[9, ...u32(Math.floor(Date.now() / 1000))]];
       case COMMAND.syncNextMessage:
+        this.reads++;
         return [[10]];
       case 20: // GetBatteryVoltage
         return [[12, 0x68, 0x10]];
@@ -826,12 +829,17 @@ describe('a MeshCore command that waits for its TCP link', () => {
         const endedAt = ended();
         bridge.silentOn = null;
         await runUntil(() => left() !== 'pending');
+        expect(left()).toBe('done');
         if (leave !== 'picks another radio') await connectTo('radio-b');
+        // The connect reads them too.
+        await advance(30_000);
+        const { reads } = bridge.radios['radio-b'];
         const again = await start(commands['a read of the waiting messages']);
         await runUntil(() => again() !== 'pending');
 
         expect(endedAt).toBe('Not connected to radio');
         expect(again()).toBe('done');
+        expect(bridge.radios['radio-b'].reads).toBeGreaterThan(reads);
       },
     );
   });
