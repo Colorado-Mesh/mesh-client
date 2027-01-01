@@ -1620,6 +1620,38 @@ describe('a MeshCore reply whose parent took the time of the radio copy', () => 
     expect(ownReply()?.replyId).toBe(RADIO_TIME);
   });
 
+  it.each([
+    ['accepts', 'acked'],
+    ['refuses', 'failed'],
+  ])('is saved with its parent when the radio %s it after that', async (_what, status) => {
+    const warn = mockConsoleWarn();
+    const save = vi
+      .spyOn(window.electronAPI.db, 'saveMeshcoreMessage')
+      .mockResolvedValue(undefined);
+    let answer: () => void = () => {};
+    vi.spyOn(meshcoreProtocol, 'sendMessage').mockImplementation(
+      () =>
+        new Promise((resolve, reject) => {
+          answer = () => {
+            if (status === 'acked') resolve({});
+            else reject(new Error('rf down'));
+          };
+        }),
+    );
+    hear('mqtt');
+    sendChatOnIdentity(ID_MC, { text: 'hi back', channelIndex: 0, replyTo: String(MQTT_TIME) });
+    hear('rf');
+    answer();
+
+    await vi.waitFor(() => {
+      expect(ownReply()?.status).toBe(status);
+    });
+    expect(ownReply()?.replyId).toBe(RADIO_TIME);
+    const saved = save.mock.calls.map(([row]) => [row.payload, row.status, row.reply_id]);
+    expect(saved).toEqual([['hi back', status, RADIO_TIME]]);
+    warn.spy.mockRestore();
+  });
+
   it('names another message that has the picked time now', async () => {
     const send = vi.spyOn(meshcoreProtocol, 'sendMessage').mockResolvedValue({});
     hear('mqtt');

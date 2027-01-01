@@ -77,7 +77,9 @@ function persistMeshcoreOutboundRow(
   status: 'sending' | 'acked' | 'failed' | 'blocked',
   packetId?: number,
 ): void {
-  const chat = messageRecordToChatMessage({ ...record, status });
+  // The parent can have got the radio's time while this was sent.
+  const replyTo = currentMeshcoreReplyTo(identityId, record.channelIndex, record.replyTo);
+  const chat = messageRecordToChatMessage({ ...record, status, replyTo });
   chat.sender_id = myNodeNum;
   chat.sender_name = senderName;
   if (packetId != null) chat.packetId = packetId;

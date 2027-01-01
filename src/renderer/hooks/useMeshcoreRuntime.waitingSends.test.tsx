@@ -178,6 +178,11 @@ class MainTcpBridge {
   get hasStuckWrite(): boolean {
     return this.stuck.length > 0;
   }
+  /** The radio takes bytes again, also those that wait. */
+  releaseStuck(): void {
+    this.stuckOn = null;
+    for (const release of this.stuck.splice(0)) release();
+  }
   private socket: BridgeSocket | null = null;
   private readonly dataListeners = new Set<(bytes: Uint8Array) => void>();
   private readonly closeListeners = new Set<() => void>();
@@ -739,6 +744,24 @@ describe('a MeshCore command that waits for its TCP link', () => {
       expect(ended()).toBe('done');
       expect(got('radio-a')).toEqual(['channel:@[Alice] 👍']);
       expect(reaction()?.replyId).toBe(RADIO_TIME);
+    });
+
+    it('keeps that message when the radio hears it while the reaction goes out', async () => {
+      await connectTo('radio-a');
+      hear('mqtt');
+      bridge.stuckOn = COMMAND.channelText;
+      const ended = await start(() => runtime.current.sendReaction('👍', MQTT_TIME, 0));
+      await runUntil(() => bridge.hasStuckWrite);
+      expect(ended()).toBe('pending');
+      hear('rf');
+      vi.mocked(window.electronAPI.db.saveMeshcoreMessage).mockClear();
+      bridge.releaseStuck();
+      await runUntil(() => ended() !== 'pending');
+
+      expect(ended()).toBe('done');
+      expect(reaction()?.replyId).toBe(RADIO_TIME);
+      const rows = vi.mocked(window.electronAPI.db.saveMeshcoreMessage).mock.calls;
+      expect(rows.map(([row]) => [row.payload, row.reply_id])).toEqual([['👍', RADIO_TIME]]);
     });
 
     it('does not take the place of one to a direct message from the same time', async () => {
