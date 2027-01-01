@@ -8,6 +8,7 @@ import {
   startSerialBackoffNudge,
   startSerialRediscovery,
 } from './serialPortAutoRediscovery';
+import { areDifferentDevices } from './serialPortSignature';
 
 function mockPort(opts: {
   portId?: string;
@@ -318,6 +319,21 @@ describe('startSerialBackoffNudge', () => {
     stubPorts(() => Promise.resolve(seen.shift() ?? [dropped]));
     const onReappeared = vi.fn();
     const stop = startSerialBackoffNudge({ port: dropped, onReappeared });
+    await vi.advanceTimersByTimeAsync(SERIAL_BACKOFF_NUDGE_POLL_MS * 4);
+    expect(onReappeared).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('fires for the dropped one when another radio of its model stays plugged in', async () => {
+    const lost = Object.assign(mockPort({ usbVendorId: 1, usbProductId: 2 }), { connected: true });
+    const other = Object.assign(mockPort({ usbVendorId: 1, usbProductId: 2 }), { connected: true });
+    const again = mockPort({ usbVendorId: 1, usbProductId: 2 });
+    areDifferentDevices(lost, other);
+    lost.connected = false;
+    const seen: SerialPort[][] = [[other], [other]];
+    stubPorts(() => Promise.resolve(seen.shift() ?? [other, again]));
+    const onReappeared = vi.fn();
+    const stop = startSerialBackoffNudge({ port: lost, onReappeared });
     await vi.advanceTimersByTimeAsync(SERIAL_BACKOFF_NUDGE_POLL_MS * 4);
     expect(onReappeared).toHaveBeenCalledTimes(1);
     stop();

@@ -1268,6 +1268,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           serialRediscoveryStopRef.current = startSerialRediscovery({
             signature: captured.signature,
             portId: captured.portId,
+            lostPort: exhaustedSerialPort,
             onFound: (port) => {
               serialRediscoveryStopRef.current = null;
               // A disconnect or a connect on another transport since exhaustion owns the session now.

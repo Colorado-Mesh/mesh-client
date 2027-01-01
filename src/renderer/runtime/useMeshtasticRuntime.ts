@@ -2985,6 +2985,7 @@ export function useMeshtasticRuntime() {
           serialRediscoveryStopRef.current = startSerialRediscovery({
             signature: captured.signature,
             portId: captured.portId,
+            lostPort: exhaustedSerialPort,
             onFound: (port) => {
               serialRediscoveryStopRef.current = null;
               if (

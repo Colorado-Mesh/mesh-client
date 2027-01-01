@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type * as SerialPortSignatureModule from './serialPortSignature';
+
 vi.mock('./protocolRfAutoConnectGate', () => ({
   cancelProtocolRfAutoConnect: vi.fn(),
   abortProtocolRfAutoConnectSession: vi.fn(async () => {}),
@@ -8,7 +10,9 @@ vi.mock('./protocolRfAutoConnectGate', () => ({
   getProtocolSerialRfAutoConnectEpoch: vi.fn(() => 0),
 }));
 
-vi.mock('./serialPortSignature', () => ({
+vi.mock('./serialPortSignature', async (importOriginal) => ({
+  areDifferentDevices: (await importOriginal<typeof SerialPortSignatureModule>())
+    .areDifferentDevices,
   SERIAL_PORT_TAKEN_ERROR: 'taken',
   getPortSignature: vi.fn((port: SerialPort) => port.getInfo()),
   loadLastSerialPortSignature: vi.fn(() => null),
@@ -256,6 +260,52 @@ describe('serialPortClaim', () => {
     // Different USB device — do not cancel unrelated peer auto-connect (e.g. BLE on another radio).
     expect(releaseHold).not.toHaveBeenCalled();
     expect(cancelProtocolRfAutoConnect).not.toHaveBeenCalled();
+  });
+
+  describe('two radios of the same model', () => {
+    const makeRadio = (connected: boolean) =>
+      Object.assign(makePort({ usbVendorId: 0x303a, usbProductId: 0x1001 }), { connected });
+
+    it.each([
+      { held: true, claimed: true, yields: false },
+      { held: false, claimed: true, yields: true },
+      { held: true, claimed: false, yields: true },
+    ])(
+      'yields: $yields when plugged in is the port in use: $held, the claimed one: $claimed',
+      async ({ held, claimed, yields }) => {
+        const inUse = makeRadio(held);
+        const releaseHold = vi.fn().mockResolvedValue(undefined);
+        registerMeshtasticSerialDisconnectTarget({
+          isSerialConnected: () => true,
+          getOpenSerialPort: () => inUse,
+          onDisconnected: vi.fn(),
+          releaseHold,
+        });
+
+        await releaseConflictingSerialSessions('meshcore', makeRadio(claimed));
+
+        expect(releaseHold).toHaveBeenCalledTimes(yields ? 1 : 0);
+      },
+    );
+
+    it('each protocol opens its own again', async () => {
+      const first = makeRadio(true);
+      const second = makeRadio(true);
+      noteSerialPortUser('meshtastic', first);
+      noteSerialPortUser('meshcore', second);
+      registerMeshcoreSerialDisconnectTarget({
+        isSerialConnected: () => false,
+        onDisconnected: vi.fn(),
+        keepsLastPort: () => true,
+      });
+      const reopen = (port: SerialPort) =>
+        withExclusiveSerialPortClaim('meshtastic', port, () => Promise.resolve('opened'), {
+          reopen: true,
+        });
+
+      await expect(reopen(first)).resolves.toBe('opened');
+      await expect(reopen(second)).rejects.toThrow('taken');
+    });
   });
 
   it('releaseConflictingSerialSessions skips the claiming protocol itself', async () => {

@@ -887,9 +887,11 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
   });
 
   describe.each([
-    { first: 'meshtastic', second: 'meshcore' },
-    { first: 'meshcore', second: 'meshtastic' },
-  ] as const)('two radios, $first and then $second', ({ first, second }) => {
+    { first: 'meshtastic', second: 'meshcore', models: 'two models', productId: 0x1002 },
+    { first: 'meshcore', second: 'meshtastic', models: 'two models', productId: 0x1002 },
+    { first: 'meshtastic', second: 'meshcore', models: 'the same model', productId: 0x1001 },
+    { first: 'meshcore', second: 'meshtastic', models: 'the same model', productId: 0x1001 },
+  ] as const)('two radios of $models, $first and then $second', ({ first, second, productId }) => {
     const radios = () => ({
       [first]: `${app.current[first].state.status} ${radio1.state}`,
       [second]: `${app.current[second].state.status} ${radio2.state}`,
@@ -902,6 +904,7 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     };
 
     beforeEach(async () => {
+      radio2 = new UsbRadio('radio 2', productId);
       await connectTo(first, radio1);
       await connectTo(second, radio2);
       expect(radios()).toEqual(bothWork);
@@ -927,7 +930,7 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
       granted.delete(radio2);
       pullCable(radio2);
       await advance(5_000);
-      radio2 = new UsbRadio('radio 2', 0x1002);
+      radio2 = new UsbRadio('radio 2', productId);
       granted.add(radio2);
       await advance(40_000);
       expect(radios()).toEqual(bothWork);
@@ -973,6 +976,28 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
 
         expect(radios()).toEqual(bothWork);
         expect(opened).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['first', 'second'])(
+      'both work when the %s is plugged in again after the last attempt to open it',
+      async (which) => {
+        const radio = which === 'first' ? radio1 : radio2;
+        const protocol = which === 'first' ? first : second;
+        granted.delete(radio);
+        pullCable(radio);
+        await runUntil(() => app.current[protocol].state.status === 'disconnected', 6_000);
+        await advance(7_000);
+        granted.add(radio);
+        await advance(20_000);
+
+        expect(app.current[protocol].state.status).toBe('configured');
+        // The other one is "stale" by now: these radios never send anything by themselves.
+        expect(radios()).toMatchObject({
+          [first]: expect.stringContaining(' open'),
+          [second]: expect.stringContaining(' open'),
+          isOwnRadio: true,
+        });
       },
     );
   });

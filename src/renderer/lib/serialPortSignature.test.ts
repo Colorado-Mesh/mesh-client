@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  areDifferentDevices,
   getPortSignature,
   isAmbiguousSerialPortMatchError,
   isSerialNoMatchError,
@@ -151,6 +152,31 @@ describe('serialPortSignature', () => {
     it('does not take the radio of the other protocol when its own one is away', () => {
       const own = mockPort(usb);
       expect(() => selectGrantedSerialPort([other], 'other', own)).toThrow(SERIAL_NO_MATCH_ERROR);
+    });
+  });
+
+  describe('areDifferentDevices', () => {
+    const makePort = (connected?: boolean) => Object.assign(mockPort({}), { connected });
+
+    it('is not known of a port and the one that it may have got after it was plugged in again', () => {
+      const old = makePort(false);
+      expect(areDifferentDevices(old, makePort(true))).toBe(false);
+      expect(areDifferentDevices(makePort(true), old)).toBe(false);
+      expect(areDifferentDevices(makePort(), makePort())).toBe(false);
+    });
+
+    it('stays true of two that were plugged in at the same time', () => {
+      const a = makePort(true);
+      const b = makePort(true);
+      expect(areDifferentDevices(a, b)).toBe(true);
+      a.connected = false;
+      expect(areDifferentDevices(a, b)).toBe(true);
+      expect(areDifferentDevices(b, a)).toBe(true);
+    });
+
+    it('is not true of a port and itself', () => {
+      const port = makePort(true);
+      expect(areDifferentDevices(port, port)).toBe(false);
     });
   });
 

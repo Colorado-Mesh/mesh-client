@@ -63,6 +63,26 @@ export function signaturesEqual(a: SerialPortSignature | null, b: SerialPortSign
   return true;
 }
 
+/** Ports that were plugged in at the same time. */
+const seenTogether = new WeakMap<SerialPort, WeakSet<SerialPort>>();
+
+/**
+ * Whether `a` and `b` are two devices, which can be of the same model. A device gets a new port when
+ * it is plugged in again, so that is only known of ports that were plugged in at the same time.
+ */
+export function areDifferentDevices(a: SerialPort, b: SerialPort): boolean {
+  if (a === b) return false;
+  if (a.connected && b.connected) {
+    for (const [port, other] of [
+      [a, b],
+      [b, a],
+    ]) {
+      seenTogether.set(port, (seenTogether.get(port) ?? new WeakSet()).add(other));
+    }
+  }
+  return seenTogether.get(a)?.has(b) === true;
+}
+
 export function loadLastSerialPortId(): string | null {
   try {
     return localStorage.getItem(LAST_SERIAL_PORT_KEY);
@@ -165,8 +185,10 @@ export function selectGrantedSerialPort(
   }
   const lastSignature = ownPort ? getPortSignature(ownPort) : loadLastSerialPortSignature();
   if (!port && lastSignature) {
-    const matches = ports.filter((candidate) =>
-      signaturesEqual(lastSignature, getPortSignature(candidate)),
+    const matches = ports.filter(
+      (candidate) =>
+        signaturesEqual(lastSignature, getPortSignature(candidate)) &&
+        !(ownPort && areDifferentDevices(ownPort, candidate)),
     );
     if (matches.length > 1) {
       logGrantedSerialPortMatchFailure('ambiguous', ports, lastPortId, lastSignature);

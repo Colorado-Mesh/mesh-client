@@ -1,6 +1,11 @@
 import { MS_PER_SECOND } from '@/shared/timeConstants';
 
-import { getPortSignature, type SerialPortSignature, signaturesEqual } from './serialPortSignature';
+import {
+  areDifferentDevices,
+  getPortSignature,
+  type SerialPortSignature,
+  signaturesEqual,
+} from './serialPortSignature';
 
 export const SERIAL_REDISCOVERY_TIMEOUT_MS = 60_000;
 export const SERIAL_REDISCOVERY_POLL_MS = 5 * MS_PER_SECOND;
@@ -23,7 +28,9 @@ function grantedPortMatches(
   port: SerialPort,
   signature: SerialPortSignature | null,
   portId: string | null,
+  lostPort: SerialPort | null | undefined,
 ): boolean {
+  if (lostPort && areDifferentDevices(lostPort, port)) return false;
   const id = portIdOf(port);
   if (portId && id && id === portId) return true;
   return signature != null && signaturesEqual(signature, getPortSignature(port));
@@ -34,6 +41,8 @@ export interface StartSerialRediscoveryOptions {
   signature: SerialPortSignature | null;
   /** Optional Chromium portId captured before escalate. */
   portId?: string | null;
+  /** The port that dropped, which other radios of its model are not. */
+  lostPort?: SerialPort | null;
   onFound: (port: SerialPort) => void;
   /** Called when the poll window expires without a match (e.g. forget port). */
   onTimeout?: () => void;
@@ -51,6 +60,7 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
   const {
     signature,
     portId = null,
+    lostPort,
     onFound,
     onTimeout,
     timeoutMs = SERIAL_REDISCOVERY_TIMEOUT_MS,
@@ -95,7 +105,7 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
       // reconnect to a stale port.
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
       if (cleaned) return;
-      const matches = ports.filter((port) => grantedPortMatches(port, signature, portId));
+      const matches = ports.filter((port) => grantedPortMatches(port, signature, portId, lostPort));
       const presentKeys = new Set(matches.map((port) => presenceKey(port)));
       if (!baselineCaptured) {
         baselineCaptured = true;
@@ -198,7 +208,9 @@ export function startSerialBackoffNudge(opts: StartSerialBackoffNudgeOptions): (
       const ports = await serial.getPorts();
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- cleanup may run while getPorts is in flight
       if (cleaned) return;
-      const matches = ports.filter((port) => grantedPortMatches(port, signature, portId));
+      const matches = ports.filter((port) =>
+        grantedPortMatches(port, signature, portId, opts.port),
+      );
       if (matches.length === 0) {
         sawAbsent = true;
       } else if (matches.length > 1) {

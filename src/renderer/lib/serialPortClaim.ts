@@ -10,6 +10,7 @@ import { closeReplacedLinksOn, runSerialClaimPeerRelease } from './serialClaimPe
 import { getRegisteredSerialDisconnectTargets } from './serialDisconnectRouter';
 import { closeSerialPortIfOpen, forgetGrantedSerialPortBestEffort } from './serialPortRecovery';
 import {
+  areDifferentDevices,
   getPortSignature,
   loadLastSerialPortSignature,
   SERIAL_PORT_TAKEN_ERROR,
@@ -24,6 +25,7 @@ export type LoraSerialConnectedSnapshot = Record<'meshtastic' | 'meshcore' | 'me
 function portConflictsWithClaim(held: SerialPort | null | undefined, claim: SerialPort): boolean {
   if (held) {
     if (held === claim) return true;
+    if (areDifferentDevices(held, claim)) return false;
     return signaturesEqual(getPortSignature(held), getPortSignature(claim));
   }
   // No live port handle — fall back to shared last-USB signature (Meshtastic/MeshCore share it;
