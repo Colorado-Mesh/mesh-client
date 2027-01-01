@@ -42,6 +42,7 @@ import { setTakSinkActive } from '../stores/takSinkStore';
 const SELF_PUBKEY = new Uint8Array(32).fill(0x5a);
 
 const rpc = vi.hoisted(() => ({
+  selfKey: new Uint8Array(32),
   getContacts: (): Promise<unknown> => Promise.resolve([]),
   removeContact: (): Promise<unknown> => Promise.resolve(),
   waitingMessages: [] as unknown[],
@@ -82,7 +83,7 @@ vi.mock('@liamcottle/meshcore.js', () => {
     }
     getSelfInfo = () =>
       Promise.resolve({
-        publicKey: new Uint8Array(32).fill(0x5a),
+        publicKey: rpc.selfKey,
         name: 'TCP test radio',
         type: 1,
         txPower: 20,
@@ -267,6 +268,10 @@ class ProfileRows {
       bucket.messages = bucket.messages.filter((m) => m.room_server_id !== nodeId);
       return Promise.resolve({ changes: before - bucket.contacts.length }) as never;
     });
+    vi.mocked(db.clearMeshcoreContacts).mockImplementation((id) => {
+      this.of(id).contacts = [];
+      return Promise.resolve();
+    });
     vi.mocked(db.clearMeshcoreRepeaters).mockImplementation((id) => {
       const bucket = this.of(id);
       bucket.contacts = bucket.contacts.filter((c) => c.contact_type !== REPEATER_CONTACT);
@@ -351,6 +356,7 @@ describe('useMeshcoreRuntime with mesh profiles', () => {
     useMessageStore.setState({ messages: {} });
     useIdentityStore.setState({ identities: {}, activeIdentityId: null });
     ensureOfflineProtocolIdentities();
+    rpc.selfKey = SELF_PUBKEY;
     rpc.getContacts = () => Promise.resolve([]);
     rpc.removeContact = () => Promise.resolve();
     sql = new ProfileRows();
@@ -660,6 +666,40 @@ describe('useMeshcoreRuntime with mesh profiles', () => {
         expect(contacts().travel).toEqual(both(left));
       },
     );
+
+    it.each<{ late: string; radioIsLate: boolean }>([
+      { late: 'the radio answers late', radioIsLate: true },
+      { late: 'the database answers late', radioIsLate: false },
+    ])('clearing all contacts, when $late, changes only travel', async ({ radioIsLate }) => {
+      // The node id of SELF_PUBKEY is 0, and a clear then leaves out the radio.
+      rpc.selfKey = Uint8Array.from([0x5a, ...new Array<number>(31).fill(0)]);
+      const result = await mountOnHome();
+      await switchTo(TRAVEL);
+      await connect(result);
+      const answer = held(() => Promise.resolve());
+      if (radioIsLate) {
+        rpc.getContacts = () => Promise.resolve([repeaterOnRadio]);
+        rpc.removeContact = async () => {
+          await answer.read();
+          throw new Error('write after end');
+        };
+      } else {
+        vi.mocked(window.electronAPI.db.clearMeshcoreContacts).mockImplementationOnce((id) => {
+          sql.of(id).contacts = [];
+          return answer.read();
+        });
+      }
+      const ended = await start(() => result.current.clearAllMeshcoreContacts());
+
+      await switchTo('home');
+      expect(ended()).toBe('pending');
+      answer.release();
+      await runFor(1);
+
+      expect(ended()).toBe('done');
+      homeIsWhole(result);
+      expect(sql.names(TRAVEL_ID)).toEqual([]);
+    });
 
     it('a delete that the travel radio answers late leaves the contact on Home reachable', async () => {
       const result = await mountOnHome();

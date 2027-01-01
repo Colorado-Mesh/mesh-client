@@ -7429,45 +7429,49 @@ export function useMeshcoreRuntime() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
   }, [applyMeshcoreContactRemoval, nodes, resolveMeshcoreStoreIdentityId]);
 
-  const clearStoredMeshcoreContacts = useCallback(async () => {
-    const myId = myNodeNumRef.current;
-    try {
-      await window.electronAPI.db.clearMeshcoreContacts(
-        meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
-      );
-    } catch (e: unknown) {
-      console.warn(
-        'mcL1257 [useMeshcoreRuntime] clearMeshcoreContacts DB error ' + errLikeToLogString(e),
-      );
-      throw e instanceof Error ? e : new Error(String(e));
-    }
-    setMeshcoreContactsForTelemetry([]);
-    setNodes((prev) => {
-      const self = prev.get(myId);
-      if (myId === 0) return new Map();
-      const next = new Map<number, MeshNode>();
-      if (self) next.set(myId, self);
-      return next;
-    });
-    const pk = pubKeyMapRef.current.get(myId);
-    pubKeyMapRef.current.clear();
-    pubKeyPrefixMapRef.current.clear();
-    outPathMapRef.current.clear();
-    radioContactPathLenByNodeRef.current.clear();
-    radioContactFlagsByNodeRef.current.clear();
-    if (pk && myId !== 0) {
-      pubKeyMapRef.current.set(myId, pk);
-      const prefix = Array.from(pk.slice(0, 6))
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
-      pubKeyPrefixMapRef.current.set(prefix, myId);
-      setMeshcorePubKeyHexByNodeId(new Map([[myId, bytesToHex(pk)]]));
-    } else {
-      setMeshcorePubKeyHexByNodeId(new Map());
-    }
-  }, []);
+  const clearStoredMeshcoreContacts = useCallback(
+    async (storeId: string | null) => {
+      const myId = myNodeNumRef.current;
+      try {
+        await window.electronAPI.db.clearMeshcoreContacts(meshcoreDbIdentityId(storeId));
+      } catch (e: unknown) {
+        console.warn(
+          'mcL1257 [useMeshcoreRuntime] clearMeshcoreContacts DB error ' + errLikeToLogString(e),
+        );
+        throw e instanceof Error ? e : new Error(String(e));
+      }
+      // After a profile switch the runtime holds the contacts of the other profile.
+      if (resolveMeshcoreStoreIdentityId() !== storeId) return;
+      setMeshcoreContactsForTelemetry([]);
+      setNodes((prev) => {
+        const self = prev.get(myId);
+        if (myId === 0) return new Map();
+        const next = new Map<number, MeshNode>();
+        if (self) next.set(myId, self);
+        return next;
+      });
+      const pk = pubKeyMapRef.current.get(myId);
+      pubKeyMapRef.current.clear();
+      pubKeyPrefixMapRef.current.clear();
+      outPathMapRef.current.clear();
+      radioContactPathLenByNodeRef.current.clear();
+      radioContactFlagsByNodeRef.current.clear();
+      if (pk && myId !== 0) {
+        pubKeyMapRef.current.set(myId, pk);
+        const prefix = Array.from(pk.slice(0, 6))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+        pubKeyPrefixMapRef.current.set(prefix, myId);
+        setMeshcorePubKeyHexByNodeId(new Map([[myId, bytesToHex(pk)]]));
+      } else {
+        setMeshcorePubKeyHexByNodeId(new Map());
+      }
+    },
+    [resolveMeshcoreStoreIdentityId],
+  );
 
   const clearAllMeshcoreContacts = useCallback(async () => {
+    const storeId = resolveMeshcoreStoreIdentityId();
     const conn = connRef.current;
     const myId = myNodeNumRef.current;
     if (conn && myId !== 0) {
@@ -7492,8 +7496,8 @@ export function useMeshcoreRuntime() {
         });
       }
     }
-    await clearStoredMeshcoreContacts();
-  }, [clearStoredMeshcoreContacts]);
+    await clearStoredMeshcoreContacts(storeId);
+  }, [clearStoredMeshcoreContacts, resolveMeshcoreStoreIdentityId]);
 
   const offloadContactsFromRadio = useCallback(
     async (options?: MeshcoreOffloadFromRadioOptions): Promise<number> => {
@@ -11646,7 +11650,7 @@ export function useMeshcoreRuntime() {
           ) {
             throw new Error('Mesh profile changed during backup import');
           }
-          await clearStoredMeshcoreContacts();
+          await clearStoredMeshcoreContacts(resolveMeshcoreStoreIdentityId());
         },
         applyRadioSettings: async (settings) => {
           if (
