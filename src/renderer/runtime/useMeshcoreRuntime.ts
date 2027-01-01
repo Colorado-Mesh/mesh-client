@@ -12810,6 +12810,8 @@ export function useMeshcoreRuntime() {
       const storedTcp = meshcoreConnectionParamsRef.current?.rfType === 'tcp';
       const connectingTcp = meshcoreConnectTypeRef.current === 'tcp';
       if (!storedTcp && !connectingTcp) return;
+      // A write that fails as the user disconnects. Later commands would wait for that link.
+      if (meshcoreExplicitDisconnectRef.current) return;
       meshcoreTcpBridgeDeadRef.current = true;
       meshcoreTcpSocketOpenRef.current = false;
       // Post-configure contacts dump: keep the configured session; do not reconnect-loop.

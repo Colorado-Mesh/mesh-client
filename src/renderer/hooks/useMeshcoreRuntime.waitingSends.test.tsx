@@ -1494,6 +1494,29 @@ describe('a MeshCore command that waits for its TCP link', () => {
     );
   });
 
+  it.each([false, true])(
+    'a command after a disconnect fails at once, also when one was written as the link closed (OpenHop: %s)',
+    async (openHop) => {
+      await readyOnRadioA(openHop);
+      if (openHop) {
+        // Its link is open only while it has something to send.
+        bridge.stuckOn = COMMAND.setChannel;
+        await start(commands['a channel edit']);
+        await runUntil(() => bridge.hasStuckWrite);
+      }
+      bridge.closeMs = 1_000;
+      const left = await start(leaves.disconnects);
+      const late = await start(commands['a channel edit']);
+      await runUntil(() => left() !== 'pending' && late() !== 'pending');
+      bridge.stuckOn = null;
+
+      const ended = await start(commands['a channel edit']);
+      await advance(100);
+
+      expect(ended()).toMatch(/^Not connected/);
+    },
+  );
+
   it('a command after a disconnect fails at once, also when one was waiting for an OpenHop link', async () => {
     await readyOnRadioA(true);
     await start(commands['a reaction']);
