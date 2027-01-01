@@ -1592,6 +1592,8 @@ export function useMeshcoreRuntime() {
   const [nodes, setNodes] = useState<Map<number, MeshNode>>(new Map());
   const latest_nodesRef = useRef(nodes);
   latest_nodesRef.current = nodes;
+  /** The mesh profile `nodes` belongs to. During a switch it is still the one that is left. */
+  const nodesProfileIdentityIdRef = useRef(getActiveMeshProfileHistoryIdentityId('meshcore'));
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const latest_messagesRef = useRef(messages);
   latest_messagesRef.current = messages;
@@ -2915,6 +2917,7 @@ export function useMeshcoreRuntime() {
     const onHistoryIdentity = (ev: Event) => {
       const detail = (ev as CustomEvent<MeshProfileHistoryIdentityDetail>).detail;
       if (!detail?.meshcore) return;
+      nodesProfileIdentityIdRef.current = detail.meshcore;
       if (connRef.current || meshcoreDriverConnectedRef.current) return;
       // Drop retained chips before rebinding — otherwise deviceStore sync would
       // stamp the previous radio's channels onto the other profile.
@@ -7327,6 +7330,7 @@ export function useMeshcoreRuntime() {
   );
 
   const clearAllRepeaters = useCallback(async () => {
+    const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
     const storeId = resolveMeshcoreStoreIdentityId();
     const dbIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
     let dbContacts: MeshcoreContactDbRow[];
@@ -7341,6 +7345,8 @@ export function useMeshcoreRuntime() {
       );
       throw e instanceof Error ? e : new Error(String(e));
     }
+    // The radio and the nodes are now those of another mesh profile.
+    if (getActiveMeshProfileHistoryIdentityId('meshcore') !== profileIdentityId) return;
     const { removedNodeIds, radioRemoveFailures } = await clearMeshcoreRepeaters({
       conn: connRef.current,
       selfNodeId: myNodeNumRef.current,
@@ -12605,11 +12611,11 @@ export function useMeshcoreRuntime() {
   );
   const refreshNodesFromDb = useCallback(async () => {
     try {
-      const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
+      const profileIdentityId = nodesProfileIdentityIdRef.current;
       const dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
         meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
       )) as MeshcoreDbContactRow[];
-      // These rows belong to a mesh profile that was left during the load.
+      // These rows, or `nodes`, belong to a mesh profile that was left.
       if (getActiveMeshProfileHistoryIdentityId('meshcore') !== profileIdentityId) return;
       const nextMapRef: { map: Map<number, MeshNode> | null } = { map: null };
       setNodes((prev) => {
