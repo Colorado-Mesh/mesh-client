@@ -1486,6 +1486,10 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
           if (picked === 'meshcom') {
             // It asks for the port then. Nobody else opens it.
             expect(opened).not.toHaveBeenCalled();
+            expect(app.current.meshcom.state).toMatchObject({
+              status: 'disconnected',
+              serialNeedsReselect: true,
+            });
           } else {
             expect(getSerialOpenHold(picked)).toBe(radio1);
             expect(app.current[picked].state.status).toBe('configured');
@@ -2280,6 +2284,7 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
 
       it.each(hows)('nor when %s, and it is picked once more and then given up', async (how) => {
         await failures[how]();
+        expect(app.current.meshcom.state.status).toBe('disconnected');
         await connectTo(second, radio1);
         await expectNothingOfMeshcom();
 

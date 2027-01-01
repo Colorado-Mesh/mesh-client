@@ -839,7 +839,9 @@ describe('serialPortClaim', () => {
   });
 
   it('the USB port that works is kept when an older connect over TCP gets its answer late', () => {
-    const port = makePort({ usbVendorId: 0x303a, usbProductId: 0x1001 });
+    const port = Object.assign(makePort({ usbVendorId: 0x303a, usbProductId: 0x1001 }), {
+      connected: true,
+    });
     const overTcp = startSerialPortUse('meshcore');
     startSerialPortUse('meshcore').hasAnswered(port);
 
