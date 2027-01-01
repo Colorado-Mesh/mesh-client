@@ -308,14 +308,16 @@ function isUnanswered(protocol: MeshProtocol, port: SerialPort): boolean {
 
 /**
  * `port` can be a new one of the radio of `protocol` or of another radio of the same model, which a
- * second protocol used. It is rather the one that was plugged in longer.
+ * second protocol used. It is rather the one that was plugged in longer, unless the user has
+ * disconnected that protocol.
  */
 function isRatherAnotherRadio(protocol: MeshProtocol, port: SerialPort): boolean {
   const own = lastUsedPorts.get(protocol);
   return (
     own !== undefined &&
-    [...lastUsedPorts.values()].some(
-      (used) => portConflictsWithClaim(used, port) && wasUnpluggedFirst(own, used),
+    [...lastUsedPorts].some(
+      ([user, used]) =>
+        isStillWanted(user) && portConflictsWithClaim(used, port) && wasUnpluggedFirst(own, used),
     )
   );
 }

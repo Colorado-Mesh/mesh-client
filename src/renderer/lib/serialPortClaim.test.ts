@@ -328,6 +328,37 @@ describe('serialPortClaim', () => {
       },
     );
 
+    it.each([
+      { isWanted: true, result: 'the radio of another protocol' },
+      { isWanted: false, result: 'opened' },
+    ])(
+      'the new port of the one unplugged last, opened for the first one: $result when the other protocol still waits: $isWanted',
+      async ({ isWanted, result }) => {
+        const own = makeRadio(true);
+        const other = makeRadio(true);
+        noteSerialPortUser('meshtastic', own);
+        noteSerialPortUser('meshcore', other);
+        notePluggedInPorts([own, other]);
+        registerMeshcoreSerialDisconnectTarget({
+          isSerialConnected: () => false,
+          onDisconnected: vi.fn(),
+          keepsLastPort: () => isWanted,
+        });
+        Object.assign(own, { connected: false });
+        notePluggedInPorts([other]);
+        Object.assign(other, { connected: false });
+
+        const reopened = withExclusiveSerialPortClaim(
+          'meshtastic',
+          makeRadio(true),
+          () => Promise.resolve('opened'),
+          { reopen: true },
+        ).catch((e: unknown) => String(e));
+
+        expect(await reopened).toContain(result);
+      },
+    );
+
     it('a protocol opens the one radio that two used, when the user has disconnected the other', async () => {
       const before = makeRadio(true);
       noteSerialPortUser('meshtastic', before);
