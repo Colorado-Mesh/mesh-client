@@ -3,6 +3,7 @@ import { MS_PER_SECOND } from '@/shared/timeConstants';
 import {
   areDifferentDevices,
   getPortSignature,
+  notePluggedInPorts,
   type SerialPortSignature,
   signaturesEqual,
 } from './serialPortSignature';
@@ -105,6 +106,7 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
       // reconnect to a stale port.
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
       if (cleaned) return;
+      notePluggedInPorts(ports);
       const matches = ports.filter((port) => grantedPortMatches(port, signature, portId, lostPort));
       const presentKeys = new Set(matches.map((port) => presenceKey(port)));
       if (!baselineCaptured) {
@@ -208,6 +210,7 @@ export function startSerialBackoffNudge(opts: StartSerialBackoffNudgeOptions): (
       const ports = await serial.getPorts();
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- cleanup may run while getPorts is in flight
       if (cleaned) return;
+      notePluggedInPorts(ports);
       const matches = ports.filter((port) =>
         grantedPortMatches(port, signature, portId, opts.port),
       );

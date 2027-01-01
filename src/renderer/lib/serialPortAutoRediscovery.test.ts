@@ -339,6 +339,28 @@ describe('startSerialBackoffNudge', () => {
     stop();
   });
 
+  it.each([
+    {
+      poll: 'this',
+      start: (port: SerialPort) => startSerialBackoffNudge({ port, onReappeared: vi.fn() }),
+    },
+    {
+      poll: 'the search after the last attempt',
+      start: (port: SerialPort) =>
+        startSerialRediscovery({ signature: { usbVendorId: 9 }, lostPort: port, onFound: vi.fn() }),
+    },
+  ])('$poll remembers which ports were plugged in together', async ({ start }) => {
+    const makeRadio = () =>
+      Object.assign(mockPort({ usbVendorId: 1, usbProductId: 2 }), { connected: true });
+    const [lost, a, b] = [makeRadio(), makeRadio(), makeRadio()];
+    stubPorts(() => Promise.resolve([a, b]));
+    const stop = start(lost);
+    await vi.advanceTimersByTimeAsync(0);
+    stop();
+    a.connected = false;
+    expect(areDifferentDevices(a, b)).toBe(true);
+  });
+
   it('does not fire for a port that never left (normal backoff stays)', async () => {
     stubPorts(() => Promise.resolve([dropped]));
     const onReappeared = vi.fn();

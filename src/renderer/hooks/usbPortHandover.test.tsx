@@ -980,6 +980,31 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     );
 
     it.each(['first', 'second'])(
+      'the %s gets its radio back after a sleep that changed its port, with the other one unplugged',
+      async (which) => {
+        const [stays, leaves] = which === 'first' ? [radio1, radio2] : [radio2, radio1];
+        const [protocol, other] = which === 'first' ? [first, second] : [second, first];
+        granted.delete(leaves);
+        pullCable(leaves);
+        await advance(3_000);
+        const again = new UsbRadio(stays.name, which === 'first' ? 0x1001 : productId);
+        await sleepAndWake(() => {
+          granted.delete(stays);
+          pullCable(stays);
+          granted.add(again);
+        });
+        await advance(20_000);
+        expect(getSerialOpenHold(protocol)).toBe(again);
+        expect(getSerialOpenHold(other)).toBeNull();
+
+        granted.add(leaves);
+        await advance(60_000);
+        expect(getSerialOpenHold(protocol)).toBe(again);
+        expect(getSerialOpenHold(other)).toBe(leaves);
+      },
+    );
+
+    it.each(['first', 'second'])(
       'both work when the %s is plugged in again after the last attempt to open it',
       async (which) => {
         const radio = which === 'first' ? radio1 : radio2;

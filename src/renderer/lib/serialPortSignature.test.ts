@@ -174,6 +174,14 @@ describe('serialPortSignature', () => {
       expect(areDifferentDevices(b, a)).toBe(true);
     });
 
+    it('is known of all ports that the app has seen in one list', () => {
+      const ports = [makePort(true), makePort(true), makePort(true)];
+      expect(() => selectGrantedSerialPort(ports)).toThrow();
+      for (const port of ports) port.connected = false;
+      expect(areDifferentDevices(ports[0], ports[2])).toBe(true);
+      expect(areDifferentDevices(ports[2], ports[1])).toBe(true);
+    });
+
     it('is not true of a port and itself', () => {
       const port = makePort(true);
       expect(areDifferentDevices(port, port)).toBe(false);

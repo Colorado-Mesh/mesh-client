@@ -63,8 +63,21 @@ export function signaturesEqual(a: SerialPortSignature | null, b: SerialPortSign
   return true;
 }
 
-/** Ports that were plugged in at the same time. */
+/** Ports of two devices: they were plugged in at the same time. */
 const seenTogether = new WeakMap<SerialPort, WeakSet<SerialPort>>();
+
+/** When each port was seen plugged in last. Ports that were seen together have the same number. */
+const lastSeen = new WeakMap<SerialPort, number>();
+let seenCount = 0;
+
+export function noteDifferentDevices(a: SerialPort, b: SerialPort): void {
+  for (const [port, other] of [
+    [a, b],
+    [b, a],
+  ]) {
+    seenTogether.set(port, (seenTogether.get(port) ?? new WeakSet()).add(other));
+  }
+}
 
 /**
  * Whether `a` and `b` are two devices, which can be of the same model. A device gets a new port when
@@ -72,15 +85,22 @@ const seenTogether = new WeakMap<SerialPort, WeakSet<SerialPort>>();
  */
 export function areDifferentDevices(a: SerialPort, b: SerialPort): boolean {
   if (a === b) return false;
-  if (a.connected && b.connected) {
-    for (const [port, other] of [
-      [a, b],
-      [b, a],
-    ]) {
-      seenTogether.set(port, (seenTogether.get(port) ?? new WeakSet()).add(other));
-    }
-  }
+  if (a.connected && b.connected) noteDifferentDevices(a, b);
   return seenTogether.get(a)?.has(b) === true;
+}
+
+/** `ports` are plugged in now: see {@link areDifferentDevices} and {@link wasUnpluggedFirst}. */
+export function notePluggedInPorts(ports: SerialPort[]): void {
+  seenCount++;
+  for (const [i, port] of ports.entries()) {
+    lastSeen.set(port, seenCount);
+    for (const other of ports.slice(i + 1)) areDifferentDevices(port, other);
+  }
+}
+
+/** Whether `a` and `b` are two devices, and `b` was still plugged in when `a` was not any more. */
+export function wasUnpluggedFirst(a: SerialPort, b: SerialPort): boolean {
+  return areDifferentDevices(a, b) && (lastSeen.get(a) ?? 0) < (lastSeen.get(b) ?? 0);
 }
 
 export function loadLastSerialPortId(): string | null {
@@ -177,6 +197,7 @@ export function selectGrantedSerialPort(
   if (ports.length === 0) {
     throw new Error('No previously granted serial ports found');
   }
+  notePluggedInPorts(ports);
   if (ownPort && ports.includes(ownPort)) return ownPort;
   let port: SerialPort | undefined;
   const wantedId = ownPort ? (ownPort as SerialPort & { portId?: string }).portId : lastPortId;

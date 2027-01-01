@@ -11,8 +11,7 @@ vi.mock('./protocolRfAutoConnectGate', () => ({
 }));
 
 vi.mock('./serialPortSignature', async (importOriginal) => ({
-  areDifferentDevices: (await importOriginal<typeof SerialPortSignatureModule>())
-    .areDifferentDevices,
+  ...(await importOriginal<typeof SerialPortSignatureModule>()),
   SERIAL_PORT_TAKEN_ERROR: 'taken',
   getPortSignature: vi.fn((port: SerialPort) => port.getInfo()),
   loadLastSerialPortSignature: vi.fn(() => null),
@@ -59,7 +58,12 @@ import {
   startSerialPortUse,
   withExclusiveSerialPortClaim,
 } from './serialPortClaim';
-import { loadLastSerialPortSignature } from './serialPortSignature';
+import {
+  areDifferentDevices,
+  loadLastSerialPortSignature,
+  notePluggedInPorts,
+} from './serialPortSignature';
+import type { MeshProtocol } from './types';
 
 function makePort(info: {
   usbVendorId?: number;
@@ -287,6 +291,63 @@ describe('serialPortClaim', () => {
         expect(releaseHold).toHaveBeenCalledTimes(yields ? 1 : 0);
       },
     );
+
+    it.each(['meshtastic', 'meshcore'] as const)(
+      'the new port of the one that was unplugged last is only for %s, which used it',
+      async (protocol) => {
+        const first = makeRadio(true);
+        const second = makeRadio(true);
+        noteSerialPortUser('meshtastic', first);
+        noteSerialPortUser('meshcore', second);
+        notePluggedInPorts([first, second]);
+        for (const register of [
+          registerMeshtasticSerialDisconnectTarget,
+          registerMeshcoreSerialDisconnectTarget,
+        ]) {
+          register({
+            isSerialConnected: () => false,
+            onDisconnected: vi.fn(),
+            keepsLastPort: () => true,
+          });
+        }
+        const [stays, leaves] = protocol === 'meshtastic' ? [first, second] : [second, first];
+        Object.assign(leaves, { connected: false });
+        notePluggedInPorts([stays]);
+        Object.assign(stays, { connected: false });
+        const again = makeRadio(true);
+        const reopen = (claiming: MeshProtocol) =>
+          withExclusiveSerialPortClaim(claiming, again, () => Promise.resolve('opened'), {
+            reopen: true,
+          });
+
+        const other = protocol === 'meshtastic' ? 'meshcore' : 'meshtastic';
+        await expect(reopen(other)).rejects.toThrow('the radio of another protocol');
+        await expect(reopen(protocol)).resolves.toBe('opened');
+
+        noteSerialPortUser(protocol, again);
+        expect(areDifferentDevices(again, leaves)).toBe(true);
+      },
+    );
+
+    it('a protocol opens the one radio that two used, when the user has disconnected the other', async () => {
+      const before = makeRadio(true);
+      noteSerialPortUser('meshtastic', before);
+      notePluggedInPorts([before]);
+      Object.assign(before, { connected: false });
+      const after = makeRadio(true);
+      noteSerialPortUser('meshcore', after);
+      notePluggedInPorts([after]);
+      Object.assign(after, { connected: false });
+
+      await expect(
+        withExclusiveSerialPortClaim(
+          'meshtastic',
+          makeRadio(true),
+          () => Promise.resolve('opened'),
+          { reopen: true },
+        ),
+      ).resolves.toBe('opened');
+    });
 
     it('each protocol opens its own again', async () => {
       const first = makeRadio(true);

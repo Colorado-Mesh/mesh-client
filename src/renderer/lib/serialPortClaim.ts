@@ -13,8 +13,10 @@ import {
   areDifferentDevices,
   getPortSignature,
   loadLastSerialPortSignature,
+  noteDifferentDevices,
   SERIAL_PORT_TAKEN_ERROR,
   signaturesEqual,
+  wasUnpluggedFirst,
 } from './serialPortSignature';
 import type { MeshProtocol } from './types';
 
@@ -124,6 +126,13 @@ export function publishSerialOpenHold(
 export function noteSerialPortUser(protocol: MeshProtocol, port: SerialPort): void {
   for (const [other, tried] of unansweredPorts) {
     if (portConflictsWithClaim(tried.port, port)) unansweredPorts.delete(other);
+  }
+  const before = lastUsedPorts.get(protocol);
+  if (before) {
+    // The app has opened the same radio again, maybe on a new port.
+    for (const other of lastUsedPorts.values()) {
+      if (areDifferentDevices(before, other)) noteDifferentDevices(port, other);
+    }
   }
   lastUsedPorts.delete(protocol);
   lastUsedPorts.set(protocol, port);
@@ -297,12 +306,28 @@ function isUnanswered(protocol: MeshProtocol, port: SerialPort): boolean {
   );
 }
 
+/**
+ * `port` can be a new one of the radio of `protocol` or of another radio of the same model, which a
+ * second protocol used. It is rather the one that was plugged in longer.
+ */
+function isRatherAnotherRadio(protocol: MeshProtocol, port: SerialPort): boolean {
+  const own = lastUsedPorts.get(protocol);
+  return (
+    own !== undefined &&
+    [...lastUsedPorts.values()].some(
+      (used) => portConflictsWithClaim(used, port) && wasUnpluggedFirst(own, used),
+    )
+  );
+}
+
 /** Another protocol used `port` last, of those that the user has not disconnected. */
 function isTakenFrom(protocol: MeshProtocol, port: SerialPort): boolean {
   if (isUnanswered(protocol, port) && !unansweredPorts.get(protocol)?.isReplaced) return false;
   const users = [...lastUsedPorts].filter(
     ([user, used]) =>
-      portConflictsWithClaim(used, port) && (user === protocol || isStillWanted(user)),
+      portConflictsWithClaim(used, port) &&
+      (user === protocol || isStillWanted(user)) &&
+      !isRatherAnotherRadio(user, port),
   );
   const [lastUser, used] = users.at(-1) ?? [];
   if (lastUser === undefined || lastUser === protocol) return false;
@@ -466,7 +491,8 @@ export async function releaseConflictingSerialSessions(
  * With `reopen`, the app opens a lost link again by itself. That does not take the port from a
  * protocol that has used it since ({@link noteSerialPortUser}), unless the user has disconnected
  * that one: it throws {@link SERIAL_PORT_TAKEN_ERROR}. While another protocol waits for the first
- * answer of the radio, it throws an error after which the next attempt can still get the port.
+ * answer of the radio, or when its own radio is rather another one of the same model, it throws an
+ * error after which the next attempt can still get a port.
  */
 export async function withExclusiveSerialPortClaim<T>(
   claimingProtocol: MeshProtocol,
@@ -487,6 +513,9 @@ export async function withExclusiveSerialPortClaim<T>(
         getProtocolSerialRfAutoConnectEpoch(claimingProtocol) !== epochAtEnqueue)
     ) {
       throw new DOMException('Serial auto-connect claim aborted', 'AbortError');
+    }
+    if (opts?.reopen && isRatherAnotherRadio(claimingProtocol, port)) {
+      throw new Error('This serial device looks like the radio of another protocol');
     }
     if (opts?.reopen && isTakenFrom(claimingProtocol, port)) {
       throw new Error(SERIAL_PORT_TAKEN_ERROR);
