@@ -12168,7 +12168,8 @@ export function useMeshcoreRuntime() {
           timestamp: Date.now(),
           status: 'acked',
           emoji: parsed.scalar,
-          replyId: replyKey,
+          // The message can have got the radio's time while this was sent.
+          replyId: Number(currentMeshcoreReplyTo(storeId ?? '', outboundChannel, String(replyKey))),
         });
       };
 
