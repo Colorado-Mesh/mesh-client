@@ -271,9 +271,6 @@ export const MESHCORE_CROSS_TRANSPORT_DEDUP_WINDOW_MS = 5 * MS_PER_MINUTE;
 /** Same broadcast channel message heard twice on RF (repeater re-hear) within this window. */
 export const MESHCORE_CHANNEL_RF_DEDUP_WINDOW_MS = 5 * MS_PER_MINUTE;
 
-/** Largest gap between the radio's and the MQTT time of one channel message, as main has it. */
-export const MESHCORE_CHANNEL_COPY_MAX_GAP_MS = 30 * MS_PER_SECOND;
-
 /** Same DM body re-heard on RF (multi-path / repeater echo) within this window. */
 export const MESHCORE_DM_RF_DEDUP_WINDOW_MS = 2 * MS_PER_MINUTE;
 

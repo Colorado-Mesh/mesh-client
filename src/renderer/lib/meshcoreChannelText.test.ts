@@ -22,6 +22,7 @@ import {
   meshcoreReplyBodyReferencesParent,
   normalizeMeshcoreIncomingText,
   parseMeshcoreBracketPrefix,
+  parseMeshcoreChannelIncomingFromThread,
   parseMeshcorePlainBracketLine,
   resolveMeshcoreBracketParentKey,
   resolveMeshcoreBracketParentKeyDm,
@@ -801,6 +802,52 @@ describe('findMeshcoreParentMessageForReply', () => {
       beforeTimestamp: second,
     });
     expect(match).toBe(found ? parent : undefined);
+  });
+
+  it('takes the parent from before the reply when its key names the whole second', () => {
+    const [before, after] = [second + 100, second + 900].map((timestamp): ChatMessage => ({
+      sender_id: 1,
+      sender_name: 'Ann',
+      payload: 'question',
+      channel: 0,
+      timestamp,
+      status: 'acked',
+    }));
+    const match = findMeshcoreParentMessageForReply([before, after], second / 1000, {
+      beforeTimestamp: second + 347,
+    });
+    expect(match).toBe(before);
+  });
+});
+
+describe('parseMeshcoreChannelIncomingFromThread', () => {
+  it('takes the whole quote of the first copy over', () => {
+    const second = 1_780_240_708_000;
+    const ask = (sender_name: string, payload: string, timestamp: number): ChatMessage => ({
+      sender_id: 1,
+      sender_name,
+      payload,
+      channel: 0,
+      timestamp,
+      status: 'acked',
+    });
+    const thread = [ask('ANN', 'older', second - 60_000), ask('Ann', 'question', second + 347)];
+    const hear = (receivedVia: 'rf' | 'mqtt', timestamp: number) =>
+      parseMeshcoreChannelIncomingFromThread(thread, {
+        rawText: 'Bob: @[Ann] answer',
+        senderId: 2,
+        displayName: 'Bob',
+        channel: 0,
+        timestamp,
+        receivedVia,
+      });
+    thread.push(hear('mqtt', second + 900));
+
+    expect(hear('rf', second)).toMatchObject({
+      replyId: second + 347,
+      replyPreviewText: 'question',
+      replyPreviewSender: 'Ann',
+    });
   });
 });
 

@@ -16,7 +16,6 @@ import {
 } from './meshcoreUtils';
 import { isReactionPickerEmojiGlyph, normalizeReactionEmoji } from './reactions';
 import { truncateReplyPreviewText } from './replyPreview';
-import { MESHCORE_CHANNEL_COPY_MAX_GAP_MS } from './timeConstants';
 
 export { meshcoreMessageMatchesReplyKey };
 import type { ChatMessage, MeshNode } from './types';
@@ -363,12 +362,9 @@ function compareMeshcoreDisplayTie(a: ChatMessage, b: ChatMessage): number {
   return (a.packetId ?? 0) - (b.packetId ?? 0) || a.sender_id - b.sender_id;
 }
 
-/**
- * The radio gives whole seconds: its copy of a reply can look older than a parent with milliseconds.
- * So a parent from the same second counts as sent before, for each copy of the reply.
- */
-function isSentAfterSecondOf(m: ChatMessage, timestamp: number): boolean {
-  return Math.floor(m.timestamp / 1000) > Math.floor(timestamp / 1000);
+/** The radio gives whole seconds, MQTT and this app milliseconds. */
+function isSentInSecondOf(m: ChatMessage, timestamp: number): boolean {
+  return Math.floor(m.timestamp / 1000) === Math.floor(timestamp / 1000);
 }
 
 function latestMeshcoreMessageBefore(
@@ -381,8 +377,9 @@ function latestMeshcoreMessageBefore(
   for (const m of messages) {
     if (!matchesThread(m)) continue;
     if (m.emoji != null && m.replyId != null) continue;
-    // Callers pass only rows received before this one.
-    if (isSentAfterSecondOf(m, beforeTimestamp)) continue;
+    // Equal timestamps are allowed: channel/DM decoders round sender seconds to ms, so a parent
+    // and its reply often share a second. Callers pass only rows received before this one.
+    if (m.timestamp > beforeTimestamp) continue;
     if (!meshcoreBracketDisplayNamesMatch(targetName, m.sender_name)) continue;
     if (!best || m.timestamp > best.timestamp) best = m;
   }
@@ -469,7 +466,12 @@ export function findMeshcoreParentMessageForReply(
     if (threaded.length > 0) matches = threaded;
   }
   if (opts?.beforeTimestamp != null) {
-    matches = matches.filter((m) => !isSentAfterSecondOf(m, opts.beforeTimestamp!));
+    const before = matches.filter((m) => m.timestamp <= opts.beforeTimestamp!);
+    // With the radio's whole second, a reply can look older than the parent that it names.
+    matches =
+      before.length > 0
+        ? before
+        : matches.filter((m) => isSentInSecondOf(m, opts.beforeTimestamp!));
   }
   if (opts?.excludeSenderId != null && matches.length > 1) {
     const without = matches.filter((m) => m.sender_id !== opts.excludeSenderId);
@@ -1104,10 +1106,17 @@ function isCopyOfMeshcoreChannelMessage(
   row: ChatMessage,
   incoming: BuildMeshcoreChannelIncomingOpts,
 ): boolean {
-  if (row.meshcoreDedupeKey !== sanitizeMeshcoreChatWireText(incoming.rawText)) return false;
-  if (row.timestamp === incoming.timestamp) return true;
-  if (row.receivedVia === 'both' || row.receivedVia === incoming.receivedVia) return false;
-  return Math.abs(row.timestamp - incoming.timestamp) <= MESHCORE_CHANNEL_COPY_MAX_GAP_MS;
+  if (row.channel !== incoming.channel || !isSentInSecondOf(row, incoming.timestamp)) return false;
+  const wireText = sanitizeMeshcoreChatWireText(incoming.rawText);
+  if (row.meshcoreDedupeKey != null) return row.meshcoreDedupeKey === wireText;
+  // A row from the database does not have the wire text.
+  const { payload, bracketTargetName } = normalizeMeshcoreIncomingText(wireText);
+  return (
+    bracketTargetName != null &&
+    row.replyPreviewSender === bracketTargetName &&
+    row.sender_name === incoming.displayName &&
+    row.payload === payload
+  );
 }
 
 /**
@@ -1119,10 +1128,21 @@ export function parseMeshcoreChannelIncomingFromThread(
   prior: readonly ChatMessage[],
   opts: BuildMeshcoreChannelIncomingOpts,
 ): ChatMessage {
-  const others = prior.filter((row) => !isCopyOfMeshcoreChannelMessage(row, opts));
+  const copies = prior.filter((row) => isCopyOfMeshcoreChannelMessage(row, opts));
+  const others = prior.filter((row) => !copies.includes(row));
   const built = buildMeshcoreChannelIncomingMessage(others, opts);
   const parsed = applyMeshcoreReplyParentRefresh(built, others);
-  return parsed;
+  // Copies with different parents would show as two messages. A repeated radio copy has the raw
+  // text and no parent here, because PacketRouter has just stored it over the first one.
+  const copy = copies.find((row) => row.payload === parsed.payload);
+  if (!copy) return parsed;
+  return {
+    ...parsed,
+    emoji: copy.emoji,
+    replyId: copy.replyId,
+    replyPreviewText: copy.replyPreviewText,
+    replyPreviewSender: copy.replyPreviewSender,
+  };
 }
 
 /** Canonical **live** DM ingest (same contract as {@link parseMeshcoreChannelIncomingFromThread}). */
@@ -1373,7 +1393,7 @@ function findParentLaterInSecond(
   const { replyId, timestamp } = messages[index];
   if (replyId == null) return undefined;
   for (let i = index + 1; i < messages.length; i++) {
-    if (isSentAfterSecondOf(messages[i], timestamp)) return undefined;
+    if (!isSentInSecondOf(messages[i], timestamp)) return undefined;
     if (meshcoreMessageMatchesReplyKey(messages[i], replyId)) return messages[i];
   }
   return undefined;
