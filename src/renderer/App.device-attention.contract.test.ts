@@ -19,7 +19,9 @@ describe('App device attention ZapOff wiring (source contract)', () => {
       /activeNavSection\?\.id !== 'device'[\s\S]*?acknowledgeDeviceAttention\(protocol\)/,
     );
     expect(APP_SOURCE).toContain('subscribeDeviceAttentionAck');
-    const navSelectStart = APP_SOURCE.indexOf('const handleNavSectionSelect = useCallback');
+    const navSelectStart = APP_SOURCE.indexOf(
+      'const handleNavSectionSelect = useScopeSafeCallback',
+    );
     expect(navSelectStart).toBeGreaterThan(-1);
     const navSelectSlice = APP_SOURCE.slice(navSelectStart, navSelectStart + 800);
     expect(navSelectSlice).not.toContain('acknowledgeDeviceAttention');
