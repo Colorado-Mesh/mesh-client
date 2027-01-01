@@ -2,6 +2,7 @@ import { sanitizeMeshcoreOutgoingText } from '@/shared/utf8Text';
 
 import { compareChatReceiveOrder } from './chatReceiveOrder';
 import { normalizeMeshcoreGifOutboundWire } from './meshcoreGifWire';
+import { loadPersistedMeshcoreSelfNodeId } from './meshcoreLastSelfNodeId';
 import { orderMeshcoreDmsWithinSecond } from './meshcoreMessageOrder';
 import {
   findMeshcoreOneReactionParent,
@@ -335,7 +336,10 @@ export function meshcoreChannelRepairRawText(msg: ChatMessage): string {
 }
 
 export interface MeshcoreDisplayRepairOpts {
-  /** This radio's node number. Its own replies keep the parent picked in the composer. */
+  /**
+   * This radio's node number. Its own replies keep the parent picked in the composer. Without a
+   * connected radio it is 0, and the number of the last one counts.
+   */
   selfNodeId?: number | null;
 }
 
@@ -352,7 +356,9 @@ export function meshcoreChatMessagesForDisplay(
   const bySenderTime = [...messages].sort(
     (a, b) => a.timestamp - b.timestamp || compareMeshcoreDisplayTie(a, b),
   );
-  const repaired = repairMeshcoreDisplayMessages(orderMeshcoreDmsWithinSecond(bySenderTime), opts);
+  const repaired = repairMeshcoreDisplayMessages(orderMeshcoreDmsWithinSecond(bySenderTime), {
+    selfNodeId: opts.selfNodeId || loadPersistedMeshcoreSelfNodeId(),
+  });
   return orderMeshcoreDmsWithinSecond(
     repaired.sort((a, b) => compareChatReceiveOrder(a, b, compareMeshcoreDisplayTie)),
   );
