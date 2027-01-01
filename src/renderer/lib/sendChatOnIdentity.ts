@@ -51,7 +51,7 @@ import {
   addMeshcoreNodeContactToRadio,
   type MeshcoreRoomLoginPathSyncConn,
 } from './meshcoreRoomLoginPathSync';
-import { listChatMessagesFromStore } from './meshcoreStoreDedup';
+import { currentMeshcoreReplyTo, listChatMessagesFromStore } from './meshcoreStoreDedup';
 import type { SendResult } from './protocols/Protocol';
 import { useRelayCoverageStore } from './relayCoverage/relayCoverageStore';
 import {
@@ -296,7 +296,12 @@ export function sendChatOnIdentity(
   request: ChatSendRequest,
   notices: ChatSendNotices = {},
 ): string | null | undefined {
-  const { text, channelIndex, destination, destinationHash, replyTo, retryOfStoreId } = request;
+  const { text, channelIndex, destination, destinationHash, retryOfStoreId } = request;
+  const replyTo = currentMeshcoreReplyTo(
+    identityId,
+    destination != null ? -1 : channelIndex,
+    request.replyTo,
+  );
   // A lookup by id can miss (identity removed mid-send), whatever the record type says.
   const identity = useIdentityStore.getState().identities[identityId] as IdentityRecord | undefined;
   if (!identity) {

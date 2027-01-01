@@ -4,9 +4,11 @@ import { meshcoreMessageDedupeKey } from '../hooks/meshcore/meshcoreHookPreamble
 import {
   clearMeshcoreDedupeIndex,
   indexMeshcoreMessageForDedupe,
+  lookupMeshcoreChannelTimeMove,
   lookupMeshcoreMessageIdByDedupeKey,
   meshcoreDedupeIndexSize,
   rebuildMeshcoreDedupeIndex,
+  rememberMeshcoreChannelTimeMove,
   removeMeshcoreDedupeIndexByMessageIds,
 } from './meshcoreMessageDedupeIndex';
 import type { ChatMessage } from './types';
@@ -32,6 +34,14 @@ describe('meshcoreMessageDedupeIndex', () => {
     indexMeshcoreMessageForDedupe(IDENTITY, msg, id);
     expect(lookupMeshcoreMessageIdByDedupeKey(IDENTITY, meshcoreMessageDedupeKey(msg))).toBe(id);
     expect(meshcoreDedupeIndexSize(IDENTITY)).toBe(1);
+  });
+
+  it('forgets a moved message time with its identity', () => {
+    rememberMeshcoreChannelTimeMove(IDENTITY, 0, 347, 1_000);
+    expect(lookupMeshcoreChannelTimeMove(IDENTITY, 0, '347')).toBe(1_000);
+    expect(lookupMeshcoreChannelTimeMove(IDENTITY, 1, '347')).toBeUndefined();
+    clearMeshcoreDedupeIndex(IDENTITY);
+    expect(lookupMeshcoreChannelTimeMove(IDENTITY, 0, '347')).toBeUndefined();
   });
 
   it('rebuildMeshcoreDedupeIndex replaces bucket for identity', () => {
