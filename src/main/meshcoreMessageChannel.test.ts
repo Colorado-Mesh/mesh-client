@@ -672,6 +672,16 @@ describe('MeshCore message that the radio hears after MQTT', () => {
     expect(savedRows([mqttCopy, other, reaction, merged])[2].reply_id).toBe(reply_id);
   });
 
+  it('keeps an equal text that was sent more than 30 seconds later as a message of its own', () => {
+    const later = { ...merged, timestamp: MQTT_TIME + 30_001 };
+    expect(savedRows([mqttCopy, later]).map((row) => row.timestamp)).toEqual([
+      MQTT_TIME,
+      later.timestamp,
+    ]);
+    const within = { ...merged, timestamp: MQTT_TIME + 30_000 };
+    expect(savedRows([mqttCopy, within]).map((row) => row.timestamp)).toEqual([within.timestamp]);
+  });
+
   it('takes the time of a later copy from the radio', () => {
     const rows = savedRows([mqttCopy, { ...merged, timestamp: RADIO_TIME + 1_000 }, merged]);
     expect(rows.map((row) => row.timestamp)).toEqual([RADIO_TIME]);

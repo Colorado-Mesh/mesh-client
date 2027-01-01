@@ -115,8 +115,9 @@ function resaveMeshcoreRowWithOtherTime(
   const saved = db
     .prepareOnce(
       `SELECT id, timestamp, received_via FROM meshcore_messages ${inChannel} ${receipt} = @received_at ` +
-        'AND received_at = @received_at AND timestamp != @timestamp AND sender_id IS @sender_id ' +
-        'AND to_node IS @to_node AND reply_id IS @reply_id AND payload = @payload',
+        // Chat also joins equal texts that were sent minutes apart. Those keep their own rows.
+        'AND received_at = @received_at AND ABS(timestamp - @timestamp) BETWEEN 1 AND 30000 ' +
+        'AND sender_id IS @sender_id AND to_node IS @to_node AND reply_id IS @reply_id AND payload = @payload',
     )
     .get<{ id: number; timestamp: number; received_via: string | null }>(rowParams);
   if (!saved) return undefined;
