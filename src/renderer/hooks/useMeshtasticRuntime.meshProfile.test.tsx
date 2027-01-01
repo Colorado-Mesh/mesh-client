@@ -541,6 +541,28 @@ describe('useMeshtasticRuntime with mesh profiles', () => {
       expect(result.current.messages.map((m) => m.payload)).toEqual([]);
     });
 
+    it('after the switch to an empty profile while the saved Home messages are read', async () => {
+      sql.of(TRAVEL_ID).length = 0;
+      const result = await mountOnHome();
+      const homeRows = [...sql.of(HOME_ID)];
+      let answer!: () => void;
+      vi.mocked(window.electronAPI.db.getMessages).mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return homeRows;
+      });
+      act(() => {
+        result.current.refreshMessagesFromDb();
+      });
+
+      await switchTo(TRAVEL);
+      answer();
+      await settle();
+
+      expect(result.current.messages.map((m) => m.payload)).toEqual([]);
+    });
+
     it('and Home is exactly as it was after the switch back', async () => {
       const result = await mountOnHome();
       await switchTo(TRAVEL);

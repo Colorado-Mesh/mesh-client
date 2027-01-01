@@ -29,6 +29,7 @@ import {
   getActiveMeshProfileHistoryIdentityId,
   meshcoreDbIdentityId,
 } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
+import { getMeshProfileState } from '@/renderer/lib/meshProfiles/meshProfileStore';
 import {
   MESH_PROFILE_HISTORY_IDENTITY_EVENT,
   type MeshProfileHistoryIdentityDetail,
@@ -7144,6 +7145,7 @@ export function useMeshcoreRuntime() {
     async (nodeId: number) => {
       // The contact is deleted from the profile it is shown in, also when that is left meanwhile.
       const storeId = resolveMeshcoreStoreIdentityId();
+      const { activeProfileId } = getMeshProfileState();
       // Tombstone first so concurrent MQTT/stub merges cannot resurrect during awaits.
       markMeshcoreLocallyDeletedContact(nodeId);
       // Capture the live key before cache cleanup removes it from pubKeyMapRef.
@@ -7182,19 +7184,22 @@ export function useMeshcoreRuntime() {
       } else {
         // no pubKey: skip radio removal
       }
-      pubKeyMapRef.current.delete(nodeId);
-      // Remove the 6-byte prefix mapping too
-      for (const [prefix, id] of pubKeyPrefixMapRef.current) {
-        if (id === nodeId) {
-          pubKeyPrefixMapRef.current.delete(prefix);
-          break;
+      // After a profile switch these maps hold the contacts of the other profile.
+      if (resolveMeshcoreStoreIdentityId() === storeId) {
+        pubKeyMapRef.current.delete(nodeId);
+        // Remove the 6-byte prefix mapping too
+        for (const [prefix, id] of pubKeyPrefixMapRef.current) {
+          if (id === nodeId) {
+            pubKeyPrefixMapRef.current.delete(prefix);
+            break;
+          }
         }
+        setNodes((prev) => {
+          const next = new Map(prev);
+          next.delete(nodeId);
+          return next;
+        });
       }
-      setNodes((prev) => {
-        const next = new Map(prev);
-        next.delete(nodeId);
-        return next;
-      });
       if (storeId) {
         removeNode(storeId, nodeId);
         // Drop queued RF writes first so a flush cannot recreate the contact after the row is deleted.
@@ -7203,7 +7208,7 @@ export function useMeshcoreRuntime() {
       try {
         await window.electronAPI.db.deleteMeshcoreContact(meshcoreDbIdentityId(storeId), nodeId);
       } catch (e: unknown) {
-        clearMeshcoreLocallyDeletedContact(nodeId);
+        clearMeshcoreLocallyDeletedContact(nodeId, activeProfileId);
         console.warn(
           'mcL1252 [useMeshcoreRuntime] deleteMeshcoreContact error ' + errLikeToLogString(e),
         );
@@ -7219,17 +7224,24 @@ export function useMeshcoreRuntime() {
     setRawPackets([]);
   }, []);
 
+  /** `storeId`: the store bucket from before the clear, as the profile can be left meanwhile. */
   const applyMeshcoreContactRemoval = useCallback(
-    (removedNodeIds: number[], radioRemoveFailures: number) => {
+    (storeId: string | null, removedNodeIds: number[], radioRemoveFailures: number) => {
+      if (radioRemoveFailures > 0) {
+        pushAppToast(i18n.t('meshcore.errors.removeContactFailed'), 'warning');
+      }
       const removedIds = new Set(removedNodeIds);
+      if (storeId) {
+        for (const id of removedIds) removeNode(storeId, id);
+      }
+      // After a profile switch the maps below hold the contacts of the other profile.
+      if (resolveMeshcoreStoreIdentityId() !== storeId) return;
       setNodes((prev) => {
         const next = new Map(prev);
         for (const id of removedIds) next.delete(id);
         return next;
       });
-      const storeId = resolveMeshcoreStoreIdentityId();
       for (const id of removedIds) {
-        if (storeId) removeNode(storeId, id);
         pubKeyMapRef.current.delete(id);
         outPathMapRef.current.delete(id);
         radioContactPathLenByNodeRef.current.delete(id);
@@ -7245,14 +7257,12 @@ export function useMeshcoreRuntime() {
         for (const id of removedIds) next.delete(id);
         return next;
       });
-      if (radioRemoveFailures > 0) {
-        pushAppToast(i18n.t('meshcore.errors.removeContactFailed'), 'warning');
-      }
     },
     [resolveMeshcoreStoreIdentityId],
   );
 
   const clearAllRepeaters = useCallback(async () => {
+    const storeId = resolveMeshcoreStoreIdentityId();
     const dbIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
     let dbContacts: MeshcoreContactDbRow[];
     try {
@@ -7273,9 +7283,9 @@ export function useMeshcoreRuntime() {
       dbContacts,
       clearDbRepeaters: () => window.electronAPI.db.clearMeshcoreRepeaters(dbIdentityId),
     });
-    applyMeshcoreContactRemoval(removedNodeIds, radioRemoveFailures);
+    applyMeshcoreContactRemoval(storeId, removedNodeIds, radioRemoveFailures);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
-  }, [applyMeshcoreContactRemoval, nodes]);
+  }, [applyMeshcoreContactRemoval, nodes, resolveMeshcoreStoreIdentityId]);
 
   const clearAllRooms = useCallback(async () => {
     const sessionConn = connRef.current;
@@ -7311,7 +7321,11 @@ export function useMeshcoreRuntime() {
         clearDbRooms: () => window.electronAPI.db.clearMeshcoreRooms(dbIdentityId),
       });
       if (!sessionStillCurrent()) return;
-      applyMeshcoreContactRemoval(removedNodeIds, radioRemoveFailures);
+      applyMeshcoreContactRemoval(
+        resolveMeshcoreStoreIdentityId(),
+        removedNodeIds,
+        radioRemoveFailures,
+      );
       return;
     }
 
@@ -7332,9 +7346,13 @@ export function useMeshcoreRuntime() {
       },
     );
     if (!sessionStillCurrent()) return;
-    applyMeshcoreContactRemoval(removedNodeIds, radioRemoveFailures);
+    applyMeshcoreContactRemoval(
+      resolveMeshcoreStoreIdentityId(),
+      removedNodeIds,
+      radioRemoveFailures,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
-  }, [applyMeshcoreContactRemoval, nodes]);
+  }, [applyMeshcoreContactRemoval, nodes, resolveMeshcoreStoreIdentityId]);
 
   const clearStoredMeshcoreContacts = useCallback(async () => {
     const myId = myNodeNumRef.current;
@@ -12520,9 +12538,12 @@ export function useMeshcoreRuntime() {
   );
   const refreshNodesFromDb = useCallback(async () => {
     try {
+      const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
       const dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
         meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
       )) as MeshcoreDbContactRow[];
+      // These rows belong to a mesh profile that was left during the load.
+      if (getActiveMeshProfileHistoryIdentityId('meshcore') !== profileIdentityId) return;
       const nextMapRef: { map: Map<number, MeshNode> | null } = { map: null };
       setNodes((prev) => {
         const next = new Map(prev);
@@ -12555,9 +12576,12 @@ export function useMeshcoreRuntime() {
   const refreshMessagesFromDb = useCallback(
     async (opts?: { replaceFromDb?: boolean }) => {
       try {
+        const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
         const hydrateId =
           resolveMeshcoreStoreIdentityId() ?? meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
         const dbMsgs = await loadMeshcoreMessagesForHydration(hydrateId);
+        // These rows belong to a mesh profile that was left during the load.
+        if (getActiveMeshProfileHistoryIdentityId('meshcore') !== profileIdentityId) return;
         const mapped = repairMeshcoreHydratedMessages(
           mapMeshcoreDbRowsToChatMessages(dbMsgs),
           meshcoreRoomServerIdsFromNodes(readMeshcoreNodes().values()),

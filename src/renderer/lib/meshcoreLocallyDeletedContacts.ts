@@ -1,3 +1,4 @@
+import type { MeshProfileId } from '@/shared/hobbyistGapsContracts';
 import { MESH_PROFILE_DEFAULT_ID } from '@/shared/meshProfileIdentityIds';
 
 import { getMeshProfileState } from './meshProfiles/meshProfileStore';
@@ -9,7 +10,10 @@ import { getMeshProfileState } from './meshProfiles/meshProfileStore';
  * when a live `getContacts` / `fromRadio` apply includes the id).
  *
  * Persisted in localStorage so tombstones survive renderer restart before hydration. Each mesh
- * profile has its own set: another profile can still have the contact. Home keeps the plain key.
+ * profile has its own set: another profile can still have the contact.
+ *
+ * The plain key is from versions with one set for all profiles. It is only read: a profile that has
+ * no set of its own yet starts from it, or the contacts deleted there would come back.
  */
 const STORAGE_KEY = 'mesh-client:meshcoreLocallyDeletedContacts';
 
@@ -18,38 +22,39 @@ const MAX_MESHCORE_NODE_ID = 0xffffffff;
 
 const locallyDeletedByStorageKey = new Map<string, Set<number>>();
 
-function activeProfileStorageKey(): string {
-  const profileId = getMeshProfileState().activeProfileId ?? MESH_PROFILE_DEFAULT_ID;
-  return profileId === MESH_PROFILE_DEFAULT_ID ? STORAGE_KEY : `${STORAGE_KEY}:${profileId}`;
+function activeProfileId(): MeshProfileId | null {
+  return getMeshProfileState().activeProfileId;
+}
+
+function profileStorageKey(profileId: MeshProfileId | null): string {
+  return `${STORAGE_KEY}:${profileId ?? MESH_PROFILE_DEFAULT_ID}`;
 }
 
 function isValidMeshcoreTombstoneId(id: unknown): id is number {
   return typeof id === 'number' && Number.isInteger(id) && id >= 1 && id <= MAX_MESHCORE_NODE_ID;
 }
 
-function persistLocallyDeleted(): void {
+function persistLocallyDeleted(profileId: MeshProfileId | null): void {
   try {
-    const key = activeProfileStorageKey();
-    const ids = [...restoreMeshcoreLocallyDeletedContactsFromStorage()];
-    if (ids.length === 0) {
-      localStorage.removeItem(key);
-      return;
-    }
-    localStorage.setItem(key, JSON.stringify(ids));
+    // An empty set is saved too, or the next start would read the plain key again.
+    const ids = [...restoreMeshcoreLocallyDeletedContactsFromStorage(profileId)];
+    localStorage.setItem(profileStorageKey(profileId), JSON.stringify(ids));
   } catch (e) {
     console.debug('[meshcoreLocallyDeletedContacts] persist failed', e);
   }
 }
 
-/** The active mesh profile's tombstones, read from localStorage once. */
-export function restoreMeshcoreLocallyDeletedContactsFromStorage(): Set<number> {
-  const key = activeProfileStorageKey();
+/** The tombstones of a mesh profile (the active one by default), read from localStorage once. */
+export function restoreMeshcoreLocallyDeletedContactsFromStorage(
+  profileId = activeProfileId(),
+): Set<number> {
+  const key = profileStorageKey(profileId);
   const restored = locallyDeletedByStorageKey.get(key);
   if (restored) return restored;
   const locallyDeleted = new Set<number>();
   locallyDeletedByStorageKey.set(key, locallyDeleted);
   try {
-    const raw = localStorage.getItem(key);
+    const raw = localStorage.getItem(key) ?? localStorage.getItem(STORAGE_KEY);
     if (!raw) return locallyDeleted;
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return locallyDeleted;
@@ -67,14 +72,18 @@ export function restoreMeshcoreLocallyDeletedContactsFromStorage(): Set<number> 
 export function markMeshcoreLocallyDeletedContact(nodeId: number): void {
   if (isValidMeshcoreTombstoneId(nodeId)) {
     restoreMeshcoreLocallyDeletedContactsFromStorage().add(nodeId);
-    persistLocallyDeleted();
+    persistLocallyDeleted(activeProfileId());
   }
 }
 
-export function clearMeshcoreLocallyDeletedContact(nodeId: number): void {
+/** Pass the profile when the mark was made before an await: another one can be active by now. */
+export function clearMeshcoreLocallyDeletedContact(
+  nodeId: number,
+  profileId = activeProfileId(),
+): void {
   if (isValidMeshcoreTombstoneId(nodeId)) {
-    restoreMeshcoreLocallyDeletedContactsFromStorage().delete(nodeId);
-    persistLocallyDeleted();
+    restoreMeshcoreLocallyDeletedContactsFromStorage(profileId).delete(nodeId);
+    persistLocallyDeleted(profileId);
   }
 }
 
@@ -108,11 +117,12 @@ export function filterOutMeshcoreLocallyDeletedContacts<T>(nodes: Map<number, T>
   return next;
 }
 
-/** Test helper — clears the in-memory deleted sets and Home's storage. */
+/** Test helper — clears the in-memory deleted sets and their storage. */
 export function resetMeshcoreLocallyDeletedContactsForTests(): void {
+  const keys = [STORAGE_KEY, ...locallyDeletedByStorageKey.keys()];
   locallyDeletedByStorageKey.clear();
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    for (const key of keys) localStorage.removeItem(key);
   } catch (e: unknown) {
     console.debug('[renderer/lib/meshcoreLocallyDeletedContacts] catch:', e);
   }

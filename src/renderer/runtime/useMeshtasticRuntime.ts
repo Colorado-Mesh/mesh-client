@@ -5211,8 +5211,11 @@ export function useMeshtasticRuntime() {
 
   const refreshMessagesFromDb = useCallback(
     (opts?: { replaceFromDb?: boolean }) => {
+      const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshtastic');
       void loadMeshtasticMessagesFromDb(meshtasticDbIdentityId(meshtasticIdentityIdRef.current))
         .then((fromDb) => {
+          // These rows belong to a mesh profile that was left during the load.
+          if (getActiveMeshProfileHistoryIdentityId('meshtastic') !== profileIdentityId) return;
           console.debug(
             `[useMeshtasticRuntime] refreshMessagesFromDb: loaded ${fromDb.length} messages`,
           );

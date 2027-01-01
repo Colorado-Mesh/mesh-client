@@ -19,7 +19,10 @@ import {
   setMeshcoreTcpOpenHopDeadAccepted,
 } from '../lib/meshcore/meshcoreTcpInitBurst';
 import { resetMeshcoreColdStoreHydratedForTests } from '../lib/meshcoreColdStoreHydration';
-import { resetMeshcoreLocallyDeletedContactsForTests } from '../lib/meshcoreLocallyDeletedContacts';
+import {
+  isMeshcoreLocallyDeletedContact,
+  resetMeshcoreLocallyDeletedContactsForTests,
+} from '../lib/meshcoreLocallyDeletedContacts';
 import { ensureMeshProfileIdentitiesForProfile } from '../lib/meshProfiles/ensureMeshProfileIdentities';
 import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { bootstrapMeshProfiles, switchMeshProfile } from '../lib/meshProfiles/switchMeshProfile';
@@ -39,6 +42,7 @@ const SELF_PUBKEY = new Uint8Array(32).fill(0x5a);
 const rpc = vi.hoisted(() => ({
   getContacts: (): Promise<unknown> => Promise.resolve([]),
   removeContact: (): Promise<unknown> => Promise.resolve(),
+  waitingMessages: [] as unknown[],
 }));
 
 vi.mock('@liamcottle/meshcore.js', () => {
@@ -90,11 +94,12 @@ vi.mock('@liamcottle/meshcore.js', () => {
       });
     getContacts = () => rpc.getContacts();
     removeContact = () => rpc.removeContact();
+    resetPath = () => Promise.resolve();
     getChannels = () =>
       Promise.resolve([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);
     syncDeviceTime = () => Promise.resolve();
     syncNextMessage = () => Promise.resolve(null);
-    getWaitingMessages = () => Promise.resolve([]);
+    getWaitingMessages = () => Promise.resolve(rpc.waitingMessages.splice(0));
     getBatteryVoltage = vi.fn().mockResolvedValue({ batteryMilliVolts: 4200 });
     sendFloodAdvert = vi.fn().mockResolvedValue(undefined);
     sendCommandSendChannelTxtMsg = async () => {
@@ -545,30 +550,202 @@ describe('useMeshcoreRuntime with mesh profiles', () => {
     });
   });
 
-  it('a delete that the radio answers after the switch stays in the profile it was made in', async () => {
-    const result = await mountOnHome();
-    await switchTo(TRAVEL);
-    await connect(result);
-    let fail!: (error: Error) => void;
-    rpc.removeContact = () =>
-      new Promise((_resolve, reject) => {
-        fail = reject;
+  describe('work of the travel profile that ends after the switch to Home', () => {
+    let releases: (() => void)[] = [];
+    // A switch that still waits would block the switches of the next test.
+    afterEach(() => {
+      for (const release of releases) release();
+      releases = [];
+    });
+
+    /** What main or the radio answers is held back until `release`. */
+    function held<T>(answer: () => Promise<T>): { read: () => Promise<T>; release: () => void } {
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
       });
-    const deleted = await start(() => result.current.deleteNode(SHARED));
+      releases.push(release);
+      return {
+        read: async () => {
+          const value = await answer();
+          await released;
+          return value;
+        },
+        release,
+      };
+    }
 
-    await switchTo('home');
-    expect(deleted()).toBe('pending');
-    await act(async () => {
-      fail(new Error('write after end'));
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    await runFor(1);
+    /** Home as the panels show it, and as the runtime itself holds it. */
+    const homeIsWhole = (result: Runtime) => {
+      expect({
+        contacts: contacts().home,
+        messages: storeTexts(HOME_ID),
+        runtimeNodes: [...result.current.getNodes().values()].map((n) => n.long_name).sort(),
+        publicKeys: [...result.current.meshcorePubKeyHexByNodeId.keys()].sort(),
+        travelMessagesInRuntime: result.current.messages
+          .map((m) => m.payload)
+          .filter((text) => TRAVEL_TEXTS.includes(text)),
+      }).toEqual({
+        contacts: both(HOME_NAMES),
+        messages: HOME_TEXTS,
+        runtimeNodes: HOME_NAMES,
+        publicKeys: [HOME_ONLY, SHARED, ROOM, REPEATER],
+        travelMessagesInRuntime: [],
+      });
+    };
 
-    expect({ deleted: deleted(), ...contacts() }).toEqual({
-      deleted: 'done',
-      home: both(HOME_NAMES),
-      travel: both(['Repeater', 'Room', 'TravelOnly']),
+    const repeaterOnRadio = {
+      publicKey: Uint8Array.from([REPEATER, ...new Array<number>(31).fill(0)]),
+      type: REPEATER_CONTACT,
+    };
+
+    it.each<{
+      action: string;
+      act: (runtime: Runtime['current']) => Promise<void>;
+      left: string[];
+    }>([
+      {
+        action: 'deleting a contact',
+        act: (runtime) => runtime.deleteNode(SHARED),
+        left: ['Repeater', 'Room', 'TravelOnly'],
+      },
+      {
+        action: 'clearing the repeaters',
+        act: (runtime) => runtime.clearAllRepeaters(),
+        left: ['Room', 'Shared', 'TravelOnly'],
+      },
+    ])(
+      '$action, which the radio answers late, changes only travel',
+      async ({ act: work, left }) => {
+        const result = await mountOnHome();
+        await switchTo(TRAVEL);
+        await connect(result);
+        rpc.getContacts = () => Promise.resolve([repeaterOnRadio]);
+        const answer = held(() => Promise.resolve());
+        rpc.removeContact = async () => {
+          await answer.read();
+          throw new Error('write after end');
+        };
+        const ended = await start(() => work(result.current));
+        await runFor(1);
+
+        await switchTo('home');
+        expect(ended()).toBe('pending');
+        answer.release();
+        await runFor(1);
+
+        expect(ended()).toBe('done');
+        homeIsWhole(result);
+        expect(contacts().travel).toEqual(both(left));
+      },
+    );
+
+    it('a delete that the travel radio answers late leaves the contact on Home reachable', async () => {
+      const result = await mountOnHome();
+      await switchTo(TRAVEL);
+      await connect(result);
+      const answer = held(() => Promise.resolve());
+      rpc.removeContact = answer.read;
+      const ended = await start(() => result.current.deleteNode(SHARED));
+      await switchTo('home');
+      await connect(result);
+      expect(ended()).toBe('pending');
+
+      answer.release();
+      await runFor(1);
+
+      expect(ended()).toBe('done');
+      // Refused for a contact without a key.
+      expect(await act(() => result.current.resetContactPath(SHARED))).toBe(true);
+      // Its sender is found by the start of that key.
+      rpc.waitingMessages = [
+        {
+          contactMessage: {
+            pubKeyPrefix: Uint8Array.from([SHARED, 0, 0, 0, 0, 0]),
+            pathLen: 0,
+            txtType: 0,
+            senderTimestamp: Math.floor(Date.now() / 1000),
+            text: 'direct message',
+            snr: null,
+          },
+        },
+      ];
+      await act(() => result.current.syncWaitingMessages());
+      const received = Object.values(useMessageStore.getState().messages[HOME_ID] ?? {});
+      expect(received.find((m) => m.payload === 'direct message')?.from).toBe(SHARED);
     });
+
+    it('a delete that could not be saved is taken back on travel, not on Home', async () => {
+      const result = await mountOnHome();
+      await act(() => result.current.deleteNode(SHARED));
+      await switchTo(TRAVEL);
+      const { db } = window.electronAPI;
+      const failed = held(() => Promise.resolve());
+      vi.mocked(db.deleteMeshcoreContact).mockImplementationOnce(async () => {
+        await failed.read();
+        throw new Error('database is locked');
+      });
+      const ended = await start(() => result.current.deleteNode(SHARED));
+
+      await switchTo('home');
+      expect(ended()).toBe('pending');
+      failed.release();
+      await runFor(1);
+      const marked = { home: isMeshcoreLocallyDeletedContact(SHARED), travel: true };
+      await switchTo(TRAVEL);
+      marked.travel = isMeshcoreLocallyDeletedContact(SHARED);
+
+      expect({ ended: ended(), marked }).toEqual({
+        ended: 'done',
+        marked: { home: true, travel: false },
+      });
+      expect(contacts().travel).toEqual(both(TRAVEL_NAMES));
+    });
+
+    it.each<{ what: string; reload: (runtime: Runtime['current']) => Promise<void> }>([
+      { what: 'contacts', reload: (runtime) => runtime.refreshNodesFromDb() },
+      { what: 'messages', reload: (runtime) => runtime.refreshMessagesFromDb() },
+    ])('a reload of the saved $what puts nothing of travel into Home', async ({ reload }) => {
+      // Known only from its message, so the reload of the messages adds it to the contacts.
+      sql.of(TRAVEL_ID).messages[0].sender_id = 0x66;
+      sql.of(TRAVEL_ID).messages[0].sender_name = 'Chatter';
+      const result = await travelAfterDisconnect();
+      const { db } = window.electronAPI;
+      const contactRows = held(() => fromMain([...sql.of(TRAVEL_ID).contacts]));
+      const messageRows = held(() => fromMain([...sql.of(TRAVEL_ID).messages]));
+      vi.mocked(db.getMeshcoreContacts).mockImplementationOnce(contactRows.read);
+      vi.mocked(db.getMeshcoreMessagesForHydration).mockImplementationOnce(messageRows.read);
+      const ended = await start(() => reload(result.current));
+
+      await switchTo('home');
+      expect(ended()).toBe('pending');
+      contactRows.release();
+      messageRows.release();
+      await runFor(1);
+
+      expect(ended()).toBe('done');
+      homeIsWhole(result);
+    });
+  });
+
+  it('a contact deleted on travel before each profile had its own marks stays deleted', async () => {
+    localStorage.setItem(
+      'mesh-client:meshcoreLocallyDeletedContacts',
+      JSON.stringify([TRAVEL_ONLY]),
+    );
+    sql.of(TRAVEL_ID).contacts = sql
+      .of(TRAVEL_ID)
+      .contacts.filter((c) => c.node_id !== TRAVEL_ONLY);
+    sql.addMessage(TRAVEL_ID, {
+      payload: 'older travel chat',
+      sender_id: TRAVEL_ONLY,
+      sender_name: 'TravelOnly',
+    });
+    await mountOnHome();
+
+    await switchTo(TRAVEL);
+
+    expect(contacts().travel).toEqual(both(['Repeater', 'Room', 'Shared']));
   });
 
   it('a contact deleted on travel is still there when the app starts on Home', async () => {

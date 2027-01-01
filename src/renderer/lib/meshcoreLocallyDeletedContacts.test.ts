@@ -11,8 +11,11 @@ import {
 } from './meshcoreLocallyDeletedContacts';
 import { setMeshProfileState } from './meshProfiles/meshProfileStore';
 
+/** What localStorage holds; `restart` keeps it. */
+let store: Map<string, string>;
+
 function stubLocalStorage(): void {
-  const store = new Map<string, string>();
+  store = new Map();
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => store.get(key) ?? null,
     setItem: (key: string, value: string) => {
@@ -31,6 +34,19 @@ function stubLocalStorage(): void {
   } satisfies Storage);
 }
 
+/** Cold start: wipe memory, keep storage. */
+function restart(): void {
+  const saved = [...store];
+  resetMeshcoreLocallyDeletedContactsForTests();
+  for (const [key, value] of saved) store.set(key, value);
+}
+
+/** Which of the contacts 0x11, 0x22 and 0x33 count as deleted on a mesh profile. */
+function deletedOn(activeProfileId: string): number[] {
+  setMeshProfileState({ activeProfileId });
+  return [0x11, 0x22, 0x33].filter(isMeshcoreLocallyDeletedContact);
+}
+
 describe('meshcoreLocallyDeletedContacts', () => {
   beforeEach(() => {
     stubLocalStorage();
@@ -47,23 +63,53 @@ describe('meshcoreLocallyDeletedContacts', () => {
     setMeshProfileState({ activeProfileId: 'travel' });
     markMeshcoreLocallyDeletedContact(0x22);
     markMeshcoreLocallyDeletedContact(0x33);
-    const deletedOn = (activeProfileId: string) => {
-      setMeshProfileState({ activeProfileId });
-      return [0x11, 0x22, 0x33].filter(isMeshcoreLocallyDeletedContact);
-    };
     expect({ home: deletedOn('home'), travel: deletedOn('travel') }).toEqual({
       home: [0x11],
       travel: [0x22, 0x33],
     });
 
-    // Cold start: wipe memory, keep storage. The reset also empties Home's key.
-    const saved = localStorage.getItem('mesh-client:meshcoreLocallyDeletedContacts');
-    resetMeshcoreLocallyDeletedContactsForTests();
-    localStorage.setItem('mesh-client:meshcoreLocallyDeletedContacts', saved!);
+    restart();
 
     expect({ home: deletedOn('home'), travel: deletedOn('travel') }).toEqual({
       home: [0x11],
       travel: [0x22, 0x33],
+    });
+  });
+
+  describe('with the contacts deleted in a version that had one set for all profiles', () => {
+    beforeEach(() => {
+      localStorage.setItem('mesh-client:meshcoreLocallyDeletedContacts', JSON.stringify([0x11]));
+    });
+
+    it('keeps them deleted on every profile', () => {
+      expect({ home: deletedOn('home'), travel: deletedOn('travel') }).toEqual({
+        home: [0x11],
+        travel: [0x11],
+      });
+    });
+
+    it('does not bring one back that a radio of the profile listed again', () => {
+      setMeshProfileState({ activeProfileId: 'travel' });
+      clearMeshcoreLocallyDeletedContact(0x11);
+
+      restart();
+
+      expect({ home: deletedOn('home'), travel: deletedOn('travel') }).toEqual({
+        home: [0x11],
+        travel: [],
+      });
+    });
+
+    it('does not add one deleted on Home later to a profile that is opened after that', () => {
+      setMeshProfileState({ activeProfileId: 'home' });
+      markMeshcoreLocallyDeletedContact(0x22);
+
+      expect(deletedOn('travel')).toEqual([0x11]);
+      restart();
+      expect({ home: deletedOn('home'), travel: deletedOn('travel') }).toEqual({
+        home: [0x11, 0x22],
+        travel: [0x11],
+      });
     });
   });
 
@@ -85,11 +131,7 @@ describe('meshcoreLocallyDeletedContacts', () => {
 
   it('persists tombstones across restart so stale messages cannot recreate contacts', () => {
     markMeshcoreLocallyDeletedContact(0x3456789a);
-    const saved = localStorage.getItem('mesh-client:meshcoreLocallyDeletedContacts');
-    expect(saved).toBeTruthy();
-    // Simulate cold start: wipe memory, keep storage.
-    resetMeshcoreLocallyDeletedContactsForTests();
-    localStorage.setItem('mesh-client:meshcoreLocallyDeletedContacts', saved!);
+    restart();
     restoreMeshcoreLocallyDeletedContactsFromStorage();
     expect(shouldApplyMeshcoreContact(0x3456789a)).toBe(false);
     const stubbed = filterOutMeshcoreLocallyDeletedContacts(
