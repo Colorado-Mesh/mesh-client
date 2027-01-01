@@ -135,6 +135,13 @@ export function notifyMeshcoreTcpLiveForUserTx(): void {
   }
 }
 
+/** A command waited for its radio, and the user picked another one or disconnected. */
+export class MeshcoreRadioLeftError extends Error {
+  constructor() {
+    super('Not connected to radio');
+  }
+}
+
 /** Reject waiters (reconnect exhausted / aborted). */
 export function rejectMeshcoreTcpLiveForUserTx(err: Error): void {
   const waiters = tcpLiveWaiters;

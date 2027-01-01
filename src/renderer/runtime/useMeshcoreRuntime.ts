@@ -306,6 +306,7 @@ import {
   isMeshcoreTcpOpenHopDeadAccepted,
   MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS,
   MESHCORE_TCP_USER_TX_LIVE_TIMEOUT_MS,
+  MeshcoreRadioLeftError,
   type MeshcoreUserTxOptions,
   notifyMeshcoreTcpLiveForUserTx,
   pauseMeshcoreTcpLiveDeadline,
@@ -1556,7 +1557,7 @@ function limitMeshcoreSetupReply<T>(reply: Promise<T>, label: string): Promise<T
 
 /** The user left the radio these commands wait for: the next one must never get them. */
 function endWaitingMeshcoreUserTx(): void {
-  rejectMeshcoreTcpLiveForUserTx(new Error('Not connected to radio'));
+  rejectMeshcoreTcpLiveForUserTx(new MeshcoreRadioLeftError());
 }
 
 function readMeshcoreFloodScopeHashtagSetting(): string {
@@ -5951,7 +5952,7 @@ export function useMeshcoreRuntime() {
       const session = meshcoreRadioSessionRef.current;
       /** Leaving the radio can itself fail the first write. Its retry must not reach the next one. */
       const assertSameRadio = (): void => {
-        if (meshcoreRadioSessionRef.current !== session) throw new Error('Not connected to radio');
+        if (meshcoreRadioSessionRef.current !== session) throw new MeshcoreRadioLeftError();
       };
       // Mid-session dead bridge (not OpenHop): reconnect then run op after live window.
       if (!openHopIntent) {

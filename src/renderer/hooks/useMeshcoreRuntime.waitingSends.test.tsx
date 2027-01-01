@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 
 import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 
+import { resetAutoResendForTests, startAutoResend } from '../lib/autoResend/autoResendController';
 import { getIdentityChatMessages } from '../lib/identityStoreReads';
 import {
   isMeshcoreTcpOpenHopDeadAccepted,
@@ -530,6 +531,86 @@ describe('a MeshCore command that waits for its TCP link', () => {
         expect(endedAt).toBe('Not connected to radio');
       },
     );
+  });
+
+  it.each(['closesBefore', 'closesAfter'] as const)(
+    'a message is not repeated when the reconnected link %s it, and the next one goes out',
+    async (closes) => {
+      await readyOnRadioA(true);
+      await act(async () => {
+        runtime.current.onPowerResume();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      bridge[closes] = COMMAND.channelText;
+      const ended = await start(commands['a chat message']);
+      await runUntil(() => ended() !== 'pending');
+      bridge[closes] = null;
+      await advance(60_000);
+
+      expect(['pending', 'done']).not.toContain(ended());
+      expect(got('radio-a')).toEqual(closes === 'closesAfter' ? ['channel:later'] : []);
+      expect(runtime.current.state.status).toBe('configured');
+
+      got('radio-a').length = 0;
+      const next = await start(() => runtime.current.sendMessage('next', 0));
+      await runUntil(() => next() !== 'pending');
+      expect(next()).toBe('done');
+      expect(got('radio-a')).toEqual(['channel:next']);
+    },
+  );
+
+  describe('with automatic resends', () => {
+    let stop: () => void;
+    beforeEach(() => {
+      stop = startAutoResend(
+        (_protocol, args) => sendChatOnIdentity(HOME_ID, args),
+        () => 'meshcore',
+      );
+    });
+    afterEach(() => {
+      stop();
+      resetAutoResendForTests();
+    });
+
+    const sendDm = () =>
+      sendChatOnIdentity(HOME_ID, { text: 'later', channelIndex: 0, destination: CONTACT });
+    const dm = () => getIdentityChatMessages(HOME_ID).find((m) => m.payload === 'later');
+
+    const cases = Object.keys(leaves).flatMap((leave) => [
+      [leave, 'waits for the link'],
+      [leave, 'waits for the radio to take it'],
+    ]);
+    it.each(cases)(
+      'a direct message is not resent when the user %s while it %s',
+      async (leave, when) => {
+        await readyOnRadioA(true);
+        if (when === 'waits for the radio to take it') bridge.stuckOn = COMMAND.dm;
+        sendDm();
+        await runUntil(() => bridge.hasStuckWrite, bridge.stuckOn === null ? 0.25 : 30);
+        expect(bridge.hasStuckWrite).toBe(bridge.stuckOn !== null);
+
+        const left = await start(leaves[leave]);
+        bridge.stuckOn = null;
+        await runUntil(() => left() !== 'pending');
+        if (leave !== 'picks another radio') await connectTo('radio-b');
+        await advance(300_000);
+
+        expect(got('radio-b')).toEqual([]);
+        expect(dm()).toMatchObject({ status: 'failed', error: 'Not connected to radio' });
+      },
+    );
+
+    it('a direct message that the same radio missed is resent to it', async () => {
+      await readyOnRadioA(true);
+      bridge.reachable = () => false;
+      sendDm();
+      await runUntil(() => dm()?.status === 'failed');
+      expect(got('radio-a')).toEqual([]);
+
+      bridge.reachable = () => true;
+      await runUntil(() => got('radio-a').length > 0);
+      expect(got('radio-a')).toEqual(['dm:later']);
+    });
   });
 
   describe('on an OpenHop link that reopens', () => {
