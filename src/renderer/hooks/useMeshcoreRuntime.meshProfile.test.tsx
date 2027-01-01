@@ -823,6 +823,41 @@ describe('useMeshcoreRuntime with mesh profiles', () => {
       );
     });
 
+    it('an import, when the saved contacts come late, changes only what is saved of travel', async () => {
+      const result = await travelAfterDisconnect();
+      const { db, meshcore } = window.electronAPI;
+      vi.mocked(meshcore.openJsonFile).mockResolvedValueOnce(
+        JSON.stringify([
+          { name: 'Imported', public_key: keyHex(0x77) },
+          { name: 'Renamed', public_key: keyHex(SHARED) },
+        ]),
+      );
+      const contactRows = held(() => fromMain([...sql.of(TRAVEL_ID).contacts]));
+      vi.mocked(db.getMeshcoreContacts).mockImplementationOnce(contactRows.read);
+      const importedAt = Math.floor(Date.now() / 1000);
+      const ended = await start(() => result.current.importContacts());
+
+      await switchTo('home');
+      expect(ended()).toBe('pending');
+      contactRows.release();
+      await runFor(1);
+
+      expect(ended()).toBe('done');
+      homeIsWhole(result);
+      expect(sql.names(TRAVEL_ID)).toEqual([
+        'Imported',
+        'Renamed',
+        'Repeater',
+        'Room',
+        'TravelOnly',
+      ]);
+      // A known contact was not heard at the time of the import.
+      const lastAdvert = (id: number) =>
+        sql.of(TRAVEL_ID).contacts.find((c) => c.node_id === id)?.last_advert;
+      expect(lastAdvert(SHARED)).toBe(1_790_000_000);
+      expect(lastAdvert(0x77)).toBeGreaterThanOrEqual(importedAt);
+    });
+
     it('a reload of the saved contacts after the switch shows what was added to Home', async () => {
       const result = await mountOnHome();
       await switchTo(TRAVEL);

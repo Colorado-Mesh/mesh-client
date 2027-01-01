@@ -11810,12 +11810,13 @@ export function useMeshcoreRuntime() {
     }
 
     if (validEntries.length > 0) {
+      const storeId = resolveMeshcoreStoreIdentityId();
       skipMountDbHydrationCommitRef.current = true;
       const importSec = Math.floor(Date.now() / 1000);
       let dbRows: { node_id: number; last_advert: number | null; hops_away: number | null }[] = [];
       try {
         dbRows = (await window.electronAPI.db.getMeshcoreContacts(
-          meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+          meshcoreDbIdentityId(storeId),
         )) as {
           node_id: number;
           last_advert: number | null;
@@ -11832,7 +11833,7 @@ export function useMeshcoreRuntime() {
       /** Built inside `setNodes` so we read merged `last_heard` before the store catches up. */
       const lastAdvertForDbByNodeId = new Map<number, number>();
 
-      setNodes((prev) => {
+      const addImported = (prev: Map<number, MeshNode>): Map<number, MeshNode> => {
         const next = new Map(prev);
         for (const { nodeId, name, pubKey, latitude, longitude } of validEntries) {
           const existing = next.get(nodeId);
@@ -11881,23 +11882,24 @@ export function useMeshcoreRuntime() {
             rowPrior != null && rowPrior > 0 ? rowPrior : uiPriorSec > 0 ? uiPriorSec : importSec;
           lastAdvertForDbByNodeId.set(nodeId, lastAdvertForDb);
         }
-        const syncId = resolveMeshcoreStoreIdentityId();
-        if (syncId) {
-          syncNodesMapToIdentityStore(syncId, next);
+        if (storeId) {
+          syncNodesMapToIdentityStore(storeId, next);
         }
         return next;
-      });
+      };
+      // After a profile switch the runtime holds the contacts of the other profile.
+      if (resolveMeshcoreStoreIdentityId() === storeId) setNodes(addImported);
 
-      const storeId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
       for (const { nodeId, name, pubKey, latitude, longitude } of validEntries) {
         const publicKeyHex = Array.from(pubKey)
           .map((b) => b.toString(16).padStart(2, '0'))
           .join('');
         const hasImportGps = latitude != null && longitude != null;
-        const lastAdvertForDb = lastAdvertForDbByNodeId.get(nodeId) ?? importSec;
+        const lastAdvertForDb =
+          lastAdvertForDbByNodeId.get(nodeId) ?? dbLastAdvertById.get(nodeId) ?? importSec;
         void window.electronAPI.db
           .saveMeshcoreContact({
-            identity_id: storeId,
+            identity_id: meshcoreDbIdentityId(storeId),
             node_id: nodeId,
             public_key: publicKeyHex,
             adv_name: null,
