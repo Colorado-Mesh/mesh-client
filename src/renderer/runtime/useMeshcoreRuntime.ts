@@ -716,6 +716,7 @@ import {
 } from '../lib/serialPortAutoRediscovery';
 import {
   bindSerialClaimAttemptEpoch,
+  forgetLentPort,
   forgetLostSerialPort,
   getSerialOpenHold,
   noteConnectFailed,
@@ -4932,6 +4933,7 @@ export function useMeshcoreRuntime() {
         meshcoreReopeningIdentityRef.current = null;
       }
       if (!opts?.preserveReconnectState) {
+        forgetLentPort('meshcore');
         meshcoreConnectRequestRef.current += 1;
         if (!opts?.openHopUserTxReopen) {
           meshcoreRadioSessionRef.current += 1;
@@ -5251,7 +5253,7 @@ export function useMeshcoreRuntime() {
   );
 
   const finalizeDriverDisconnect = useCallback(
-    async (opts?: { disconnectDriver?: boolean }) => {
+    async (opts?: { disconnectDriver?: boolean; isLent?: boolean }) => {
       const disconnectDriver = opts?.disconnectDriver !== false;
       meshcoreExplicitDisconnectRef.current = true;
       meshcoreRadioSessionRef.current += 1;
@@ -5265,7 +5267,7 @@ export function useMeshcoreRuntime() {
       meshcoreDeviceConfiguredRef.current = false;
       initChannelsReadyRef.current = false;
       meshcoreConnectionParamsRef.current = null;
-      noteDisconnected('meshcore');
+      noteDisconnected('meshcore', opts);
       // Sticky suppress survives user disconnect so the next Meshtastic configure still
       // skips the companion ghost until a non-BLE transport (or Forget) clears it.
       prearmMeshcoreBleMacSuppressionFromStorage(resolveLastBlePeripheralId('meshcore') ?? null);
@@ -12926,7 +12928,7 @@ export function useMeshcoreRuntime() {
     if (!keepsSession()) latchExplicitDisconnect();
     await releasePublishedSerialOpenHold('meshcore');
     if (keepsSession()) return;
-    await finalizeDriverDisconnect({ disconnectDriver: true });
+    await finalizeDriverDisconnect({ disconnectDriver: true, isLent: true });
   };
 
   useEffect(() => {

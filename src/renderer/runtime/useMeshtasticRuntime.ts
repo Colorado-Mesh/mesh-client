@@ -322,6 +322,7 @@ import {
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
 import {
+  forgetLentPort,
   forgetLostSerialPort,
   getSerialOpenHold,
   noteConnectFailed,
@@ -3359,6 +3360,7 @@ export function useMeshtasticRuntime() {
       blePeripheralId?: string,
       lastSerialPortId?: string | null,
     ): Promise<number | null> => {
+      forgetLentPort('meshtastic');
       clearConfigureTimeout();
       clearPostCommitRebootRecovery();
       deviceConfiguredRef.current = false;
@@ -3699,7 +3701,7 @@ export function useMeshtasticRuntime() {
   );
 
   const finalizeDriverDisconnect = useCallback(
-    async (opts?: { disconnectDriver?: boolean }) => {
+    async (opts?: { disconnectDriver?: boolean; isLent?: boolean }) => {
       const disconnectDriver = opts?.disconnectDriver !== false;
       clearConfigureTimeout();
       clearPostCommitRebootRecovery();
@@ -3720,7 +3722,7 @@ export function useMeshtasticRuntime() {
       reconnectGenerationRef.current++;
       meshtasticRfReconnectRef.current.cancel();
       connectionParamsRef.current = null;
-      noteDisconnected('meshtastic');
+      noteDisconnected('meshtastic', opts);
 
       const device = deviceRef.current;
       deviceRef.current = null;
@@ -5999,7 +6001,7 @@ export function useMeshtasticRuntime() {
     }
     await releasePublishedSerialOpenHold('meshtastic');
     if (keepsSession()) return;
-    await finalizeDriverDisconnect({ disconnectDriver: true });
+    await finalizeDriverDisconnect({ disconnectDriver: true, isLent: true });
   };
 
   useEffect(() => {

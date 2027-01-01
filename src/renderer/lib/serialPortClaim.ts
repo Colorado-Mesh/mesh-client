@@ -96,10 +96,13 @@ const lastUsedPorts = new Map<MeshProtocol, SerialPort>();
 const workingPorts = new Map<MeshProtocol, SerialPort>();
 
 /**
- * Protocols that have given their radio to a connect of another one, `to`. That one has neither
- * failed nor got an answer yet.
+ * Protocols that give or have given their radio to a connect of another one, `to`. That one has
+ * neither failed nor got an answer yet, and the user has not done anything with the lender since.
  */
-const lentPorts = new Map<MeshProtocol, { to: MeshProtocol; takeBack: () => void }>();
+const lentPorts = new Map<
+  MeshProtocol,
+  { to: MeshProtocol; takeBack: () => void; isClosing: boolean }
+>();
 
 /** How often the user has started or ended a connect of each protocol. */
 const startedConnects = new Map<MeshProtocol, number>();
@@ -153,8 +156,8 @@ export function noteSerialPortUser(protocol: MeshProtocol, port: SerialPort): vo
 
 /** The connect of `protocol` is over. Whoever has lent it a radio gets that back. */
 function giveBackPort(protocol: MeshProtocol): void {
-  for (const [lender, { to, takeBack }] of lentPorts) {
-    if (to !== protocol) continue;
+  for (const [lender, { to, takeBack, isClosing }] of lentPorts) {
+    if (to !== protocol || isClosing) continue;
     lentPorts.delete(lender);
     takeBack();
   }
@@ -167,11 +170,16 @@ export function noteConnectFailed(protocol: MeshProtocol): void {
   giveBackPort(protocol);
 }
 
-/** The user has disconnected `protocol`, or has picked its radio for another one. */
-export function noteDisconnected(protocol: MeshProtocol): void {
+/** The user does something else with `protocol`, so it does not get back what it has lent. */
+export function forgetLentPort(protocol: MeshProtocol): void {
+  lentPorts.delete(protocol);
+}
+
+/** The user has disconnected `protocol`, or with `isLent` has picked its radio for another one. */
+export function noteDisconnected(protocol: MeshProtocol, opts?: { isLent?: boolean }): void {
   startedConnects.set(protocol, (startedConnects.get(protocol) ?? 0) + 1);
   workingPorts.delete(protocol);
-  lentPorts.delete(protocol);
+  if (!opts?.isLent) forgetLentPort(protocol);
   giveBackPort(protocol);
 }
 
@@ -188,7 +196,6 @@ export function startSerialPortUse(
     unansweredPorts.delete(protocol);
     lastUsedPorts.delete(protocol);
     startedConnects.set(protocol, (startedConnects.get(protocol) ?? 0) + 1);
-    lentPorts.delete(protocol);
     giveBackPort(protocol);
   }
   const connect = startedConnects.get(protocol);
@@ -487,13 +494,14 @@ export async function releaseConflictingSerialSessionsUnlocked(
       cancelProtocolRfAutoConnect(protocol);
       const isInUse = lastUsedPorts.has(protocol) && isStillWanted(protocol);
       const takeBack = isInUse && target.rememberLink?.();
+      const loan = takeBack && { to: claimingProtocol, takeBack, isClosing: true };
+      if (loan) lentPorts.set(protocol, loan);
       try {
         // Runs inside the claimer's ConnectionDriver.connect: see serialClaimPeerRelease.
         await runSerialClaimPeerRelease(protocol, releaseHold);
         // It can still be wanted: only an older link was on the port then.
-        if (takeBack && !isStillWanted(protocol)) {
-          lentPorts.set(protocol, { to: claimingProtocol, takeBack });
-        }
+        if (isStillWanted(protocol)) forgetLentPort(protocol);
+        if (loan) loan.isClosing = false;
       } catch (e) {
         console.warn(
           `mcL1139 [serialPortClaim] ${protocol} releaseHold failed for ${claimingProtocol}: ${errLikeToLogString(e)}`,

@@ -23,6 +23,7 @@ import { MESH_PROFILE_DEFAULT_ID } from '@/shared/meshProfileIdentityIds';
 import { latchHiddenProtocolStop } from '../lib/hiddenProtocolStop';
 import { saveLastConnection } from '../lib/lastConnectionStorage';
 import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
+import { disconnectRfAndClearChannelsForMeshProfileSwitch } from '../lib/meshProfiles/meshProfileSwitchTeardown';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
 import {
   beginProtocolSerialRfAutoConnectAttempt,
@@ -1780,6 +1781,16 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
         expect(getSerialOpenHold(second)).toBe(radio2);
       });
 
+      it(`is not for ${first} when the user connects that over TCP before it has answered ${second}`, async () => {
+        await openWithoutAnswer();
+        const overNetwork = await overTcp(first);
+        await advance(60_000);
+
+        expect(overNetwork()).toBe('connected');
+        expect(users()[first]).toBe('configured');
+        expect(getSerialOpenHold(first)).toBeNull();
+      });
+
       it(`is for ${second} when it restarts there before its first answer`, async () => {
         await openWithoutAnswer();
         radio1.firmware = null;
@@ -1860,6 +1871,47 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
         await advance(30_000);
 
         expect(users()).toEqual({ [first]: 'disconnected', [second]: 'disconnected', radio1: [] });
+      },
+    );
+
+    /** What the user does with `first` while the port is on its way to `second`. */
+    const leave = {
+      disconnects: () => start(() => app.current.disconnect(first)),
+      'turns off': () =>
+        start(() => {
+          latchHiddenProtocolStop(first);
+          return app.current.disconnect(first);
+        }),
+      'switches the mesh profile of': () => start(disconnectRfAndClearChannelsForMeshProfileSwitch),
+      'connects over TCP': () => overTcp(first),
+    };
+    // A mesh profile is not for MeshCom.
+    const ways = (Object.keys(leave) as (keyof typeof leave)[]).filter(
+      (way) => first !== 'meshcom' || way !== 'switches the mesh profile of',
+    );
+    it.each(ways.flatMap((way) => ['', ' slowly'].map((slowly) => ({ way, slowly }))))(
+      `is not opened when the user $way ${first} while it closes$slowly`,
+      async ({ way, slowly }) => {
+        const closed = slowly ? closeSlowly() : null;
+        radio1.broken = true;
+        const connect = await overUsb(second, radio1);
+        if (closed) await runUntil(() => closed.mock.calls.length > 0);
+        await advance(closed ? 500 : 1_600);
+        const left = await leave[way]();
+        await runUntil(() => connect() !== 'pending' && left() !== 'pending');
+        radio1.broken = false;
+        const opened = vi.spyOn(radio1, 'open');
+        await advance(40_000);
+        await disconnect(second);
+        await sleepAndWake();
+        await advance(30_000);
+
+        expect(left()).toBe('connected');
+        expect(opened).not.toHaveBeenCalled();
+        expect(users()).toMatchObject({
+          [first]: way === 'connects over TCP' ? 'configured' : 'disconnected',
+          radio1: [],
+        });
       },
     );
 

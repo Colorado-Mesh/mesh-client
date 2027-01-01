@@ -90,6 +90,7 @@ import {
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
 import {
+  forgetLentPort,
   forgetLostSerialPort,
   getSerialOpenHold,
   noteConnectFailed,
@@ -526,6 +527,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     async (type: MeshcomRfTransportType, opts?: { preserveReconnectState?: boolean }) => {
       explicitDisconnectRef.current = false;
       if (!opts?.preserveReconnectState) {
+        forgetLentPort('meshcom');
         rfReconnectRef.current.cancel();
         reconnectAttemptRef.current = 0;
         isReconnectingRef.current = false;
@@ -557,7 +559,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
   );
 
   const finalizeDriverDisconnect = useCallback(
-    async (opts?: { disconnectDriver?: boolean }) => {
+    async (opts?: { disconnectDriver?: boolean; isLent?: boolean }) => {
       explicitDisconnectRef.current = true;
       const openGen = ++rfOpenGenerationRef.current;
       rfReconnectRef.current.cancel();
@@ -573,7 +575,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       driverIdentityIdRef.current = null;
       connectionParamsRef.current = null;
       lastRfTransportIdRef.current = null;
-      noteDisconnected('meshcom');
+      noteDisconnected('meshcom', opts);
       if (opts?.disconnectDriver !== false && driverId) {
         await connectionDriver.disconnect(driverId).catch((e: unknown) => {
           console.debug('[useMeshcomRuntime] disconnect ' + errLikeToLogString(e));
@@ -1573,7 +1575,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       await releasePublishedSerialOpenHold('meshcom');
       // The port can take a while, and the user can pick another radio meanwhile.
       if (!pickedAnother()) {
-        await finalizeDriverDisconnect({ disconnectDriver: true });
+        await finalizeDriverDisconnect({ disconnectDriver: true, isLent: true });
         return;
       }
     }
