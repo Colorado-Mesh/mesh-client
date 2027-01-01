@@ -16,6 +16,7 @@ import {
 } from './meshcoreUtils';
 import { isReactionPickerEmojiGlyph, normalizeReactionEmoji } from './reactions';
 import { truncateReplyPreviewText } from './replyPreview';
+import { MESHCORE_CHANNEL_COPY_MAX_GAP_MS } from './timeConstants';
 
 export { meshcoreMessageMatchesReplyKey };
 import type { ChatMessage, MeshNode } from './types';
@@ -1091,6 +1092,17 @@ function applyMeshcoreReplyParentRefresh(
   return refreshMeshcoreReplyParent(msg, prior);
 }
 
+/** An earlier copy of the incoming message. Without this check it is the author's latest message. */
+function isCopyOfMeshcoreChannelMessage(
+  row: ChatMessage,
+  incoming: BuildMeshcoreChannelIncomingOpts,
+): boolean {
+  if (row.meshcoreDedupeKey !== sanitizeMeshcoreChatWireText(incoming.rawText)) return false;
+  if (row.timestamp === incoming.timestamp) return true;
+  if (row.receivedVia === 'both' || row.receivedVia === incoming.receivedVia) return false;
+  return Math.abs(row.timestamp - incoming.timestamp) <= MESHCORE_CHANNEL_COPY_MAX_GAP_MS;
+}
+
 /**
  * Canonical **live** channel ingest: parse raw wire text once against a sorted store thread,
  * resolve reply parent, return the row to persist. Callers must pass store-backed `prior`
@@ -1100,8 +1112,9 @@ export function parseMeshcoreChannelIncomingFromThread(
   prior: readonly ChatMessage[],
   opts: BuildMeshcoreChannelIncomingOpts,
 ): ChatMessage {
-  const built = buildMeshcoreChannelIncomingMessage(prior, opts);
-  const parsed = applyMeshcoreReplyParentRefresh(built, prior);
+  const others = prior.filter((row) => !isCopyOfMeshcoreChannelMessage(row, opts));
+  const built = buildMeshcoreChannelIncomingMessage(others, opts);
+  const parsed = applyMeshcoreReplyParentRefresh(built, others);
   return parsed;
 }
 
