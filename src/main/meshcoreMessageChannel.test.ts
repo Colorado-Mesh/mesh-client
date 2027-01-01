@@ -11,6 +11,7 @@ import {
   MESHCORE_MESSAGE_CHANNEL_SQL,
   type MeshcoreMessageRowParams,
   persistMeshcoreMessage,
+  persistMeshcoreMessagesBatch,
   validateMeshcoreMessageLocalOrder,
 } from './meshcoreMessageChannel';
 
@@ -537,6 +538,176 @@ describe('MeshCore message receipt time', () => {
     } finally {
       db.close();
     }
+  });
+});
+
+describe('MeshCore message that the radio hears after MQTT', () => {
+  const RADIO_TIME = 1_700_000_000_000;
+  const MQTT_TIME = RADIO_TIME + 347;
+  const mqttCopy: MeshcoreMessageRowParams = {
+    sender_id: 7,
+    sender_name: 'Peer',
+    payload: 'hello',
+    channel_idx: 0,
+    timestamp: MQTT_TIME,
+    local_order: null,
+    status: 'acked',
+    packet_id: null,
+    emoji: null,
+    reply_id: null,
+    to_node: null,
+    received_via: 'mqtt',
+    rx_packet_fingerprint: null,
+    reply_preview_text: null,
+    reply_preview_sender: null,
+    rx_hops: null,
+    rx_path_hash_bytes: null,
+    room_server_id: null,
+    received_at: RADIO_TIME + 900,
+  };
+  /** What the chat saves once the radio has the message too: the radio's time, the first receipt. */
+  const merged: MeshcoreMessageRowParams = {
+    ...mqttCopy,
+    timestamp: RADIO_TIME,
+    received_via: 'both',
+    packet_id: 99,
+    rx_packet_fingerprint: 'fingerprint',
+    reply_preview_text: 'text',
+    reply_preview_sender: 'sender',
+    rx_hops: 2,
+    rx_path_hash_bytes: 2,
+    meshcore_wire_text: 'Peer: hello',
+  };
+  const reaction: MeshcoreMessageRowParams = {
+    ...mqttCopy,
+    sender_id: 8,
+    payload: '👍',
+    emoji: 0x1f44d,
+    timestamp: RADIO_TIME + 4_000,
+    received_at: RADIO_TIME + 4_100,
+    reply_id: MQTT_TIME,
+  };
+
+  function savedRows(rows: MeshcoreMessageRowParams[]) {
+    const db = new NodeSqliteDB(':memory:');
+    runSchemaUpgrade(db);
+    try {
+      persistMeshcoreMessagesBatch(db, rows);
+      return db
+        .prepareOnce('SELECT * FROM meshcore_messages ORDER BY id')
+        .all<MeshcoreMessageRowParams>();
+    } finally {
+      db.close();
+    }
+  }
+
+  it.each([
+    ['known', 7],
+    ['unknown', null],
+  ])('keeps one row, with all that the radio adds (%s sender)', (_sender, sender_id) => {
+    const rows = savedRows([
+      { ...mqttCopy, sender_id },
+      { ...merged, sender_id },
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ ...merged, sender_id });
+  });
+
+  it.each([
+    ['known', 7],
+    ['unknown', null],
+  ])('keeps one row when the MQTT copy is saved last (%s sender)', (_sender, sender_id) => {
+    const rows = savedRows([
+      { ...merged, sender_id, received_via: 'rf' },
+      { ...mqttCopy, sender_id },
+    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ ...merged, sender_id });
+  });
+
+  it.each([
+    ['was received at another time', { received_at: RADIO_TIME + 5_000 }],
+    ['has no receipt time', { received_at: null }],
+    ['has another sender', { sender_id: 8 }],
+    ['has another text', { payload: 'hello again' }],
+    ['is in another channel', { channel_idx: 1 }],
+    ['has another recipient', { to_node: 9 }],
+    ['is in another mesh profile', { identity_id: 'travel' }],
+    // Chat gives the second of two equal reactions in one second the receipt of the first.
+    ['answers another message', { reply_id: RADIO_TIME - 8_000 }],
+  ])('saves a message of its own when it %s', (_what, other) => {
+    expect(savedRows([mqttCopy, { ...merged, ...other }]).map((row) => row.timestamp)).toEqual([
+      MQTT_TIME,
+      RADIO_TIME,
+    ]);
+  });
+
+  it('leaves an older row without a receipt time alone', () => {
+    const older = { ...mqttCopy, timestamp: RADIO_TIME + 900, received_at: null };
+    expect(savedRows([older, merged])).toHaveLength(2);
+  });
+
+  it('keeps the reactions and replies that were saved before the radio had the message', () => {
+    const reply = { ...reaction, payload: 'hi', emoji: null, received_at: RADIO_TIME + 5_000 };
+    const links = savedRows([mqttCopy, reaction, reply, merged]).map((row) => row.reply_id);
+    expect(links).toEqual([null, RADIO_TIME, RADIO_TIME]);
+  });
+
+  it.each([
+    ['in another channel', { channel_idx: 1 }],
+    ['in another mesh profile', { identity_id: 'travel' }],
+    ['to another message', { reply_id: MQTT_TIME + 1 }],
+    ['from before the message', { received_at: RADIO_TIME + 800 }],
+  ])('leaves a reaction %s alone', (_where, other) => {
+    const kept = { ...reaction, ...other };
+    expect(savedRows([mqttCopy, kept, merged])[1].reply_id).toBe(kept.reply_id);
+  });
+
+  it.each([
+    ['leaves the links alone when another message has the same time', {}, MQTT_TIME],
+    ['moves the links past a message in another channel', { channel_idx: 1 }, RADIO_TIME],
+    ['moves the links past another mesh profile', { identity_id: 'travel' }, RADIO_TIME],
+  ])('%s', (_what, where, reply_id) => {
+    const other = { ...mqttCopy, sender_id: 9, received_at: RADIO_TIME + 950, ...where };
+    expect(savedRows([mqttCopy, other, reaction, merged])[2].reply_id).toBe(reply_id);
+  });
+
+  it('takes the time of a later copy from the radio', () => {
+    const rows = savedRows([mqttCopy, { ...merged, timestamp: RADIO_TIME + 1_000 }, merged]);
+    expect(rows.map((row) => row.timestamp)).toEqual([RADIO_TIME]);
+  });
+
+  it('saves into the row that already has the time of the radio', () => {
+    const other = { ...mqttCopy, timestamp: RADIO_TIME, received_at: RADIO_TIME + 5_000 };
+    const rows = savedRows([mqttCopy, other, merged]);
+    expect(rows.map((row) => [row.timestamp, row.rx_hops])).toEqual([
+      [MQTT_TIME, null],
+      [RADIO_TIME, 2],
+    ]);
+  });
+
+  it('leaves the links alone when the MQTT copy is saved last', () => {
+    const toRadioTime = { ...reaction, reply_id: RADIO_TIME };
+    expect(savedRows([merged, toRadioTime, mqttCopy])[1].reply_id).toBe(RADIO_TIME);
+  });
+
+  it('saves the rest of a batch when another row already has the time of the radio', () => {
+    const unknown = { sender_id: null };
+    const other = { ...merged, ...unknown, received_at: RADIO_TIME + 5_000 };
+    const next = { ...mqttCopy, payload: 'next', received_at: RADIO_TIME + 6_000 };
+    const rows = savedRows([
+      { ...mqttCopy, ...unknown },
+      reaction,
+      other,
+      { ...merged, ...unknown },
+      next,
+    ]);
+    expect(rows.map((row) => [row.payload, row.timestamp, row.reply_id])).toEqual([
+      ['hello', MQTT_TIME, null],
+      ['👍', reaction.timestamp, MQTT_TIME],
+      ['hello', RADIO_TIME, null],
+      ['next', MQTT_TIME, null],
+    ]);
   });
 });
 
