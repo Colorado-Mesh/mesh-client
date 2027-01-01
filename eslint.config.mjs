@@ -225,6 +225,8 @@ export default tseslint.config(
     },
     settings: {
       react: { version: 'detect' },
+      // Check dependency lists passed to our scope-safe useCallback wrapper.
+      'react-hooks': { additionalEffectHooks: '^useScopeSafeCallback$' },
     },
     rules: {
       ...react.configs.flat['jsx-runtime'].rules,
