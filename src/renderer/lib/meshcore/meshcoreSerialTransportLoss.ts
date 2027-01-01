@@ -12,16 +12,7 @@ export const isWebSerialTransportLostError = isMeshtasticTransportLostError;
 
 /** Resolve underlying Web Serial port from a MeshCore WebSerialConnection handle. */
 export function getSerialPortFromMeshcoreConnection(conn: unknown): SerialPort | null {
-  const candidate = conn as { port?: SerialPort; connection?: SerialPort };
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime callers may pass null or undefined handles.
-  if (!candidate) return null;
-  if (candidate.port && typeof candidate.port.close === 'function') {
-    return candidate.port;
-  }
-  if (candidate.connection && typeof candidate.connection.close === 'function') {
-    return candidate.connection;
-  }
-  return null;
+  return (conn as { serialPort?: SerialPort } | null | undefined)?.serialPort ?? null;
 }
 
 export type MeshcoreWritableConn = Connection & { writable: WritableStream<Uint8Array> };
@@ -64,7 +55,8 @@ export function attachMeshcoreSerialTransportLossWatch(
 
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
   if (conn.writable) {
-    const wrapped = createSerializedWritableStream(conn.writable, (err) => {
+    const unwatched = conn.writable;
+    const wrapped = createSerializedWritableStream(unwatched, (err) => {
       notify('write-failure', err);
     });
     Object.defineProperty(conn, 'writable', {
@@ -73,18 +65,12 @@ export function attachMeshcoreSerialTransportLossWatch(
       value: wrapped,
     });
     cleanups.push(() => {
-      try {
-        const inner = port?.writable;
-        if (inner) {
-          Object.defineProperty(conn, 'writable', {
-            configurable: true,
-            writable: true,
-            value: inner,
-          });
-        }
-      } catch (e: unknown) {
-        console.debug('[renderer/lib/meshcore/meshcoreSerialTransportLoss] catch:', e);
-      }
+      // Not `port.writable`: a newer link can have opened the port since, and that is its stream.
+      Object.defineProperty(conn, 'writable', {
+        configurable: true,
+        writable: true,
+        value: unwatched,
+      });
     });
   }
 

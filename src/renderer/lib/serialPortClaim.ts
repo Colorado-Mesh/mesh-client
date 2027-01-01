@@ -6,7 +6,7 @@ import {
   isProtocolRfAutoConnectCancelled,
   isProtocolSerialRfAutoConnectInFlight,
 } from './protocolRfAutoConnectGate';
-import { runSerialClaimPeerRelease } from './serialClaimPeerRelease';
+import { closeReplacedLinksOn, runSerialClaimPeerRelease } from './serialClaimPeerRelease';
 import { getRegisteredSerialDisconnectTargets } from './serialDisconnectRouter';
 import { closeSerialPortIfOpen } from './serialPortRecovery';
 import {
@@ -225,7 +225,10 @@ function cancelConflictingPeerSerialAutoConnect(
   }
 }
 
-/** Peer yield without taking the claim mutex (caller already holds {@link beginExclusiveSerialClaim}). */
+/**
+ * Peer yield without taking the claim mutex (caller already holds {@link beginExclusiveSerialClaim}).
+ * Also closes the links on `port` that were replaced, those of `claimingProtocol` itself included.
+ */
 export async function releaseConflictingSerialSessionsUnlocked(
   claimingProtocol: MeshProtocol,
   port: SerialPort,
@@ -280,6 +283,9 @@ export async function releaseConflictingSerialSessionsUnlocked(
       }
     }
   }
+
+  // After the peers are asked: this clears their holds, and one that reconnects would not be found.
+  await closeReplacedLinksOn(port);
 }
 
 /**

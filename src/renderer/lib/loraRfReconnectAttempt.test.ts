@@ -269,6 +269,71 @@ describe('runLoraRfReconnectAttempt', () => {
     expect(runOpenAndAttach).not.toHaveBeenCalled();
   });
 
+  // Meshtastic and MeshCore also set their deferred flag for a second loss. MeshCom does not.
+  describe.each([true, false])('the link is lost again before the open (deferred: %s)', (flag) => {
+    function loseLinkAgain(): void {
+      generation.set(controller.onLinkLost().generation);
+      deferredReconnect.set(flag);
+    }
+
+    function expectOneFollowUp(): void {
+      expect(scheduleAttempt).toHaveBeenCalledTimes(1);
+      expect(deferredReconnect.get()).toBe(false);
+      expect(runOpenAndAttach).not.toHaveBeenCalled();
+      expect(setDisconnectedUi).not.toHaveBeenCalled();
+      expect(controller).toMatchObject({ isReconnecting: true, attemptActive: false });
+    }
+
+    it('schedules one follow-up when it happens during the wait', async () => {
+      const attempt = runLoraRfReconnectAttempt(buildDeps());
+      await vi.advanceTimersByTimeAsync(600);
+      loseLinkAgain();
+      await vi.advanceTimersByTimeAsync(2_500);
+      await attempt;
+
+      expectOneFollowUp();
+    });
+
+    it('schedules one follow-up when it happens right as the wait ends', async () => {
+      const attempt = runLoraRfReconnectAttempt(buildDeps({ onBackoffStart: () => loseLinkAgain }));
+      await vi.advanceTimersByTimeAsync(2_500);
+      await attempt;
+
+      expectOneFollowUp();
+    });
+
+    it('schedules one follow-up when it happens during the Windows pairing check', async () => {
+      params = { type: 'ble', blePeripheralId: 'aa:bb:cc:dd:ee:ff' };
+      const { gattPairState } = stubBlePlatform('win32');
+      gattPairState.mockImplementation(() => {
+        loseLinkAgain();
+        return Promise.resolve({ ok: true, paired: true });
+      });
+      await runAttempt({ getBlePeripheralId: (p) => p.blePeripheralId });
+
+      expect(gattPairState).toHaveBeenCalledTimes(1);
+      expectOneFollowUp();
+    });
+  });
+
+  it('a replaced attempt schedules nothing while a newer one waits', async () => {
+    const replaced = runLoraRfReconnectAttempt(buildDeps());
+    await vi.advanceTimersByTimeAsync(100);
+    // The user picks another radio, and that one drops too.
+    controller.cancel();
+    generation.set(controller.onLinkLost().generation);
+    attemptCounter.set(0);
+    const newer = runLoraRfReconnectAttempt(buildDeps());
+    await vi.advanceTimersByTimeAsync(600);
+    await replaced;
+
+    expect(scheduleAttempt).not.toHaveBeenCalled();
+    expect(controller.attemptActive).toBe(true);
+    await vi.advanceTimersByTimeAsync(2_500);
+    await newer;
+    expect(runOpenAndAttach).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['meshtastic', 'meshcore', 'meshcom'] as const)(
     '%s: delay abort by manual Connect exits cleanly without clobbering UI to disconnected',
     async (protocol) => {

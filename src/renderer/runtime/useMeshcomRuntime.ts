@@ -599,6 +599,16 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     [detachIngest, resolveIdentityId, stopSerialRediscovery],
   );
 
+  const serialWatchdogRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  /** Stops the MeshCom serial link watchdog. */
+  const stopMeshcomSerialWatchdog = useCallback(() => {
+    if (serialWatchdogRef.current != null) {
+      clearInterval(serialWatchdogRef.current);
+      serialWatchdogRef.current = null;
+    }
+  }, []);
+
   const handleRfConnectFailure = useCallback(
     async (
       type: MeshcomRfTransportType,
@@ -624,6 +634,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       const older = lastRfTransportIdRef.current;
       lastRfTransportIdRef.current = null;
       if (older) letGoOfRfTransport(older, null);
+      // It would take the silence of the closed radio for a lost link, and open it again.
+      stopMeshcomSerialWatchdog();
       driverIdentityIdRef.current = null;
       detachIngest();
       setState((prev) => ({
@@ -638,7 +650,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         connectionLoss: true,
       });
     },
-    [detachIngest, letGoOfRfTransport, resolveIdentityId],
+    [detachIngest, letGoOfRfTransport, resolveIdentityId, stopMeshcomSerialWatchdog],
   );
 
   const maybeAutoSettime = useCallback(
@@ -762,16 +774,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     },
     [resolveIdentityId],
   );
-  const serialWatchdogRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const serialLastDataRef = useRef(0);
-
-  /** Stops the MeshCom serial link watchdog. */
-  const stopMeshcomSerialWatchdog = useCallback(() => {
-    if (serialWatchdogRef.current != null) {
-      clearInterval(serialWatchdogRef.current);
-      serialWatchdogRef.current = null;
-    }
-  }, []);
 
   const markSerialNeedsReselectExhausted = useCallback(() => {
     isReconnectingRef.current = false;
@@ -1113,7 +1116,13 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         // Take the armed guard before prepareRfConnect, which clears explicitDisconnect.
         const serialOpenGuard = consumeProtocolSerialAutoConnectOpenGuard('meshcom');
         const openGen = ++rfOpenGenerationRef.current;
-        const openMeshComTransport = await prepareOpen('serial', openGen);
+        const openMeshComTransport = await prepareOpen('serial', openGen, () => {
+          // As in connect(): if this open fails, closing the older radio is not a link loss.
+          connectionParamsRef.current = {
+            rfType: 'serial',
+            serialPortId: lastSerialPortId ?? undefined,
+          };
+        });
         if (!openMeshComTransport) return;
         let opened: Awaited<ReturnType<typeof openMeshComTransport>> | undefined;
         try {
@@ -1332,19 +1341,17 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         }
         // Retire the lost slot before opening a replacement: BLE so HELLO/connectGatt is not racing
         // a zombie GATT session; network transports so the old connection's data listener does not
-        // stay registered beside the new one (UDP swaps the socket without a disconnected event).
-        // Serial keeps its own port handling. Scope to that transport id only.
-        if (params.rfType !== 'serial') {
-          const lostTransportId = lastRfTransportIdRef.current;
-          lastRfTransportIdRef.current = null;
-          if (lostTransportId) {
-            await connectionDriver.disconnectTransport(lostTransportId).catch((e: unknown) => {
-              console.debug('[useMeshcomRuntime] lost RF slot retire ' + errLikeToLogString(e));
-            });
-          }
-          if (rfOpenGenerationRef.current !== generation || !attemptActive()) {
-            throw new Error('MeshCom reconnect superseded before open');
-          }
+        // stay registered beside the new one (UDP swaps the socket without a disconnected event);
+        // USB because the radio to open can be another one. Scope to that transport id only.
+        const lostTransportId = lastRfTransportIdRef.current;
+        lastRfTransportIdRef.current = null;
+        if (lostTransportId) {
+          await connectionDriver.disconnectTransport(lostTransportId).catch((e: unknown) => {
+            console.debug('[useMeshcomRuntime] lost RF slot retire ' + errLikeToLogString(e));
+          });
+        }
+        if (rfOpenGenerationRef.current !== generation || !attemptActive()) {
+          throw new Error('MeshCom reconnect superseded before open');
         }
         const { openMeshComTransport } = await import('../hooks/openMeshComTransport');
         if (rfOpenGenerationRef.current !== generation || !attemptActive()) {

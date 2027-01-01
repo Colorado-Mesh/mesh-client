@@ -134,11 +134,15 @@ function flushDeferredOrEnd<TParams>(
     deps.scheduleAttempt();
     return 'flushed';
   }
-  deps.controller.endAttempt({
+  const settled = deps.controller.endAttempt({
     keepReconnecting: opts.keepReconnecting,
     attemptToken: opts.attemptToken,
   });
-  return 'ended';
+  if (!settled.shouldSchedule) return 'ended';
+  // The link was reported lost again (a wake recovery) without the deferred flag, as MeshCom does.
+  // The controller starts no second owner for that, so this attempt has to schedule the next one.
+  deps.scheduleAttempt();
+  return 'flushed';
 }
 
 /**

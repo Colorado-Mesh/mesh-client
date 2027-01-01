@@ -11,6 +11,7 @@ import {
   vi,
 } from 'vitest';
 
+import { usePowerRecovery } from '../hooks/usePowerRecovery';
 import { connectionDriver } from '../lib/drivers/ConnectionDriver';
 import { saveLastConnection } from '../lib/lastConnectionStorage';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
@@ -22,6 +23,10 @@ import { otherProtocolConnects } from '../lib/serialClaimTestHelpers';
 import { routeSerialServiceDisconnect } from '../lib/serialDisconnectRouter';
 import { releaseConflictingSerialSessionsUnlocked } from '../lib/serialPortClaim';
 import { getMeshcomSession } from '../lib/sessions/meshcomSession';
+import {
+  selectProtocolConnectionDiagnostics,
+  useConnectionDiagnosticsStore,
+} from '../stores/connectionDiagnosticsStore';
 import { useIdentityStore } from '../stores/identityStore';
 import { useMeshcomRuntime } from './useMeshcomRuntime';
 
@@ -1009,6 +1014,87 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       });
     });
 
+    describe('the last used USB radio cannot be opened', () => {
+      it.each([
+        { inUse: 'ble', why: 'its port is gone', port: 'port-gone', reselect: true },
+        { inUse: 'ble', why: 'its port does not open', port: 'port-b', reselect: false },
+        { inUse: 'tcp', why: 'its port is gone', port: 'port-gone', reselect: true },
+        { inUse: 'tcp', why: 'its port does not open', port: 'port-b', reselect: false },
+      ] as const)(
+        'because $why: the $inUse radio it replaces stays closed',
+        async ({ inUse, port, reselect }) => {
+          await connectTo(inUse, '10.0.0.7', 1);
+          portB.unplugged = true;
+
+          const settled = await pickAutomatic(new FakePort(port));
+          await runUntil(() => settled() !== 'pending');
+          await advance(60_000);
+
+          expect(settled()).toContain('failed');
+          const { status, serialNeedsReselect } = app.current.state;
+          expect({ status, serialNeedsReselect, opens: opens.length, links }).toEqual({
+            status: 'disconnected',
+            serialNeedsReselect: reselect,
+            opens: 1,
+            links: { tcp: null, udp: null, ble: null },
+          });
+        },
+      );
+
+      it.each([
+        { how: 'picked', inUse: 'tcp' },
+        { how: 'picked', inUse: 'ble' },
+        { how: 'picked', inUse: 'usb' },
+        { how: 'automatic', inUse: 'tcp' },
+        { how: 'automatic', inUse: 'ble' },
+        { how: 'automatic', inUse: 'usb' },
+      ] as const)(
+        '($how) and the computer wakes meanwhile: the $inUse radio it replaces is closed',
+        async ({ how, inUse }) => {
+          if (inUse === 'usb') await connectPortA();
+          else await connectTo(inUse, '10.0.0.7', 1);
+          saveLastConnection('meshcom', { type: 'serial', serialPortId: 'port-b' });
+          portB.hold = true;
+          const settled = how === 'picked' ? await pick('serial', '') : await pickAutomatic(portB);
+          await runUntil(() => portB.opening);
+
+          act(() => {
+            app.current.onPowerResume?.();
+          });
+          portB.unplugged = true;
+          portB.succeed();
+          await runUntil(() => settled() !== 'pending');
+          await runUntil(() => app.current.state.status === 'disconnected', 400);
+          await advance(5_000);
+
+          expect({ a: portA.isOpen, b: portB.isOpen, links }).toEqual({
+            a: false,
+            b: false,
+            links: { tcp: null, udp: null, ble: null },
+          });
+        },
+      );
+
+      it('and no USB radio is opened later by itself', async () => {
+        await connectPortA();
+        portB.unplugged = true;
+        const settled = await pickAutomatic(portB);
+        await runUntil(() => settled() !== 'pending');
+        portB.unplugged = false;
+        const state = () => ({
+          a: portA.isOpen,
+          b: portB.isOpen,
+          status: app.current.state.status,
+        });
+        expect(state()).toEqual({ a: false, b: false, status: 'disconnected' });
+
+        // Longer than a USB radio may be silent before the app opens it again.
+        await advance(400_000);
+
+        expect(state()).toEqual({ a: false, b: false, status: 'disconnected' });
+      });
+    });
+
     describe.each(['is opening', 'has just opened'] as const)(
       'while the network radio that replaces a USB radio %s',
       (when) => {
@@ -1650,6 +1736,196 @@ describe('useMeshcomRuntime when a connect is replaced', () => {
       (await openNumber(2, 'aa:aa')).succeed();
 
       await expectOnlyLink(() => 'done', { ble: 'aa:aa' });
+    });
+  });
+
+  describe('a wake recovery that comes while the app waits to try the lost radio again', () => {
+    let suspend: () => void;
+    let resume: () => void;
+    let unmountRecovery: () => void;
+
+    beforeEach(() => {
+      const api = window.electronAPI;
+      spies.push(
+        vi.spyOn(api, 'onPowerSuspend').mockImplementation((cb) => {
+          suspend = cb;
+          return () => {};
+        }),
+        vi.spyOn(api, 'onPowerResume').mockImplementation((cb) => {
+          resume = cb;
+          return () => {};
+        }),
+      );
+      const other = { onPowerSuspend: () => {}, onPowerResume: () => {} };
+      // As in App.tsx: MeshCom's recovery runs 24 s after the wake.
+      unmountRecovery = renderHook(() => {
+        usePowerRecovery({
+          callbacksByProtocol: {
+            meshtastic: other,
+            meshcore: other,
+            reticulum: other,
+            meshcom: {
+              onPowerSuspend: () => {
+                app.current.onPowerSuspend?.();
+              },
+              onPowerResume: () => {
+                app.current.onPowerResume?.();
+              },
+            },
+          },
+        });
+      }).unmount;
+    });
+    afterEach(() => {
+      unmountRecovery();
+    });
+
+    /** The "attempt n of m" that the app shows. */
+    function shownProgress() {
+      return selectProtocolConnectionDiagnostics(
+        useConnectionDiagnosticsStore.getState(),
+        'meshcom',
+      ).reconnect;
+    }
+
+    /** Lets time pass. Every open fails at once. Returns when, and what the app showed then. */
+    async function failOpensFor(seconds: number) {
+      const failed: { at: number; shown: string }[] = [];
+      for (let i = 0; i < seconds * 4; i++) {
+        await advance(250);
+        for (const entry of opens) {
+          if (entry.settled) continue;
+          const progress = shownProgress();
+          failed.push({
+            at: Date.now(),
+            shown: `${progress?.attempt} of ${progress?.maxAttempts}`,
+          });
+          entry.fail();
+        }
+      }
+      return failed;
+    }
+
+    /** The radio loses its link at the wake. Returns once the recovery began a new first wait. */
+    async function recoveryDuringFourthWait(type: 'tcp' | 'udp' | 'ble', peer: string) {
+      await connectTo(type, peer, 1);
+      act(() => {
+        suspend();
+        resume();
+      });
+      loseLink(type);
+      await failOpensFor(20);
+      expect(opens).toHaveLength(4);
+      expect(shownProgress()?.attempt).toBe(4);
+      await runUntil(() => shownProgress()?.attempt === 1, 6);
+      expect(app.current.state.status).toBe('reconnecting');
+    }
+
+    it.each([
+      { type: 'tcp', peer: '10.0.0.7' },
+      { type: 'udp', peer: '10.0.0.7' },
+      { type: 'ble', peer: 'aa:aa' },
+    ] as const)('opens the $type radio again after the first wait', async ({ type, peer }) => {
+      await recoveryDuringFourthWait(type, peer);
+
+      await advance(1_500);
+      expect(opens).toHaveLength(4);
+      (await openNumber(5, peer)).succeed();
+
+      await expectOnlyLink(() => 'done', { [type]: peer });
+      expect(opens).toHaveLength(5);
+    });
+
+    it('tries a radio that stays away the usual number of times, then stops', async () => {
+      await recoveryDuringFourthWait('tcp', '10.0.0.7');
+      const began = Date.now();
+
+      const failed = await failOpensFor(70);
+
+      expect(failed.map(({ shown }) => shown)).toEqual([
+        '1 of 5',
+        '2 of 5',
+        '3 of 5',
+        '4 of 5',
+        '5 of 5',
+      ]);
+      const waits = failed.map(({ at }, i) => at - (failed[i - 1]?.at ?? began));
+      expect(waits.map((ms) => Math.round(ms / 1_000))).toEqual([2, 4, 8, 16, 32]);
+      expect(app.current.state.status).toBe('disconnected');
+      expect(await failOpensFor(300)).toEqual([]);
+    });
+
+    // The wait looks for a change twice a second, so it ends a moment after the recovery.
+    describe.each([
+      { moment: 'before that wait has ended', laterMs: 0, attempt: 3 },
+      { moment: 'after that wait has ended', laterMs: 600, attempt: 1 },
+    ])('and the user acts $moment', ({ laterMs, attempt }) => {
+      beforeEach(async () => {
+        await connectTo('tcp', '10.0.0.7', 1);
+        loseLink('tcp');
+        for (let i = 0; i < 40 && shownProgress()?.attempt !== 3; i++) await failOpensFor(0.25);
+        act(() => {
+          app.current.onPowerResume?.();
+        });
+        await advance(laterMs);
+        expect(opens).toHaveLength(3);
+        expect(shownProgress()?.attempt).toBe(attempt);
+      });
+
+      it('stays cancelled', async () => {
+        await cancel();
+
+        expect(await failOpensFor(120)).toEqual([]);
+        expect(app.current.state.status).toBe('disconnected');
+      });
+
+      it.each([
+        { type: 'tcp', peer: '10.0.0.8' },
+        { type: 'udp', peer: '10.0.0.8' },
+      ] as const)('keeps the $type radio just picked', async ({ type, peer }) => {
+        const second = await pick(type, peer);
+        (await openNumber(4, peer)).succeed();
+
+        await expectOnlyLink(second, { [type]: peer });
+        expect(opens).toHaveLength(4);
+      });
+    });
+
+    // OS-specific: only Windows checks the pairing before an auto-reconnect.
+    it('opens the radio after a wait when it comes during the Windows pairing check', async () => {
+      const api = window.electronAPI;
+      let answer: (() => void) | undefined;
+      const paired = { ok: true, paired: true } as const;
+      const pairState = vi
+        .spyOn(api, 'gattPairState')
+        .mockResolvedValue(paired)
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              answer = () => {
+                resolve(paired);
+              };
+            }),
+        );
+      spies.push(vi.spyOn(api, 'getPlatform').mockReturnValue('win32'), pairState);
+      await connectTo('ble', 'aa:aa', 1);
+      act(() => {
+        suspend();
+        resume();
+      });
+      await advance(20_500);
+      loseLink('ble');
+      await runUntil(() => answer !== undefined, 3);
+      await advance(3_000);
+
+      answer?.();
+      await advance(1_500);
+      expect(opens).toHaveLength(1);
+      (await openNumber(2, 'aa:aa')).succeed();
+
+      await expectOnlyLink(() => 'done', { ble: 'aa:aa' });
+      expect(opens).toHaveLength(2);
+      expect(pairState).toHaveBeenCalledTimes(2);
     });
   });
 });
