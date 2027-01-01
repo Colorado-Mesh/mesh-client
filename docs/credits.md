@@ -8,7 +8,7 @@
 
 ### Contributors
 
-- [dude.eth](https://github.com/defidude) - Ported the concept to Electron, enabling cross-platform support across Mac, Linux, and Windows
+- [Hunter Lee](https://github.com/hunterleehere) - Ported the concept to Electron, enabling cross-platform support across Mac, Linux, and Windows
 - megabear - KD5IHC created the icon
 - [Soord](https://github.com/soord)
 - [WB3IHY](https://github.com/WB3IHY)
