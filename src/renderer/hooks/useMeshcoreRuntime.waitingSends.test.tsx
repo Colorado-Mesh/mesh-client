@@ -157,6 +157,8 @@ class MainTcpBridge {
   closesBefore: number | null = null;
   /** How long an open takes. */
   openMs = 1;
+  /** How long a close takes. */
+  closeMs = 1;
   /** An OpenHop companion closes its side once it has sent its contact list. */
   openHop = false;
   /** The write of this command reaches the radio, which then closes before its reply. */
@@ -198,7 +200,7 @@ class MainTcpBridge {
     });
     vi.mocked(tcp.disconnect).mockImplementation(async () => {
       this.setSocket(null);
-      await ipc();
+      await ipc(this.closeMs);
     });
     vi.mocked(tcp.write).mockImplementation(async (bytes: number[]) => {
       const { socket } = this;
@@ -483,7 +485,7 @@ describe('a MeshCore command that waits for its TCP link', () => {
   ];
 
   describe.each(links)('on $link', ({ openHop, wakeUp, names }) => {
-    async function startWaiting(name: string): Promise<() => string> {
+    async function onThatLink(): Promise<void> {
       await readyOnRadioA(openHop);
       if (!openHop) await loseRadioA();
       if (wakeUp) {
@@ -492,6 +494,10 @@ describe('a MeshCore command that waits for its TCP link', () => {
           await vi.advanceTimersByTimeAsync(0);
         });
       }
+    }
+
+    async function startWaiting(name: string): Promise<() => string> {
+      await onThatLink();
       const ended = await start(commands[name]);
       await advance(500);
       expect(ended()).toBe('pending');
@@ -513,6 +519,26 @@ describe('a MeshCore command that waits for its TCP link', () => {
       expect(got('radio-b')).toEqual([]);
       expect(got('radio-a')).toEqual([]);
       expect(saved()).toEqual(name === 'a chat message' ? [`${HOME_ID}:later`] : []);
+      expect(endedAt).toBe('Not connected to radio');
+    });
+
+    // That reaction needs the contact's key, which is gone by then.
+    const givenLate = names.filter((name) => name !== 'a reaction to a direct message');
+    it.each(givenLate)('%s fails when the user has picked another radio', async (name) => {
+      await onThatLink();
+      bridge.closeMs = 3_000;
+      const picked = await start(leaves['picks another radio']);
+      await advance(500);
+      const ended = await start(commands[name]);
+      await advance(100);
+      const endedAt = ended();
+      expect(bridge.opens).not.toContain('radio-b');
+      await runUntil(() => picked() !== 'pending');
+      await advance(60_000);
+
+      expect(picked()).toBe('done');
+      expect(got('radio-b')).toEqual([]);
+      expect(got('radio-a')).toEqual([]);
       expect(endedAt).toBe('Not connected to radio');
     });
 
@@ -564,6 +590,19 @@ describe('a MeshCore command that waits for its TCP link', () => {
         expect(endedAt).toBe('Not connected to radio');
       },
     );
+  });
+
+  it('a command goes out too when it is given while an OpenHop link closes to reopen', async () => {
+    await readyOnRadioA(true);
+    bridge.closeMs = 3_000;
+    const first = await start(commands['a reaction']);
+    await advance(4_000);
+    expect(bridge.opens).toEqual([]);
+    const second = await start(commands['a channel message']);
+    await runUntil(() => first() !== 'pending' && second() !== 'pending');
+
+    expect([first(), second()]).toEqual(['done', 'done']);
+    expect(got('radio-a')).toEqual([...SENT['a reaction'], ...SENT['a channel message']]);
   });
 
   describe('on an OpenHop link that reconnects', () => {
@@ -645,7 +684,13 @@ describe('a MeshCore command that waits for its TCP link', () => {
 
     it('a connect the user starts meanwhile does not fail when its link closes before a command', async () => {
       await reconnect('closesBefore', COMMAND.channelText);
+      bridge.openHop = false;
       const connect = await start(leaves['picks another radio']);
+      // The setup of that radio is still going on.
+      const isSetUp = () =>
+        bridge.opens.includes('radio-b') && runtime.current.state.status === 'configured';
+      for (let i = 0; i < 100 && !isSetUp(); i++) await advance(1);
+      expect(connect()).toBe('pending');
       const ended = await start(commands['a channel message']);
       await runUntil(() => connect() !== 'pending' && ended() !== 'pending');
 

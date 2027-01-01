@@ -5928,10 +5928,6 @@ export function useMeshcoreRuntime() {
       if (!host || !connectFn) {
         throw new Error('MeshCore OpenHop user-TX reopen missing TCP host or connect');
       }
-      // The user already picked another radio, which only waits for this link to close.
-      if (meshcoreWaitingConnectRequestRef.current === meshcoreConnectRequestRef.current) {
-        throw new Error('MeshCore OpenHop user-TX reopen skipped (newer connect)');
-      }
       // Keep OpenHop latch during settle so background writes stay suppressed. Immediate
       // reconnect FINs in <200ms (post-fix); match reconnect attempt-1 backoff.
       meshcoreOpenHopUserTxReopenInFlightRef.current = true;
@@ -5991,6 +5987,14 @@ export function useMeshcoreRuntime() {
         isMeshcoreTcpOpenHopDeadAccepted() || meshcoreOpenHopUserTxReopenInFlightRef.current;
       if (!openHopIntent && !meshcoreTcpBridgeDeadRef.current) {
         return op();
+      }
+      // The user already picked another radio, which only waits for this link to close. An OpenHop
+      // reopen waits for that too, but it is for the same radio.
+      if (
+        meshcoreWaitingConnectRequestRef.current === meshcoreConnectRequestRef.current &&
+        !meshcoreOpenHopUserTxReopenInFlightRef.current
+      ) {
+        throw new MeshcoreRadioLeftError();
       }
       const session = meshcoreRadioSessionRef.current;
       /** Leaving the radio can itself fail the first write. Its retry must not reach the next one. */
