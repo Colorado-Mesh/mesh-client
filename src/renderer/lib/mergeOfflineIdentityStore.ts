@@ -1,5 +1,6 @@
 import { upsertMessageRecordsForIdentity, useMessageStore } from '../stores/messageStore';
 import { upsertNodeRecordsForIdentity, useNodeStore } from '../stores/nodeStore';
+import { getActiveMeshProfileHistoryIdentityId } from './meshProfiles/meshProfileHistoryIdentity';
 import { getOfflineIdentityIdForProtocol } from './offlineProtocolIdentities';
 import type { IdentityId, MeshProtocol } from './types';
 
@@ -11,7 +12,12 @@ export function mergeOfflineStoreIntoIdentity(
   protocol: MeshProtocol,
   targetIdentityId: IdentityId,
 ): void {
-  const offlineId = getOfflineIdentityIdForProtocol(protocol);
+  // Meshtastic and MeshCore load into the active mesh profile's bucket; only Home's is the
+  // offline slot.
+  const offlineId =
+    protocol === 'meshtastic' || protocol === 'meshcore'
+      ? getActiveMeshProfileHistoryIdentityId(protocol)
+      : getOfflineIdentityIdForProtocol(protocol);
   if (targetIdentityId === offlineId) return;
 
   const messages = useMessageStore.getState().messages[offlineId];

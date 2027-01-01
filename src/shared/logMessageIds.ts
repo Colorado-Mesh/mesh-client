@@ -1669,6 +1669,7 @@ export const LOG_MESSAGE_IDS: Readonly<Record<string, string>> = {
   mcL1671: 'src/renderer/components/ChatKeywordAlertsSettings.tsx:persist',
   mcL1672: 'src/renderer/components/ConnectionPanel.tsx:startLinuxPairing',
   mcL1673: 'src/main/index.ts:registerGattPairingIpc',
+  mcL1674: 'src/renderer/runtime/useMeshcoreRuntime.ts:useMeshcoreRuntime',
 };
 
 /** Reserved IDs for caught-error helpers (import these at call sites when appropriate). */

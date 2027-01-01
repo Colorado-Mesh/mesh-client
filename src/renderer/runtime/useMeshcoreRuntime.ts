@@ -29,6 +29,7 @@ import {
   getActiveMeshProfileHistoryIdentityId,
   meshcoreDbIdentityId,
 } from '@/renderer/lib/meshProfiles/meshProfileHistoryIdentity';
+import { getMeshProfileState } from '@/renderer/lib/meshProfiles/meshProfileStore';
 import {
   MESH_PROFILE_HISTORY_IDENTITY_EVENT,
   type MeshProfileHistoryIdentityDetail,
@@ -305,6 +306,8 @@ import {
   isMeshcoreTcpBurstDeadBridge,
   isMeshcoreTcpOpenHopDeadAccepted,
   MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS,
+  MESHCORE_TCP_USER_TX_LIVE_TIMEOUT_MS,
+  MeshcoreRadioLeftError,
   type MeshcoreUserTxOptions,
   notifyMeshcoreTcpLiveForUserTx,
   pauseMeshcoreTcpLiveDeadline,
@@ -666,10 +669,7 @@ import {
   lastHeardToUnixSeconds,
   mergeMeshcoreLastHeardFromAdvert,
 } from '../lib/nodeStatus';
-import {
-  claimLegacyMtMcIdentity,
-  getOfflineIdentityIdForProtocol,
-} from '../lib/offlineProtocolIdentities';
+import { claimLegacyMtMcIdentity } from '../lib/offlineProtocolIdentities';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
 import {
@@ -1553,6 +1553,23 @@ function limitMeshcoreSetupReply<T>(reply: Promise<T>, label: string): Promise<T
   return withTimeout(reply, MESHCORE_SETUP_REPLY_TIMEOUT_MS, label);
 }
 
+/** The user left the radio these commands wait for: the next one must never get them. */
+function endWaitingMeshcoreUserTx(): void {
+  const left = new MeshcoreRadioLeftError();
+  rejectMeshcoreTcpLiveForUserTx(left);
+  for (const end of meshcoreReadsToEnd) end(left);
+}
+
+const meshcoreReadsToEnd = new Set<(left: MeshcoreRadioLeftError) => void>();
+
+/** Ends `read` for its caller when the user leaves the radio, which may never answer it. */
+function endMeshcoreReadWithRadio(read: Promise<void>): Promise<void> {
+  return new Promise((resolve, reject) => {
+    meshcoreReadsToEnd.add(reject);
+    void read.then(resolve, reject).finally(() => meshcoreReadsToEnd.delete(reject));
+  });
+}
+
 function readMeshcoreFloodScopeHashtagSetting(): string {
   const settings = parseStoredJson<{ meshcoreFloodScopeHashtag?: string }>(
     getAppSettingsRaw(),
@@ -1808,6 +1825,8 @@ export function useMeshcoreRuntime() {
    * reopen (not handleMeshcoreConnectionLost). Concurrent sends await the same live window.
    */
   const meshcoreOpenHopUserTxReopenInFlightRef = useRef(false);
+  /** The newest such reopen. Settles once the flag above is cleared, and never rejects. */
+  const meshcoreOpenHopUserTxReopenRef = useRef<Promise<void> | null>(null);
   /**
    * True for the duration of `initConn`. After configure-before-dump, peer FIN once the contacts
    * burst is held must defer reconnect (not bump setup gen) until init finishes.
@@ -1845,7 +1864,10 @@ export function useMeshcoreRuntime() {
    * nothing replaced the attempt (link lost, power suspend).
    */
   const meshcoreConnectRequestRef = useRef(0);
-  /** Changes with every connect and disconnect, but not when an OpenHop send reopens its link. */
+  /**
+   * Changes when the user or the app picks a radio or disconnects, but not when the same link comes
+   * back: by auto-reconnect, or reopened for an OpenHop send.
+   */
   const meshcoreRadioSessionRef = useRef(0);
   /** The identity whose link an OpenHop send reopens. There is no live one until that is done. */
   const meshcoreReopeningIdentityRef = useRef<string | null>(null);
@@ -1894,13 +1916,16 @@ export function useMeshcoreRuntime() {
    * load is per-instance, so it cannot use store emptiness — App hydration fills the same bucket.
    */
   const meshcoreNodesAppliedRef = useRef(false);
-  /** Store bucket for this tab: live, pending or reopening identity, else the offline slot. */
+  /**
+   * Store bucket for this tab: live, pending or reopening identity, else the active mesh
+   * profile's. Home's offline slot would take another profile's deletes and contacts.
+   */
   const resolveMeshcoreStoreIdentityId = useCallback((): string | null => {
     return (
       meshcoreIdentityIdRef.current ??
       meshcorePendingDriverIdentityRef.current ??
       meshcoreReopeningIdentityRef.current ??
-      getOfflineIdentityIdForProtocol('meshcore')
+      getActiveMeshProfileHistoryIdentityId('meshcore')
     );
   }, []);
   /**
@@ -2547,6 +2572,7 @@ export function useMeshcoreRuntime() {
       // The mount load runs before App's post-prune hydrate; without this wait it reads rows the
       // startup prune is about to delete, and the later upsert hydrate never removes them.
       await afterStartupDbPrune();
+      const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
       const hydrateId =
         resolveMeshcoreStoreIdentityId() ?? meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
       // App skips its own claim+hydrate when this mount snapshot lands, so attribute legacy rows first.
@@ -2554,6 +2580,8 @@ export function useMeshcoreRuntime() {
         ? await claimLegacyMtMcIdentity('meshcore', hydrateId)
         : true;
       const snap = await loadMeshcoreIdentityHydrationSnapshot(hydrateId);
+      // These rows belong to a mesh profile that was left during the load.
+      if (getActiveMeshProfileHistoryIdentityId('meshcore') !== profileIdentityId) return;
       if (opts?.beforeCommit && !opts.beforeCommit()) return;
 
       const dbContacts = snap.contacts;
@@ -2584,10 +2612,7 @@ export function useMeshcoreRuntime() {
 
       setNodes(mergedInitial);
       if (mergedInitial.size > 0) meshcoreNodesAppliedRef.current = true;
-      const storeId =
-        meshcoreIdentityIdRef.current ??
-        meshcorePendingDriverIdentityRef.current ??
-        getOfflineIdentityIdForProtocol('meshcore');
+      const storeId = resolveMeshcoreStoreIdentityId();
       if (storeId) {
         syncNodesMapToIdentityStore(storeId, mergedInitial, { monotonicLastHeard: true });
       }
@@ -2677,7 +2702,7 @@ export function useMeshcoreRuntime() {
       inserted: boolean;
       message: ChatMessage;
     } => {
-      const storeId = meshcoreIdentityIdRef.current;
+      const storeId = resolveMeshcoreStoreIdentityId();
       let result: {
         inserted: boolean;
         storeUpdated: boolean;
@@ -2765,7 +2790,7 @@ export function useMeshcoreRuntime() {
         message: result.message,
       };
     },
-    [],
+    [resolveMeshcoreStoreIdentityId],
   );
 
   const addMessagesBatch = useCallback((batch: ChatMessage[]) => {
@@ -2905,12 +2930,24 @@ export function useMeshcoreRuntime() {
       meshcoreIdentityIdRef.current = detail.meshcore;
       setMeshcoreIdentityId(detail.meshcore);
       mqttPlaceholderSavedRef.current.clear();
+      // The runtime maps still hold the profile that was left. Empty them in the same commit as
+      // the rebind, or its contacts are synced into the bucket of this one.
+      pubKeyMapRef.current.clear();
+      nicknameMapRef.current.clear();
+      setNodes(new Map());
+      setMessages([]);
+      void reloadMeshcoreNodesFromDb().catch((e: unknown) => {
+        console.warn(
+          'mcL1674 [useMeshcoreRuntime] mesh profile contact reload failed ' +
+            errLikeToLogString(e),
+        );
+      });
     };
     window.addEventListener(MESH_PROFILE_HISTORY_IDENTITY_EVENT, onHistoryIdentity);
     return () => {
       window.removeEventListener(MESH_PROFILE_HISTORY_IDENTITY_EVENT, onHistoryIdentity);
     };
-  }, [applyRestoredMeshcoreChannelLayout]);
+  }, [applyRestoredMeshcoreChannelLayout, reloadMeshcoreNodesFromDb]);
 
   useEffect(() => {
     return window.electronAPI.mqtt.onMeshcoreChat((raw) => {
@@ -2939,9 +2976,11 @@ export function useMeshcoreRuntime() {
       const displayName = resolved.displayName;
       // Blocked sender (id, pubkey, or channel name): same drop as the RF router, before any write.
       if (isMeshcoreChannelSenderBlocked({ senderId: resolvedId, displayName })) return;
-      const storeId = meshcoreIdentityIdRef.current;
+      const storeId = resolveMeshcoreStoreIdentityId();
       const senderDisplayName =
         m.senderName && m.senderName !== 'Unknown' ? m.senderName : displayName;
+      // Read before the sender is added below, or a new contact is saved without its name.
+      const existingLongName = readMeshcoreNodes().get(resolvedId)?.long_name;
       if (resolvedId !== 0 && shouldApplyMeshcoreContact(resolvedId)) {
         if (storeId) {
           ensureMeshcoreChatSenderInNodeStore(storeId, resolvedId, {
@@ -2976,7 +3015,6 @@ export function useMeshcoreRuntime() {
         !pubKeyMapRef.current.has(resolvedId) &&
         rememberMqttPlaceholderSaved(mqttPlaceholderSavedRef.current, resolvedId)
       ) {
-        const existingLongName = readMeshcoreNodes().get(resolvedId)?.long_name;
         const shouldProtectExistingName =
           typeof existingLongName === 'string' &&
           existingLongName.trim().length > 0 &&
@@ -3012,10 +3050,11 @@ export function useMeshcoreRuntime() {
           receivedVia: 'mqtt',
         }),
       );
-      if (storeId) {
+      const boundIdentityId = meshcoreIdentityIdRef.current;
+      if (boundIdentityId) {
         relayInsertedMeshcoreMqttChannel({
           inserted: added.inserted,
-          identityId: storeId,
+          identityId: boundIdentityId,
           message: added.message,
           wireText: m.text,
           displayName,
@@ -3023,7 +3062,7 @@ export function useMeshcoreRuntime() {
         });
       }
     });
-  }, [addMessage, readMeshcoreNodes]);
+  }, [addMessage, readMeshcoreNodes, resolveMeshcoreStoreIdentityId]);
 
   const buildNodesFromContacts = useCallback(
     async (
@@ -3864,6 +3903,45 @@ export function useMeshcoreRuntime() {
           observeMeshcoreSetupAbort(parallelContactsPromise);
         }
 
+        /**
+         * Runs the commands parked for an OpenHop link, then lets the other waiting ones go.
+         * Resolves to the error that stopped it, if one did.
+         */
+        const runWaitingUserTx = async (): Promise<Error | null> => {
+          try {
+            const bridgeDeadBefore = meshcoreTcpBridgeDeadRef.current;
+            // The user can disconnect, or connect elsewhere, while the send waits for its reply.
+            const resumeDeadline = pauseMeshcoreTcpLiveDeadline();
+            try {
+              await awaitUnlessMeshcoreSetupCancelled(setupGen, runMeshcoreOpenHopPendingUserTx());
+            } finally {
+              resumeDeadline();
+            }
+            // meshcore.js may resolve Ok while peer FIN latches write-dead — reject so OpenHop
+            // retry runs (do not notify live on this path).
+            throwIfMeshcoreTcpBridgeDiedDuringOpenHopOp(
+              bridgeDeadBefore,
+              meshcoreTcpBridgeDeadRef.current,
+            );
+            notifyMeshcoreTcpLiveForUserTx();
+            return null;
+          } catch (e: unknown) {
+            // No longer this session's link: what follows would mark the ended session connected
+            // again and close the newer one's socket.
+            if (meshcoreSetupGenerationRef.current !== setupGen) throw e;
+            const err =
+              e instanceof Error
+                ? e
+                : new Error(errLikeToLogString(e) || 'OpenHop pending user TX failed');
+            console.warn(
+              'mcL1211 [useMeshcoreRuntime] OpenHop user-TX first-RPC failed ' +
+                errLikeToLogString(err),
+            );
+            rejectMeshcoreTcpLiveForUserTx(err);
+            return err;
+          }
+        };
+
         // OpenHop user-TX reopen: skip getSelfInfo / contacts — run parked user command as the
         // first companion RPC (peer FINs ~160ms after self-info; notify→setChannel always loses).
         const openHopUserTxReopen = meshcoreOpenHopUserTxReopenInFlightRef.current;
@@ -3916,36 +3994,7 @@ export function useMeshcoreRuntime() {
               });
             }
           };
-          try {
-            const bridgeDeadBefore = meshcoreTcpBridgeDeadRef.current;
-            // The user can disconnect, or connect elsewhere, while the send waits for its reply.
-            const resumeDeadline = pauseMeshcoreTcpLiveDeadline();
-            try {
-              await awaitUnlessMeshcoreSetupCancelled(setupGen, runMeshcoreOpenHopPendingUserTx());
-            } finally {
-              resumeDeadline();
-            }
-            // meshcore.js may resolve Ok while peer FIN latches write-dead — reject so OpenHop
-            // retry runs (do not notify live on this path).
-            throwIfMeshcoreTcpBridgeDiedDuringOpenHopOp(
-              bridgeDeadBefore,
-              meshcoreTcpBridgeDeadRef.current,
-            );
-            notifyMeshcoreTcpLiveForUserTx();
-          } catch (e: unknown) {
-            // No longer this session's link: what follows would mark the ended session connected
-            // again and close the newer one's socket.
-            if (meshcoreSetupGenerationRef.current !== setupGen) throw e;
-            const err =
-              e instanceof Error
-                ? e
-                : new Error(errLikeToLogString(e) || 'OpenHop pending user TX failed');
-            console.warn(
-              'mcL1211 [useMeshcoreRuntime] OpenHop user-TX first-RPC failed ' +
-                errLikeToLogString(err),
-            );
-            rejectMeshcoreTcpLiveForUserTx(err);
-          }
+          await runWaitingUserTx();
           console.debug(
             '[useMeshcoreRuntime] OpenHop user-TX reopen — skip contacts dump after live send',
           );
@@ -4134,8 +4183,20 @@ export function useMeshcoreRuntime() {
         // OpenHop user TX: release waiters while the socket is still live — companions often
         // FIN immediately after getContacts. Await tracked sends before starting the dump.
         // (OpenHop user-TX reopen returns earlier via first-RPC path above.)
+        // An auto-reconnect can find commands parked for such a reopen.
         if (transportType === 'tcp' && !meshcoreTcpBridgeDeadRef.current) {
-          notifyMeshcoreTcpLiveForUserTx();
+          const stoppedBy = await runWaitingUserTx();
+          // The link closed before the radio took a command, which now waits for its second try.
+          // End this reconnect so that the next one opens a link for it. The contact dump would
+          // first wait 20 s for an answer on the closed link. Nothing repeats a connect that the
+          // user started, so that one goes on.
+          if (
+            meshcoreIsReconnectingRef.current &&
+            stoppedBy &&
+            isMeshcoreTcpTransportDeadError(stoppedBy)
+          ) {
+            throw stoppedBy;
+          }
           await yieldToMeshcoreTcpUserTxSends();
         }
 
@@ -4861,18 +4922,15 @@ export function useMeshcoreRuntime() {
         meshcoreReopeningIdentityRef.current =
           meshcoreIdentityIdRef.current ?? meshcoreReopeningIdentityRef.current;
       } else {
-        meshcoreRadioSessionRef.current += 1;
         meshcoreReopeningIdentityRef.current = null;
       }
       if (!opts?.preserveReconnectState) {
         meshcoreConnectRequestRef.current += 1;
-        // An OpenHop send may still be reopening the old link. It must not wait for this one, and
-        // this connect is a full one, not that reopen.
-        if (meshcoreOpenHopUserTxReopenInFlightRef.current && !opts?.openHopUserTxReopen) {
+        if (!opts?.openHopUserTxReopen) {
+          meshcoreRadioSessionRef.current += 1;
+          // An OpenHop send may still be reopening the old link. This connect is not that reopen.
           meshcoreOpenHopUserTxReopenInFlightRef.current = false;
-          rejectMeshcoreTcpLiveForUserTx(
-            new Error('MeshCore OpenHop user-TX reopen aborted (newer connect)'),
-          );
+          endWaitingMeshcoreUserTx();
         }
         meshcoreWaitingConnectRequestRef.current = meshcoreConnectRequestRef.current;
       }
@@ -5192,6 +5250,7 @@ export function useMeshcoreRuntime() {
       const disconnectDriver = opts?.disconnectDriver !== false;
       meshcoreExplicitDisconnectRef.current = true;
       meshcoreRadioSessionRef.current += 1;
+      endWaitingMeshcoreUserTx();
       meshcoreReopeningIdentityRef.current = null;
       // Ends a connect that still waits for the older radio to close.
       meshcoreConnectRequestRef.current += 1;
@@ -5627,7 +5686,8 @@ export function useMeshcoreRuntime() {
         );
         meshcoreIsReconnectingRef.current = false;
         meshcoreDeferredReconnectRef.current = false;
-        meshcoreRfReconnectRef.current.endAttempt();
+        // Without this, the next lost link would count as part of this cycle and start nothing.
+        meshcoreRfReconnectRef.current.endAttempt({ keepReconnecting: false });
         return;
       }
       if (!meshcoreIsReconnectingRef.current || meshcoreExplicitDisconnectRef.current) {
@@ -5876,24 +5936,33 @@ export function useMeshcoreRuntime() {
       // Keep OpenHop latch during settle so background writes stay suppressed. Immediate
       // reconnect FINs in <200ms (post-fix); match reconnect attempt-1 backoff.
       meshcoreOpenHopUserTxReopenInFlightRef.current = true;
-      const connectRequest = meshcoreConnectRequestRef.current;
       console.debug(
         `[useMeshcoreRuntime] OpenHop user TX — settle ${MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS}ms before quiet reopen`,
       );
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS);
-      });
-      if (meshcoreExplicitDisconnectRef.current) {
+      const live = waitForMeshcoreTcpLiveForUserTx(
+        MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS + MESHCORE_TCP_USER_TX_LIVE_TIMEOUT_MS,
+      );
+      try {
+        // Rejects at once when the user picks another radio or disconnects.
+        await Promise.race([
+          live,
+          new Promise<void>((resolve) => {
+            setTimeout(resolve, MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS);
+          }),
+        ]);
+        if (meshcoreExplicitDisconnectRef.current) {
+          throw new Error('MeshCore OpenHop user-TX reopen aborted (user disconnect)');
+        }
+      } catch (e) {
         meshcoreOpenHopUserTxReopenInFlightRef.current = false;
-        throw new Error('MeshCore OpenHop user-TX reopen aborted (user disconnect)');
-      }
-      if (meshcoreConnectRequestRef.current !== connectRequest) {
-        throw new Error('MeshCore OpenHop user-TX reopen aborted (newer connect)');
+        throw e;
       }
       setMeshcoreTcpOpenHopDeadAccepted(false);
       meshcoreTcpBridgeDeadRef.current = false;
       console.debug('[useMeshcoreRuntime] OpenHop user TX — quiet TCP reopen (no connection-lost)');
-      void connectFn('tcp', host, undefined, { openHopUserTxReopen: true })
+      meshcoreOpenHopUserTxReopenRef.current = connectFn('tcp', host, undefined, {
+        openHopUserTxReopen: true,
+      })
         .catch((e: unknown) => {
           console.warn(
             'mcL1230 [useMeshcoreRuntime] OpenHop user-TX reopen failed ' + errLikeToLogString(e),
@@ -5905,7 +5974,7 @@ export function useMeshcoreRuntime() {
         .finally(() => {
           meshcoreOpenHopUserTxReopenInFlightRef.current = false;
         });
-      await waitForMeshcoreTcpLiveForUserTx();
+      await live;
       return;
     }
     // Mid-session dead bridge (not OpenHop-accepted): normal reconnect recovery.
@@ -5924,13 +5993,25 @@ export function useMeshcoreRuntime() {
       if (!openHopIntent && !meshcoreTcpBridgeDeadRef.current) {
         return op();
       }
+      const session = meshcoreRadioSessionRef.current;
+      /** Leaving the radio can itself fail the first write. Its retry must not reach the next one. */
+      const assertSameRadio = (): void => {
+        if (meshcoreRadioSessionRef.current !== session) throw new MeshcoreRadioLeftError();
+      };
       // Mid-session dead bridge (not OpenHop): reconnect then run op after live window.
       if (!openHopIntent) {
-        return runWithMeshcoreTcpDeadWriteRetry(ensureTcpLiveForUserTx, op);
+        return runWithMeshcoreTcpDeadWriteRetry(async () => {
+          assertSameRadio();
+          await ensureTcpLiveForUserTx();
+        }, op);
       }
 
       let lastErr: unknown;
       for (let attempt = 0; attempt < 2; attempt++) {
+        // The reopen that failed is still ending. Before that, this attempt would wait for it
+        // instead of opening the link again.
+        if (attempt > 0) await meshcoreOpenHopUserTxReopenRef.current;
+        assertSameRadio();
         // OpenHop quiet reopen must stay OpenHop across retries (clearing accepted mid-open
         // sent attempt 2 into handleMeshcoreConnectionLost + discoverSelf reuse).
         setMeshcoreTcpOpenHopDeadAccepted(true);
@@ -7128,6 +7209,9 @@ export function useMeshcoreRuntime() {
 
   const deleteNode = useCallback(
     async (nodeId: number) => {
+      // The contact is deleted from the profile it is shown in, also when that is left meanwhile.
+      const storeId = resolveMeshcoreStoreIdentityId();
+      const { activeProfileId } = getMeshProfileState();
       // Tombstone first so concurrent MQTT/stub merges cannot resurrect during awaits.
       markMeshcoreLocallyDeletedContact(nodeId);
       // Capture the live key before cache cleanup removes it from pubKeyMapRef.
@@ -7166,20 +7250,22 @@ export function useMeshcoreRuntime() {
       } else {
         // no pubKey: skip radio removal
       }
-      pubKeyMapRef.current.delete(nodeId);
-      // Remove the 6-byte prefix mapping too
-      for (const [prefix, id] of pubKeyPrefixMapRef.current) {
-        if (id === nodeId) {
-          pubKeyPrefixMapRef.current.delete(prefix);
-          break;
+      // After a profile switch these maps hold the contacts of the other profile.
+      if (resolveMeshcoreStoreIdentityId() === storeId) {
+        pubKeyMapRef.current.delete(nodeId);
+        // Remove the 6-byte prefix mapping too
+        for (const [prefix, id] of pubKeyPrefixMapRef.current) {
+          if (id === nodeId) {
+            pubKeyPrefixMapRef.current.delete(prefix);
+            break;
+          }
         }
+        setNodes((prev) => {
+          const next = new Map(prev);
+          next.delete(nodeId);
+          return next;
+        });
       }
-      setNodes((prev) => {
-        const next = new Map(prev);
-        next.delete(nodeId);
-        return next;
-      });
-      const storeId = resolveMeshcoreStoreIdentityId();
       if (storeId) {
         removeNode(storeId, nodeId);
         // Drop queued RF writes first so a flush cannot recreate the contact after the row is deleted.
@@ -7188,7 +7274,7 @@ export function useMeshcoreRuntime() {
       try {
         await window.electronAPI.db.deleteMeshcoreContact(meshcoreDbIdentityId(storeId), nodeId);
       } catch (e: unknown) {
-        clearMeshcoreLocallyDeletedContact(nodeId);
+        clearMeshcoreLocallyDeletedContact(nodeId, activeProfileId);
         console.warn(
           'mcL1252 [useMeshcoreRuntime] deleteMeshcoreContact error ' + errLikeToLogString(e),
         );
@@ -7204,17 +7290,24 @@ export function useMeshcoreRuntime() {
     setRawPackets([]);
   }, []);
 
+  /** `storeId`: the store bucket from before the clear, as the profile can be left meanwhile. */
   const applyMeshcoreContactRemoval = useCallback(
-    (removedNodeIds: number[], radioRemoveFailures: number) => {
+    (storeId: string | null, removedNodeIds: number[], radioRemoveFailures: number) => {
+      if (radioRemoveFailures > 0) {
+        pushAppToast(i18n.t('meshcore.errors.removeContactFailed'), 'warning');
+      }
       const removedIds = new Set(removedNodeIds);
+      if (storeId) {
+        for (const id of removedIds) removeNode(storeId, id);
+      }
+      // After a profile switch the maps below hold the contacts of the other profile.
+      if (resolveMeshcoreStoreIdentityId() !== storeId) return;
       setNodes((prev) => {
         const next = new Map(prev);
         for (const id of removedIds) next.delete(id);
         return next;
       });
-      const storeId = resolveMeshcoreStoreIdentityId();
       for (const id of removedIds) {
-        if (storeId) removeNode(storeId, id);
         pubKeyMapRef.current.delete(id);
         outPathMapRef.current.delete(id);
         radioContactPathLenByNodeRef.current.delete(id);
@@ -7230,14 +7323,12 @@ export function useMeshcoreRuntime() {
         for (const id of removedIds) next.delete(id);
         return next;
       });
-      if (radioRemoveFailures > 0) {
-        pushAppToast(i18n.t('meshcore.errors.removeContactFailed'), 'warning');
-      }
     },
     [resolveMeshcoreStoreIdentityId],
   );
 
   const clearAllRepeaters = useCallback(async () => {
+    const storeId = resolveMeshcoreStoreIdentityId();
     const dbIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
     let dbContacts: MeshcoreContactDbRow[];
     try {
@@ -7258,9 +7349,9 @@ export function useMeshcoreRuntime() {
       dbContacts,
       clearDbRepeaters: () => window.electronAPI.db.clearMeshcoreRepeaters(dbIdentityId),
     });
-    applyMeshcoreContactRemoval(removedNodeIds, radioRemoveFailures);
+    applyMeshcoreContactRemoval(storeId, removedNodeIds, radioRemoveFailures);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
-  }, [applyMeshcoreContactRemoval, nodes]);
+  }, [applyMeshcoreContactRemoval, nodes, resolveMeshcoreStoreIdentityId]);
 
   const clearAllRooms = useCallback(async () => {
     const sessionConn = connRef.current;
@@ -7296,7 +7387,11 @@ export function useMeshcoreRuntime() {
         clearDbRooms: () => window.electronAPI.db.clearMeshcoreRooms(dbIdentityId),
       });
       if (!sessionStillCurrent()) return;
-      applyMeshcoreContactRemoval(removedNodeIds, radioRemoveFailures);
+      applyMeshcoreContactRemoval(
+        resolveMeshcoreStoreIdentityId(),
+        removedNodeIds,
+        radioRemoveFailures,
+      );
       return;
     }
 
@@ -7317,9 +7412,13 @@ export function useMeshcoreRuntime() {
       },
     );
     if (!sessionStillCurrent()) return;
-    applyMeshcoreContactRemoval(removedNodeIds, radioRemoveFailures);
+    applyMeshcoreContactRemoval(
+      resolveMeshcoreStoreIdentityId(),
+      removedNodeIds,
+      radioRemoveFailures,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
-  }, [applyMeshcoreContactRemoval, nodes]);
+  }, [applyMeshcoreContactRemoval, nodes, resolveMeshcoreStoreIdentityId]);
 
   const clearStoredMeshcoreContacts = useCallback(async () => {
     const myId = myNodeNumRef.current;
@@ -11769,7 +11868,7 @@ export function useMeshcoreRuntime() {
             rowPrior != null && rowPrior > 0 ? rowPrior : uiPriorSec > 0 ? uiPriorSec : importSec;
           lastAdvertForDbByNodeId.set(nodeId, lastAdvertForDb);
         }
-        const syncId = meshcoreIdentityIdRef.current;
+        const syncId = resolveMeshcoreStoreIdentityId();
         if (syncId) {
           syncNodesMapToIdentityStore(syncId, next);
         }
@@ -11808,7 +11907,7 @@ export function useMeshcoreRuntime() {
     }
 
     return { imported: validEntries.length, skipped, errors };
-  }, []);
+  }, [resolveMeshcoreStoreIdentityId]);
 
   /** Scan MeshCore contact QR: DB + identity store immediately (works offline). */
   const importContactFromQr = useCallback(
@@ -12348,11 +12447,13 @@ export function useMeshcoreRuntime() {
       await processWaitingMessagesRef.current?.({ showSyncBanner: true });
       return;
     }
-    await runTx(
-      async () => {
-        await processWaitingMessagesRef.current?.({ showSyncBanner: true });
-      },
-      { noTimeLimit: true },
+    await endMeshcoreReadWithRadio(
+      runTx(
+        async () => {
+          await processWaitingMessagesRef.current?.({ showSyncBanner: true });
+        },
+        { noTimeLimit: true },
+      ),
     );
   }, []);
 
@@ -12505,9 +12606,12 @@ export function useMeshcoreRuntime() {
   );
   const refreshNodesFromDb = useCallback(async () => {
     try {
+      const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
       const dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
         meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
       )) as MeshcoreDbContactRow[];
+      // These rows belong to a mesh profile that was left during the load.
+      if (getActiveMeshProfileHistoryIdentityId('meshcore') !== profileIdentityId) return;
       const nextMapRef: { map: Map<number, MeshNode> | null } = { map: null };
       setNodes((prev) => {
         const next = new Map(prev);
@@ -12540,9 +12644,12 @@ export function useMeshcoreRuntime() {
   const refreshMessagesFromDb = useCallback(
     async (opts?: { replaceFromDb?: boolean }) => {
       try {
+        const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
         const hydrateId =
           resolveMeshcoreStoreIdentityId() ?? meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
         const dbMsgs = await loadMeshcoreMessagesForHydration(hydrateId);
+        // These rows belong to a mesh profile that was left during the load.
+        if (getActiveMeshProfileHistoryIdentityId('meshcore') !== profileIdentityId) return;
         const mapped = repairMeshcoreHydratedMessages(
           mapMeshcoreDbRowsToChatMessages(dbMsgs),
           meshcoreRoomServerIdsFromNodes(readMeshcoreNodes().values()),

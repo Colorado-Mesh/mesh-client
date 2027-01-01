@@ -497,28 +497,26 @@ describe('useMeshcoreRuntime auto-reconnect (regression)', () => {
       'OpenHop user-TX reopen — first-RPC path (skip getSelfInfo)',
     );
     expect(openHopFirstRpcIdx).toBeGreaterThan(-1);
-    const pendingIdx = RUNTIME_SOURCE.indexOf(
-      'runMeshcoreOpenHopPendingUserTx()',
-      openHopFirstRpcIdx,
-    );
+    const runWaitingIdx = RUNTIME_SOURCE.indexOf('const runWaitingUserTx = async');
+    expect(runWaitingIdx).toBeGreaterThan(-1);
+    const pendingIdx = RUNTIME_SOURCE.indexOf('runMeshcoreOpenHopPendingUserTx()', runWaitingIdx);
     const latchIdx = RUNTIME_SOURCE.indexOf(
       'throwIfMeshcoreTcpBridgeDiedDuringOpenHopOp',
-      openHopFirstRpcIdx,
+      runWaitingIdx,
     );
-    const notifyIdx = RUNTIME_SOURCE.indexOf(
-      'notifyMeshcoreTcpLiveForUserTx()',
-      openHopFirstRpcIdx,
-    );
+    const notifyIdx = RUNTIME_SOURCE.indexOf('notifyMeshcoreTcpLiveForUserTx()', runWaitingIdx);
+    const firstRpcRunIdx = RUNTIME_SOURCE.indexOf('await runWaitingUserTx()', openHopFirstRpcIdx);
     const openHopAcceptIdx = RUNTIME_SOURCE.indexOf(
       'setMeshcoreTcpOpenHopDeadAccepted(true)',
       openHopFirstRpcIdx,
     );
     const disconnectIdx = RUNTIME_SOURCE.indexOf('meshcore.tcp.disconnect()', openHopFirstRpcIdx);
-    expect(pendingIdx).toBeGreaterThan(openHopFirstRpcIdx);
+    expect(pendingIdx).toBeGreaterThan(runWaitingIdx);
     expect(latchIdx).toBeGreaterThan(pendingIdx);
     expect(notifyIdx).toBeGreaterThan(latchIdx);
+    expect(firstRpcRunIdx).toBeGreaterThan(openHopFirstRpcIdx);
     // OpenHop-accept + configured before intentional disconnect (quiet teardown).
-    expect(openHopAcceptIdx).toBeGreaterThan(notifyIdx);
+    expect(openHopAcceptIdx).toBeGreaterThan(firstRpcRunIdx);
     expect(disconnectIdx).toBeGreaterThan(openHopAcceptIdx);
     expect(RUNTIME_SOURCE).toContain('TCP closed during OpenHop user-TX reopen — keep configured');
     // OpenHop first-RPC must not dip status to connected (header flicker).
@@ -743,10 +741,10 @@ describe('useMeshcoreRuntime manual disconnect must not auto-reconnect', () => {
     const syncBody = extractUseCallbackBody(RUNTIME_SOURCE, 'syncWaitingMessages');
     expect(syncBody).toContain('runMeshcoreUserTxWithLiveTcpRef');
     // Both reads of waiting messages (this one and the MsgWaiting reopen) opt out of the send limit.
-    expect(RUNTIME_SOURCE.match(/await runTx\(/g)).toHaveLength(2);
+    expect(RUNTIME_SOURCE.match(/\brunTx\(\s*async/g)).toHaveLength(2);
     expect(RUNTIME_SOURCE.match(/\{ noTimeLimit: true \}/g)).toHaveLength(2);
     expect(syncBody).toMatch(
-      /await runTx\(\s*async \(\) => \{[\s\S]*?processWaitingMessagesRef\.current/,
+      /runTx\(\s*async \(\) => \{[\s\S]*?processWaitingMessagesRef\.current/,
     );
   });
 

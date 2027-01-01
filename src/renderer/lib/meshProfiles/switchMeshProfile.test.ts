@@ -25,7 +25,12 @@ vi.mock('./meshProfileSwitchTeardown', () => ({
 
 import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 
+import { addIdentity, getIdentity, useIdentityStore } from '../../stores/identityStore';
 import { hydrateIdentityStoresFromDb } from '../hydrateIdentityStoresFromDb';
+import {
+  ensureOfflineProtocolIdentities,
+  getOfflineIdentityIdForProtocol,
+} from '../offlineProtocolIdentities';
 import {
   launchMqttAfterMeshProfileSwitch,
   prepareMqttForMeshProfileSwitch,
@@ -44,6 +49,7 @@ import {
 describe('switchMeshProfile', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useIdentityStore.setState({ identities: {}, activeIdentityId: null });
     setMeshProfileState({
       profiles: [
         { id: 'home', name: 'Home', notes: '', archived: false, createdAt: 1 },
@@ -99,6 +105,32 @@ describe('switchMeshProfile', () => {
     const notifyOrder = vi.mocked(notifyMeshProfileHistoryIdentity).mock.invocationCallOrder[0];
     const launchOrder = vi.mocked(launchMqttAfterMeshProfileSwitch).mock.invocationCallOrder[0];
     expect(notifyOrder).toBeLessThan(launchOrder);
+  });
+
+  it.each(['meshtastic', 'meshcore'] as const)(
+    'shows the new profile after a radio made the %s identity of the old one active',
+    async (protocol) => {
+      const idOf = (profileId: string) => meshProfileMtMcIdentityIds(profileId)[protocol];
+      ensureOfflineProtocolIdentities();
+      addIdentity({ ...getIdentity(idOf('home'))!, id: idOf('travel') });
+      useIdentityStore.setState({ activeIdentityId: idOf('home') });
+
+      await switchMeshProfile('travel');
+      expect(useIdentityStore.getState().activeIdentityId).toBe(idOf('travel'));
+
+      await switchMeshProfile('home');
+      expect(useIdentityStore.getState().activeIdentityId).toBe(idOf('home'));
+    },
+  );
+
+  it('leaves the active identity of a protocol without mesh profiles', async () => {
+    const meshcomId = getOfflineIdentityIdForProtocol('meshcom');
+    ensureOfflineProtocolIdentities();
+    useIdentityStore.setState({ activeIdentityId: meshcomId });
+
+    await switchMeshProfile('travel');
+
+    expect(useIdentityStore.getState().activeIdentityId).toBe(meshcomId);
   });
 });
 

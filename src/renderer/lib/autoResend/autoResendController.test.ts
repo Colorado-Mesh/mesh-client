@@ -13,6 +13,7 @@ import {
   autoResendMessageId,
   type AutoResendSendFn,
   cancelAutoResend,
+  giveUpAutoResend,
   isAutoResendEligible,
   resetAutoResendForTests,
   startAutoResend,
@@ -314,6 +315,26 @@ describe('startAutoResend', () => {
       expect(outcomes).toEqual([
         { identityId, protocol: 'meshcore', originId: '1', outcome: 'gave-up' },
       ]);
+    });
+
+    it.each(PROTOCOLS)('%s: reports giving up on a resend that is under way, once', (protocol) => {
+      const identityId = identityFor(protocol);
+      addMessage(identityId, dm('1'));
+      setStatus(identityId, '1', 'failed');
+      vi.advanceTimersByTime(AUTO_RESEND_DELAYS_MS[0]);
+      expect(send).toHaveBeenCalledOnce();
+
+      giveUpAutoResend(protocol, String(nextId));
+      setStatus(identityId, String(nextId), 'failed');
+      vi.advanceTimersByTime(60 * 60 * 1000);
+
+      expect(send).toHaveBeenCalledOnce();
+      expect(outcomes).toEqual([{ identityId, protocol, originId: '1', outcome: 'gave-up' }]);
+    });
+
+    it('reports nothing when it gives up on a message it does not follow', () => {
+      giveUpAutoResend('meshcore', 'unknown');
+      expect(outcomes).toEqual([]);
     });
 
     it('reports nothing for a cancelled retry', () => {

@@ -40,7 +40,7 @@ describe('useMeshcoreRuntime MQTT channel chat blocking', () => {
     );
     const storeWrite = indexOrFail(
       MESHCORE_SOURCE,
-      'const storeId = meshcoreIdentityIdRef.current;',
+      'const storeId = resolveMeshcoreStoreIdentityId();',
       handler,
     );
     expect(blockCheck).toBeLessThan(storeWrite);
