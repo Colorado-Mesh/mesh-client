@@ -718,6 +718,8 @@ import {
   bindSerialClaimAttemptEpoch,
   forgetLostSerialPort,
   getSerialOpenHold,
+  noteConnectFailed,
+  noteDisconnected,
   releasePublishedSerialOpenHold,
 } from '../lib/serialPortClaim';
 import {
@@ -5242,6 +5244,7 @@ export function useMeshcoreRuntime() {
       if (meshcoreConnectionParamsRef.current?.rfType === 'serial') {
         meshcoreConnectionParamsRef.current.serialPort = null;
       }
+      noteConnectFailed('meshcore');
       return Promise.resolve();
     },
     [stopMeshcoreSerialWatchdog, teardownMeshcoreConnEventListeners],
@@ -5262,6 +5265,7 @@ export function useMeshcoreRuntime() {
       meshcoreDeviceConfiguredRef.current = false;
       initChannelsReadyRef.current = false;
       meshcoreConnectionParamsRef.current = null;
+      noteDisconnected('meshcore');
       // Sticky suppress survives user disconnect so the next Meshtastic configure still
       // skips the companion ghost until a non-BLE transport (or Forget) clears it.
       prearmMeshcoreBleMacSuppressionFromStorage(resolveLastBlePeripheralId('meshcore') ?? null);

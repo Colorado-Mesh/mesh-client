@@ -92,6 +92,9 @@ const serialOpenHolds = new Map<MeshProtocol, SerialPort>();
 /** The port that each protocol used last, in the order in which they did. */
 const lastUsedPorts = new Map<MeshProtocol, SerialPort>();
 
+/** The port that worked for each protocol last, until the user disconnects it. */
+const workingPorts = new Map<MeshProtocol, SerialPort>();
+
 /** How many connects the user has started for each protocol. */
 const startedConnects = new Map<MeshProtocol, number>();
 
@@ -137,7 +140,19 @@ export function noteSerialPortUser(protocol: MeshProtocol, port: SerialPort): vo
   }
   lastUsedPorts.delete(protocol);
   lastUsedPorts.set(protocol, port);
+  workingPorts.set(protocol, port);
   saveLastSerialPortSignature(port, protocol);
+}
+
+/** The newest connect of `protocol` has failed. A wake opens the port that worked before again. */
+export function noteConnectFailed(protocol: MeshProtocol): void {
+  const port = workingPorts.get(protocol);
+  if (port) lastClaimedPorts.set(protocol, port);
+}
+
+/** The user has disconnected `protocol`, or has picked its radio for another one. */
+export function noteDisconnected(protocol: MeshProtocol): void {
+  workingPorts.delete(protocol);
 }
 
 /**
@@ -553,6 +568,7 @@ export function resetSerialClaimStateForTests(): void {
   serialClaimChain = Promise.resolve();
   serialOpenHolds.clear();
   lastUsedPorts.clear();
+  workingPorts.clear();
   unansweredPorts.clear();
   startedConnects.clear();
   serialClaimAttemptEpoch.clear();

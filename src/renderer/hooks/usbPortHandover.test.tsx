@@ -1653,6 +1653,57 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     },
   );
 
+  describe.each(['meshtastic', 'meshcore', 'meshcom'] as const)(
+    'after %s could not open the radio that was picked for it',
+    (protocol) => {
+      async function failToOpen(radio: UsbRadio): Promise<void> {
+        radio.broken = true;
+        const connect = await overUsb(protocol, radio);
+        await runUntil(() => connect() !== 'pending');
+        expect(connect()).toContain('failed');
+        radio.broken = false;
+      }
+
+      it('a wake opens the one that worked before', async () => {
+        await connectTo(protocol, radio1);
+        await failToOpen(radio2);
+        await failToOpen(radio2);
+
+        await sleepAndWake();
+        await advance(60_000);
+
+        expect(getSerialOpenHold(protocol)).toBe(radio1);
+        expect(app.current[protocol].state.status).toBe('configured');
+      });
+
+      it('a wake does not open one that the user has disconnected', async () => {
+        await connectTo(protocol, radio1);
+        await disconnect(protocol);
+        await failToOpen(radio2);
+        const opened = vi.spyOn(radio1, 'open');
+
+        await sleepAndWake();
+        await advance(60_000);
+
+        expect(opened).not.toHaveBeenCalled();
+        expect(getSerialOpenHold(protocol)).toBe(radio2);
+      });
+    },
+  );
+
+  it('a radio that restarts when it is opened for MeshCore is opened again, and not the older one', async () => {
+    await connectTo('meshcore', radio1);
+    const answer = radio2.stopAnswering();
+    await overUsb('meshcore', radio2);
+    await runUntil(() => radio2.asked > 0);
+    pullCable(radio2);
+    answer();
+    await advance(60_000);
+
+    expect(getSerialOpenHold('meshcore')).toBe(radio2);
+    expect(app.current.meshcore.state.status).toBe('configured');
+  });
+
   it('MeshCore gets its radio after a wake when Meshtastic opens it by mistake', async () => {
     radio1.firmware = 'meshtastic';
     radio2.firmware = 'meshcore';

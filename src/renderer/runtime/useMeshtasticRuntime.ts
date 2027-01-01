@@ -324,6 +324,8 @@ import {
 import {
   forgetLostSerialPort,
   getSerialOpenHold,
+  noteConnectFailed,
+  noteDisconnected,
   releasePublishedSerialOpenHold,
 } from '../lib/serialPortClaim';
 import {
@@ -3683,6 +3685,7 @@ export function useMeshtasticRuntime() {
       if (connectionParamsRef.current?.type === 'serial') {
         connectionParamsRef.current.serialPort = null;
       }
+      noteConnectFailed('meshtastic');
       restoreMqttOnlyChannelConfigs();
       pushMqttChannelKeys();
     },
@@ -3717,6 +3720,7 @@ export function useMeshtasticRuntime() {
       reconnectGenerationRef.current++;
       meshtasticRfReconnectRef.current.cancel();
       connectionParamsRef.current = null;
+      noteDisconnected('meshtastic');
 
       const device = deviceRef.current;
       deviceRef.current = null;

@@ -92,6 +92,8 @@ import {
 import {
   forgetLostSerialPort,
   getSerialOpenHold,
+  noteConnectFailed,
+  noteDisconnected,
   releasePublishedSerialOpenHold,
   releasePublishedSerialOpenHoldIfMatch,
 } from '../lib/serialPortClaim';
@@ -571,6 +573,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       driverIdentityIdRef.current = null;
       connectionParamsRef.current = null;
       lastRfTransportIdRef.current = null;
+      noteDisconnected('meshcom');
       if (opts?.disconnectDriver !== false && driverId) {
         await connectionDriver.disconnect(driverId).catch((e: unknown) => {
           console.debug('[useMeshcomRuntime] disconnect ' + errLikeToLogString(e));
@@ -636,6 +639,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       if (older) letGoOfRfTransport(older, null);
       // It would take the silence of the closed radio for a lost link, and open it again.
       stopMeshcomSerialWatchdog();
+      noteConnectFailed('meshcom');
       driverIdentityIdRef.current = null;
       detachIngest();
       setState((prev) => ({
