@@ -215,6 +215,84 @@ describe('startAutoResend', () => {
     },
   );
 
+  it('does not wait for a radio of a mesh profile that was left while it was connecting', () => {
+    const identityId = identityFor('meshcore');
+    addMessage(identityId, dm('1'));
+    setStatus(identityId, '1', 'failed');
+    setConnection(identityId, { status: 'connecting', myNodeNum: 0 });
+    const next = { id: 'id-next', protocol: { type: 'meshcore' }, transports: [] };
+    useIdentityStore.setState({
+      identities: { 'id-next': next as unknown as IdentityRecord },
+      activeIdentityId: 'id-next',
+    });
+    vi.advanceTimersByTime(AUTO_RESEND_DELAYS_MS[0]);
+    expect(send).not.toHaveBeenCalled();
+    expect(useAutoResendStore.getState().entries).toEqual({});
+  });
+
+  describe.each([
+    { protocol: 'meshcore', status: 'connecting', lastNodeNum: 0 },
+    { protocol: 'meshcore', status: 'reconnecting', lastNodeNum: 0 },
+    // Keeps the number of the previous radio until the next one has said its own.
+    { protocol: 'meshtastic', status: 'connecting', lastNodeNum: 1 },
+  ] as const)(
+    '$protocol, $status with own node $lastNodeNum',
+    ({ protocol, status, lastNodeNum }) => {
+      const identityId = identityFor(protocol);
+      const key = autoResendKey(protocol, '1');
+
+      beforeEach(() => {
+        addMessage(identityId, dm('1'));
+        setStatus(identityId, '1', 'failed');
+        setConnection(identityId, { status, myNodeNum: lastNodeNum });
+        vi.advanceTimersByTime(AUTO_RESEND_DELAYS_MS[0] + 10_000);
+        expect(send).not.toHaveBeenCalled();
+        expect(useAutoResendStore.getState().entries[key].attempt).toBe(1);
+      });
+
+      it('resends once the radio has said that it is the same node', () => {
+        setConnection(identityId, { status: 'configured', myNodeNum: 1 });
+        vi.advanceTimersByTime(1_000);
+        expect(send).toHaveBeenCalledTimes(1);
+        setStatus(identityId, String(nextId), 'failed');
+        vi.advanceTimersByTime(AUTO_RESEND_DELAYS_MS[1] - 1);
+        expect(send).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(1);
+        expect(send).toHaveBeenCalledTimes(2);
+      });
+
+      it('does not resend once the radio has said that it is another node', () => {
+        setConnection(identityId, { status: 'configured', myNodeNum: 2 });
+        vi.advanceTimersByTime(60 * 60 * 1000);
+        expect(send).not.toHaveBeenCalled();
+        expect(useAutoResendStore.getState().entries).toEqual({});
+      });
+
+      it('does not resend after Cancel retry', () => {
+        cancelAutoResend(protocol, '1');
+        setConnection(identityId, { status: 'configured', myNodeNum: 1 });
+        vi.advanceTimersByTime(60 * 60 * 1000);
+        expect(send).not.toHaveBeenCalled();
+      });
+    },
+  );
+
+  it.each([
+    {
+      protocol: 'meshtastic',
+      status: 'reconnecting',
+      why: 'its own node is known, and MQTT is up',
+    },
+    { protocol: 'reticulum', status: 'connecting', why: 'its identity does not depend on a radio' },
+  ] as const)('$protocol, $status: does not wait, because $why', ({ protocol, status }) => {
+    const identityId = identityFor(protocol);
+    setConnection(identityId, { status, myNodeNum: 1, mqttStatus: 'connected' });
+    addMessage(identityId, dm('1'));
+    setStatus(identityId, '1', 'failed');
+    vi.advanceTimersByTime(AUTO_RESEND_DELAYS_MS[0]);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it('advances attempt + backoff when send fails immediately inside sendFn (sending→failed)', () => {
     // Mirrors MeshCore DM auto-resend when companion send fails before ACK (e.g. missing key):
     // addMessage(sending) then updateMessageStatus(failed) run inside sendFn, before it returns.

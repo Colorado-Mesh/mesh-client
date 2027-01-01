@@ -128,6 +128,9 @@ function emitOutcome(
 /** Bound on tracked session sends; oldest are dropped first (Map insertion order). */
 const MAX_TRACKED_OUTBOUND = 500;
 
+/** How often a resend that is due looks whether the radio is set up. */
+const SETUP_CHECK_MS = 1_000;
+
 const tracked = new Map<string, TrackedOutbound>();
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 let sendFn: AutoResendSendFn | null = null;
@@ -212,14 +215,18 @@ function removeSupersededBubble(protocol: MeshProtocol, identityId: IdentityId, 
     });
 }
 
-/** Whether a resend would still carry the name its message was written in. */
-function isFromSameNode({ identityId, protocol, ownNodeNum }: TrackedOutbound): boolean {
+/**
+ * Whether a resend would still carry the name its message was written in. Null while a radio is set
+ * up: until it has said whose it is, the own number is 0, or on Meshtastic the previous radio's.
+ */
+function isFromSameNode({ identityId, protocol, ownNodeNum }: TrackedOutbound): boolean | null {
+  const { status, myNodeNum: current } = getConnection(identityId) ?? {};
   // Protocol-specific: these have an identity for each mesh profile, which all its radios share.
   if (protocol === 'meshtastic' || protocol === 'meshcore') {
     const activeId = getIdentityIdForProtocol(protocol);
     if (activeId != null && activeId !== identityId) return false;
+    if (status === 'connecting' || (status === 'reconnecting' && !current)) return null;
   }
-  const current = getConnection(identityId)?.myNodeNum;
   return !current || !ownNodeNum || current === ownNodeNum;
 }
 
@@ -244,8 +251,13 @@ function fireResend(key: string): void {
     }
     return;
   }
+  const isSameNode = isFromSameNode(info);
+  if (isSameNode === null) {
+    schedule(key, info, entry.messageId, Date.now(), SETUP_CHECK_MS);
+    return;
+  }
   tracked.delete(key);
-  if (!isFromSameNode(info)) {
+  if (!isSameNode) {
     emitOutcome(info, 'gave-up', false);
     return;
   }
@@ -289,9 +301,15 @@ function fireResend(key: string): void {
   }
 }
 
-function schedule(key: string, info: TrackedOutbound, messageId: string, now: number): void {
+function schedule(
+  key: string,
+  info: TrackedOutbound,
+  messageId: string,
+  now: number,
+  delayMs = autoResendDelayMs(info.resendsUsed + 1),
+): void {
   const attempt = info.resendsUsed + 1;
-  const nextAt = now + autoResendDelayMs(attempt);
+  const nextAt = now + delayMs;
   const prevTimer = timers.get(key);
   if (prevTimer != null) clearTimeout(prevTimer);
   useAutoResendStore.setState((s) => ({

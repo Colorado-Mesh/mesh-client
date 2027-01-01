@@ -8,7 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 
 import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 
-import { resetAutoResendForTests, startAutoResend } from '../lib/autoResend/autoResendController';
+import {
+  resetAutoResendForTests,
+  startAutoResend,
+  useAutoResendStore,
+} from '../lib/autoResend/autoResendController';
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { getIdentityChatMessages } from '../lib/identityStoreReads';
 import {
@@ -1173,6 +1177,77 @@ describe('a MeshCore command that waits for its TCP link', () => {
         expect(bridge.opens).toContain('radio-a-lan');
         expect(got('radio-a')).toEqual(new Array(4).fill('dm:later'));
       });
+
+      describe.each([300, 1_000, 2_000])(
+        'when a resend falls due while the app reads its saved contacts for %i ms to set up a radio',
+        (readMs) => {
+          const reconnect = async () => {
+            if (openHop) runtime.current.onPowerResume();
+            else bridge.drop();
+            await ipc(0);
+          };
+          /** The radio is there `after` this time, and then the app reads. */
+          async function dueDuringRead(after: number, connect: () => Promise<unknown>) {
+            const [{ nextAt }] = Object.values(useAutoResendStore.getState().entries);
+            const advanceTo = async (at: number) => {
+              while (Date.now() < at) await advance(at - Date.now());
+            };
+            await advanceTo(nextAt - after - readMs / 2);
+            let isReading = false;
+            vi.mocked(window.electronAPI.db.getMeshcoreContacts).mockImplementationOnce(
+              async () => {
+                isReading = true;
+                await ipc(readMs);
+                isReading = false;
+                return [];
+              },
+            );
+            await start(connect);
+            await advanceTo(nextAt - 1);
+            expect(isReading).toBe(true);
+            await advance(2);
+            expect(isReading).toBe(true);
+          }
+
+          it.each(['picks it', 'disconnects and picks it', 'picked it before, and it reconnects'])(
+            'it is not sent on another radio when the user %s',
+            async (how) => {
+              await readyOnRadioA(openHop);
+              await sendTakDm();
+              await runUntil(() => dm()?.status === 'failed');
+              if (how === 'disconnects and picks it') await start(leaves.disconnects);
+              if (how === 'picked it before, and it reconnects') {
+                await connectTo('radio-b');
+                await dueDuringRead(2_000, reconnect);
+              } else {
+                await dueDuringRead(0, leaves['picks another radio']);
+              }
+              await advance(300_000);
+
+              expect(runtime.current.state.status).toBe('configured');
+              expect(got('radio-b')).toEqual([]);
+              expect(dm()?.status).toBe('failed');
+              expect(takHeard()).toEqual([{ dmRef: 'ref-1', outcome: 'unconfirmed' }]);
+            },
+          );
+
+          it.each(['the user connects again', 'the app reconnects'])(
+            'it is sent on the same radio when %s',
+            async (how) => {
+              await readyOnRadioA(openHop);
+              sendDm();
+              await runUntil(() => dm()?.status === 'failed');
+              if (how === 'the app reconnects') await dueDuringRead(2_000, reconnect);
+              else await dueDuringRead(0, () => runtime.current.connect('tcp', 'radio-a:5000'));
+              await advance(10_000);
+              expect(got('radio-a')).toEqual(['dm:later', 'dm:later']);
+
+              await advance(400_000);
+              expect(got('radio-a')).toEqual(new Array(4).fill('dm:later'));
+            },
+          );
+        },
+      );
     });
 
     it.each([
