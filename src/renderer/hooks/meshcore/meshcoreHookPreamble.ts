@@ -5,6 +5,10 @@ import { isChannelIdentityKey } from '../../../shared/channelIdentityKey';
 import { isValidLatLon } from '../../../shared/geoCoords';
 import type { MeshProfileId } from '../../../shared/hobbyistGapsContracts';
 import { meshcoreContactDisplayName } from '../../../shared/meshcoreContactSanitize';
+import {
+  MESH_PROFILE_DEFAULT_ID,
+  meshProfileMtMcIdentityIds,
+} from '../../../shared/meshProfileIdentityIds';
 import { withTimeout } from '../../../shared/withTimeout';
 import { resolveChannelKeyForPersist } from '../../lib/channelIdentity';
 import { observeSavedChatReceivedAt } from '../../lib/chatReceiveOrder';
@@ -31,6 +35,7 @@ import {
   checkListedMeshcoreContact,
   finishMeshcoreContactList,
   finishMeshcoreRadioRemove,
+  isMeshcoreLocallyDeletedContact,
   type MeshcoreContactListOrigin,
   setMeshcoreRadioRemoveRunning,
   shouldApplyMeshcoreContact,
@@ -1307,6 +1312,28 @@ export async function removeMeshcoreContactFromRadio(
 }
 
 /**
+ * Saves a contact as not on the radio, with the name and type that the radio had for it.
+ * Failure point: the database refuses. It is logged; the next full advert brings both.
+ */
+async function saveRemovedMeshcoreContact(
+  contact: MeshCoreContactRaw,
+  profileId: MeshProfileId | null,
+): Promise<void> {
+  try {
+    await window.electronAPI.db.saveMeshcoreContact({
+      identity_id: meshProfileMtMcIdentityIds(profileId ?? MESH_PROFILE_DEFAULT_ID).meshcore,
+      ...contactToDbRow(contact),
+      create_only: true,
+    });
+  } catch (e: unknown) {
+    console.warn(
+      'mcL1675 [meshcore] saveMeshcoreContact (removed from the radio) failed ' +
+        errLikeToLogString(e),
+    );
+  }
+}
+
+/**
  * Compares a contact list of a radio with the contacts that the user removed, and returns
  * the contacts that are on the radio. A Remove that did not reach this radio yet is passed on, once
  * it worked never again. A removed contact that the radio lists after that was added again: it is
@@ -1329,6 +1356,10 @@ export async function retryRadioRemoveDeletedContacts(
         console.debug(
           `[meshcore] retry removeContact: dropped tombstoned contact 0x${id.toString(16)}`,
         );
+        // It was heard again and is shown, but after the Remove the app only got its key.
+        if (!isMeshcoreLocallyDeletedContact(id)) {
+          await saveRemovedMeshcoreContact(c, activeProfileId);
+        }
         continue;
       } catch (e) {
         console.warn(

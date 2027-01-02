@@ -125,6 +125,58 @@ describe('retryRadioRemoveDeletedContacts', () => {
     },
   );
 
+  describe('saves a contact that it removes from the radio', () => {
+    const save = vi.fn();
+
+    beforeEach(() => {
+      save.mockReset().mockResolvedValue(undefined);
+      vi.stubGlobal('electronAPI', { db: { saveMeshcoreContact: save } });
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('with its name and type when it was heard again, as the app only has its key', async () => {
+      setMeshProfileState({ activeProfileId: 'trip' });
+      removeInApp(deletedId, RADIO);
+      showMeshcoreLocallyDeletedContact(deletedId);
+
+      await retryRadioRemoveDeletedContacts(radioThatRemoves(), [deleted], listNow());
+
+      expect(save).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          identity_id: 'mp:trip:mc',
+          node_id: deletedId,
+          adv_name: 'Node-34',
+          contact_type: 1,
+          on_radio: 0,
+          create_only: true,
+        }),
+      );
+    });
+
+    it('not when it is hidden', async () => {
+      removeInApp(deletedId, RADIO);
+
+      await retryRadioRemoveDeletedContacts(radioThatRemoves(), [deleted], listNow());
+
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    it('and does not keep it in the list when that fails', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      save.mockRejectedValue(new Error('disk full'));
+      removeInApp(deletedId, RADIO);
+      showMeshcoreLocallyDeletedContact(deletedId);
+
+      const list = await retryRadioRemoveDeletedContacts(radioThatRemoves(), [deleted], listNow());
+
+      expect(list).toEqual([]);
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/mcL\d{4}.*disk full/));
+    });
+  });
+
   it('tries again at the next list when the radio did not answer', async () => {
     vi.useFakeTimers();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
