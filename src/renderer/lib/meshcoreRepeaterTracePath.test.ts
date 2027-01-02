@@ -12,6 +12,7 @@ import {
   meshcoreIsUsableTraceStoredPath,
   meshcoreOutboundRelaysFromInboundRfPath,
   meshcoreRadioContactPathLenSaysMultiHop,
+  type MeshcoreResolvedTraceOutPath,
   meshcoreShouldAbortMultiHopPingNoRoute,
   meshcoreStoredPathLooksLikeFullPubKey,
   meshcoreSynthesizeMultiHopTracePath,
@@ -23,6 +24,7 @@ import {
   meshcoreTracePingHeldRoute,
   meshcoreTracePingHopsAway,
   meshcoreTracePingTriesDirectFirst,
+  meshcoreTraceRouteLearnedByRadio,
   meshcoreTraceRouteWithoutLastRelay,
   meshcoreTraceStoredPathFromOutbound,
   meshcoreTraceZeroHopStoredPath,
@@ -869,9 +871,10 @@ describe('resolveMeshcoreTraceOutPathSeed', () => {
 
 describe('meshcoreTraceRouteWithoutLastRelay', () => {
   const dest = makePubKey(0x07);
-  const route = {
+  const route: MeshcoreResolvedTraceOutPath = {
     outPath: Uint8Array.of(0x57, 0x07, 0x57),
     outboundPath: Uint8Array.of(0x57),
+    hashSizeBytes: 1,
     storedPath: Uint8Array.of(0x57, 0x07),
     composed: false,
     autoReturn: true,
@@ -881,6 +884,7 @@ describe('meshcoreTraceRouteWithoutLastRelay', () => {
     expect(meshcoreTraceRouteWithoutLastRelay(route, dest, 1, false)).toEqual({
       outPath: dest,
       outboundPath: new Uint8Array(0),
+      hashSizeBytes: 1,
       storedPath: undefined,
       composed: false,
       autoReturn: false,
@@ -894,12 +898,49 @@ describe('meshcoreTraceRouteWithoutLastRelay', () => {
     const direct = { outPath: dest, outboundPath: dest, storedPath: dest };
     expect(
       meshcoreTraceRouteWithoutLastRelay(
-        { ...direct, composed: false, autoReturn: false },
+        { ...direct, hashSizeBytes: 1, composed: false, autoReturn: false },
         dest,
         1,
         false,
       ),
     ).toBeUndefined();
+  });
+});
+
+describe('meshcoreTraceRouteLearnedByRadio', () => {
+  const pubKey = makePubKey(0x07);
+  const relays = [0x57, 0x21];
+  // The same two bytes are one relay with a 2-byte hash or two relays with 1-byte hashes.
+  const oneRelay = { radioContactPathLen: 0x41, hopsAway: 1, storedPath: Uint8Array.from(relays) };
+  const twoRelays = {
+    radioContactPathLen: 0x02,
+    hopsAway: 2,
+    storedPath: Uint8Array.of(...relays, 0x07),
+  };
+
+  const seedOver = (route: typeof oneRelay) => ({
+    tracePlan: planMeshcoreRepeaterTraceRoute({ ...route, pubKey }),
+    pubKey,
+    hopsAway: route.hopsAway,
+    nodeId: 7,
+    nodes: new Map<number, { hops_away?: number }>(),
+    pubKeyByNodeId: new Map<number, Uint8Array>(),
+    pathByNodeId: new Map<number, Uint8Array>(),
+  });
+
+  it.each([
+    { title: 'two relays after one relay', failed: oneRelay, learned: twoRelays },
+    { title: 'one relay after two relays', failed: twoRelays, learned: oneRelay },
+  ])('tries $title with the same bytes', ({ failed, learned }) => {
+    const seed = seedOver(failed);
+    const failedRoute = resolveMeshcoreTraceOutPathSeed(seed);
+    const learn = ({ storedPath, radioContactPathLen }: typeof oneRelay) =>
+      meshcoreTraceRouteLearnedByRadio(seed, storedPath, radioContactPathLen, [failedRoute]);
+
+    expect(learn(failed)).toBeUndefined();
+    const route = learn(learned);
+    expect(Array.from(route?.outboundPath ?? [])).toEqual(relays);
+    expect(route).toEqual(resolveMeshcoreTraceOutPathSeed(seedOver(learned)));
   });
 });
 

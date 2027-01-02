@@ -449,6 +449,7 @@ export function meshcoreTraceRouteWithoutLastRelay(
       ? destPubKey.slice()
       : meshcoreExpandTracePathWithAutoReturn(outboundPath, destPubKey, hashSizeBytes),
     outboundPath,
+    hashSizeBytes,
     storedPath: direct
       ? undefined
       : meshcoreTraceStoredPathFromOutbound(outboundPath, destPubKey, hashSizeBytes),
@@ -468,7 +469,10 @@ function meshcoreTraceRouteAlreadyFailed(
   failedRoutes: MeshcoreFailedTraceRoutes,
 ): boolean {
   const relays = route.outboundPath.toString();
-  return failedRoutes.some((failed) => failed?.outboundPath.toString() === relays);
+  return failedRoutes.some(
+    (failed) =>
+      failed?.hashSizeBytes === route.hashSizeBytes && failed.outboundPath.toString() === relays,
+  );
 }
 
 /** The way a ping sends a second route that the app holds, unless that one failed already. */
@@ -841,6 +845,8 @@ export interface MeshcoreResolvedTraceOutPath {
   outPath: Uint8Array;
   /** Outbound relay hashes only (no dest / return); the dest seed for zero-hop. */
   outboundPath: Uint8Array;
+  /** The same bytes can be one relay with a 2-byte hash or two relays with 1-byte hashes. */
+  hashSizeBytes: 1 | 2 | 3;
   /**
    * The route in the shape the shared path map and path history hold
    * ({@link meshcoreTraceOutboundFromStoredPath}). Undefined when a multi-hop target has no
@@ -880,6 +886,7 @@ export function resolveMeshcoreTraceOutPathSeed(opts: {
     return {
       outPath: seed,
       outboundPath: seed,
+      hashSizeBytes,
       storedPath: seed,
       composed: false,
       autoReturn: false,
@@ -928,6 +935,7 @@ export function resolveMeshcoreTraceOutPathSeed(opts: {
     return {
       outPath: opts.tracePlan.outPathSeed,
       outboundPath: new Uint8Array(0),
+      hashSizeBytes,
       storedPath: undefined,
       composed: false,
       autoReturn: false,
@@ -936,6 +944,7 @@ export function resolveMeshcoreTraceOutPathSeed(opts: {
   return {
     outPath: meshcoreExpandTracePathWithAutoReturn(outbound, opts.pubKey, hashSizeBytes),
     outboundPath: outbound,
+    hashSizeBytes,
     storedPath,
     composed,
     autoReturn: true,
