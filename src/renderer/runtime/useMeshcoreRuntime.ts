@@ -240,6 +240,7 @@ import type {
 } from '../lib/meshcore/meshcoreHookTypes';
 import {
   fetchMeshcoreContactsForInit,
+  getMeshcoreContacts,
   isCompleteMeshcoreContactList,
   MeshcoreContactsStallError,
   MeshcoreContactsTimeoutError,
@@ -7573,11 +7574,12 @@ export function useMeshcoreRuntime() {
       const myId = myNodeNumRef.current;
       const identityId = meshcoreIdentityIdRef.current;
       const dbIdentityId = meshcoreDbIdentityId(identityId);
-      const onRadio = (await conn.getContacts()).filter(
-        (c) => pubkeyToNodeId(c.publicKey) !== myId,
-      );
+      const listed = await getMeshcoreContacts(conn);
+      const onRadio = listed.filter((c) => pubkeyToNodeId(c.publicKey) !== myId);
       throwIfMeshcoreOffloadAborted(signal);
-      if (confirmFull && !confirmFull(onRadio.length)) return 0;
+      if (confirmFull && !confirmFull(onRadio.length, isCompleteMeshcoreContactList(listed))) {
+        return 0;
+      }
       const raw = confirmFull ? await withoutMeshcoreFavorites(onRadio, dbIdentityId) : onRadio;
       const contacts = raw.map(meshcoreContactRawFromDevice);
       const now = new Date().toISOString();
@@ -13069,7 +13071,7 @@ export function useMeshcoreRuntime() {
     registerMeshcoreContactsFullOffloadRunner(async (confirmFull) => {
       let full = false;
       const removedFromRadio = await offloadContactsFromRadio({
-        confirmFull: (onRadioCount) => (full = confirmFull(onRadioCount)),
+        confirmFull: (onRadioCount, complete) => (full = confirmFull(onRadioCount, complete)),
       });
       if (!full) return undefined;
       try {

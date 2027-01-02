@@ -26,6 +26,7 @@ import {
   isMeshcoreFirmwareContactsFullActive,
   maybeRequestMeshcoreAutoOffloadForCount,
   maybeRequestMeshcoreAutoOffloadForError,
+  type MeshcoreContactsFullOffloadRunner,
   registerMeshcoreContactsFullOffloadRunner,
   requestMeshcoreAutoOffload,
   resetMeshcoreContactCapacityPushForTests,
@@ -36,9 +37,11 @@ import {
   writeMeshcoreContactsFullAlarmDismissed,
 } from './meshcoreContactCapacityPush';
 
+type ConfirmFull = Parameters<MeshcoreContactsFullOffloadRunner>[0];
+
 /** Stands for a radio with 350 contacts that all leave it. */
-function fullTableRunner(confirmFull: (onRadioCount: number) => boolean): Promise<number> {
-  return Promise.resolve(confirmFull(350) ? 350 : 0);
+function fullTableRunner(confirmFull: ConfirmFull): Promise<number> {
+  return Promise.resolve(confirmFull(350, true) ? 350 : 0);
 }
 
 describe('meshcoreContactCapacityPush', () => {
@@ -180,7 +183,7 @@ describe('meshcoreContactCapacityPush', () => {
 
   it('debounces auto-offload toasts and runner while cooldown is active', async () => {
     writeMeshcoreAutoOffloadWhenFull(true);
-    const runner = vi.fn(async (confirmFull: (onRadioCount: number) => boolean) => {
+    const runner = vi.fn(async (confirmFull: ConfirmFull) => {
       await fullTableRunner(confirmFull);
       throw new Error('offload failed');
     });
@@ -233,7 +236,7 @@ describe('meshcoreContactCapacityPush', () => {
       setMeshcoreRadioMaxContacts(max);
       const answers: boolean[] = [];
       registerMeshcoreContactsFullOffloadRunner((confirmFull) => {
-        answers.push(confirmFull(count));
+        answers.push(confirmFull(count, true));
         return Promise.resolve(undefined);
       });
 
@@ -264,6 +267,60 @@ describe('meshcoreContactCapacityPush', () => {
     await Promise.resolve();
 
     expect(pushAppToast).toHaveBeenCalledTimes(toasts);
+  });
+
+  describe('after an incomplete contact list', () => {
+    /** Stands for a radio that says it is full and lists only `count` contacts. */
+    const runnerWith = (count: number) =>
+      vi.fn((confirmFull: ConfirmFull) =>
+        Promise.resolve(confirmFull(count, false) ? count : undefined),
+      );
+
+    it('keeps the full flag and says nothing, also when no list is ever complete', async () => {
+      writeMeshcoreAutoOffloadWhenFull(true);
+      setMeshcoreRadioMaxContacts(350);
+      const runner = runnerWith(33);
+      registerMeshcoreContactsFullOffloadRunner(runner);
+
+      const minute = MESHCORE_CONTACTS_FULL_ALARM_DEBOUNCE_MS;
+      for (const now of [minute, minute + 1, 2 * minute - 1, 2 * minute]) {
+        requestMeshcoreAutoOffload('table_full_error', now);
+        await vi.waitFor(() => {
+          expect(isMeshcoreAutoOffloadInFlight()).toBe(false);
+        });
+      }
+
+      // The radio is asked once a minute at most.
+      expect(runner).toHaveBeenCalledTimes(2);
+      expect(isMeshcoreFirmwareContactsFullActive()).toBe(true);
+      expect(pushAppToast).not.toHaveBeenCalled();
+    });
+
+    it('offloads when the listed contacts alone fill the table', async () => {
+      writeMeshcoreAutoOffloadWhenFull(true);
+      setMeshcoreRadioMaxContacts(350);
+      registerMeshcoreContactsFullOffloadRunner(runnerWith(340));
+
+      requestMeshcoreAutoOffload('table_full_error', 1_000);
+
+      await vi.waitFor(() => {
+        expect(isMeshcoreFirmwareContactsFullActive()).toBe(false);
+      });
+    });
+
+    it('answers Offload in the alarm with a failure', async () => {
+      setMeshcoreRadioMaxContacts(350);
+      registerMeshcoreContactsFullOffloadRunner(runnerWith(33));
+      handleMeshcoreContactsFullPush(1_000);
+
+      vi.mocked(pushAppToast).mock.calls[0]?.[3]?.action?.onClick();
+
+      await vi.waitFor(() => {
+        expect(pushAppToast).toHaveBeenCalledTimes(2);
+      });
+      expect(pushAppToast).toHaveBeenLastCalledWith('radioPanel.failedOffloadContacts', 'error');
+      expect(isMeshcoreFirmwareContactsFullActive()).toBe(true);
+    });
   });
 
   it('does not start a second offload while one is in flight', async () => {

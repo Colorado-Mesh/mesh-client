@@ -67,6 +67,8 @@ const MY_NODE_ID = pubkeyToNodeId(SELF_PUBKEY);
 
 /** Contact table size the radio reports; null on firmware that does not report it. */
 const radioMax = vi.hoisted(() => ({ contacts: null as number | null }));
+/** How many contacts of a list get lost on the way to the app. */
+const lost = vi.hoisted(() => ({ contacts: 0 }));
 
 const offloadCallOrder: string[] = [];
 const getContactsMock = vi.fn();
@@ -96,7 +98,7 @@ vi.mock('@liamcottle/meshcore.js', () => {
     getContacts = async () => {
       const contacts = (await getContactsMock()) as unknown[];
       this.listStart({ count: contacts.length });
-      return contacts;
+      return contacts.slice(lost.contacts);
     };
     removeContact = removeContactMock;
     getChannels = vi
@@ -634,6 +636,7 @@ describe('automatic offload', () => {
     writeMeshcoreAutoOffloadWhenFull(false);
     resetMeshcoreContactCapacityPushForTests();
     radioMax.contacts = null;
+    lost.contacts = 0;
   });
 
   /** The user stars one contact while the rows are saved, another one while the radio removes. */
@@ -726,6 +729,19 @@ describe('automatic offload', () => {
       i18n.t('radioPanel.offloadedContacts', { count: 93 }),
       'success',
     );
+  });
+
+  it('removes nothing and goes on reporting a full radio when contacts get lost', async () => {
+    await connectWith(radioContacts(95), 100);
+    lost.contacts = 60;
+
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+
+    expect(onRadio).toHaveLength(95);
+    expect(isMeshcoreFirmwareContactsFullActive()).toBe(true);
+    expect(pushAppToast).not.toHaveBeenCalled();
   });
 
   it('keeps reporting a full radio when only favorites are on it', async () => {

@@ -60,10 +60,10 @@ export function subscribeMeshcoreRadioMaxContacts(listener: () => void): () => v
 
 /**
  * Reads the contacts on the radio and offloads only when `confirmFull` accepts their number.
- * Resolves to how many left the radio, or to `undefined` when the table was not full.
+ * Resolves to how many left the radio, or to `undefined` when `confirmFull` refused.
  */
 export type MeshcoreContactsFullOffloadRunner = (
-  confirmFull: (onRadioCount: number) => boolean,
+  confirmFull: (onRadioCount: number, complete: boolean) => boolean,
 ) => Promise<number | undefined>;
 
 let contactsFullOffloadRunner: MeshcoreContactsFullOffloadRunner | null = null;
@@ -232,10 +232,14 @@ function isContactTableFull(reason: MeshcoreAutoOffloadReason, onRadioCount: num
   return onRadioCount >= meshcoreContactThresholds(radioMax).critical;
 }
 
+/**
+ * Resolves to how many contacts left the radio, or to `undefined` when the table was not full. The
+ * count of an incomplete list can be too low for that: `incomplete_list` leaves the question open.
+ */
 async function runContactsFullOffload(
   reason: MeshcoreAutoOffloadReason,
   onStart?: () => void,
-): Promise<number | undefined> {
+): Promise<number | 'incomplete_list' | undefined> {
   const runner = contactsFullOffloadRunner;
   if (!runner) {
     console.warn(
@@ -245,14 +249,18 @@ async function runContactsFullOffload(
   }
   if (!tryBeginMeshcoreOffload()) return 0;
   try {
-    const removed = await runner((onRadioCount) => {
+    const list = { unclear: false };
+    const removed = await runner((onRadioCount, complete) => {
       const full = isContactTableFull(reason, onRadioCount);
+      list.unclear = !full && !complete;
       console.debug(
-        `[meshcoreContactCapacityPush] offload reason=${reason} onRadio=${onRadioCount} full=${full}`,
+        `[meshcoreContactCapacityPush] offload reason=${reason} onRadio=${onRadioCount} complete=${complete} full=${full}`,
       );
       if (full) onStart?.();
       return full;
     });
+    // Keeps the latch, and the debounce stamp: a radio can send an incomplete list every time.
+    if (list.unclear) return 'incomplete_list';
     // Zero removals leave the table full — keep the firmware-full latch and debounce stamp.
     if (removed !== 0) {
       setFirmwareContactsFullActive(false);
@@ -338,6 +346,8 @@ export function requestMeshcoreAutoOffload(
           // The table was not full after all: the click still needs an answer.
           if (removed === undefined) {
             pushAppToast(i18n.t('radioPanel.offloadedContacts', { count: 0 }), 'success');
+          } else if (removed === 'incomplete_list') {
+            pushAppToast(i18n.t('radioPanel.failedOffloadContacts'), 'error');
           }
         })
         .catch((e: unknown) => {
