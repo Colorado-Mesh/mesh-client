@@ -2657,6 +2657,8 @@
     "title": "Qualcosa è andato storto",
     "unexpectedError": "Si è verificato un errore imprevisto",
     "tryAgain": "Riprova",
+    "staleChunk": "Alcuni file dell'app sono cambiati da quando è stata aperta questa finestra. Ricarica per caricare la versione più recente.",
+    "reloadApp": "Ricarica l'app",
     "persistHint": "Se il problema persiste, prova a passare a una scheda diversa o a riavviare l'applicazione."
   },
   "firmwareStatus": {

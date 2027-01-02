@@ -2657,6 +2657,8 @@
     "title": "Algo deu errado",
     "unexpectedError": "Ocorreu um erro inesperado",
     "tryAgain": "Tente novamente",
+    "staleChunk": "Alguns arquivos do aplicativo mudaram desde que esta janela foi aberta. Recarregue para carregar a versão mais recente.",
+    "reloadApp": "Recarregar aplicativo",
     "persistHint": "Se o problema persistir, tente mudar para uma guia diferente ou reiniciar o aplicativo."
   },
   "firmwareStatus": {
