@@ -7,6 +7,7 @@ import { loadPersistedMeshcoreSelfNodeId } from '../meshcoreLastSelfNodeId';
 import { clearMeshcoreLocallyDeletedContact } from '../meshcoreLocallyDeletedContacts';
 import { addMeshcoreNodeContactToRadio } from '../meshcoreRoomLoginPathSync';
 import { MESHCORE_CONTACT_FLAG_FAVORITE } from '../meshcoreTelemetryPrivacy';
+import { CONTACT_TYPE_LABELS, meshcoreContactTypeFromHwModel } from '../meshcoreUtils';
 import { getMeshProfileState } from '../meshProfiles/meshProfileStore';
 import { MESHCORE_ROOM_LOGIN_PATH_SYNC_TIMEOUT_MS } from '../timeConstants';
 import type { IdentityId, MeshNode } from '../types';
@@ -59,13 +60,19 @@ export async function setMeshcoreContactOnRadio(
   }
   if (onRadio) {
     if (!(await isMeshcoreContactListed(conn, publicKey))) {
+      const type = row?.contact_type || meshcoreContactTypeFromHwModel(node.hw_model) || 0;
       await addMeshcoreNodeContactToRadio(
         conn,
         publicKey,
-        // The name of the node can be a nickname.
-        { ...node, long_name: row?.adv_name || node.long_name },
+        {
+          ...node,
+          // The name of the node can be a nickname.
+          long_name: row?.adv_name || node.long_name,
+          // A contact that was only heard shows no type yet.
+          hw_model: CONTACT_TYPE_LABELS[type],
+        },
         undefined,
-        row?.favorited ? MESHCORE_CONTACT_FLAG_FAVORITE : 0,
+        (row?.contact_flags ?? 0) | (row?.favorited ? MESHCORE_CONTACT_FLAG_FAVORITE : 0),
       );
     }
     clearMeshcoreLocallyDeletedContact(node.node_id, activeProfileId);

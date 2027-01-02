@@ -94,9 +94,9 @@ describe('setMeshcoreContactOnRadio', () => {
   });
 
   it.each([
-    { starred: true, favorited: 1, flags: 1 },
-    { starred: false, favorited: 0, flags: 0 },
-  ])('adds the advertised name, and the favorite flag if starred ($starred)', async (c) => {
+    { starred: true, favorited: 1, flags: 7 },
+    { starred: false, favorited: 0, flags: 6 },
+  ])('adds the advertised name and the saved flags (starred: $starred)', async (c) => {
     const row = { adv_name: 'Hill 12', favorited: c.favorited, contact_flags: 6 };
     db.getMeshcoreContactById.mockResolvedValue({ public_key: bytesToHex(KEY), ...row });
 
@@ -109,6 +109,29 @@ describe('setMeshcoreContactOnRadio', () => {
 
     const [, , flags, , , name] = radio.addOrUpdateContact.mock.calls[0] as unknown[];
     expect({ flags, name }).toEqual({ flags: c.flags, name: 'Hill 12' });
+  });
+
+  it('adds the shown name when no advertised name is saved', async () => {
+    db.getMeshcoreContactById.mockResolvedValue({ public_key: bytesToHex(KEY), adv_name: null });
+
+    await setOnRadio(true);
+
+    expect(radio.addOrUpdateContact.mock.calls[0]?.[5]).toBe('Hill');
+  });
+
+  it.each([
+    { case: 'the saved type', saved: 1, shown: '', type: 1 },
+    { case: 'the shown type when none is saved', saved: 0, shown: 'Sensor', type: 4 },
+    { case: 'no type when it is unknown', saved: 0, shown: '', type: 0 },
+  ])('adds $case', async ({ saved, shown, type }) => {
+    db.getMeshcoreContactById.mockResolvedValue({
+      public_key: bytesToHex(KEY),
+      contact_type: saved,
+    });
+
+    await setMeshcoreContactOnRadio(ID, { ...NODE, hw_model: shown }, bytesToHex(KEY), true);
+
+    expect(radio.addOrUpdateContact.mock.calls[0]?.[1]).toBe(type);
   });
 
   it('leaves the contact alone when the radio already has it', async () => {
