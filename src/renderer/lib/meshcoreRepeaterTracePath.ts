@@ -477,7 +477,7 @@ export function meshcoreTraceRouteOverHeld(
   held: { path: Uint8Array; hopCount: number } | undefined,
   failedRoutes: MeshcoreFailedTraceRoutes,
 ): MeshcoreResolvedTraceOutPath | undefined {
-  if (!held || !failedRoutes[0].autoReturn) return undefined;
+  if (!held) return undefined;
   const route = resolveMeshcoreTraceOutPathSeed({
     ...seed,
     tracePlan: { ...seed.tracePlan, storedPath: held.path, pathTooShort: false },

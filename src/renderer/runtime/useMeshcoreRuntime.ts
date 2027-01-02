@@ -8268,7 +8268,7 @@ export function useMeshcoreRuntime() {
               displayedHopsAway,
               historyRoute:
                 !heldRoute && historyRoute?.hopCount === shownHopsAway ? historyRoute : null,
-              storedPath: heldRoute && storedPath,
+              storedPath,
               pubKey,
               hashSizeBytes: synthHashSizeBytes,
             });

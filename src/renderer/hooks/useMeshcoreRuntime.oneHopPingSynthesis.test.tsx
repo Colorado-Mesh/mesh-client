@@ -1960,6 +1960,55 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     expect(ok).toBe(true);
   });
 
+  it('a route the ping tried already is not traced again when the radio learns it', async () => {
+    const { mid, gone } = RELAY_HASHES[1];
+    useHashSize(2);
+    savedHops(2);
+    rememberAnsweredRoute(gone, 1);
+    getContactsMock.mockResolvedValue([routeResetContact([])]);
+    const result = await connectConfiguredRuntime();
+    getContactsMock.mockResolvedValue([routeResetContact(mid)]);
+    learnFromAdvert(routedContact(0x41, mid));
+    answerTracesLikeFirmware([NEAR]);
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sendFloodAdvertMock).toHaveBeenCalledTimes(1);
+    expect(sentWirePaths().slice(2)).toEqual([wireOver(2, gone), wireOver(2, mid)]);
+  });
+
+  it('relays left in the contact are not tried twice when the dead route starts with them', async () => {
+    const { mid, gone } = RELAY_HASHES[1];
+    useHashSize(2);
+    savedHops(1);
+    rememberAnsweredRoute([...mid, ...gone], 2);
+    getContactsMock.mockResolvedValue([routeResetContact(mid)]);
+    answerTracesLikeFirmware([NEAR]);
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    const overMid = wireOver(2, mid).toString();
+    expect(sentWirePaths().filter((path) => path.toString() === overMid)).toHaveLength(1);
+  });
+
+  it('a repeater the radio lists as direct gets its full-key retry before an old route', async () => {
+    const { near } = RELAY_HASHES[1];
+    useHashSize(2);
+    savedHops(1);
+    rememberAnsweredRoute(near, 1);
+    getContactsMock.mockResolvedValue([routedContact(0x40, [])]);
+    answerTracesLikeFirmware([MID]);
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths()).toEqual([HELD_2_BYTE.ownPrefix, FULL_KEY_ENTRY]);
+  });
+
   it('a radio that confirmed no send is not asked for a second held route', async () => {
     const { near, gone } = RELAY_HASHES[1];
     useHashSize(2);
