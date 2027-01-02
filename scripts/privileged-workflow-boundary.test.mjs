@@ -226,33 +226,25 @@ describe('privileged workflow boundaries', () => {
     expect(source).not.toContain('github.token');
   });
 
-  it('auto-repairs on publish and keeps dispatch behind release-repair', () => {
-    const workflow = loadWorkflow('repair-published-release-tag');
-    const source = read('.github/workflows/repair-published-release-tag.yaml');
-    expect(workflow.on.release.types).toEqual(['published']);
+  it('publishes only through the protected publish workflow and never mutates published releases', () => {
+    const workflow = loadWorkflow('publish-release');
+    const source = read('.github/workflows/publish-release.yaml');
     expect(workflow.on.workflow_dispatch.inputs.release_tag.required).toBe(true);
-    expect(workflow.jobs['repair-on-publish'].if).toBe("github.event_name == 'release'");
-    expect(workflow.jobs['repair-on-publish'].environment).toBeUndefined();
-    expect(workflow.jobs['repair-on-publish'].steps[0].with).toMatchObject({
-      ref: 'main',
-      'persist-credentials': false,
-    });
-    expect(workflow.jobs.repair.if).toBe(
-      "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
-    );
-    expect(workflow.jobs.repair.environment).toBe('release-repair');
-    expect(workflow.jobs.repair.steps[0].with).toMatchObject({
-      ref: 'main',
-      'persist-credentials': false,
-    });
-    expect(source).toContain('github.event.release.tag_name');
-    expect(source).toContain('github.event.release.name');
-    expect(source).toContain('--from-event');
+    expect(workflow.permissions).toEqual({ contents: 'read' });
+    expect(workflow.jobs.publish.environment).toBe('release-publish');
+    expect(workflow.jobs.publish.permissions).toEqual({ contents: 'write' });
+    expect(source).toContain('^v[0-9]+\\.[0-9]+\\.[0-9]+$');
+    expect(source).toContain('scripts/ci-publish-github-release.mjs');
     expect(source).not.toContain('RELEASE_PUSH_TOKEN');
     expect(source).not.toContain('RELEASE_CUT_TOKEN');
-    expect(workflow.permissions).toEqual({ contents: 'read' });
-    expect(workflow.jobs['repair-on-publish'].permissions).toEqual({ contents: 'write' });
-    expect(workflow.jobs.repair.permissions).toEqual({ contents: 'write' });
+    expect(existsSync('.github/workflows/repair-published-release-tag.yaml')).toBe(false);
+    expect(existsSync('scripts/repair-published-release-tag.mjs')).toBe(false);
+    const releaseScript = read('scripts/github-release-api.mjs');
+    expect(releaseScript).toContain('Refusing to mutate published release');
+    expect(releaseScript).toContain('all matches must be drafts');
+    const publishScript = read('scripts/ci-publish-github-release.mjs');
+    expect(publishScript).toContain('draft: false, tag_name: tag');
+    expect(publishScript).toContain('Published release ${releaseId} tag_name is');
   });
 
   it('protects only the privileged Flatpak publish phase', () => {

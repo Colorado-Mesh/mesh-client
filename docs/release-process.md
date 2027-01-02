@@ -114,13 +114,13 @@ Official macOS release artifacts require **Developer ID signing** and **notariza
 
 Configure secrets under the named **Settings → Environments** boundary, not at repository scope:
 
-| Environment              | Secret(s)                                                                                  | Allowed ref / approval                                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| **`release`**            | `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | Protected `v*` tag; no reviewer (the approved cut is the gate)                                                   |
-| **`release-cut`**        | `RELEASE_CUT_TOKEN`                                                                        | `main`; required maintainer approval for release cuts                                                            |
-| **`release-manifest`**   | `UPDATE_MANIFEST_SIGNING_KEY` (Ed25519 PKCS8 DER, base64)                                  | Protected `v*` tag; required reviewer; only the post-smoke manifest-signing job uses it                          |
-| **`license-automation`** | Required `LICENSE_PR_TOKEN` (repo-admin PAT; Contents + PRs write; unattended admin-merge) | `main`; license-document maintenance only, with no release authority                                             |
-| **`release-repair`**     | No custom secret; the workflow uses its job-scoped `GITHUB_TOKEN`                          | Manual `workflow_dispatch` on `main` only (approval); auto-repair on `release: published` skips this environment |
+| Environment              | Secret(s)                                                                                  | Allowed ref / approval                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| **`release`**            | `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` | Protected `v*` tag; no reviewer (the approved cut is the gate)                          |
+| **`release-cut`**        | `RELEASE_CUT_TOKEN`                                                                        | `main`; required maintainer approval for release cuts                                   |
+| **`release-manifest`**   | `UPDATE_MANIFEST_SIGNING_KEY` (Ed25519 PKCS8 DER, base64)                                  | Protected `v*` tag; required reviewer; only the post-smoke manifest-signing job uses it |
+| **`license-automation`** | Required `LICENSE_PR_TOKEN` (repo-admin PAT; Contents + PRs write; unattended admin-merge) | `main`; license-document maintenance only, with no release authority                    |
+| **`release-publish`**    | `GITHUB_TOKEN` only; job-scoped `contents: write`                                          | Manual `workflow_dispatch` (approval) to publish a fully verified draft release         |
 
 `release.yaml` alone receives the Apple/CSC credentials, and only its **`macos-latest`** matrix leg uses them. `build.yaml` never receives signing secrets and explicitly disables certificate discovery, so arbitrary-ref manual packages remain unsigned. A one-time migration moved these credentials into the protected environments and deleted the legacy repository-wide secrets. No release credential should remain repository-scoped.
 
@@ -290,8 +290,8 @@ Both tag-triggered workflows must complete before the release is fully populated
 
 1. Go to GitHub → **Releases**
 2. Open the new **draft** for the version tag
-3. Confirm the release **tag** is `vX.Y.Z` (not `untagged-*` — a wrong tag breaks the in-app updater footer and AUR/`mesh-client-bin` download URLs). Finalize CI fails if any matching release is still `untagged-*`. **Publish can still rebind `tag_name` to `untagged-*`** even after a green draft verify — the **Repair published release tag** workflow auto-runs on `release: published` (no approval) and reattaches `vX.Y.Z`. If that job fails or was skipped, dispatch the same workflow manually from `main` (requires `release-repair` environment approval).
-4. Confirm **`update-manifest.json`** and **`update-manifest.json.sig`** are present on the draft and the **Sign release update manifest** job is green before clicking Publish. Without both, the app will refuse to auto-install this release. Also confirm the **Attest release installers** job is green and **`mesh-client-electron-attestation.sigstore.json`** is attached; users can verify downloads as described in [Verify a release](verifying-releases.md). Provenance and the update manifest bind the exact installer bytes verified by those jobs, and a draft is not locked against authorized writers: do not replace or re-upload an installer after attestation. If an installer is replaced, restore the verified bytes or regenerate and verify provenance against the replacement before publishing.
+3. Confirm the release **tag** is `vX.Y.Z` (not `untagged-*` — a wrong tag breaks the in-app updater footer and AUR/`mesh-client-bin` download URLs). Finalize CI fails if any matching release is still `untagged-*`. Publish only through the **Publish release** workflow (`.github/workflows/publish-release.yaml`), which re-verifies the exact draft tag, required assets, signed manifest, and provenance before publishing with an explicit `tag_name`. Published releases are immutable, so never click **Publish release** in the GitHub UI.
+4. Confirm **`update-manifest.json`** and **`update-manifest.json.sig`** are present on the draft and the **Sign release update manifest** job is green before publishing. Without both, the app will refuse to auto-install this release. Also confirm the **Attest release installers** job is green and **`mesh-client-electron-attestation.sigstore.json`** is attached; users can verify downloads as described in [Verify a release](verifying-releases.md). Provenance and the update manifest bind the exact installer bytes verified by those jobs, and a draft is not locked against authorized writers: do not replace or re-upload an installer after attestation. If an installer is replaced, restore the verified bytes or regenerate and verify provenance against the replacement before publishing.
 5. Confirm artifacts — runner, architecture, and cross-build detail is in [CI/CD — Build targets](ci-cd.md#build-targets):
 
 | Platform        | Artifacts                                                                                                                                        |
@@ -306,37 +306,20 @@ Both tag-triggered workflows must complete before the release is fully populated
 1. Paste or edit release notes **below** the generated **Downloads** guide (use the block printed by `pnpm run release`, or GitHub’s generated notes). Keep the guide and its hidden `<!-- mesh-client-release-guide -->` markers; rerunning the prepare job replaces only that block. Keep them human-readable, call out upgrade/known-issue details, and explicitly list any fixed security vulnerabilities and credited reporters (unless a reporter asked not to be named).
 2. Optionally smoke-test downloads on one platform per family
 
-Until you click **Publish release**, the tag exists but the release stays hidden from the public Releases page.
+Until the **Publish release** workflow runs, the tag exists but the release stays hidden from the public Releases page.
 
 `finalize-github-release` runs `scripts/assert-github-release-update-yml.mjs` so every `latest.yml` / `latest-mac.yml` / `latest-linux.yml` / `latest-linux-arm64.yml` `url` is an exact GitHub asset name. Windows Setup names must be hyphenated (`Mesh-client-Setup-{version}.exe`). Spaced names become dotted on upload and the in-app updater 404s.
-
-### Repair Windows updater assets on an already-published release
-
-If `latest.yml` lists hyphenated Setup names but the release only has dotted GitHub names (`Mesh-client.Setup.{version}.exe`):
-
-1. Download the existing x64 and arm64 NSIS binaries from the release (dotted names).
-2. Re-upload the **same files** as extra assets named `Mesh-client-Setup-{version}.exe` and `Mesh-client-Setup-{version}-arm64.exe`. Keep the dotted files.
-3. Confirm `https://github.com/Colorado-Mesh/mesh-client/releases/download/v{version}/Mesh-client-Setup-{version}.exe` returns 302, not 404.
-
-Example for v5.36.0 (run from a temp dir after `gh auth login`):
-
-```bash
-gh release download v5.36.0 --pattern 'Mesh-client.Setup.5.36.0.exe' --pattern 'Mesh-client.Setup.5.36.0-arm64.exe'
-mv Mesh-client.Setup.5.36.0.exe Mesh-client-Setup-5.36.0.exe
-mv Mesh-client.Setup.5.36.0-arm64.exe Mesh-client-Setup-5.36.0-arm64.exe
-gh release upload v5.36.0 Mesh-client-Setup-5.36.0.exe Mesh-client-Setup-5.36.0-arm64.exe
-```
-
-v5.36.0 already has both dotted and hyphenated Setup assets (repaired 2026-09-13). Repeat only for an older tag that still 404s. The next tag still needs hyphenated names from CI (`normalize-win-setup-artifact-names.mjs`).
 
 ---
 
 ## Publish the release
 
-When artifacts and notes look correct:
+When artifacts and notes look correct, finalize edits on the draft (summary, breaking changes, contributors), then publish through the protected workflow. Published release bodies, assets, and tags are immutable.
 
-1. Edit the draft if needed (summary, breaking changes, contributors)
-2. Click **Publish release**
+1. Run **Actions → Publish release → Run workflow** with `release_tag: vX.Y.Z`.
+2. Optionally run it once with `dry_run: true`; preflight checks the draft tag, required assets, signed manifest, and provenance without publishing.
+3. Approve the `release-publish` environment when prompted.
+4. Confirm the workflow re-fetched the release after publish and reported the expected `vX.Y.Z` tag.
 
 ---
 
@@ -357,7 +340,7 @@ Release notes “Breaking Changes” use the same subject bang + footer rules (n
 - [ ] Draft release shows all platform artifacts (including both Flatpak arches)
 - [ ] Packaging-smoke jobs green in Actions
 - [ ] Test download and install on at least one platform
-- [ ] **Publish** the draft on GitHub
+- [ ] **Publish** the draft through the **Publish release** workflow
 - [ ] Confirm docs site updated after the version commit landed on `main` ([docs workflow](ci-cd.md#docs-docsyml))
 - [ ] Announce (Discord `#mesh-client-help`, etc.)
 - [ ] Close milestone if used
@@ -383,8 +366,7 @@ Release notes “Breaking Changes” use the same subject bang + footer rules (n
 - Historically caused when parallel `dist:*:publish` / softprops jobs each `POST`ed a draft after a List Releases miss. Current CI: only `prepare-github-release` may create (`MESH_CLIENT_ALLOW_DRAFT_CREATE=1`); builds/Flatpak upload by id; Flatpak waits with `ci-wait-github-draft-release.mjs`.
 - **Draft tag detach (`untagged-*`):** GitHub can leave a draft on `untagged-<hex>` while the annotated `vX.Y.Z` tag still exists (common during the upload window). Prepare asserts/repairs `tag_name` with the release job's scoped `GITHUB_TOKEN`, finalize consolidates again, and both paths **delete orphan `refs/tags/untagged-*`** after a successful repair so Publish cannot rebind to a leftover placeholder. Refs that are still a live release’s `tag_name` (e.g. historical 5.27.0) are never deleted.
 - **`finalize-github-release`** runs consolidation then **`ci-verify-github-draft-release.mjs`**, which **fails the workflow** if the draft `tag_name` is still `untagged-*` **or** any matching release for that version is still on an untagged placeholder. Do not publish until that job is green and the draft tag shows `vX.Y.Z`.
-- **Publish-time detach:** clicking **Publish release** can rebind a green draft from `vX.Y.Z` to `untagged-*` (observed on v6.9.0 and v6.10.0 after finalize verify passed). `.github/workflows/repair-published-release-tag.yaml` listens for `release: types: [published]` and auto-runs `scripts/repair-published-release-tag.mjs --from-event` with `GITHUB_TOKEN` only (no environment approval). Adding repair to every OS release matrix job does **not** fix this — those jobs finish before Publish.
-- **Manual publish repair:** if auto-repair fails or a historical release is still wrong, dispatch the same workflow from `main` with the release tag/name. That path uses the `release-repair` environment (maintainer approval) then reattaches `vX.Y.Z`.
+- **Publish-time detach:** clicking **Publish release** in the GitHub UI can rebind a green draft from `vX.Y.Z` to `untagged-*` (observed on v6.9.0 and v6.10.0 after finalize verify passed). Immutable releases forbids post-publish tag repair, so publish only through `.github/workflows/publish-release.yaml` / `scripts/ci-publish-github-release.mjs`, which uses the API and re-verifies the tag after publish. Never mutate a published release.
 - **Finalize PATCH 403 (`Resource not accessible by integration`):** the release job's scoped `GITHUB_TOKEN` must repair the protected release tag; tag repair must succeed or the verify step fails. Do not restore a repository-wide credential fallback.
 - **Assets still split (external fork):** `finalize-github-release` merges via `ci-ensure-github-draft-release.mjs`; outside CI run `node scripts/consolidate-github-release-duplicates.mjs --tag vX.Y.Z` (requires `GH_TOKEN`).
 - **Do not force-move the `v*` tag while a release workflow is in progress.** Retagging starts another run and (with workflow concurrency) cancels the in-flight build; smoke jobs also assume a stable workflow `github.sha`.

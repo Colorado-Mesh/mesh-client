@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createHash } from 'node:crypto';
 import type * as FsMod from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -70,6 +71,7 @@ const harness = vi.hoisted(() => {
     ipcHandlers: new Map<string, (event: unknown, ...args: unknown[]) => unknown>(),
     send: vi.fn(),
     openExternal: vi.fn<(url: string) => Promise<void>>(),
+    showItemInFolder: vi.fn<(filePath: string) => void>(),
     fetchAllGithubReleases: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(),
     isPackaged: true,
     isOnline: true,
@@ -116,6 +118,9 @@ vi.mock('electron', () => ({
   },
   shell: {
     openExternal: (url: string) => harness.openExternal(url),
+    showItemInFolder: (filePath: string) => {
+      harness.showItemInFolder(filePath);
+    },
   },
   net: {
     isOnline: () => harness.isOnline,
@@ -305,6 +310,7 @@ beforeEach(() => {
   harness.ipcHandlers.clear();
   harness.send.mockReset();
   harness.openExternal.mockReset().mockResolvedValue(undefined);
+  harness.showItemInFolder.mockReset();
   harness.fetchAllGithubReleases.mockReset().mockResolvedValue([]);
   harness.autoUpdater.checkForUpdates.mockReset().mockResolvedValue(undefined);
   harness.autoUpdater.downloadUpdate.mockReset().mockResolvedValue(undefined);
@@ -1072,32 +1078,76 @@ describe('updater behavior (Windows zip copies)', () => {
     await expectAutoUpdate();
   });
 
-  it('offers the release page and never runs the installer for a zip copy', async () => {
+  it('downloads and verifies the signed portable zip and never runs the installer', async () => {
     harness.uninstallerError = 'ENOENT';
-    harness.fetchAllGithubReleases.mockResolvedValue([
-      {
-        ...NEWER_RELEASE_ROW,
-        tag_name: 'untagged-abc',
-        name: '999.0.0',
-        html_url: 'https://github.com/Colorado-Mesh/mesh-client/releases/tag/untagged-abc',
+    const zipBytes = Buffer.from('signed portable zip bytes');
+    const zipName = `Mesh-client-9.9.9-win-${process.arch === 'arm64' ? 'arm64' : 'x64'}.zip`;
+    const zipArtifact = {
+      name: zipName,
+      size: zipBytes.length,
+      sha256: createHash('sha256').update(zipBytes).digest('hex'),
+    };
+    manifestHarness.loadVerifiedUpdateManifest.mockResolvedValueOnce({
+      ...manifestHarness.verified,
+      manifest: {
+        ...manifestHarness.manifest,
+        artifacts: [...manifestHarness.manifest.artifacts, zipArtifact],
       },
-    ]);
+    });
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(zipBytes, { status: 200 }));
     setup('win32');
     await handler('update:check')(trustedEvent);
     expect(harness.send).toHaveBeenCalledWith('update:available', {
       version: '9.9.9',
       releaseUrl: NEWER_RELEASE_ROW.html_url,
-      isPackaged: false,
+      isPackaged: true,
       isMac: false,
     });
     await handler('update:download')(trustedEvent);
     await handler('update:install')(trustedEvent);
     expect(manifestHarness.loadVerifiedUpdateManifest).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `https://github.com/Colorado-Mesh/mesh-client/releases/download/v9.9.9/${zipName}`,
+      expect.objectContaining({ signal: expect.anything() }),
+    );
+    expect(harness.showItemInFolder).toHaveBeenCalledTimes(1);
+    expect(harness.showItemInFolder.mock.calls[0][0].endsWith(zipName)).toBe(true);
     expect(harness.appSettings.has('updateManifestState')).toBe(true);
     expect(harness.fetchAllGithubReleases).not.toHaveBeenCalled();
     expect(harness.autoUpdater.checkForUpdates).not.toHaveBeenCalled();
     expect(harness.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
     expect(harness.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+  });
+
+  it('fails closed without revealing a portable zip whose bytes do not match the manifest', async () => {
+    harness.uninstallerError = 'ENOENT';
+    const zipBytes = Buffer.from('signed portable zip bytes');
+    const zipName = `Mesh-client-9.9.9-win-${process.arch === 'arm64' ? 'arm64' : 'x64'}.zip`;
+    const zipArtifact = {
+      name: zipName,
+      size: zipBytes.length,
+      sha256: createHash('sha256').update(zipBytes).digest('hex'),
+    };
+    manifestHarness.loadVerifiedUpdateManifest.mockResolvedValueOnce({
+      ...manifestHarness.verified,
+      manifest: {
+        ...manifestHarness.manifest,
+        artifacts: [...manifestHarness.manifest.artifacts, zipArtifact],
+      },
+    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(Buffer.from('tampered portable zip bytes'), { status: 200 }),
+    );
+    setup('win32');
+    await handler('update:check')(trustedEvent);
+    await handler('update:download')(trustedEvent);
+    expect(harness.showItemInFolder).not.toHaveBeenCalled();
+    expect(harness.send).toHaveBeenCalledWith('update:error', {
+      message: 'Update zip exceeds the signed release manifest size',
+      code: 'DOWNLOADED_FILE_UNVERIFIED',
+    });
   });
 
   it('reports not-available when the signed release is not newer', async () => {

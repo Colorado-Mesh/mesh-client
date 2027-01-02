@@ -5,7 +5,7 @@
 # with contents:write + workflows:write. Default GITHUB_TOKEN will not trigger
 # release.yaml / flatpak.yaml on the tag push (GitHub recursion guard).
 #
-# Does NOT publish the GitHub Release draft — review artifacts, then Publish.
+# Does NOT publish the GitHub Release draft — review artifacts, then run the Publish release workflow.
 #
 # Version bump: default `auto` uses scripts/detectReleaseBump.mjs (scoped
 # Conventional Commits: feat(scope): → minor). Override with patch|minor|major
@@ -214,5 +214,5 @@ jobs:
             echo "   including **Verify draft release tag_name**."
             echo "2. Open the draft on GitHub Releases and confirm the tag is"
             echo "   \`v${{ steps.preview.outputs.next }}\` — **not** \`untagged-*\`."
-            echo "3. Only then click **Publish release**."
+            echo "3. Only then publish through the **Publish release** workflow (dry_run first if desired)."
           } >> "$GITHUB_STEP_SUMMARY"

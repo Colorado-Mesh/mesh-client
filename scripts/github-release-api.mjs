@@ -34,7 +34,7 @@ const TRANSIENT_NETWORK_CODES = new Set([
 ]);
 
 /** Release tags must be vX.Y.Z — validated before any GitHub API call (CodeQL file-access-to-http). */
-export const SAFE_RELEASE_TAG_RE = /^v\d+\.\d+\.\d+$/;
+const SAFE_RELEASE_TAG_RE = /^v\d+\.\d+\.\d+$/;
 
 /**
  * GitHub placeholder tags left when a release loses its v* tag.
@@ -500,13 +500,16 @@ export async function deleteOrphanUntaggedRef(
  *   log?: (...args: unknown[]) => void,
  * }} [opts]
  */
-export async function repairReleaseTagAndCleanupOrphan(
+async function repairReleaseTagAndCleanupOrphan(
   release,
   tag,
   token,
   { fallbackToken, draft, log = console.debug } = {},
 ) {
   assertSafeReleaseTag(tag);
+  if (release?.draft !== true) {
+    fail(`Refusing to mutate published release ${String(release?.id)}; tag repair is draft-only`);
+  }
   const previousTagName = release?.tag_name;
   if (previousTagName === tag) {
     return release;
@@ -909,6 +912,9 @@ export async function consolidateReleases({ tag, token, fallbackToken, log = con
   const releases = await listReleasesForTag(tag, token);
   if (releases.length === 0) {
     fail(`No releases found for ${tag}`);
+  }
+  if (releases.some((release) => release?.draft !== true)) {
+    fail(`Refusing to consolidate releases for ${tag}: all matches must be drafts`);
   }
   if (releases.length === 1) {
     log(`[github-release] Single release ${releases[0].id} — nothing to merge`);

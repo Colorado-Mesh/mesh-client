@@ -1,0 +1,80 @@
+# Sole approved publish path for official releases. All artifacts, provenance,
+# and the signed update manifest must already be attached to the draft.
+# Immutable releases forbid post-publish tag/asset repair, so preflight and
+# tag preservation are verified here rather than repaired afterwards.
+
+name: Publish release
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Draft release tag to publish (vX.Y.Z)'
+        required: true
+        type: string
+      dry_run:
+        description: 'Run all preflight checks without publishing'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: publish-release-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish release ${{ inputs.release_tag }}
+    runs-on: ubuntu-latest
+    environment: release-publish
+    permissions:
+      contents: write
+    steps:
+      - name: Validate release tag input
+        id: tag
+        env:
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! "${RELEASE_TAG_INPUT}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Publish requires an exact vX.Y.Z tag."
+            exit 1
+          fi
+          echo "tag=${RELEASE_TAG_INPUT}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout release tag
+        # actions/checkout v6.1.0
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+          persist-credentials: false
+
+      - name: Install Node.js
+        # actions/setup-node v6.5.0
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+
+      - name: Verify tag matches package.json version
+        env:
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          expected="v$(node -p "require('./package.json').version")"
+          if [ "${RELEASE_TAG}" != "${expected}" ]; then
+            echo "::error::Release tag ${RELEASE_TAG} does not match package.json ${expected}."
+            exit 1
+          fi
+
+      - name: Publish verified draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: node scripts/ci-publish-github-release.mjs --tag "$RELEASE_TAG"

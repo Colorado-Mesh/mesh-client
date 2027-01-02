@@ -202,7 +202,8 @@ export function isUpdateArtifactFileName(name) {
 
 /**
  * Portable Linux and Windows zip archives (`Mesh-client-{version}-{linux|win}-{arch}.zip`).
- * These ship on GitHub Releases and get provenance, but they are not in-app update artifacts.
+ * These ship on GitHub Releases with provenance and signed-manifest digests, but electron-updater
+ * does not install them; the in-app manual path verifies them before handing over the zip.
  * Test builds may stamp `-run{N}` before `.zip`.
  * @param {string} name
  * @returns {boolean}
@@ -277,6 +278,46 @@ export function selectUpdateArtifactAssets(assets, releaseVersion) {
   if (!selected.some((entry) => entry.name.endsWith('-mac.zip'))) missing.push('-mac.zip');
   if (missing.length > 0) {
     throw new Error(`Release is missing update artifact type(s): ${missing.join(', ')}`);
+  }
+  return selected;
+}
+
+/**
+ * Pick every user-downloadable asset covered by the signed manifest: updater
+ * installers plus portable Linux/Windows zips. Portable zips are not used by
+ * electron-updater, but manual-download paths verify them against this list.
+ */
+export function selectSignedReleaseAssets(assets, releaseVersion) {
+  const updateArtifacts = selectUpdateArtifactAssets(assets, releaseVersion);
+  if (!Array.isArray(assets)) {
+    throw new Error('Release assets must be an array');
+  }
+  const selected = [...updateArtifacts];
+  const seen = new Set(selected.map((entry) => entry.name));
+  for (const asset of assets) {
+    if (!isRecord(asset) || typeof asset.name !== 'string') continue;
+    const name = assertSafeArtifactName(asset.name);
+    if (!isPortableZipFileName(name)) continue;
+    if (!name.includes(releaseVersion)) {
+      throw new Error(`Release artifact ${name} does not match version ${releaseVersion}`);
+    }
+    if (
+      typeof asset.size !== 'number' ||
+      !Number.isSafeInteger(asset.size) ||
+      asset.size <= 0 ||
+      seen.has(name)
+    ) {
+      throw new Error(`Release artifact ${name} has an invalid or duplicate size/name`);
+    }
+    seen.add(name);
+    selected.push({ name, size: asset.size });
+  }
+  if (!selected.some((entry) => isPortableZipFileName(entry.name))) {
+    throw new Error('Release is missing portable zip artifact(s)');
+  }
+  selected.sort((a, b) => a.name.localeCompare(b.name));
+  if (selected.length > MAX_MANIFEST_ARTIFACTS) {
+    throw new Error(`Release has too many signed artifacts (${selected.length})`);
   }
   return selected;
 }

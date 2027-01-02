@@ -37,7 +37,7 @@ export function verifyDraftReleaseTag(release, expectedTag) {
     return {
       ok: false,
       message: untagged
-        ? `tag_name is still ${JSON.stringify(release.tag_name)} — expected ${expectedTag}. Do NOT publish. Run scripts/repair-published-release-tag.mjs if already published.`
+        ? `tag_name is still ${JSON.stringify(release.tag_name)} — expected ${expectedTag}. Do NOT publish.`
         : `tag_name ${JSON.stringify(release.tag_name)} does not match expected ${expectedTag}`,
     };
   }
