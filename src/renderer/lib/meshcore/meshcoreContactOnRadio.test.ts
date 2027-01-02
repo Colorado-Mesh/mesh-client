@@ -12,6 +12,7 @@ import {
 } from '../meshcoreLocallyDeletedContacts';
 import { meshcoreContactToMeshNode, pubkeyToNodeId } from '../meshcoreUtils';
 import { getMeshProfileState } from '../meshProfiles/meshProfileStore';
+import { MESHCORE_ROOM_LOGIN_PATH_SYNC_TIMEOUT_MS } from '../timeConstants';
 import { setMeshcoreContactOnRadio } from './meshcoreContactOnRadio';
 
 const ID = 'meshcore-on-radio-test';
@@ -56,6 +57,7 @@ describe('setMeshcoreContactOnRadio', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.mocked(connectionDriver.getHandle).mockRestore();
     vi.unstubAllGlobals();
   });
@@ -163,6 +165,19 @@ describe('setMeshcoreContactOnRadio', () => {
 
     await expect(setOnRadio(true)).rejects.toThrow('nodeDetailModal.addToRadioFailed');
 
+    expect(radio.addOrUpdateContact).not.toHaveBeenCalled();
+    expect(db.saveMeshcoreContact).not.toHaveBeenCalled();
+  });
+
+  it('gives up when the end of the contact list does not arrive', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(radio, 'getContacts').mockReturnValueOnce(new Promise(() => {}));
+    const failed = vi.fn();
+    setOnRadio(true).catch(failed);
+
+    await vi.advanceTimersByTimeAsync(MESHCORE_ROOM_LOGIN_PATH_SYNC_TIMEOUT_MS);
+
+    expect(failed).toHaveBeenCalledOnce();
     expect(radio.addOrUpdateContact).not.toHaveBeenCalled();
     expect(db.saveMeshcoreContact).not.toHaveBeenCalled();
   });
