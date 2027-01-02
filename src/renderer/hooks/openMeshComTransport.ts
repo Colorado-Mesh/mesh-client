@@ -19,6 +19,8 @@ function meshcomTransportParams(
     portSignature?: string | null;
     /** When false, MeshCom serial auto paths must not open the Web Serial picker. */
     allowPortPicker?: boolean;
+    /** See `TransportParams`. */
+    reopen?: boolean;
   },
 ): TransportParams {
   if (type === 'netconsole') {
@@ -29,6 +31,7 @@ function meshcomTransportParams(
       type: 'serial',
       portSignature: opts.portSignature ?? undefined,
       ...(opts.allowPortPicker === false ? { allowPortPicker: false } : {}),
+      ...(opts.reopen ? { reopen: true } : {}),
     };
   }
   // KISS UI uses `'http'` like MeshCore companion TCP; map to `'tcp'` params.
@@ -52,6 +55,8 @@ export async function openMeshComTransport(
     host?: string;
     portSignature?: string | null;
     allowPortPicker?: boolean;
+    /** See `TransportParams`. */
+    reopen?: boolean;
   } = {},
 ): Promise<OpenMeshComTransportResult> {
   const params = meshcomTransportParams(type, opts);

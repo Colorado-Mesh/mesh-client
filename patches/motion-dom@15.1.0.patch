@@ -1,8 +1,8 @@
 diff --git a/dist/cjs/index.js b/dist/cjs/index.js
-index 6ca2837..0e518e1 100644
+index 0cc649e..4b1c30b 100644
 --- a/dist/cjs/index.js
 +++ b/dist/cjs/index.js
-@@ -5777,11 +5777,16 @@ class MotionValue {
+@@ -5798,11 +5798,16 @@ class MotionValue {
       * of the next frame, stop active animations.
       */
      stopIfUnobserved() {
@@ -24,7 +24,7 @@ index 6ca2837..0e518e1 100644
      }
      clearListeners() {
          this.changeSubscriber = undefined;
-@@ -5976,6 +5981,9 @@ class MotionValue {
+@@ -5997,6 +6002,9 @@ class MotionValue {
       * @public
       */
      stop() {
@@ -34,7 +34,7 @@ index 6ca2837..0e518e1 100644
          if (this.animation) {
              this.animation.stop();
              this.events?.animationCancel?.notify();
-@@ -7732,7 +7740,7 @@ class MotionNode {
+@@ -7753,7 +7761,7 @@ class MotionNode {
              }));
          }
          else if (render) {
@@ -43,7 +43,7 @@ index 6ca2837..0e518e1 100644
          }
          /**
           * Stops writing the key. Its latest value stays, as what was
-@@ -7767,6 +7775,7 @@ class MotionNode {
+@@ -7788,6 +7796,7 @@ class MotionNode {
                  for (let i = 0; i < this.numPending; i++) {
                      if (pending[i] === render) {
                          pending[i] = pending[--this.numPending];
@@ -51,7 +51,7 @@ index 6ca2837..0e518e1 100644
                      }
                  }
              }
-@@ -7858,6 +7867,22 @@ class MotionNode {
+@@ -7879,6 +7888,22 @@ class MotionNode {
          this.requestFlush();
          this.queue(render);
      }
@@ -74,7 +74,7 @@ index 6ca2837..0e518e1 100644
      /**
       * Run the pending writes. Resetting the count first means a write
       * scheduled while flushing lands in the next frame, as with the
-@@ -7871,8 +7896,11 @@ class MotionNode {
+@@ -7892,8 +7917,11 @@ class MotionNode {
          }
          const { pending, numPending } = this;
          this.numPending = 0;
@@ -88,7 +88,7 @@ index 6ca2837..0e518e1 100644
      }
      /**
       * Queue every key that has a value, or with `test`, those it passes.
-@@ -16845,8 +16873,7 @@ class VisualElement extends MotionNode {
+@@ -16897,8 +16925,7 @@ class VisualElement extends MotionNode {
          }
          this.bindings = {};
          this.shared = undefined;

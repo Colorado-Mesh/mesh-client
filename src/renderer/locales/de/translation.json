@@ -2656,6 +2656,8 @@
     "title": "Etwas ist schief gelaufen",
     "unexpectedError": "Es ist ein unerwarteter Fehler aufgetreten",
     "tryAgain": "Versuchen Sie es erneut",
+    "staleChunk": "Einige App-Dateien haben sich geändert, seit dieses Fenster geöffnet wurde. Lade neu, um die aktuelle Version zu laden.",
+    "reloadApp": "App neu laden",
     "persistHint": "Wenn das Problem weiterhin besteht, versuchen Sie, zu einer anderen Registerkarte zu wechseln oder die Anwendung neu zu starten."
   },
   "firmwareStatus": {

@@ -8,6 +8,7 @@ import {
   startSerialBackoffNudge,
   startSerialRediscovery,
 } from './serialPortAutoRediscovery';
+import { areDifferentDevices } from './serialPortSignature';
 
 function mockPort(opts: {
   portId?: string;
@@ -321,6 +322,43 @@ describe('startSerialBackoffNudge', () => {
     await vi.advanceTimersByTimeAsync(SERIAL_BACKOFF_NUDGE_POLL_MS * 4);
     expect(onReappeared).toHaveBeenCalledTimes(1);
     stop();
+  });
+
+  it('fires for the dropped one when another radio of its model stays plugged in', async () => {
+    const lost = Object.assign(mockPort({ usbVendorId: 1, usbProductId: 2 }), { connected: true });
+    const other = Object.assign(mockPort({ usbVendorId: 1, usbProductId: 2 }), { connected: true });
+    const again = mockPort({ usbVendorId: 1, usbProductId: 2 });
+    areDifferentDevices(lost, other);
+    lost.connected = false;
+    const seen: SerialPort[][] = [[other], [other]];
+    stubPorts(() => Promise.resolve(seen.shift() ?? [other, again]));
+    const onReappeared = vi.fn();
+    const stop = startSerialBackoffNudge({ port: lost, onReappeared });
+    await vi.advanceTimersByTimeAsync(SERIAL_BACKOFF_NUDGE_POLL_MS * 4);
+    expect(onReappeared).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it.each([
+    {
+      poll: 'this',
+      start: (port: SerialPort) => startSerialBackoffNudge({ port, onReappeared: vi.fn() }),
+    },
+    {
+      poll: 'the search after the last attempt',
+      start: (port: SerialPort) =>
+        startSerialRediscovery({ signature: { usbVendorId: 9 }, lostPort: port, onFound: vi.fn() }),
+    },
+  ])('$poll remembers which ports were plugged in together', async ({ start }) => {
+    const makeRadio = () =>
+      Object.assign(mockPort({ usbVendorId: 1, usbProductId: 2 }), { connected: true });
+    const [lost, a, b] = [makeRadio(), makeRadio(), makeRadio()];
+    stubPorts(() => Promise.resolve([a, b]));
+    const stop = start(lost);
+    await vi.advanceTimersByTimeAsync(0);
+    stop();
+    a.connected = false;
+    expect(areDifferentDevices(a, b)).toBe(true);
   });
 
   it('does not fire for a port that never left (normal backoff stays)', async () => {

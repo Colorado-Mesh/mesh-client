@@ -2657,6 +2657,8 @@
     "title": "Quelque chose s'est mal passé",
     "unexpectedError": "Une erreur inattendue s'est produite",
     "tryAgain": "Essayer à nouveau",
+    "staleChunk": "Certains fichiers de l'application ont changé depuis l'ouverture de cette fenêtre. Rechargez pour charger la dernière version.",
+    "reloadApp": "Recharger l'application",
     "persistHint": "Si le problème persiste, essayez de passer à un autre onglet ou de redémarrer l'application."
   },
   "firmwareStatus": {

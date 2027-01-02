@@ -2935,6 +2935,8 @@
     "title": "Something went wrong",
     "unexpectedError": "An unexpected error occurred",
     "tryAgain": "Try Again",
+    "staleChunk": "Some app files changed since this window opened. Reload to load the latest version.",
+    "reloadApp": "Reload app",
     "persistHint": "If the problem persists, try switching to a different tab or restarting the application."
   },
   "firmwareStatus": {

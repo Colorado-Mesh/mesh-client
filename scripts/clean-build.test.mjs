@@ -467,8 +467,6 @@ describe('clean-build', () => {
       'resources/ai-helper/.swift-cache',
       'native/ai/mlx/.build',
       'native/ai/windows/obj',
-      '.codegraph',
-      'graphify-out',
       '.cache/flatpak-node-venv',
       '.cache/tsconfig.tsbuildinfo',
       '.cache/translation-runtime',
@@ -488,6 +486,61 @@ describe('clean-build', () => {
     expect(result.removed.sort()).toEqual([...generated].sort());
     for (const rel of generated) expect(existsSync(join(root, rel))).toBe(false);
     expect(existsSync(join(root, 'resources/ai-helper/README.md'))).toBe(true);
+  });
+
+  it('preserves local code-intel indexes, tool state, and checked-in linter config', async () => {
+    const root = makeTempRoot();
+    const preserved = [
+      '.codegraph/codegraph.db',
+      '.codegraph/daemon.sock',
+      'graphify-out/graph.json',
+      '.hermes/state.json',
+      '.ori/state.json',
+      '.rtk/state.json',
+      '.cursor/mcp.json',
+      '.claude/settings.json',
+      '.semgrep.yml',
+      'sgconfig.yml',
+      'rules/example.yml',
+      'rule-tests/example-test.yml',
+      'scripts/semgrep-tests/example.fixture.txt',
+      'reticulum-sidecar/reticulum-config/identity.db',
+    ];
+    for (const rel of preserved) {
+      mkdirSync(join(root, dirname(rel)), { recursive: true });
+      writeFileSync(join(root, rel), 'keep');
+    }
+    mkdirSync(join(root, 'dist'), { recursive: true });
+    mkdirSync(join(root, 'scripts/semgrep-tests-run'), { recursive: true });
+    const run = () => {
+      throw new Error('no reinstall expected for shallow');
+    };
+
+    const shallow = await runClean(root, ['-y'], {
+      stdin: process.stdin,
+      stdout: silent,
+      run,
+    });
+
+    expect(shallow.removed.sort()).toEqual(['dist', 'scripts/semgrep-tests-run']);
+    for (const rel of preserved) expect(existsSync(join(root, rel))).toBe(true);
+
+    mkdirSync(join(root, 'dist'), { recursive: true });
+    mkdirSync(join(root, 'scripts/semgrep-tests-run'), { recursive: true });
+    mkdirSync(join(root, 'node_modules'), { recursive: true });
+    const calls = [];
+    const full = await runClean(root, ['--full', '-y'], {
+      stdin: process.stdin,
+      stdout: silent,
+      run: (cmd) => {
+        calls.push(cmd.join(' '));
+        return 0;
+      },
+    });
+
+    expect(full.removed.sort()).toEqual(['dist', 'node_modules', 'scripts/semgrep-tests-run']);
+    expect(calls).toEqual(['pnpm install', 'pnpm run reticulum:sidecar:build']);
+    for (const rel of preserved) expect(existsSync(join(root, rel))).toBe(true);
   });
 
   it('--no-restore removes tier 1 + tier 2 without restoring the environment', async () => {

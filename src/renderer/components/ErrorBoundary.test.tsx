@@ -1,9 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { reloadWindow } from '../lib/reloadWindow';
 import ErrorBoundary from './ErrorBoundary';
+
+vi.mock('../lib/reloadWindow', () => ({ reloadWindow: vi.fn() }));
 
 function Boom({ message = 'boom' }: { message?: string }): never {
   throw new Error(message);
@@ -12,6 +15,11 @@ function Boom({ message = 'boom' }: { message?: string }): never {
 describe('ErrorBoundary', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.mocked(reloadWindow).mockReset();
   });
 
   it('renders children when there is no error', () => {
@@ -95,5 +103,18 @@ describe('ErrorBoundary', () => {
     shouldThrow = false;
     await user.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(onReset).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers a full reload for a stale dynamic import failure', async () => {
+    const user = userEvent.setup();
+    render(
+      <ErrorBoundary>
+        <Boom message="Failed to fetch dynamically imported module: mesh-client://renderer/assets/AppPanel-abc.js" />
+      </ErrorBoundary>,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(/Some app files changed/);
+    expect(screen.queryByRole('button', { name: 'Try Again' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reload app' }));
+    expect(reloadWindow).toHaveBeenCalledTimes(1);
   });
 });

@@ -90,13 +90,13 @@ import {
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
 import {
+  forgetLostSerialPort,
   getSerialOpenHold,
   releasePublishedSerialOpenHold,
   releasePublishedSerialOpenHoldIfMatch,
 } from '../lib/serialPortClaim';
 import {
   escalateSerialReconnectExhaustion,
-  forgetGrantedSerialPortBestEffort,
   SERIAL_STALE_THRESHOLD_MS,
   SERIAL_WATCHDOG_INTERVAL_MS,
 } from '../lib/serialPortRecovery';
@@ -955,7 +955,11 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       if (type === 'serial') {
         startMeshcomSerialWatchdog(driverIdentityId);
         if (isSerialPostWakeUntrusted()) {
-          const probeIdentityId = driverIdentityId;
+          // Not by the identity: all radios of a mesh profile have the same one.
+          const probedTransportId = lastRfTransportIdRef.current;
+          const isProbedLink = () =>
+            lastRfTransportIdRef.current === probedTransportId &&
+            connectionParamsRef.current?.rfType === 'serial';
           // Probe timeout must cover settle + --info collects + --wx + --mheard, including each command write.
           void runSerialDeliveryProbe(
             'meshcom',
@@ -965,18 +969,10 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
             },
             {
               timeoutMs: MESHCOM_SERIAL_POST_WAKE_PROBE_TIMEOUT_MS,
-              isCurrent: () =>
-                driverIdentityIdRef.current === probeIdentityId &&
-                connectionParamsRef.current?.rfType === 'serial',
+              isCurrent: isProbedLink,
             },
           ).then((result) => {
-            if (
-              result === 'failed' &&
-              driverIdentityIdRef.current === probeIdentityId &&
-              connectionParamsRef.current?.rfType === 'serial'
-            ) {
-              handleConnectionLostRef.current();
-            }
+            if (result === 'failed' && isProbedLink()) handleConnectionLostRef.current();
           });
         }
       } else {
@@ -1272,6 +1268,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
           serialRediscoveryStopRef.current = startSerialRediscovery({
             signature: captured.signature,
             portId: captured.portId,
+            lostPort: exhaustedSerialPort,
             onFound: (port) => {
               serialRediscoveryStopRef.current = null;
               // A disconnect or a connect on another transport since exhaustion owns the session now.
@@ -1306,7 +1303,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
               }
             },
             onTimeout: () => {
-              void forgetGrantedSerialPortBestEffort(exhaustedSerialPort);
+              void forgetLostSerialPort('meshcom', exhaustedSerialPort);
             },
           });
           return;
@@ -1369,6 +1366,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
                 : undefined,
             portSignature: params.rfType === 'serial' ? params.serialPortId : undefined,
             allowPortPicker: params.rfType === 'serial' ? false : undefined,
+            reopen: true,
           });
         let opened: Awaited<ReturnType<typeof openTransport>>;
         const storedBleId = params.blePeripheralId;
@@ -1527,7 +1525,9 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
 
   const onPowerSuspend = useCallback(() => {
     rfReconnectRef.current.cancel();
-  }, []);
+    // The recovery after the wake looks for the radio itself.
+    stopSerialRediscovery();
+  }, [stopSerialRediscovery]);
 
   const onPowerResume = useCallback(() => {
     if (!connectionParamsRef.current) {
@@ -1542,6 +1542,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
       beginSerialPostWakeUntrustedWindow();
     }
     console.debug('[useMeshcomRuntime] power resume — resetting reconnect budget');
+    // Also one that has started since the sleep.
+    stopSerialRediscovery();
     // Invalidate any pending first BLE/serial open so its failure cannot disconnect wake reconnect.
     rfOpenGenerationRef.current += 1;
     reconnectAttemptRef.current = 0;
@@ -1552,7 +1554,7 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
     setState((prev) => (prev.serialNeedsReselect ? { ...prev, serialNeedsReselect: false } : prev));
     // Wake stagger is owned by usePowerRecovery (~12s); reconnect immediately when scheduled.
     handleConnectionLostRef.current();
-  }, []);
+  }, [stopSerialRediscovery]);
 
   const releaseSerialHoldRef = useRef<() => Promise<void>>(async () => {});
   releaseSerialHoldRef.current = async () => {
@@ -1595,6 +1597,8 @@ export function useMeshcomRuntime(): ProtocolRuntime & {
         handleConnectionLostRef.current();
       },
       releaseHold: () => releaseSerialHoldRef.current(),
+      keepsLastPort: () =>
+        connectionParamsRef.current?.rfType === 'serial' && !explicitDisconnectRef.current,
     });
     return () => {
       registerMeshcomSerialDisconnectTarget(null);

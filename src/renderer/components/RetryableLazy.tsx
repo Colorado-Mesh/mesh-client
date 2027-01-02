@@ -2,7 +2,9 @@ import { type ComponentType, lazy, type ReactNode, Suspense, useMemo, useState }
 import { useTranslation } from 'react-i18next';
 
 import ErrorBoundary from '@/renderer/components/ErrorBoundary';
+import { isDynamicImportLoadError } from '@/renderer/lib/dynamicImportError';
 import { Z_NODE_DETAIL_MODAL } from '@/renderer/lib/modalZIndex';
+import { reloadWindow } from '@/renderer/lib/reloadWindow';
 
 export interface LazyDefaultExport<P extends object> {
   default: ComponentType<P>;
@@ -70,22 +72,26 @@ function LazyLoadErrorFallback({
   onRetry: () => void;
 }) {
   const { t } = useTranslation();
+  const staleChunk = isDynamicImportLoadError(error);
+  const message = staleChunk
+    ? t('errorBoundary.staleChunk')
+    : error?.message || t('errorBoundary.unexpectedError');
+  const actionLabel = staleChunk ? t('errorBoundary.reloadApp') : t('errorBoundary.tryAgain');
+  const onAction = staleChunk ? reloadWindow : onRetry;
   if (variant === 'strip') {
     return (
       <div
         className="border-ink-700 bg-ink-900 shadow-level-3 fixed right-3 bottom-3 z-50 max-w-sm rounded-lg border px-3 py-2"
         role="alert"
       >
-        <p className="text-ink-300 text-xs break-words">
-          {error?.message || t('errorBoundary.unexpectedError')}
-        </p>
+        <p className="text-ink-300 text-xs break-words">{message}</p>
         <button
           type="button"
           className="bg-ink-700 text-ink-200 hover:bg-ink-600 mt-2 rounded px-2 py-1 text-xs font-medium"
-          onClick={onRetry}
-          aria-label={t('errorBoundary.tryAgain')}
+          onClick={onAction}
+          aria-label={actionLabel}
         >
-          {t('errorBoundary.tryAgain')}
+          {actionLabel}
         </button>
       </div>
     );
@@ -101,15 +107,15 @@ function LazyLoadErrorFallback({
       <div className="shadow-level-4 bg-ink-900 w-full max-w-md space-y-3 rounded-lg border border-red-800 p-5">
         <div className="text-lg font-semibold text-red-400">{t('errorBoundary.title')}</div>
         <p className="font-mono text-sm break-words text-red-300" role="alert">
-          {error?.message || t('errorBoundary.unexpectedError')}
+          {message}
         </p>
         <button
           type="button"
           className="bg-ink-700 text-ink-200 hover:bg-ink-600 rounded-lg px-4 py-2 text-sm font-medium"
-          onClick={onRetry}
-          aria-label={t('errorBoundary.tryAgain')}
+          onClick={onAction}
+          aria-label={actionLabel}
         >
-          {t('errorBoundary.tryAgain')}
+          {actionLabel}
         </button>
       </div>
     </div>

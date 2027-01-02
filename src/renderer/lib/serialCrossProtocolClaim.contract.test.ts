@@ -28,10 +28,10 @@ function assertExclusiveClaimBeforeClose(source: string, label: string): void {
 describe('cross-protocol serial claim contracts', () => {
   it('MeshCore connectSerial and reconnectMeshcoreSerial yield before close/open', () => {
     expect(MESHCORE_TRANSPORT).toMatch(
-      /async function connectSerial[\s\S]*?withExclusiveSerialPortClaim\('meshcore'/,
+      /async function connectSerial[\s\S]*?withExclusiveSerialPortClaim\(\s*'meshcore'/,
     );
     expect(MESHCORE_TRANSPORT).toMatch(
-      /export async function reconnectMeshcoreSerial[\s\S]*?withExclusiveSerialPortClaim\('meshcore'/,
+      /export async function reconnectMeshcoreSerial[\s\S]*?withExclusiveSerialPortClaim\(\s*'meshcore'/,
     );
     const connectSerial = MESHCORE_TRANSPORT.slice(
       MESHCORE_TRANSPORT.indexOf('async function connectSerial'),
@@ -53,7 +53,7 @@ describe('cross-protocol serial claim contracts', () => {
       /serialApi\.requestPort = async[\s\S]*?releaseConflictingSerialSessionsUnlocked\('meshtastic'/,
     );
     expect(CONNECTION).toMatch(
-      /export async function reconnectSerial[\s\S]*?withExclusiveSerialPortClaim\('meshtastic'/,
+      /export async function reconnectSerial[\s\S]*?withExclusiveSerialPortClaim\(\s*'meshtastic'/,
     );
     const reconnectStart = CONNECTION.indexOf('export async function reconnectSerial');
     const reconnect = CONNECTION.slice(
@@ -64,7 +64,7 @@ describe('cross-protocol serial claim contracts', () => {
   });
 
   it('MeshCom serial connect yields before close/open', () => {
-    expect(MESHCOM_TRANSPORT).toMatch(/await withExclusiveSerialPortClaim\('meshcom', port/);
+    expect(MESHCOM_TRANSPORT).toMatch(/await withExclusiveSerialPortClaim\(\s*'meshcom',\s*port/);
     const connectBody = MESHCOM_TRANSPORT.slice(
       MESHCOM_TRANSPORT.indexOf('async connect(): Promise<void>'),
       MESHCOM_TRANSPORT.indexOf('private async startReadLoop'),
