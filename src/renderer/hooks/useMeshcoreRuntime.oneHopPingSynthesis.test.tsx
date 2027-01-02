@@ -2022,6 +2022,68 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     expect(screen.getByRole('button', { name: 'Trace Route' })).toBeInTheDocument();
     expect(sentWirePaths()).toEqual([[0x07]]);
     expect(result.current.meshcoreRepeaterRpcPending.get(FAR_NODE_ID)?.has('ping')).toBeFalsy();
+
+    // The next ping waits no longer than that either, and goes on.
+    fireEvent.click(screen.getByRole('button', { name: 'Trace Route' }));
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(screen.getByRole('button', { name: 'Trace Route' })).toBeInTheDocument();
+    expect(sentWirePaths()).toEqual([[0x07], [0x07]]);
+  });
+
+  /**
+   * The radio lists its contacts as meshcore.js gets them: a request starts a list unless one is
+   * running, and its end ends every pending read, with the contacts that came in since that read
+   * started.
+   */
+  function listContactsSlowly(contact: ReturnType<typeof makeRoutedRadioContact>, listMs: number) {
+    const pending = new Set<{ contacts: unknown[]; resolve: (contacts: unknown[]) => void }>();
+    getContactsMock.mockImplementation(
+      () =>
+        new Promise<unknown[]>((resolve) => {
+          pending.add({ contacts: [], resolve });
+          if (pending.size > 1) return;
+          setTimeout(() => {
+            for (const read of pending) read.contacts.push(contact);
+          }, 1_000);
+          setTimeout(() => {
+            for (const read of pending) read.resolve(read.contacts);
+            pending.clear();
+          }, listMs);
+        }),
+    );
+  }
+
+  it.each([
+    { name: 'the route lookup of the same ping', listMs: 50_000 },
+    { name: 'the lookup after a dead route', listMs: 60_000, deadRoute: true },
+    { name: 'the next ping', listMs: 50_000, stopFirstPing: true },
+  ])('$name waits for a slow contact list and gets all of it', async (ping) => {
+    useHashSize(2);
+    savedHops(2);
+    getContactsMock.mockResolvedValue([routeResetContact([])]);
+    answerTracesLikeFirmware([NEAR, MID]);
+    const result = await connectConfiguredRuntime();
+    getContactsMock.mockClear();
+    const { near, mid } = RELAY_HASHES[1];
+    if (ping.deadRoute) rememberRoute(mid, 1);
+    vi.useFakeTimers();
+    listContactsSlowly(routedContact(0x42, [...near, ...mid]), ping.listMs);
+
+    if (ping.stopFirstPing) {
+      const stop = new AbortController();
+      await act(async () => {
+        const firstPing = result.current.traceRoute(FAR_NODE_ID, { signal: stop.signal });
+        await vi.advanceTimersByTimeAsync(25_000);
+        stop.abort();
+        // The wait for the list, which the stop does not cut short, is over after 20 seconds.
+        await vi.advanceTimersByTimeAsync(20_000);
+        await firstPing;
+      });
+    }
+    expect(await pingFar(result)).toBe(true);
+
+    expect(sentWirePaths().at(-1)).toEqual(wireOver(2, near, mid));
+    expect(getContactsMock).toHaveBeenCalledTimes(1);
   });
 
   it('a second ping reuses the route the first one stored', async () => {

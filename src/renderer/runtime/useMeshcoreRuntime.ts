@@ -419,6 +419,10 @@ import {
   setMeshcorePathHashModeOnRadio,
 } from '../lib/meshcorePathHashMode';
 import {
+  meshcorePingPrimeConn,
+  readMeshcoreContactsForPing,
+} from '../lib/meshcorePingContactsRead';
+import {
   meshcoreContactOutPathBytesForTrace,
   type MeshcoreRadioContactPathSnapshot,
   meshcoreSnapshotContactPathFromContacts,
@@ -7846,7 +7850,7 @@ export function useMeshcoreRuntime() {
       try {
         // meshcore.js waits for the reply forever, and the ping with it.
         const contactsRaw = await withTimeout(
-          conn.getContacts(),
+          readMeshcoreContactsForPing(conn),
           MESHCORE_TRACE_PRIME_CONTACT_REFRESH_MS,
           'meshcorePingGetContacts',
         );
@@ -8429,7 +8433,7 @@ export function useMeshcoreRuntime() {
             if (tracePlan.needsRoutePrime && primeStrategy !== 'none') {
               routePrimeRan = true;
               const primed = await primeMeshcoreTraceRouteWithFallback({
-                conn,
+                conn: meshcorePingPrimeConn(conn),
                 nodeId,
                 pubKey,
                 hopsAway,
@@ -8679,7 +8683,7 @@ export function useMeshcoreRuntime() {
                   if (routePrimeRan) return undefined;
                   // One advert: the tries so far already waited as long as passive priming does.
                   const primed = await primeMeshcoreTraceRoute({
-                    conn,
+                    conn: meshcorePingPrimeConn(conn),
                     nodeId,
                     pubKey,
                     hopsAway: shownHopsAway,
