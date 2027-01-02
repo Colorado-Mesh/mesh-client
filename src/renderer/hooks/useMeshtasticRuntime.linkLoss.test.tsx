@@ -530,5 +530,14 @@ describe('useMeshtasticRuntime when the link closes', () => {
       expect(radio.opens.length).toBeGreaterThan(2);
       expect(unhandled).not.toHaveBeenCalled();
     });
+
+    it('gives up a port that never answers, and asks to pick it again', async () => {
+      await wake();
+      await advance(10 * 60_000);
+
+      expect(app.current.state.status).toBe('disconnected');
+      expect(app.current.state.serialNeedsReselect).toBe(true);
+      expect(radio.opens).toHaveLength(1 + 8);
+    });
   });
 });

@@ -1610,6 +1610,9 @@ export function useMeshtasticRuntime() {
         },
       ).then((result) => {
         if (result === 'failed' && reconnectGenerationRef.current === probeGeneration) {
+          // Its setup does not count as finished, or the app would open a deaf port again for ever.
+          reconnectAttemptRef.current += earlierReconnectAttemptsRef.current;
+          earlierReconnectAttemptsRef.current = 0;
           handleConnectionLostRef.current();
         }
       });
@@ -3127,6 +3130,7 @@ export function useMeshtasticRuntime() {
           connectionParamsRef.current.serialPort = getSerialPortFromMeshTransport(device.transport);
         }
         reconnectAttemptRef.current = 0;
+        earlierReconnectAttemptsRef.current = 0;
         isReconnectingRef.current = false;
         meshtasticDeferredReconnectRef.current = false;
         meshtasticRfReconnectRef.current.markSuccess();
