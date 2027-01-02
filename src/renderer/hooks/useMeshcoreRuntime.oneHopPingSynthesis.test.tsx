@@ -37,14 +37,16 @@ interface RadioLink {
   emit?: (event: string | number, ...args: unknown[]) => void;
 }
 
-const { startMeshcoreTracePathMultiplexedMock, getContactsMock, radioLink } = vi.hoisted(() => {
-  const link: RadioLink = {};
-  return {
-    startMeshcoreTracePathMultiplexedMock: vi.fn(),
-    getContactsMock: vi.fn().mockResolvedValue([]),
-    radioLink: link,
-  };
-});
+const { startMeshcoreTracePathMultiplexedMock, getContactsMock, sendFloodAdvertMock, radioLink } =
+  vi.hoisted(() => {
+    const link: RadioLink = {};
+    return {
+      startMeshcoreTracePathMultiplexedMock: vi.fn(),
+      getContactsMock: vi.fn().mockResolvedValue([]),
+      sendFloodAdvertMock: vi.fn().mockResolvedValue(undefined),
+      radioLink: link,
+    };
+  });
 vi.mock('../lib/meshcoreTracePathMultiplex', async (importOriginal) => {
   const actual = await importOriginal();
   return Object.assign({}, actual, {
@@ -220,7 +222,7 @@ vi.mock('@liamcottle/meshcore.js', () => {
         nRecvErrors: 2,
       },
     });
-    sendFloodAdvert = vi.fn().mockResolvedValue(undefined);
+    sendFloodAdvert = sendFloodAdvertMock;
     sendToRadioFrame = vi.fn().mockImplementation((data: Uint8Array) => {
       touch(data);
       // Pre-v3 DeviceInfo → fetchMeshcoreInitChannels falls back to getChannels().
@@ -609,6 +611,7 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     clearMeshcorePubKeyRegistry();
     useNodeStore.setState({ nodes: {}, traceRoutes: {}, waypoints: {}, neighborInfo: {} });
     getContactsMock.mockReset();
+    sendFloodAdvertMock.mockReset().mockResolvedValue(undefined);
     startMeshcoreTracePathMultiplexedMock.mockReset();
     usePathHistoryStore.setState({ records: new Map(), lruOrder: [] });
     getSelfInfoMock.mockResolvedValue({
@@ -1756,9 +1759,13 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
 
     const { near, mid } = RELAY_HASHES[2];
     expect(sentWirePaths()).toEqual([...KNOWN_ROUTE_TRIES, wireOver(3, near, mid)]);
+    expect(sendFloodAdvertMock).not.toHaveBeenCalled();
   });
 
-  it.each([0, 3])('no route is guessed for %s shown hops', async (hops) => {
+  it.each([
+    { hops: 0, adverts: 0 },
+    { hops: 3, adverts: 1 },
+  ])('no route is guessed for $hops shown hops', async ({ hops, adverts }) => {
     answerTracesLikeFirmware([NEAR]);
     const result = await connectToUnreachable({ hops });
 
@@ -1766,6 +1773,114 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     expect(await pingFar(result)).toBe(false);
 
     expect(sentWirePaths()).toEqual(KNOWN_ROUTE_TRIES);
+    expect(sendFloodAdvertMock).toHaveBeenCalledTimes(adverts);
+  });
+
+  /** The radio learns `route` from the mesh two seconds after a flood advert. */
+  function learnFromAdvert(route: ReturnType<typeof makeRoutedRadioContact>) {
+    sendFloodAdvertMock.mockImplementation(() => {
+      setTimeout(() => {
+        getContactsMock.mockResolvedValue([route]);
+        radioLink.emit?.(129, { publicKey: FAR.pubKey });
+      }, 2_000);
+      return Promise.resolve();
+    });
+  }
+
+  // The app shows one hop more than the known route has, and it knows no direct repeater.
+  it.each([
+    { hashSize: 1, learnedSize: 1 },
+    { hashSize: 2, learnedSize: 2 },
+    { hashSize: 3, learnedSize: 3 },
+    { hashSize: 2, learnedSize: 1 },
+  ])(
+    'the mesh is asked for a route when the known one is dead: $hashSize-byte hashes, learned with $learnedSize',
+    async ({ hashSize, learnedSize }) => {
+      const { mid } = RELAY_HASHES[hashSize - 1];
+      const learned = RELAY_HASHES[learnedSize - 1];
+      const route = [...learned.near, ...learned.mid];
+      useHashSize(hashSize);
+      savedHops(2);
+      rememberRoute(hashSize === 1 ? [...mid, 0x07] : mid, 1);
+      getContactsMock.mockResolvedValue([routeResetContact([])]);
+      learnFromAdvert(routedContact(DIRECT_LEN[learnedSize - 1] | 2, route));
+      answerTracesLikeFirmware([NEAR, MID]);
+      const result = await connectConfiguredRuntime();
+
+      vi.useFakeTimers();
+      const ok = await pingFar(result);
+
+      expect(sendFloodAdvertMock).toHaveBeenCalledTimes(1);
+      expect(sentWirePaths()).toEqual([
+        [0x07, 0xc3].slice(0, hashSize),
+        FULL_KEY_ENTRY,
+        wireOver(hashSize, mid),
+        wireOver(learnedSize, learned.near, learned.mid),
+      ]);
+      expect(startMeshcoreTracePathMultiplexedMock.mock.calls.map((call) => call[2])).toEqual([
+        8_000, 8_000, 30_000, 30_000,
+      ]);
+      expect(ok).toBe(true);
+      expect(result.current.nodes.get(FAR_NODE_ID)?.hops_away).toBe(2);
+    },
+  );
+
+  // Neither the radio nor the app holds the relay of this route: an old ping recorded it.
+  it('the mesh is asked before a route is guessed from path history', async () => {
+    const { near, mid } = RELAY_HASHES[1];
+    rememberRoute(mid, 1);
+    answerTracesLikeFirmware([NEAR]);
+    const result = await connectBesideRelay({
+      hashSize: 2,
+      hops: 2,
+      atConnect: routeResetContact([]),
+    });
+    learnFromAdvert(routedContact(0x41, near));
+
+    vi.useFakeTimers();
+    const ok = await pingFar(result);
+
+    expect(sendFloodAdvertMock).toHaveBeenCalledTimes(1);
+    expect(sentWirePaths().slice(2)).toEqual([wireOver(2, mid), wireOver(2, near)]);
+    expect(ok).toBe(true);
+  });
+
+  it.each([
+    { name: 'the dead one', route: 'known' },
+    { name: 'the dead one without its last relay', route: 'shorter' },
+    { name: 'a direct one', route: 'direct' },
+    { name: 'none', route: 'none' },
+  ])('a ping ends when the radio has $name after the flood advert', async ({ route }) => {
+    const { near, mid } = RELAY_HASHES[1];
+    const known = routedContact(0x42, [...near, ...mid]);
+    useHashSize(2);
+    savedHops(1);
+    getContactsMock.mockResolvedValue([known]);
+    learnFromAdvert(
+      {
+        shorter: routedContact(0x41, near),
+        direct: routedContact(0x40, []),
+        none: routeResetContact([]),
+      }[route] ?? known,
+    );
+    answerTracesLikeFirmware([]);
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sendFloodAdvertMock).toHaveBeenCalledTimes(1);
+    expect(sentWirePaths()).toEqual([wireOver(2, near, mid), wireOver(2, near)]);
+  });
+
+  it('the mesh is not asked again for a route the radio just learned', async () => {
+    useHashSize(2);
+    const { mid, gone } = RELAY_HASHES[1];
+    const ok = await pingWhileRadioLearns(routedContact(0x42, [...mid, ...gone]));
+
+    expect(sentWirePaths().slice(2)).toEqual([wireOver(2, mid, gone), wireOver(2, mid)]);
+    expect(ok).toBe(false);
+    expect(sendFloodAdvertMock).not.toHaveBeenCalled();
   });
 
   it('the relay of the known route is not put in front of itself', async () => {
@@ -1776,17 +1891,22 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     expect(await pingFar(result)).toBe(false);
 
     expect(sentWirePaths()).toEqual(KNOWN_ROUTE_TRIES);
+    expect(sendFloodAdvertMock).not.toHaveBeenCalled();
   });
 
-  it('nothing is guessed when the radio never confirmed a send', async () => {
-    startMeshcoreTracePathMultiplexedMock.mockRejectedValue(new Error('timeout'));
-    const result = await connectToUnreachable();
+  it.each([2, 3])(
+    'nothing more is tried when the radio never confirmed a send, %s shown hops',
+    async (hops) => {
+      startMeshcoreTracePathMultiplexedMock.mockRejectedValue(new Error('timeout'));
+      const result = await connectToUnreachable({ hops });
 
-    vi.useFakeTimers();
-    expect(await pingFar(result)).toBe(false);
+      vi.useFakeTimers();
+      expect(await pingFar(result)).toBe(false);
 
-    expect(sentWirePaths()).toEqual(KNOWN_ROUTE_TRIES);
-  });
+      expect(sentWirePaths()).toEqual(KNOWN_ROUTE_TRIES);
+      expect(sendFloodAdvertMock).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     { name: 'the console takes over', end: 'threw' },
@@ -1795,11 +1915,10 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
   ])('a ping ends with its second route when $name', async ({ end }) => {
     const { mid, gone } = RELAY_HASHES[1];
     const stop = new AbortController();
-    const result = await connectBesideRelay({
-      hashSize: 2,
-      hops: 1,
-      atConnect: routedContact(0x42, [...mid, ...gone]),
-    });
+    useHashSize(2);
+    savedHops(1);
+    getContactsMock.mockResolvedValue([routedContact(0x42, [...mid, ...gone])]);
+    const result = await connectConfiguredRuntime();
     startMeshcoreTracePathMultiplexedMock.mockImplementation((...args: unknown[]) => {
       confirmSend(args);
       if (sentWirePaths().length < 2) return Promise.reject(new Error('timeout'));
@@ -1823,6 +1942,7 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
 
     if (end === 'lost') endMeshcoreCliReplyHold();
     expect(sentWirePaths()).toHaveLength(2);
+    expect(sendFloodAdvertMock).not.toHaveBeenCalled();
     expect(ended).toBe(end);
   });
 

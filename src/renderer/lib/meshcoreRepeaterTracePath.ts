@@ -457,33 +457,61 @@ export function meshcoreTraceRouteWithoutLastRelay(
   };
 }
 
+function meshcoreTraceRouteAlreadyFailed(
+  route: MeshcoreResolvedTraceOutPath,
+  failedRoutes: [known: MeshcoreResolvedTraceOutPath, shorter?: MeshcoreResolvedTraceOutPath],
+): boolean {
+  const relays = route.outboundPath.toString();
+  return failedRoutes.some((failed) => failed?.outboundPath.toString() === relays);
+}
+
 /**
  * What a ping tries last when a known route is not answered, and the app shows another hop count
  * than that route has: the route may be old, or its first relay is missing. This is the route the
  * ping takes to a node at `shownHopsAway` when it knows none, over a path just heard from the node
- * or over a direct repeater.
+ * or over a direct repeater. `'unknown'`: there is neither, and the mesh can be asked for a route.
  */
 export function meshcoreTraceRouteForShownHops(
   seed: Parameters<typeof resolveMeshcoreTraceOutPathSeed>[0],
-  knownRoute: MeshcoreResolvedTraceOutPath,
-  shorterRoute: MeshcoreResolvedTraceOutPath | undefined,
   shownHopsAway: number,
-): MeshcoreResolvedTraceOutPath | undefined {
-  if (!knownRoute.autoReturn || shownHopsAway === seed.hopsAway) return undefined;
+  failedRoutes: [known: MeshcoreResolvedTraceOutPath, shorter?: MeshcoreResolvedTraceOutPath],
+): MeshcoreResolvedTraceOutPath | 'unknown' | undefined {
+  if (!failedRoutes[0].autoReturn || shownHopsAway === seed.hopsAway) return undefined;
   const route = resolveMeshcoreTraceOutPathSeed({
     ...seed,
     tracePlan: { ...seed.tracePlan, pathTooShort: true },
     hopsAway: shownHopsAway,
   });
-  if (!route.composed) return undefined;
+  if (!route.composed) return shownHopsAway >= 1 ? 'unknown' : undefined;
   const relays = route.outboundPath;
   const size = seed.tracePlan.hashSizeBytes;
   // The direct repeater can be the relay of the known route itself.
   const sameRelayTwice = relays.subarray(0, size).every((byte, i) => byte === relays[size + i]);
-  const failed = [knownRoute, shorterRoute].some(
-    (tried) => tried?.outboundPath.toString() === relays.toString(),
-  );
-  return sameRelayTwice || failed ? undefined : route;
+  return sameRelayTwice || meshcoreTraceRouteAlreadyFailed(route, failedRoutes) ? undefined : route;
+}
+
+/** The route over relays that the radio has for a contact now, unless it failed already. */
+export function meshcoreTraceRouteLearnedByRadio(
+  seed: Parameters<typeof resolveMeshcoreTraceOutPathSeed>[0],
+  storedPath: Uint8Array | undefined,
+  radioContactPathLen: number | null,
+  failedRoutes: [known: MeshcoreResolvedTraceOutPath, shorter?: MeshcoreResolvedTraceOutPath],
+): MeshcoreResolvedTraceOutPath | undefined {
+  const hopsAway = meshcoreRadioContactRoute(radioContactPathLen)?.hopCount;
+  const tracePlan = planMeshcoreRepeaterTraceRoute({
+    storedPath,
+    hopsAway,
+    pubKey: seed.pubKey,
+    radioContactPathLen,
+  });
+  const route = resolveMeshcoreTraceOutPathSeed({
+    ...seed,
+    tracePlan,
+    hopsAway,
+    hashSizeBytes: tracePlan.hashSizeBytes,
+  });
+  if (!route.autoReturn) return undefined;
+  return meshcoreTraceRouteAlreadyFailed(route, failedRoutes) ? undefined : route;
 }
 
 /** True when a multiplex cancel was caused by 0-hop CLI preempt (must not direct-retry). */
