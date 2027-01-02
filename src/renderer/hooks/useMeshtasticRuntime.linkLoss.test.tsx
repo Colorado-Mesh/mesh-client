@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { getIdentityChatMessages } from '../lib/identityStoreReads';
+import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
+import { switchMeshProfile } from '../lib/meshProfiles/switchMeshProfile';
 import { isMeshtasticSendCutOff } from '../lib/meshtastic/meshtasticApplyErrorMessage';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
 import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
@@ -211,6 +213,7 @@ describe('useMeshtasticRuntime when the link closes', () => {
     vi.useRealTimers();
     process.off('unhandledRejection', unhandled);
     for (const spy of consoleSpies) spy.mockRestore();
+    setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
   });
 
   const advance = (ms: number) =>
@@ -236,8 +239,9 @@ describe('useMeshtasticRuntime when the link closes', () => {
     await advance(0);
   }
 
-  function messages(): Record<string, string | undefined> {
-    const identityId = getIdentityIdForProtocol('meshtastic') ?? '';
+  function messages(
+    identityId = getIdentityIdForProtocol('meshtastic') ?? '',
+  ): Record<string, string | undefined> {
     return Object.fromEntries(
       getIdentityChatMessages(identityId).map((message) => [message.payload, message.status]),
     );
@@ -305,6 +309,79 @@ describe('useMeshtasticRuntime when the link closes', () => {
 
       expect(cutOff.mock.calls).toEqual([[true]]);
     });
+  });
+
+  it.each([
+    { reached: 'no message', afterMs: 100, expected: { one: 'failed', two: 'failed' } },
+    { reached: 'the first message', afterMs: 300, expected: { one: 'acked', two: 'failed' } },
+  ])(
+    'ends messages that wait when the mesh profile changes: $reached reached the radio',
+    async ({ afterMs, expected }) => {
+      vi.mocked(window.electronAPI.meshProfiles.setActive).mockResolvedValue(undefined);
+      setMeshProfileState({
+        profiles: [
+          { id: 'home', name: 'Home', createdAt: 1 },
+          { id: 'travel', name: 'Travel', createdAt: 2 },
+        ],
+        activeProfileId: 'home',
+        loaded: true,
+      });
+      await connect();
+      await send('one');
+      await send('two');
+      await advance(afterMs);
+      const home = getIdentityIdForProtocol('meshtastic') ?? '';
+      expect(messages(home)).toEqual({ one: 'sending', two: 'sending' });
+      const saveStatus = vi.mocked(window.electronAPI.db.updateMessageStatus);
+      saveStatus.mockClear();
+
+      void switchMeshProfile('travel');
+      await advance(1_000);
+
+      expect(getIdentityIdForProtocol('meshtastic')).not.toBe(home);
+      expect(messages(home)).toEqual(expected);
+      expect(saveStatus.mock.calls.map(([id, , status]) => `${id} ${status}`).sort()).toEqual(
+        Object.values(expected)
+          .map((status) => `${home} ${status}`)
+          .sort(),
+      );
+    },
+  );
+
+  it('ends a waiting message in the history in use when another one holds a copy', async () => {
+    await connect();
+    radio.acknowledges = false;
+    await send('one');
+    const identityId = getIdentityIdForProtocol('meshtastic') ?? '';
+    act(() => {
+      useMessageStore.setState(({ messages: histories }) => ({
+        messages: { copy: histories[identityId], ...histories },
+      }));
+    });
+
+    radio.dropLink();
+    await advance(1_000);
+
+    expect(messages()).toEqual({ one: 'failed' });
+  });
+
+  it('saves that a waiting message failed when the message list no longer holds it', async () => {
+    await connect();
+    radio.acknowledges = false;
+    await send('one');
+    const identityId = getIdentityIdForProtocol('meshtastic') ?? '';
+    act(() => {
+      useMessageStore.setState({ messages: {} });
+    });
+    const saveStatus = vi.mocked(window.electronAPI.db.updateMessageStatus);
+    saveStatus.mockClear();
+
+    radio.dropLink();
+    await advance(1_000);
+
+    expect(saveStatus.mock.calls.map(([id, , status]) => [id, status])).toEqual([
+      [identityId, 'failed'],
+    ]);
   });
 
   it('stays disconnected without an error when the user disconnects right after a connect', async () => {

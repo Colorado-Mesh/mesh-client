@@ -3984,8 +3984,15 @@ export function useMeshtasticRuntime() {
   const handleTransportStatus = useCallback(
     (event: StatusUpdateEvent) => {
       const { tempId, transport, status, finalPacketId, error } = event;
-      const identityId = resolveMeshtasticStoreIdentityId();
       const tempIdStr = String(tempId);
+      const storeKeyNow = resolveMeshtasticOutboundStoreKey(tempId, tempIdStr);
+      const { messages: histories } = useMessageStore.getState();
+      const activeId = resolveMeshtasticStoreIdentityId();
+      // The user can have left the mesh profile of the message since.
+      const identityId =
+        [activeId, ...Object.keys(histories)].find((id) =>
+          Object.hasOwn(histories[id] ?? {}, storeKeyNow),
+        ) ?? activeId;
 
       const applyDeviceTransportAck = (): void => {
         const resolvedPid =
