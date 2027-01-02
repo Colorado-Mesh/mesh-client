@@ -19,6 +19,7 @@ import { attachMeshcoreIngest } from '../lib/ingest/meshcoreIngest';
 import { meshcoreChatStubNodeIdFromDisplayName } from '../lib/meshcoreUtils';
 import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
+import { mockConsoleWarn } from '../lib/vitestConsoleMock';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
 import { clearMessageIdentity } from '../stores/messageStore';
 
@@ -626,6 +627,26 @@ describe('a MeshCore channel message that MQTT brings while its radio copy waits
     expect(states('hello', 0).at(-1)).toBe('both');
     expect(states('hello', 1)).toEqual(['rf']);
     expect(states('bye', 0)).toEqual(['rf']);
+  });
+
+  it('is saved when the save for the MQTT copy fails', async () => {
+    const warn = mockConsoleWarn();
+    vi.mocked(window.electronAPI.db.saveMeshcoreMessage).mockRejectedValueOnce(new Error('busy'));
+    hearRadio(0, 'Alice: hello');
+    await act(async () => {
+      hearMqtt?.({
+        text: 'Alice: hello',
+        channelIdx: 0,
+        senderName: 'Alice',
+        timestamp: RADIO_TIME + 347,
+      });
+      await flushMeshcoreMessageWrites();
+    });
+    await flushMeshcoreMessageWrites();
+
+    expect(warn.spy.mock.calls.flat().join(' ')).toContain('mcL1195');
+    expect(saved).toEqual([['hello', 0, 'both']]);
+    warn.restore();
   });
 });
 
