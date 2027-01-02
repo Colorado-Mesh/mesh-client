@@ -15,6 +15,7 @@ import {
 
 import { connectionDriver } from '../drivers/ConnectionDriver';
 import { resetSerialDeliveryHealthForTests } from '../serialDeliveryHealth';
+import { registerMeshtasticSession } from '../sessions/meshtasticSession';
 import type { MeshProtocol } from '../types';
 import {
   autoResendKey,
@@ -131,6 +132,7 @@ describe('startAutoResend', () => {
   afterEach(() => {
     stop();
     resetAutoResendForTests();
+    registerMeshtasticSession(null);
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -283,21 +285,40 @@ describe('startAutoResend', () => {
     },
   );
 
-  it.each([
-    {
-      protocol: 'meshtastic',
-      status: 'disconnected',
-      why: 'no radio is coming back, and MQTT is up',
-    },
-    { protocol: 'reticulum', status: 'connecting', why: 'its identity does not depend on a radio' },
-  ] as const)('$protocol, $status: does not wait, because $why', ({ protocol, status }) => {
-    const identityId = identityFor(protocol);
-    setConnection(identityId, { status, myNodeNum: 1, mqttStatus: 'connected' });
+  it('reticulum, connecting: does not wait, because its identity does not depend on a radio', () => {
+    const identityId = identityFor('reticulum');
+    setConnection(identityId, { status: 'connecting', myNodeNum: 1 });
     addMessage(identityId, dm('1'));
     setStatus(identityId, '1', 'failed');
     vi.advanceTimersByTime(AUTO_RESEND_DELAYS_MS[0]);
     expect(send).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    { protocol: 'meshtastic', hasRadio: false, sends: 0 },
+    { protocol: 'meshtastic', hasRadio: true, sends: 1 },
+    // These never send over MQTT without a radio, so the Meshtastic radio does not matter to them.
+    { protocol: 'meshcore', hasRadio: false, sends: 1 },
+    { protocol: 'reticulum', hasRadio: false, sends: 1 },
+    { protocol: 'meshcom', hasRadio: false, sends: 1 },
+  ] as const)(
+    '$protocol: resends with MQTT connected and a Meshtastic radio ($hasRadio): $sends',
+    ({ protocol, hasRadio, sends }) => {
+      registerMeshtasticSession({ hasRadio: () => hasRadio } as never);
+      const identityId = identityFor(protocol);
+      setConnection(identityId, {
+        status: 'disconnected',
+        myNodeNum: 1,
+        mqttStatus: 'connected',
+      });
+      addMessage(identityId, dm('1'));
+      setStatus(identityId, '1', 'failed');
+      vi.advanceTimersByTime(AUTO_RESEND_DELAYS_MS[0]);
+      expect(send).toHaveBeenCalledTimes(sends);
+      expect(useAutoResendStore.getState().entries).toEqual({});
+      if (sends === 0) expect(hasMessage(identityId, '1')).toBe(true);
+    },
+  );
 
   it('advances attempt + backoff when send fails immediately inside sendFn (sending→failed)', () => {
     // Mirrors MeshCore DM auto-resend when companion send fails before ACK (e.g. missing key):

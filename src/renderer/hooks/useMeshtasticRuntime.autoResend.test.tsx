@@ -16,6 +16,7 @@ import {
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { getIdentityChatMessages } from '../lib/identityStoreReads';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
+import { MESHTASTIC_MQTT_SECRET_KEY, setSecureSecret } from '../lib/secureSecretStorage';
 import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
 import { useMeshtasticRuntime } from '../runtime/useMeshtasticRuntime';
 import { useMessageStore } from '../stores/messageStore';
@@ -276,6 +277,39 @@ describe('a Meshtastic message that is resent automatically', () => {
       await advanceInSteps(60);
       expect(runtime.current.state.status).toBe('configured');
       expect(bridge.got['radio-a'].slice(0, 2)).toEqual(['later', 'later']);
+    },
+  );
+
+  it.each(['the app has given up the radio', 'the user has disconnected'])(
+    'does not go out over MQTT when only that is left because %s',
+    async (why) => {
+      // Without the radio, channel 0 is this one.
+      await setSecureSecret(
+        MESHTASTIC_MQTT_SECRET_KEY,
+        JSON.stringify({ channelPsks: ['LongFast@0=AAAAAAAAAAAAAAAAAAAAAA=='] }),
+      );
+      await failsOnRadioA();
+      bridge.isReachable = false;
+      await start(async () => {
+        if (why === 'the user has disconnected') await runtime.current.disconnect();
+        else bridge.drop();
+      });
+      await advance(100);
+      await mqttConnects();
+      await advanceInSteps(100);
+      expect(runtime.current.state.status).toBe('disconnected');
+      const { publish } = window.electronAPI.mqtt;
+      expect(publish).not.toHaveBeenCalled();
+      expect(useAutoResendStore.getState().entries).toEqual({});
+      expect(dm()?.status).toBe('failed');
+
+      // MQTT takes a message that the user sends now.
+      sendChatOnIdentity(identityId(), { text: 'now', channelIndex: 0, destination: CONTACT });
+      await advance(1_000);
+      expect(publish).toHaveBeenCalledTimes(1);
+      expect(publish).toHaveBeenCalledWith(
+        expect.objectContaining({ text: 'now', channelName: 'LongFast' }),
+      );
     },
   );
 

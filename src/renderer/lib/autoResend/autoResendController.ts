@@ -18,6 +18,7 @@ import { getIdentityIdForProtocol } from '../identityByProtocol';
 import { tryParseMecp } from '../mecp/mecpMessages';
 import { getRadioCapabilities } from '../radio/providerFactory';
 import { noteSerialDeliveryFailure } from '../serialDeliveryHealth';
+import { tryGetMeshtasticSession } from '../sessions/meshtasticSession';
 import type { IdentityId, MeshProtocol } from '../types';
 import { autoResendDelayMs, REGULAR_MESSAGE_MAX_AUTO_RESENDS } from './autoResendPolicy';
 
@@ -79,7 +80,7 @@ interface TrackedOutbound {
 
 /**
  * How a tracked send's lineage ended: acknowledged, or given up on (still failed after the last
- * automatic resend, a resend that could not start, another radio in the meantime, or
+ * automatic resend, a resend that could not start, another or no radio in the meantime, or
  * {@link giveUpAutoResend}). A manual Resend or a cancelled retry ends it without an outcome.
  */
 export interface AutoResendOutcome {
@@ -220,7 +221,7 @@ function removeSupersededBubble(protocol: MeshProtocol, identityId: IdentityId, 
 /**
  * Whether a resend would still carry the name its message was written in. Null while there is no
  * radio to ask. Until one has said whose it is, the own number is 0, or on Meshtastic the previous
- * radio's. While a known radio is away, a resend fails, also over MQTT: the channels are its own.
+ * radio's.
  */
 function isFromSameNode({ identityId, protocol, ownNodeNum }: TrackedOutbound): boolean | null {
   const { status, myNodeNum: current } = getConnection(identityId) ?? {};
@@ -231,6 +232,15 @@ function isFromSameNode({ identityId, protocol, ownNodeNum }: TrackedOutbound): 
     if (status === 'connecting' || status === 'reconnecting') return null;
   }
   return !current || !ownNodeNum || current === ownNodeNum;
+}
+
+/**
+ * Protocol-specific: without a radio, Meshtastic sends over MQTT, and the channel numbers then mean
+ * the channels of the MQTT settings. Tracked messages were written with a radio, and their first
+ * send was published too if their channel allows it.
+ */
+function isWithoutRadio(protocol: MeshProtocol): boolean {
+  return protocol === 'meshtastic' && tryGetMeshtasticSession()?.hasRadio?.() === false;
 }
 
 function fireResend(key: string): void {
@@ -260,7 +270,7 @@ function fireResend(key: string): void {
     return;
   }
   tracked.delete(key);
-  if (!isSameNode) {
+  if (!isSameNode || isWithoutRadio(entry.protocol)) {
     emitOutcome(info, 'gave-up', false);
     return;
   }
