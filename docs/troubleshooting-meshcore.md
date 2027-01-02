@@ -48,7 +48,7 @@ DevTools can show the same console line as the Log panel, but not companion TCP 
 
 - Deleting a contact from Chat/Contacts removes the SQLite contact row **and** room BBS messages for that `room_server_id` (so Rooms unread cannot outlive the room server).
 - Local tombstones (`meshcoreLocallyDeletedContacts`, one set per mesh profile) suppress UI resurrection from MQTT/stub merges until a live radio `getContacts` re-adds the id.
-- If the radio did not remove the contact, or was not connected, the next contact sync with that radio removes it, once. A contact that is added to the radio again later stays and is shown again.
+- If the radio did not remove the contact, or was not connected, the next contact sync with that radio removes it, once, unless you star it, message it or add it again before. A contact that is added to the radio again later stays and is shown again.
 
 ## MeshCore contact age prune and favorites
 
