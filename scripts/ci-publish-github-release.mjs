@@ -78,6 +78,43 @@ export function assertPublishableDraftRelease(release, { tag, packageVersion }) 
   return trustedGithubReleaseId(release.id);
 }
 
+function assetFingerprint(asset) {
+  return {
+    id: asset.id,
+    name: asset.name,
+    size: asset.size,
+    digest: typeof asset.digest === 'string' ? asset.digest : null,
+    updated_at: typeof asset.updated_at === 'string' ? asset.updated_at : null,
+  };
+}
+
+/**
+ * Capture the exact asset identities/digests that manifest verification checked.
+ * @param {{ assets: Array<Record<string, unknown>> }} release
+ */
+export function captureReleaseAssetSnapshot(release) {
+  return release.assets
+    .map(assetFingerprint)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+
+/**
+ * Fail closed when a draft's assets no longer match the verified snapshot.
+ * @param {ReturnType<typeof captureReleaseAssetSnapshot>} expected
+ * @param {{ assets?: Array<Record<string, unknown>> }} release
+ * @param {string} phase
+ */
+export function assertReleaseAssetSnapshot(expected, release, phase) {
+  const actual = captureReleaseAssetSnapshot({
+    assets: Array.isArray(release?.assets) ? release.assets : [],
+  });
+  if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+    throw new Error(
+      `Release assets changed ${phase}; refusing to publish — rerun the Publish release preflight`,
+    );
+  }
+}
+
 /**
  * Select the single draft for a tag, rejecting already-published or untagged matches.
  * @param {Array<Record<string, unknown>>} releases
@@ -137,6 +174,7 @@ export async function publishGithubRelease(options) {
   const releaseId = assertPublishableDraftRelease(draft, { tag, packageVersion });
   const keyConfig = readSigningKeyConfig(signingKeysPath);
   const manifest = await verifyPublishedUpdateManifest(draft, token, keyConfig, fetchImpl);
+  const verifiedAssets = captureReleaseAssetSnapshot(draft);
   const expiresMs = Date.parse(manifest.expiresAt);
   if (!Number.isFinite(expiresMs) || nowMs >= expiresMs) {
     throw new Error(
@@ -146,6 +184,10 @@ export async function publishGithubRelease(options) {
   log(
     `[ci-publish-github-release] Preflight OK for ${tag}: ${String(manifest.artifacts.length)} signed artifact(s), release ${releaseId}`,
   );
+
+  const freshDraft = await getReleaseById(releaseId, token);
+  assertPublishableDraftRelease(freshDraft, { tag, packageVersion });
+  assertReleaseAssetSnapshot(verifiedAssets, freshDraft, 'after verification and before publish');
 
   if (dryRun) {
     log(`[ci-publish-github-release] Dry run: would publish release ${releaseId} as ${tag}`);
@@ -162,6 +204,7 @@ export async function publishGithubRelease(options) {
       `Published release ${releaseId} tag_name is ${JSON.stringify(published.tag_name)} (expected ${tag})`,
     );
   }
+  assertReleaseAssetSnapshot(verifiedAssets, published, 'after publish');
   log(`[ci-publish-github-release] Published ${tag} (release ${releaseId})`);
   return { published: true, releaseId, manifest };
 }

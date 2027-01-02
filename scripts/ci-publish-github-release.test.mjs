@@ -170,7 +170,7 @@ describe('publishGithubRelease', () => {
     const content = signRelease(release, key, keysPath);
     const published = { ...release, draft: false };
     const patchReleaseById = vi.fn(async () => published);
-    const getReleaseById = vi.fn(async () => published);
+    const getReleaseById = vi.fn().mockResolvedValueOnce(release).mockResolvedValueOnce(published);
 
     const result = await publishGithubRelease({
       tag: TAG,
@@ -189,7 +189,7 @@ describe('publishGithubRelease', () => {
       draft: false,
       tag_name: TAG,
     });
-    expect(getReleaseById).toHaveBeenCalledWith(77, 'token');
+    expect(getReleaseById).toHaveBeenCalledTimes(2);
   });
 
   it('dry run performs no publish mutation', async () => {
@@ -207,7 +207,7 @@ describe('publishGithubRelease', () => {
       signingKeysPath: keysPath,
       fetchImpl: fetchFrom(content),
       listReleases: async () => [release],
-      getReleaseById: vi.fn(),
+      getReleaseById: async () => release,
       patchReleaseById,
       log: () => {},
     });
@@ -229,7 +229,10 @@ describe('publishGithubRelease', () => {
         signingKeysPath: keysPath,
         fetchImpl: fetchFrom(content),
         listReleases: async () => [release],
-        getReleaseById: async () => ({ ...release, draft: false, tag_name: 'untagged-abc' }),
+        getReleaseById: vi
+          .fn()
+          .mockResolvedValueOnce(release)
+          .mockResolvedValueOnce({ ...release, draft: false, tag_name: 'untagged-abc' }),
         patchReleaseById: async () => ({ ...release, draft: false }),
         log: () => {},
       }),
@@ -268,6 +271,47 @@ describe('publishGithubRelease manifest expiry', () => {
         log: () => {},
       }),
     ).rejects.toThrow(/manifest expired.*rerun the Sign release update manifest job/i);
+    expect(patchReleaseById).not.toHaveBeenCalled();
+  });
+});
+
+describe('publishGithubRelease asset snapshot binding', () => {
+  let tempDir;
+
+  beforeEach(() => {
+    tempDir = mkdtempSync(path.join(os.tmpdir(), 'mesh-publish-release-race-'));
+  });
+
+  afterEach(() => {
+    rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('refuses to publish when a draft asset changes after manifest verification', async () => {
+    const key = createEd25519SigningKey();
+    const keysPath = path.join(tempDir, 'keys.json');
+    const { release } = buildRelease();
+    const content = signRelease(release, key, keysPath);
+    const changedDraft = {
+      ...release,
+      assets: release.assets.map((asset, index) =>
+        index === 0 ? { ...asset, id: 999999, size: asset.size + 1 } : asset,
+      ),
+    };
+    const patchReleaseById = vi.fn();
+    await expect(
+      publishGithubRelease({
+        tag: TAG,
+        token: 'token',
+        packageVersion: VERSION,
+        nowMs: NOW_MS,
+        signingKeysPath: keysPath,
+        fetchImpl: fetchFrom(content),
+        listReleases: async () => [release],
+        getReleaseById: async () => changedDraft,
+        patchReleaseById,
+        log: () => {},
+      }),
+    ).rejects.toThrow(/Release assets changed after verification and before publish/);
     expect(patchReleaseById).not.toHaveBeenCalled();
   });
 });
