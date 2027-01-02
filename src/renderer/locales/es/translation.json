@@ -7207,7 +7207,9 @@
       "expired": "Los datos de verificación de actualización han expirado. La instalación automática fue bloqueada.",
       "rollback": "La actualización ofrecida es más antigua que una ya verificada. La instalación automática fue bloqueada.",
       "blocked": "La actualización no pudo ser verificada. La instalación automática fue bloqueada."
-    }
+    },
+    "portableDownloaded": "Actualización descargado",
+    "portableDownloadedTitle": "Actualizar zip descargado y verificado — comprobar su gestor de archivos"
   },
   "reticulumMap": {
     "title": "Mapa de descubrimiento",

@@ -695,7 +695,15 @@ export interface LocationFilter {
 }
 
 export interface UpdateState {
-  phase: 'idle' | 'available' | 'downloading' | 'ready' | 'error' | 'up-to-date' | 'offline';
+  phase:
+    | 'idle'
+    | 'available'
+    | 'downloading'
+    | 'ready'
+    | 'portable-downloaded'
+    | 'error'
+    | 'up-to-date'
+    | 'offline';
   version?: string;
   releaseUrl?: string;
   isPackaged?: boolean;
@@ -5809,6 +5817,9 @@ function AppContent() {
     const offDownloaded = window.electronAPI.update.onDownloaded(() => {
       setUpdateState((s) => ({ ...s, phase: 'ready' }));
     });
+    const offPortableDownloaded = window.electronAPI.update.onPortableDownloaded(() => {
+      setUpdateState((s) => ({ ...s, phase: 'portable-downloaded' }));
+    });
     const offError = window.electronAPI.update.onError((info) => {
       const message = resolveUpdateErrorMessage(t, info);
       setUpdateState((s) => ({ ...s, phase: 'error', errorMessage: message }));
@@ -5827,6 +5838,7 @@ function AppContent() {
       offNotAvailable();
       offProgress();
       offDownloaded();
+      offPortableDownloaded();
       offError();
       offOffline();
     };

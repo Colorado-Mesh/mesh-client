@@ -95,9 +95,10 @@ rather than accepting provenance from another build or repository.
 Linux Electron packages are not separately GPG-signed. AppImage, deb, and rpm integrity for
 normal use comes from the HTTPS download, the provenance attestation, and the signed update
 manifest. Linux and Windows portable ZIPs are listed in the signed update manifest with their
-size and SHA-256; the in-app manual update path downloads and verifies the matching portable zip
-before showing it to the user. Manual browser downloads are protected by immutable release
-assets and the provenance attestation.
+size and SHA-256. On Windows zip copies, the in-app manual update path downloads and verifies the
+matching portable ZIP before showing it to the user; Linux manual updates open the release page
+without downloading or verifying the ZIP. Manual browser downloads are protected by immutable
+release assets and the provenance attestation.
 
 ## Flatpak
 

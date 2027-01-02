@@ -290,18 +290,18 @@ Both tag-triggered workflows must complete before the release is fully populated
 
 1. Go to GitHub → **Releases**
 2. Open the new **draft** for the version tag
-3. Confirm the release **tag** is `vX.Y.Z` (not `untagged-*` — a wrong tag breaks the in-app updater footer and AUR/`mesh-client-bin` download URLs). Finalize CI fails if any matching release is still `untagged-*`. Publish only through the **Publish release** workflow (`.github/workflows/publish-release.yaml`), which re-verifies the exact draft tag, required assets, signed manifest, and provenance before publishing with an explicit `tag_name`. Published releases are immutable, so never click **Publish release** in the GitHub UI.
+3. Confirm the release **tag** is `vX.Y.Z` (not `untagged-*` — a wrong tag breaks the in-app updater footer and AUR/`mesh-client-bin` download URLs). Finalize CI fails if any matching release is still `untagged-*`. Publish only through the **Publish release** workflow (`.github/workflows/publish-release.yaml`), which re-verifies the exact draft tag, required asset names and nonzero sizes (including provenance/attestation bundles), and the signed manifest before publishing with an explicit `tag_name`. Published releases are immutable, so never click **Publish release** in the GitHub UI.
 4. Confirm **`update-manifest.json`** and **`update-manifest.json.sig`** are present on the draft and the **Sign release update manifest** job is green before publishing. Without both, the app will refuse to auto-install this release. Also confirm the **Attest release installers** job is green and **`mesh-client-electron-attestation.sigstore.json`** is attached; users can verify downloads as described in [Verify a release](verifying-releases.md). Provenance and the update manifest bind the exact installer bytes verified by those jobs, and a draft is not locked against authorized writers: do not replace or re-upload an installer after attestation. If an installer is replaced, restore the verified bytes or regenerate and verify provenance against the replacement before publishing.
 5. Confirm artifacts — runner, architecture, and cross-build detail is in [CI/CD — Build targets](ci-cd.md#build-targets):
 
-| Platform        | Artifacts                                                                                                                                        |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| macOS           | `.dmg` and `.zip` (x64 and arm64)                                                                                                                |
-| Linux           | portable `.zip`, `.AppImage`, `.deb`, `.rpm` (x64 and arm64)                                                                                     |
-| Linux Flatpak   | `org.coloradomesh.MeshClient-x86_64.flatpak`, `org.coloradomesh.MeshClient-aarch64.flatpak`, and `mesh-client-flatpak-attestation.sigstore.json` |
-| Electron builds | `mesh-client-electron-attestation.sigstore.json` covering the smoke-tested macOS, Linux, and Windows installers and zips                         |
-| Windows x64     | `Mesh-client-Setup-{version}.exe` and `Mesh-client-{version}-win-x64.zip`                                                                        |
-| Windows arm64   | `Mesh-client-Setup-{version}-arm64.exe` and `Mesh-client-{version}-win-arm64.zip` (Windows 11 on ARM — not the x64 installer)                    |
+| Platform        | Artifacts                                                                                                                                                        |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS           | `.dmg` and `.zip` (x64 and arm64)                                                                                                                                |
+| Linux           | portable `.zip`, `.AppImage`, `.deb`, `.rpm` (x64 and arm64)                                                                                                     |
+| Linux Flatpak   | `org.coloradomesh.MeshClient.flatpak-x86_64.flatpak`, `org.coloradomesh.MeshClient.flatpak-aarch64.flatpak`, and `mesh-client-flatpak-attestation.sigstore.json` |
+| Electron builds | `mesh-client-electron-attestation.sigstore.json` covering the smoke-tested macOS, Linux, and Windows installers and zips                                         |
+| Windows x64     | `Mesh-client-Setup-{version}.exe` and `Mesh-client-{version}-win-x64.zip`                                                                                        |
+| Windows arm64   | `Mesh-client-Setup-{version}-arm64.exe` and `Mesh-client-{version}-win-arm64.zip` (Windows 11 on ARM — not the x64 installer)                                    |
 
 1. Paste or edit release notes **below** the generated **Downloads** guide (use the block printed by `pnpm run release`, or GitHub’s generated notes). Keep the guide and its hidden `<!-- mesh-client-release-guide -->` markers; rerunning the prepare job replaces only that block. Keep them human-readable, call out upgrade/known-issue details, and explicitly list any fixed security vulnerabilities and credited reporters (unless a reporter asked not to be named).
 2. Optionally smoke-test downloads on one platform per family
@@ -317,7 +317,7 @@ Until the **Publish release** workflow runs, the tag exists but the release stay
 When artifacts and notes look correct, finalize edits on the draft (summary, breaking changes, contributors), then publish through the protected workflow. Published release bodies, assets, and tags are immutable.
 
 1. Run **Actions → Publish release → Run workflow** with `release_tag: vX.Y.Z`.
-2. Optionally run it once with `dry_run: true`; preflight checks the draft tag, required assets, signed manifest, and provenance without publishing.
+2. Optionally run it once with `dry_run: true`; preflight checks the draft tag, required asset names and nonzero sizes (it does not download or validate provenance bundle contents), and the signed manifest without publishing.
 3. Approve the `release-publish` environment when prompted.
 4. Confirm the workflow re-fetched the release after publish and reported the expected `vX.Y.Z` tag.
 

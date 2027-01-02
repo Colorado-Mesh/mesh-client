@@ -203,7 +203,8 @@ export function isUpdateArtifactFileName(name) {
 /**
  * Portable Linux and Windows zip archives (`Mesh-client-{version}-{linux|win}-{arch}.zip`).
  * These ship on GitHub Releases with provenance and signed-manifest digests, but electron-updater
- * does not install them; the in-app manual path verifies them before handing over the zip.
+ * does not install them; the Windows zip-copy manual path verifies them before handing over the zip.
+ * Linux manual updates open the release page without an in-app verified download.
  * Test builds may stamp `-run{N}` before `.zip`.
  * @param {string} name
  * @returns {boolean}

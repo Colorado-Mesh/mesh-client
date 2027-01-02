@@ -7261,7 +7261,9 @@
       "expired": "Platnost údajů o ověření aktualizace vypršela. Automatická instalace byla zablokována.",
       "rollback": "Nabídka aktualizace je starší než jedna již ověřenou. Automatická instalace byla zablokována.",
       "blocked": "Aktualizace nebyla ověřena. Automatická instalace byla zablokována."
-    }
+    },
+    "portableDownloaded": "Aktualizace staženo",
+    "portableDownloadedTitle": "Aktualizace zip stažena a ověřena — zkontrolujte správce souborů"
   },
   "reticulumMap": {
     "title": "Mapa objevů",

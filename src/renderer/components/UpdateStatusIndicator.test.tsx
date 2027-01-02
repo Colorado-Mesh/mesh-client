@@ -134,6 +134,21 @@ describe('UpdateStatusIndicator', () => {
     },
   );
 
+  it('shows a distinct portable-downloaded state without a restart action', () => {
+    render(
+      <UpdateStatusIndicator
+        updateState={{ phase: 'portable-downloaded' }}
+        onCheck={noop}
+        onDownload={noop}
+        onInstall={noop}
+        onViewRelease={noop}
+      />,
+    );
+    expect(screen.getByText('Update downloaded')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
+  });
+
   it('shows a muted offline state without amber warning chrome', async () => {
     const onCheck = vi.fn();
     const user = userEvent.setup();

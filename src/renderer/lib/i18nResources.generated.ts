@@ -10148,6 +10148,8 @@ export type AppTranslationKey =
   | 'updateStatus.menuToastUpToDateBody'
   | 'updateStatus.menuToastUpToDateTitle'
   | 'updateStatus.pausedOffline'
+  | 'updateStatus.portableDownloaded'
+  | 'updateStatus.portableDownloadedTitle'
   | 'updateStatus.restart'
   | 'updateStatus.restartTitle'
   | 'updateStatus.retryCheck'

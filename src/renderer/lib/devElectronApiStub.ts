@@ -513,6 +513,7 @@ export function createDevElectronApiStub(): ElectronAPI {
       onChecking: noopUnsub,
       onProgress: noopUnsub,
       onDownloaded: noopUnsub,
+      onPortableDownloaded: noopUnsub,
       onError: noopUnsub,
       onOffline: noopUnsub,
     },

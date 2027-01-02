@@ -1114,11 +1114,47 @@ describe('updater behavior (Windows zip copies)', () => {
     );
     expect(harness.showItemInFolder).toHaveBeenCalledTimes(1);
     expect(harness.showItemInFolder.mock.calls[0][0].endsWith(zipName)).toBe(true);
+    expect(harness.send).toHaveBeenCalledWith('update:portable-downloaded');
     expect(harness.appSettings.has('updateManifestState')).toBe(true);
     expect(harness.fetchAllGithubReleases).not.toHaveBeenCalled();
     expect(harness.autoUpdater.checkForUpdates).not.toHaveBeenCalled();
     expect(harness.autoUpdater.downloadUpdate).not.toHaveBeenCalled();
     expect(harness.autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+  });
+
+  it('ignores duplicate portable download requests while one is in progress', async () => {
+    harness.uninstallerError = 'ENOENT';
+    const zipBytes = Buffer.from('signed portable zip bytes');
+    const zipName = `Mesh-client-9.9.9-win-${process.arch === 'arm64' ? 'arm64' : 'x64'}.zip`;
+    const zipArtifact = {
+      name: zipName,
+      size: zipBytes.length,
+      sha256: createHash('sha256').update(zipBytes).digest('hex'),
+    };
+    manifestHarness.loadVerifiedUpdateManifest.mockResolvedValueOnce({
+      ...manifestHarness.verified,
+      manifest: {
+        ...manifestHarness.manifest,
+        artifacts: [...manifestHarness.manifest.artifacts, zipArtifact],
+      },
+    });
+    let resolveFetch!: (response: Response) => void;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    setup('win32');
+    await handler('update:check')(trustedEvent);
+    const first = handler('update:download')(trustedEvent);
+    await handler('update:download')(trustedEvent);
+    await vi.waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+    resolveFetch(new Response(zipBytes, { status: 200 }));
+    await first;
+    expect(harness.showItemInFolder).toHaveBeenCalledTimes(1);
   });
 
   it('fails closed without revealing a portable zip whose bytes do not match the manifest', async () => {

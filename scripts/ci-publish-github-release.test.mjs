@@ -44,8 +44,8 @@ function buildRelease() {
     'latest-linux-arm64.yml',
     'mesh-client-electron-attestation.sigstore.json',
     'mesh-client-flatpak-attestation.sigstore.json',
-    'org.coloradomesh.MeshClient-x86_64.flatpak',
-    'org.coloradomesh.MeshClient-aarch64.flatpak',
+    'org.coloradomesh.MeshClient.flatpak-x86_64.flatpak',
+    'org.coloradomesh.MeshClient.flatpak-aarch64.flatpak',
   ];
   const assets = names.map((name, index) => ({
     id: index + 1,
@@ -176,6 +176,7 @@ describe('publishGithubRelease', () => {
       tag: TAG,
       token: 'token',
       packageVersion: VERSION,
+      nowMs: NOW_MS,
       signingKeysPath: keysPath,
       fetchImpl: fetchFrom(content),
       listReleases: async () => [release],
@@ -201,6 +202,7 @@ describe('publishGithubRelease', () => {
       tag: TAG,
       token: 'token',
       packageVersion: VERSION,
+      nowMs: NOW_MS,
       dryRun: true,
       signingKeysPath: keysPath,
       fetchImpl: fetchFrom(content),
@@ -223,6 +225,7 @@ describe('publishGithubRelease', () => {
         tag: TAG,
         token: 'token',
         packageVersion: VERSION,
+        nowMs: NOW_MS,
         signingKeysPath: keysPath,
         fetchImpl: fetchFrom(content),
         listReleases: async () => [release],
@@ -231,5 +234,40 @@ describe('publishGithubRelease', () => {
         log: () => {},
       }),
     ).rejects.toThrow(/tag_name/);
+  });
+});
+
+describe('publishGithubRelease manifest expiry', () => {
+  let tempDir;
+
+  beforeEach(() => {
+    tempDir = mkdtempSync(path.join(os.tmpdir(), 'mesh-publish-release-expiry-'));
+  });
+
+  afterEach(() => {
+    rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('rejects an expired signed manifest before publishing', async () => {
+    const key = createEd25519SigningKey();
+    const keysPath = path.join(tempDir, 'keys.json');
+    const { release } = buildRelease();
+    const content = signRelease(release, key, keysPath);
+    const patchReleaseById = vi.fn();
+    await expect(
+      publishGithubRelease({
+        tag: TAG,
+        token: 'token',
+        packageVersion: VERSION,
+        nowMs: NOW_MS + 2 * 24 * 60 * 60 * 1000,
+        signingKeysPath: keysPath,
+        fetchImpl: fetchFrom(content),
+        listReleases: async () => [release],
+        getReleaseById: vi.fn(),
+        patchReleaseById,
+        log: () => {},
+      }),
+    ).rejects.toThrow(/manifest expired.*rerun the Sign release update manifest job/i);
+    expect(patchReleaseById).not.toHaveBeenCalled();
   });
 });

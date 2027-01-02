@@ -7210,7 +7210,9 @@
       "expired": "I dati di verifica dell'aggiornamento sono scaduti. L'installazione automatica è stata bloccata.",
       "rollback": "L'aggiornamento offerto è più vecchio di uno già verificato. L'installazione automatica è stata bloccata.",
       "blocked": "L'aggiornamento non è stato verificato. L'installazione automatica è stata bloccata."
-    }
+    },
+    "portableDownloaded": "Aggiornamento scaricato",
+    "portableDownloadedTitle": "Aggiornare zip scaricato e verificato — controllare il file manager"
   },
   "reticulumMap": {
     "title": "Mappa di scoperta",

@@ -8,8 +8,11 @@ export const GITHUB_RELEASES_FETCH_TIMEOUT_MS = 10 * MS_PER_SECOND;
 /** Signed update manifest/signature fetch timeout (same GitHub CDN path as updater downloads). */
 export const UPDATE_MANIFEST_FETCH_TIMEOUT_MS = 15 * MS_PER_SECOND;
 
-/** Portable release zip download for manual updates (bounded streaming verify). */
-export const UPDATE_PORTABLE_DOWNLOAD_TIMEOUT_MS = 5 * MS_PER_MINUTE;
+/** Portable release zip download: abort after this long with no received bytes. */
+export const UPDATE_PORTABLE_DOWNLOAD_IDLE_TIMEOUT_MS = 1 * MS_PER_MINUTE;
+
+/** Portable release zip download: hard overall ceiling across the whole transfer. */
+export const UPDATE_PORTABLE_DOWNLOAD_MAX_DURATION_MS = 60 * MS_PER_MINUTE;
 
 /** Tolerate small clock skew when checking a signed manifest's issuedAt timestamp. */
 export const UPDATE_MANIFEST_CLOCK_SKEW_MS = 5 * MS_PER_MINUTE;

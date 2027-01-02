@@ -7305,7 +7305,9 @@
       "expired": "Dane weryfikacji aktualizacji wygasły. Automatyczna instalacja została zablokowana.",
       "rollback": "Oferowana aktualizacja jest starsza niż jedna już zweryfikowana. Automatyczna instalacja została zablokowana.",
       "blocked": "Aktualizacja nie mogła zostać zweryfikowana. Automatyczna instalacja została zablokowana."
-    }
+    },
+    "portableDownloaded": "Aktualizacja pobrana",
+    "portableDownloadedTitle": "Aktualizacja zip pobrana i zweryfikowana — sprawdź swój menedżer plików"
   },
   "reticulumMap": {
     "title": "Mapa odkrycia",

@@ -1752,6 +1752,7 @@ export interface ElectronAPI {
     onChecking: (cb: (payload?: UpdateCheckingPayload) => void) => () => void;
     onProgress: (cb: (info: { percent: number }) => void) => () => void;
     onDownloaded: (cb: () => void) => () => void;
+    onPortableDownloaded: (cb: () => void) => () => void;
     onError: (cb: (info: UpdateErrorPayload) => void) => () => void;
     onOffline: (cb: () => void) => () => void;
   };

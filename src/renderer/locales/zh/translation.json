@@ -7204,7 +7204,9 @@
       "expired": "更新验证数据已过期。自动安装被阻止。",
       "rollback": "提供的更新比已验证的更新更旧。自动安装被阻止。",
       "blocked": "更新无法核实。自动安装被阻止。"
-    }
+    },
+    "portableDownloaded": "更新下载",
+    "portableDownloadedTitle": "更新压缩程序下载并验证——请检查您的文件管理器"
   },
   "reticulumMap": {
     "title": "探索地图",

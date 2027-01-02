@@ -17,7 +17,10 @@ import {
 } from '@/shared/githubReleaseVersion';
 import { formatLogId, type LogMessageId } from '@/shared/logMessageIds';
 import { isNetworkClassFailure } from '@/shared/networkFailure';
-import { UPDATE_PORTABLE_DOWNLOAD_TIMEOUT_MS } from '@/shared/timeConstants';
+import {
+  UPDATE_PORTABLE_DOWNLOAD_IDLE_TIMEOUT_MS,
+  UPDATE_PORTABLE_DOWNLOAD_MAX_DURATION_MS,
+} from '@/shared/timeConstants';
 import {
   isUpdateManifestError,
   UPDATE_MANIFEST_DOWNLOAD_BASE_URL,
@@ -74,6 +77,7 @@ let activeDownload: ActiveDownload | null = null;
 let offeredVersionFromEvent: string | null = null;
 let manualVerifiedManifest: VerifiedUpdateManifest | null = null;
 let manualOfferedVersion: string | null = null;
+let portableDownloadInProgress = false;
 let downloadInProgress = false;
 /** Increments on every check; stale async manifest/download work checks ownership before emitting. */
 let updateCheckEpoch = 0;
@@ -92,6 +96,7 @@ export function resetUpdaterForTest(): void {
   offeredVersionFromEvent = null;
   manualVerifiedManifest = null;
   manualOfferedVersion = null;
+  portableDownloadInProgress = false;
   downloadInProgress = false;
   updateCheckEpoch += 1;
   runtimeDeps = null;
@@ -435,18 +440,58 @@ async function downloadVerifiedPortableZip(
   const url = `${UPDATE_MANIFEST_DOWNLOAD_BASE_URL}/${encodeURIComponent(manifest.releaseTag)}/${encodeURIComponent(artifact.name)}`;
   const dir = await mkdtemp(join(tmpdir(), 'mesh-portable-update-'));
   const filePath = join(dir, artifact.name);
+  const controller = new AbortController();
+  let response: Response | null = null;
   let handle: Awaited<ReturnType<typeof open>> | null = null;
+  let idleTimer: ReturnType<typeof setTimeout> | null = null;
+  let maxTimer: ReturnType<typeof setTimeout> | null = null;
+  let timeoutReason: 'idle' | 'total' | null = null;
+  let bodyClosed = false;
+
+  const clearTimers = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    if (maxTimer) clearTimeout(maxTimer);
+    idleTimer = null;
+    maxTimer = null;
+  };
+  const armIdleTimer = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      timeoutReason = 'idle';
+      controller.abort();
+    }, UPDATE_PORTABLE_DOWNLOAD_IDLE_TIMEOUT_MS);
+    idleTimer.unref?.();
+  };
+  maxTimer = setTimeout(() => {
+    timeoutReason = 'total';
+    controller.abort();
+  }, UPDATE_PORTABLE_DOWNLOAD_MAX_DURATION_MS);
+  maxTimer.unref?.();
+
+  const cancelBody = async (reason: string) => {
+    if (!response?.body || bodyClosed) return;
+    try {
+      await response.body.cancel();
+      bodyClosed = true;
+    } catch (error: unknown) {
+      console.debug(
+        `[updater] portable zip ${reason} cancel failed:`,
+        sanitizeLogMessage(error instanceof Error ? error.name : String(error)),
+      );
+    }
+  };
+
   try {
-    let response: Response;
+    armIdleTimer();
     try {
       response = await fetchImpl(url, {
         headers: { 'Accept-Encoding': 'identity' },
-        signal: AbortSignal.timeout(UPDATE_PORTABLE_DOWNLOAD_TIMEOUT_MS),
+        signal: controller.signal,
       });
     } catch (error: unknown) {
       throw new UpdateManifestError(
         'MANIFEST_FETCH_FAILED',
-        'Could not download update zip',
+        timeoutReason ? 'Update zip download timed out' : 'Could not download update zip',
         error,
       );
     }
@@ -460,12 +505,7 @@ async function downloadVerifiedPortableZip(
     if (declared != null) {
       const parsed = Number(declared);
       if (Number.isFinite(parsed) && parsed !== artifact.size) {
-        await response.body.cancel().catch((error: unknown) => {
-          console.debug(
-            '[updater] portable zip cancel failed:',
-            sanitizeLogMessage(error instanceof Error ? error.name : String(error)),
-          );
-        });
+        await cancelBody('size mismatch');
         throw new UpdateManifestError(
           'DOWNLOADED_FILE_UNVERIFIED',
           'Update zip size does not match the signed release manifest',
@@ -478,17 +518,20 @@ async function downloadVerifiedPortableZip(
     let total = 0;
     try {
       for (;;) {
+        armIdleTimer();
         const { done, value } = await reader.read();
         if (done) break;
         if (!value) continue;
+        armIdleTimer();
         total += value.byteLength;
         if (total > artifact.size) {
           await reader.cancel().catch((error: unknown) => {
             console.debug(
-              '[updater] portable zip cancel failed:',
+              '[updater] portable zip oversize cancel failed:',
               sanitizeLogMessage(error instanceof Error ? error.name : String(error)),
             );
           });
+          bodyClosed = true;
           throw new UpdateManifestError(
             'DOWNLOADED_FILE_UNVERIFIED',
             'Update zip exceeds the signed release manifest size',
@@ -497,6 +540,16 @@ async function downloadVerifiedPortableZip(
         hash.update(value);
         await handle.write(value);
       }
+      bodyClosed = true;
+    } catch (error: unknown) {
+      await reader.cancel().catch((cancelError: unknown) => {
+        console.debug(
+          '[updater] portable zip stream cancel failed:',
+          sanitizeLogMessage(cancelError instanceof Error ? cancelError.name : String(cancelError)),
+        );
+      });
+      bodyClosed = true;
+      throw error;
     } finally {
       reader.releaseLock();
     }
@@ -517,6 +570,8 @@ async function downloadVerifiedPortableZip(
     );
     return filePath;
   } catch (error: unknown) {
+    controller.abort();
+    await cancelBody('cleanup');
     if (handle) {
       await handle.close().catch((closeError: unknown) => {
         console.debug(
@@ -531,7 +586,18 @@ async function downloadVerifiedPortableZip(
         sanitizeLogMessage(rmError instanceof Error ? rmError.message : String(rmError)),
       );
     });
+    if (timeoutReason && !isUpdateManifestError(error)) {
+      throw new UpdateManifestError(
+        'MANIFEST_FETCH_FAILED',
+        timeoutReason === 'total'
+          ? 'Update zip download exceeded the overall time limit'
+          : 'Update zip download timed out',
+        error,
+      );
+    }
     throw error;
+  } finally {
+    clearTimers();
   }
 }
 
@@ -613,6 +679,8 @@ function registerGithubReleaseApiHandlers(
       await openAppReleasePage(send);
       return;
     }
+    if (portableDownloadInProgress) return;
+    portableDownloadInProgress = true;
     try {
       const verified = requireManifestForDownloadViaSibling(
         manualVerifiedManifest,
@@ -621,6 +689,7 @@ function registerGithubReleaseApiHandlers(
       );
       const filePath = await downloadVerifiedPortableZip(verified);
       shell.showItemInFolder(filePath);
+      send('update:portable-downloaded');
     } catch (e: unknown) {
       if (isUpdateManifestError(e)) {
         reportManifestFailure(send, e, e.code, 'mcL1645', '[updater] update download blocked:');
@@ -631,6 +700,8 @@ function registerGithubReleaseApiHandlers(
         sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
       );
       reportCheckFailure(send, e, '[updater] update:download failed:');
+    } finally {
+      portableDownloadInProgress = false;
     }
   });
 

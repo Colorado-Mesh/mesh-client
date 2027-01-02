@@ -30,8 +30,8 @@ const REQUIRED_RELEASE_ASSETS = [
   'update-manifest.json.sig',
   'mesh-client-electron-attestation.sigstore.json',
   'mesh-client-flatpak-attestation.sigstore.json',
-  'org.coloradomesh.MeshClient-x86_64.flatpak',
-  'org.coloradomesh.MeshClient-aarch64.flatpak',
+  'org.coloradomesh.MeshClient.flatpak-x86_64.flatpak',
+  'org.coloradomesh.MeshClient.flatpak-aarch64.flatpak',
   'latest.yml',
   'latest-mac.yml',
   'latest-linux.yml',
@@ -109,6 +109,7 @@ export function selectDraftReleaseForPublish(releases, tag) {
  *   token: string,
  *   packageVersion: string,
  *   dryRun?: boolean,
+ *   nowMs?: number,
  *   fetchImpl?: typeof fetch,
  *   signingKeysPath?: string,
  *   listReleases?: typeof listReleasesForTag,
@@ -123,6 +124,7 @@ export async function publishGithubRelease(options) {
     token,
     packageVersion,
     dryRun = false,
+    nowMs = Date.now(),
     fetchImpl = fetch,
     signingKeysPath,
     listReleases = listReleasesForTag,
@@ -135,6 +137,12 @@ export async function publishGithubRelease(options) {
   const releaseId = assertPublishableDraftRelease(draft, { tag, packageVersion });
   const keyConfig = readSigningKeyConfig(signingKeysPath);
   const manifest = await verifyPublishedUpdateManifest(draft, token, keyConfig, fetchImpl);
+  const expiresMs = Date.parse(manifest.expiresAt);
+  if (!Number.isFinite(expiresMs) || nowMs >= expiresMs) {
+    throw new Error(
+      `Signed update manifest expired at ${String(manifest.expiresAt)}; rerun the Sign release update manifest job before publishing`,
+    );
+  }
   log(
     `[ci-publish-github-release] Preflight OK for ${tag}: ${String(manifest.artifacts.length)} signed artifact(s), release ${releaseId}`,
   );

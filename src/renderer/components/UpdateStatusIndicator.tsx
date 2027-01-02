@@ -103,6 +103,15 @@ export default function UpdateStatusIndicator({
         </button>
       )}
 
+      {phase === 'portable-downloaded' && (
+        <span
+          className="text-bright-green inline-flex min-w-0 items-center gap-1"
+          title={t('updateStatus.portableDownloadedTitle')}
+        >
+          <span>{t('updateStatus.portableDownloaded')}</span>
+        </span>
+      )}
+
       {phase === 'error' && (
         <button
           type="button"

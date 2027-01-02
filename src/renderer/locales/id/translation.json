@@ -7209,7 +7209,9 @@
       "expired": "Update data verifikasi sudah kedaluwarsa. Instalasi otomatis diblokir.",
       "rollback": "Pembaruan yang ditawarkan lebih tua dari yang sudah diverifikasi. Instalasi otomatis diblokir.",
       "blocked": "Pembaruan tidak dapat diverifikasi. Instalasi otomatis diblokir."
-    }
+    },
+    "portableDownloaded": "Update download",
+    "portableDownloadedTitle": "Update zip download dan diverifikasi - periksa file manager Anda"
   },
   "reticulumMap": {
     "title": "Peta penemuan",
