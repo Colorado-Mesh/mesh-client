@@ -4,11 +4,11 @@ import { meshcoreMessageDedupeKey } from '../hooks/meshcore/meshcoreHookPreamble
 import {
   clearMeshcoreDedupeIndex,
   indexMeshcoreMessageForDedupe,
-  lookupMeshcoreChannelTimeMove,
   lookupMeshcoreMessageIdByDedupeKey,
+  lookupMeshcoreMessageIdByMqttTime,
   meshcoreDedupeIndexSize,
   rebuildMeshcoreDedupeIndex,
-  rememberMeshcoreChannelTimeMove,
+  rememberMeshcoreMqttTime,
   removeMeshcoreDedupeIndexByMessageIds,
 } from './meshcoreMessageDedupeIndex';
 import type { ChatMessage } from './types';
@@ -36,12 +36,12 @@ describe('meshcoreMessageDedupeIndex', () => {
     expect(meshcoreDedupeIndexSize(IDENTITY)).toBe(1);
   });
 
-  it('forgets a moved message time with its identity', () => {
-    rememberMeshcoreChannelTimeMove(IDENTITY, 0, 347, 1_000);
-    expect(lookupMeshcoreChannelTimeMove(IDENTITY, 0, '347')).toBe(1_000);
-    expect(lookupMeshcoreChannelTimeMove(IDENTITY, 1, '347')).toBeUndefined();
+  it('forgets the MQTT time of a message with its identity', () => {
+    rememberMeshcoreMqttTime(IDENTITY, 0, 347, 'id-a');
+    expect(lookupMeshcoreMessageIdByMqttTime(IDENTITY, 0, '347')).toBe('id-a');
+    expect(lookupMeshcoreMessageIdByMqttTime(IDENTITY, 1, '347')).toBeUndefined();
     clearMeshcoreDedupeIndex(IDENTITY);
-    expect(lookupMeshcoreChannelTimeMove(IDENTITY, 0, '347')).toBeUndefined();
+    expect(lookupMeshcoreMessageIdByMqttTime(IDENTITY, 0, '347')).toBeUndefined();
   });
 
   it('rebuildMeshcoreDedupeIndex replaces bucket for identity', () => {

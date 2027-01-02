@@ -18,9 +18,9 @@ import type { BuildMeshcoreChannelIncomingOpts } from './meshcoreChannelText';
 import { parseMeshcoreChannelIncomingFromThread } from './meshcoreChannelText';
 import {
   indexMeshcoreMessageForDedupe,
-  lookupMeshcoreChannelTimeMove,
   lookupMeshcoreMessageIdByDedupeKey,
-  rememberMeshcoreChannelTimeMove,
+  lookupMeshcoreMessageIdByMqttTime,
+  rememberMeshcoreMqttTime,
   removeMeshcoreDedupeIndexForMessage,
 } from './meshcoreMessageDedupeIndex';
 import { nextMeshcoreMessageLocalOrder } from './meshcoreMessageOrder';
@@ -366,11 +366,21 @@ function moveMeshcoreRepliesToTime(
   );
   // A message that still has the old time can be the one that they name.
   if (records.some((record) => record.timestamp === from)) return;
-  rememberMeshcoreChannelTimeMove(identityId, channel, from, to);
   for (const record of records) {
     if (record.replyTo !== String(from)) continue;
     upsertMessage(identityId, { ...record, replyTo: String(to) });
   }
+}
+
+/** The channel message that MQTT gave this time. Its row has the radio's time. */
+function findMeshcoreRecordByMqttTime(
+  identityId: IdentityId,
+  channel: number,
+  mqttTime: string,
+): MessageRecord | undefined {
+  const bucket = useMessageStore.getState().messages[identityId] as
+    Record<string, MessageRecord> | undefined;
+  return bucket?.[lookupMeshcoreMessageIdByMqttTime(identityId, channel, mqttTime) ?? ''];
 }
 
 /** `replyTo` of a parent that was picked earlier: it can have got the radio's time since. */
@@ -379,15 +389,15 @@ export function currentMeshcoreReplyTo(
   channel: number,
   replyTo: string | undefined,
 ): string | undefined {
-  const movedTo = lookupMeshcoreChannelTimeMove(identityId, channel, replyTo ?? '');
-  if (movedTo == null) return replyTo;
+  const moved = findMeshcoreRecordByMqttTime(identityId, channel, replyTo ?? '');
+  if (!moved) return replyTo;
   const records = Object.values(useMessageStore.getState().messages[identityId] ?? {});
   // A later message can have the old time, and then it is the one that was picked.
   return records.some(
     (record) => record.channelIndex === channel && String(record.timestamp) === replyTo,
   )
     ? replyTo
-    : String(movedTo);
+    : String(moved.timestamp);
 }
 
 function applyRoomPostDuplicateMerge(
@@ -572,6 +582,8 @@ function upsertMeshcoreMessageWithDedupInStore(
       existingMessage: crossDup,
       incomingMessage: msg,
     });
+    const mqttTime = adoptChannelTimestamp ? crossDup.timestamp : msg.timestamp;
+    rememberMeshcoreMqttTime(identityId, msg.channel, mqttTime, canonicalId);
     if (adoptChannelTimestamp) {
       moveMeshcoreRepliesToTime(identityId, msg.channel, crossDup.timestamp, msg.timestamp);
     }
