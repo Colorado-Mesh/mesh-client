@@ -4,8 +4,6 @@ import type { ChatMessage, IdentityId } from './types';
 
 /** identityId → dedupeKey → store message id */
 const dedupeIndex = new Map<IdentityId, Map<string, string>>();
-/** identityId → `channel:old time` → the time a channel message has since its radio copy. */
-const movedTimes = new Map<IdentityId, Map<string, number>>();
 
 function bucketFor(identityId: IdentityId): Map<string, string> {
   let bucket = dedupeIndex.get(identityId);
@@ -55,31 +53,8 @@ export function removeMeshcoreDedupeIndexByMessageIds(
   }
 }
 
-export function rememberMeshcoreChannelTimeMove(
-  identityId: IdentityId,
-  channel: number,
-  from: number,
-  to: number,
-): void {
-  let bucket = movedTimes.get(identityId);
-  if (!bucket) {
-    bucket = new Map();
-    movedTimes.set(identityId, bucket);
-  }
-  setWithMaxSize(bucket, `${channel}:${from}`, to, MAX_MESHCORE_DEDUPE_INDEX_PER_IDENTITY);
-}
-
-export function lookupMeshcoreChannelTimeMove(
-  identityId: IdentityId,
-  channel: number,
-  from: string,
-): number | undefined {
-  return movedTimes.get(identityId)?.get(`${channel}:${from}`);
-}
-
 export function clearMeshcoreDedupeIndex(identityId: IdentityId): void {
   dedupeIndex.delete(identityId);
-  movedTimes.delete(identityId);
 }
 
 export function meshcoreDedupeIndexSize(identityId: IdentityId): number {

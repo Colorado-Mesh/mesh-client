@@ -51,7 +51,7 @@ import {
   addMeshcoreNodeContactToRadio,
   type MeshcoreRoomLoginPathSyncConn,
 } from './meshcoreRoomLoginPathSync';
-import { currentMeshcoreReplyTo, listChatMessagesFromStore } from './meshcoreStoreDedup';
+import { listChatMessagesFromStore } from './meshcoreStoreDedup';
 import type { SendResult } from './protocols/Protocol';
 import { useRelayCoverageStore } from './relayCoverage/relayCoverageStore';
 import {
@@ -77,9 +77,7 @@ function persistMeshcoreOutboundRow(
   status: 'sending' | 'acked' | 'failed' | 'blocked',
   packetId?: number,
 ): void {
-  // The parent can have got the radio's time while this was sent.
-  const replyTo = currentMeshcoreReplyTo(identityId, record.channelIndex, record.replyTo);
-  const chat = messageRecordToChatMessage({ ...record, status, replyTo });
+  const chat = messageRecordToChatMessage({ ...record, status });
   chat.sender_id = myNodeNum;
   chat.sender_name = senderName;
   if (packetId != null) chat.packetId = packetId;
@@ -298,12 +296,7 @@ export function sendChatOnIdentity(
   request: ChatSendRequest,
   notices: ChatSendNotices = {},
 ): string | null | undefined {
-  const { text, channelIndex, destination, destinationHash, retryOfStoreId } = request;
-  const replyTo = currentMeshcoreReplyTo(
-    identityId,
-    destination != null ? -1 : channelIndex,
-    request.replyTo,
-  );
+  const { text, channelIndex, destination, destinationHash, replyTo, retryOfStoreId } = request;
   // A lookup by id can miss (identity removed mid-send), whatever the record type says.
   const identity = useIdentityStore.getState().identities[identityId] as IdentityRecord | undefined;
   if (!identity) {

@@ -130,25 +130,6 @@ export function enqueueMeshcoreMessageWrite(
   armTimer();
 }
 
-/** The fields main finds a saved message by. */
-const SAME_MESSAGE_FIELDS = [
-  'timestamp',
-  'payload',
-  'sender_id',
-  'channel_idx',
-  'to_node',
-  'identity_id',
-] as const;
-
-/** `row` is saved directly: its older state must not be written over it from the queue. */
-export function dropQueuedMeshcoreMessageWrite(row: MeshcoreMessageWriteRow): void {
-  for (let i = pending.length - 1; i >= 0; i--) {
-    if (SAME_MESSAGE_FIELDS.every((field) => pending[i][field] === row[field])) {
-      pending.splice(i, 1);
-    }
-  }
-}
-
 async function persistRowsOneByOne(rows: MeshcoreMessageWriteRow[]): Promise<void> {
   for (const row of withoutSuppressed(rows)) {
     try {

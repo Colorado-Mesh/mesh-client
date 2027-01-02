@@ -155,7 +155,6 @@ import {
   getIdentityNode,
   getIdentityNodeMap,
 } from '../lib/identityStoreReads';
-import { dropQueuedMeshcoreMessageWrite } from '../lib/ingest/coalescedMeshcoreMessageWrites';
 import { discardNodeWrites } from '../lib/ingest/coalescedNodeWrites';
 import {
   attachMeshcoreIngest,
@@ -587,7 +586,6 @@ import {
 import { setMeshcoreRuntimeMemorySnapshot } from '../lib/meshcoreRuntimeMemoryGauges';
 import { runMeshcoreSelfTelemetryRequest } from '../lib/meshcoreSelfTelemetryRpc';
 import {
-  currentMeshcoreReplyTo,
   meshcoreMessageStoreId,
   meshcoreSortedStorePrior,
   upsertMeshcoreMessageWithDedup,
@@ -2771,17 +2769,19 @@ export function useMeshcoreRuntime() {
         const skipSendingRoomPersist =
           result.message.status === 'sending' && isMeshcoreRoomChatMessage(result.message);
         if (!skipSendingRoomPersist) {
-          const row = messageToDbRow(
-            result.message,
-            myNodeNumRef.current,
-            meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
-          );
-          dropQueuedMeshcoreMessageWrite(row);
-          void window.electronAPI.db.saveMeshcoreMessage(row).catch((e: unknown) => {
-            console.warn(
-              'mcL1195 [useMeshcoreRuntime] saveMeshcoreMessage error ' + errLikeToLogString(e),
-            );
-          });
+          void window.electronAPI.db
+            .saveMeshcoreMessage(
+              messageToDbRow(
+                result.message,
+                myNodeNumRef.current,
+                meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+              ),
+            )
+            .catch((e: unknown) => {
+              console.warn(
+                'mcL1195 [useMeshcoreRuntime] saveMeshcoreMessage error ' + errLikeToLogString(e),
+              );
+            });
         }
       }
       return {
@@ -12000,13 +12000,9 @@ export function useMeshcoreRuntime() {
       if (!parsed) {
         throw new Error('Invalid reaction emoji');
       }
-      const storeId = resolveMeshcoreStoreIdentityId();
-      const messages = readMeshcoreMessages();
-      const findByKey = (key: number) =>
-        messages.find((m) => m.packetId === key || m.timestamp === key);
-      const reactedTo =
-        findByKey(replyId) ??
-        findByKey(Number(currentMeshcoreReplyTo(storeId ?? '', channel, String(replyId))));
+      const reactedTo = readMeshcoreMessages().find(
+        (m) => m.packetId === replyId || m.timestamp === replyId,
+      );
       if (reactedTo == null) {
         throw new Error('Reaction target message not found');
       }
@@ -12124,8 +12120,7 @@ export function useMeshcoreRuntime() {
           timestamp: Date.now(),
           status: 'acked',
           emoji: parsed.scalar,
-          // The message can have got the radio's time while this was sent.
-          replyId: Number(currentMeshcoreReplyTo(storeId ?? '', outboundChannel, String(replyKey))),
+          replyId: replyKey,
         });
       };
 
@@ -12152,7 +12147,6 @@ export function useMeshcoreRuntime() {
       addMessage,
       applyMeshcoreFloodScopeHashtag,
       readMeshcoreMessages,
-      resolveMeshcoreStoreIdentityId,
       runMeshcoreUserTxWithLiveTcp,
       selfInfo?.name,
     ],

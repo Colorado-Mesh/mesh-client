@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_SUPPRESSED_MESHCORE_WRITE_KEYS } from '@/renderer/lib/sessionMemoryCaps';
 
 import {
-  dropQueuedMeshcoreMessageWrite,
   enqueueMeshcoreMessageWrite,
   flushMeshcoreMessageWrites,
   MESHCORE_MESSAGE_WRITE_COALESCE_MS,
@@ -174,34 +173,6 @@ describe('coalescedMeshcoreMessageWrites', () => {
     window.dispatchEvent(new Event('pagehide'));
     expect(saveMeshcoreMessagesSync).toHaveBeenCalledTimes(2);
     warn.mockRestore();
-  });
-
-  it('drops the older states of a message that is saved directly, and no other message', async () => {
-    const row = {
-      identity_id: 'id',
-      sender_id: 7,
-      channel_idx: 0,
-      to_node: null,
-      timestamp: 1,
-      payload: 'hello',
-      received_via: 'rf' as const,
-    };
-    const others = [
-      { ...row, identity_id: 'other' },
-      { ...row, sender_id: 8 },
-      { ...row, channel_idx: 1 },
-      { ...row, to_node: 9 },
-      { ...row, timestamp: 2 },
-      { ...row, payload: 'hello again' },
-    ];
-    for (const queued of [row, ...others, { ...row, rx_hops: 2 }]) {
-      enqueueMeshcoreMessageWrite(queued);
-    }
-
-    dropQueuedMeshcoreMessageWrite({ ...row, received_via: 'both' });
-    await flushMeshcoreMessageWrites();
-
-    expect(saveMeshcoreMessages.mock.calls).toEqual([[others]]);
   });
 
   it('drops a pending row so a later flush cannot restore it', async () => {

@@ -12,7 +12,6 @@ import { armMeshcoreDmAckPending } from '../lib/meshcore/meshcoreDmAckRuntime';
 import type { MeshCoreConnection } from '../lib/meshcore/meshcoreHookTypes';
 import { setMeshcoreTcpOpenHopDeadAccepted } from '../lib/meshcore/meshcoreTcpInitBurst';
 import {
-  buildMeshcoreChannelIncomingMessage,
   meshcoreChatMessagesForDisplay,
   parseMeshcoreDmIncomingFromThread,
 } from '../lib/meshcoreChannelText';
@@ -27,7 +26,6 @@ import { meshtasticProtocol } from '../lib/protocols/MeshtasticProtocol';
 import { reticulumProtocol } from '../lib/protocols/ReticulumProtocol';
 import { useRelayCoverageStore } from '../lib/relayCoverage/relayCoverageStore';
 import { registerReticulumDestinationHash } from '../lib/reticulum/destHash';
-import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
 import { type MeshcoreSessionApi, registerMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import {
   type MeshtasticSessionApi,
@@ -41,7 +39,7 @@ import { computeMeshcoreDmAckWaitMs, MESHCORE_DM_ACK_TIMEOUT_MIN_MS } from '../l
 import { mockConsoleWarn } from '../lib/vitestConsoleMock';
 import { setConnection } from '../stores/connectionStore';
 import { addIdentity, useIdentityStore } from '../stores/identityStore';
-import { addMessage, clearMessageIdentity, useMessageStore } from '../stores/messageStore';
+import { addMessage, useMessageStore } from '../stores/messageStore';
 import { upsertNode, useNodeStore } from '../stores/nodeStore';
 import { useReticulumIdentityActivityStore } from '../stores/reticulumIdentityActivityStore';
 import { useReticulumPeerStore } from '../stores/reticulumPeerStore';
@@ -1549,152 +1547,6 @@ describe('useSendMessage', () => {
       saveReticulum.mockRestore();
       warn.mockRestore();
     }
-  });
-});
-
-describe('a MeshCore reply whose parent took the time of the radio copy', () => {
-  const RADIO_TIME = 1_700_000_010_000;
-  const MQTT_TIME = RADIO_TIME + 347;
-  const SELF = 7;
-
-  beforeEach(() => {
-    useIdentityStore.setState({ identities: {}, activeIdentityId: null });
-    clearMessageIdentity(ID_MC);
-    vi.mocked(connectionDriver.getHandle).mockReturnValue({ kind: 'rf' });
-    addIdentity({
-      id: ID_MC,
-      protocol: meshcoreProtocol,
-      signature: 'sig-mc',
-      transports: [],
-      createdAt: 1,
-      lastSeenAt: 1,
-    });
-    setConnection(ID_MC, { status: 'configured', myNodeNum: SELF });
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-    vi.mocked(connectionDriver.getHandle).mockReturnValue(null);
-  });
-
-  function hear(receivedVia: 'mqtt' | 'rf', text = 'hello', sender = 'Alice'): void {
-    upsertMeshcoreMessageWithDedup(
-      ID_MC,
-      buildMeshcoreChannelIncomingMessage([], {
-        rawText: `${sender}: ${text}`,
-        senderId: sender.length,
-        displayName: sender,
-        channel: 0,
-        timestamp: receivedVia === 'rf' ? RADIO_TIME : MQTT_TIME,
-        receivedVia,
-      }),
-    );
-  }
-
-  const messages = () => listChatMessagesFromStore(ID_MC);
-  const ownReply = () => messages().find((m) => m.payload === 'hi back');
-
-  it('goes out with the mention of its parent', async () => {
-    const send = vi.spyOn(meshcoreProtocol, 'sendMessage').mockResolvedValue({});
-    hear('mqtt');
-    const picked = messages()[0].timestamp;
-    hear('rf');
-    expect(messages().map((m) => m.timestamp)).toEqual([RADIO_TIME]);
-    addMessage(ID_MC, {
-      id: 'other-channel',
-      from: 10,
-      senderName: 'Robert',
-      to: 0xffffffff,
-      payload: 'elsewhere',
-      channelIndex: 1,
-      timestamp: picked,
-      status: 'acked',
-    });
-
-    sendChatOnIdentity(ID_MC, { text: 'hi back', channelIndex: 0, replyTo: String(picked) });
-
-    await vi.waitFor(() => {
-      expect(ownReply()?.status).toBe('acked');
-    });
-    expect(send.mock.calls.map(([, sent]) => sent.text)).toEqual(['@[Alice] hi back']);
-    expect(ownReply()?.replyId).toBe(RADIO_TIME);
-  });
-
-  it.each([
-    ['accepts', 'acked'],
-    ['refuses', 'failed'],
-  ])('is saved with its parent when the radio %s it after that', async (_what, status) => {
-    const warn = mockConsoleWarn();
-    const save = vi
-      .spyOn(window.electronAPI.db, 'saveMeshcoreMessage')
-      .mockResolvedValue(undefined);
-    let answer: () => void = () => {};
-    vi.spyOn(meshcoreProtocol, 'sendMessage').mockImplementation(
-      () =>
-        new Promise((resolve, reject) => {
-          answer = () => {
-            if (status === 'acked') resolve({});
-            else reject(new Error('rf down'));
-          };
-        }),
-    );
-    hear('mqtt');
-    sendChatOnIdentity(ID_MC, { text: 'hi back', channelIndex: 0, replyTo: String(MQTT_TIME) });
-    hear('rf');
-    answer();
-
-    await vi.waitFor(() => {
-      expect(ownReply()?.status).toBe(status);
-    });
-    expect(ownReply()?.replyId).toBe(RADIO_TIME);
-    const saved = save.mock.calls.map(([row]) => [row.payload, row.status, row.reply_id]);
-    expect(saved).toEqual([['hi back', status, RADIO_TIME]]);
-    warn.spy.mockRestore();
-  });
-
-  it('names another message that has the picked time now', async () => {
-    const send = vi.spyOn(meshcoreProtocol, 'sendMessage').mockResolvedValue({});
-    hear('mqtt');
-    hear('rf');
-    hear('mqtt', 'bye', 'Robert');
-
-    sendChatOnIdentity(ID_MC, { text: 'hi back', channelIndex: 0, replyTo: String(MQTT_TIME) });
-
-    await vi.waitFor(() => {
-      expect(ownReply()?.status).toBe('acked');
-    });
-    expect(send.mock.calls.map(([, sent]) => sent.text)).toEqual(['@[Robert] hi back']);
-    expect(ownReply()?.replyId).toBe(MQTT_TIME);
-  });
-
-  it('keeps a direct message with that time as its parent', () => {
-    const PEER = 10;
-    vi.spyOn(meshcoreProtocol, 'sendMessage').mockResolvedValue({});
-    upsertNode(ID_MC, { nodeId: PEER, longName: 'Robert', publicKey: meshcoreKeyForNodeId(PEER) });
-    hear('mqtt');
-    hear('rf');
-    addMessage(ID_MC, {
-      id: 'dm-1',
-      from: PEER,
-      senderName: 'Robert',
-      to: SELF,
-      payload: 'psst',
-      channelIndex: -1,
-      timestamp: MQTT_TIME,
-      status: 'acked',
-    });
-
-    sendChatOnIdentity(ID_MC, {
-      text: 'hi back',
-      channelIndex: 0,
-      destination: PEER,
-      replyTo: String(MQTT_TIME),
-    });
-
-    expect(ownReply()).toMatchObject({
-      replyId: MQTT_TIME,
-      meshcoreWireText: '@[Robert] hi back',
-    });
   });
 });
 

@@ -362,11 +362,6 @@ function compareMeshcoreDisplayTie(a: ChatMessage, b: ChatMessage): number {
   return (a.packetId ?? 0) - (b.packetId ?? 0) || a.sender_id - b.sender_id;
 }
 
-/** The radio gives whole seconds, MQTT and this app milliseconds. */
-function isSentInSecondOf(m: ChatMessage, timestamp: number): boolean {
-  return Math.floor(m.timestamp / 1000) === Math.floor(timestamp / 1000);
-}
-
 function latestMeshcoreMessageBefore(
   messages: readonly ChatMessage[],
   beforeTimestamp: number,
@@ -466,12 +461,7 @@ export function findMeshcoreParentMessageForReply(
     if (threaded.length > 0) matches = threaded;
   }
   if (opts?.beforeTimestamp != null) {
-    const before = matches.filter((m) => m.timestamp <= opts.beforeTimestamp!);
-    // With the radio's whole second, a reply can look older than the parent that it names.
-    matches =
-      before.length > 0
-        ? before
-        : matches.filter((m) => isSentInSecondOf(m, opts.beforeTimestamp!));
+    matches = matches.filter((m) => m.timestamp <= opts.beforeTimestamp!);
   }
   if (opts?.excludeSenderId != null && matches.length > 1) {
     const without = matches.filter((m) => m.sender_id !== opts.excludeSenderId);
@@ -1101,24 +1091,6 @@ function applyMeshcoreReplyParentRefresh(
   return refreshMeshcoreReplyParent(msg, prior);
 }
 
-/** An earlier copy of the incoming message. Without this check it is the author's latest message. */
-function isCopyOfMeshcoreChannelMessage(
-  row: ChatMessage,
-  incoming: BuildMeshcoreChannelIncomingOpts,
-): boolean {
-  if (row.channel !== incoming.channel || !isSentInSecondOf(row, incoming.timestamp)) return false;
-  const wireText = sanitizeMeshcoreChatWireText(incoming.rawText);
-  if (row.meshcoreDedupeKey != null) return row.meshcoreDedupeKey === wireText;
-  // A row from the database does not have the wire text.
-  const { payload, bracketTargetName } = normalizeMeshcoreIncomingText(wireText);
-  return (
-    bracketTargetName != null &&
-    row.replyPreviewSender === bracketTargetName &&
-    row.sender_name === incoming.displayName &&
-    row.payload === payload
-  );
-}
-
 /**
  * Canonical **live** channel ingest: parse raw wire text once against a sorted store thread,
  * resolve reply parent, return the row to persist. Callers must pass store-backed `prior`
@@ -1128,21 +1100,9 @@ export function parseMeshcoreChannelIncomingFromThread(
   prior: readonly ChatMessage[],
   opts: BuildMeshcoreChannelIncomingOpts,
 ): ChatMessage {
-  const copies = prior.filter((row) => isCopyOfMeshcoreChannelMessage(row, opts));
-  const others = prior.filter((row) => !copies.includes(row));
-  const built = buildMeshcoreChannelIncomingMessage(others, opts);
-  const parsed = applyMeshcoreReplyParentRefresh(built, others);
-  // Copies with different parents would show as two messages. A repeated radio copy has the raw
-  // text and no parent here, because PacketRouter has just stored it over the first one.
-  const copy = copies.find((row) => row.payload === parsed.payload);
-  if (!copy) return parsed;
-  return {
-    ...parsed,
-    emoji: copy.emoji,
-    replyId: copy.replyId,
-    replyPreviewText: copy.replyPreviewText,
-    replyPreviewSender: copy.replyPreviewSender,
-  };
+  const built = buildMeshcoreChannelIncomingMessage(prior, opts);
+  const parsed = applyMeshcoreReplyParentRefresh(built, prior);
+  return parsed;
 }
 
 /** Canonical **live** DM ingest (same contract as {@link parseMeshcoreChannelIncomingFromThread}). */
@@ -1385,37 +1345,21 @@ function repairMeshcoreBracketMessage(
   return msg;
 }
 
-/** With the radio's whole second, a reply can sort before the parent that it names. */
-function findParentLaterInSecond(
-  messages: readonly ChatMessage[],
-  index: number,
-): ChatMessage | undefined {
-  const { replyId, timestamp } = messages[index];
-  if (replyId == null) return undefined;
-  for (let i = index + 1; i < messages.length; i++) {
-    if (!isSentInSecondOf(messages[i], timestamp)) return undefined;
-    if (meshcoreMessageMatchesReplyKey(messages[i], replyId)) return messages[i];
-  }
-  return undefined;
-}
-
 function repairMeshcoreDisplayMessages(
   messages: readonly ChatMessage[],
   opts: MeshcoreDisplayRepairOpts = {},
 ): ChatMessage[] {
   const prior: ChatMessage[] = [];
   const out: ChatMessage[] = [];
-  for (const [index, msg] of messages.entries()) {
+  for (const msg of messages) {
     if (msg.emoji != null && msg.replyId != null) {
       prior.push(msg);
       out.push(msg);
       continue;
     }
-    const laterParent = findParentLaterInSecond(messages, index);
-    const known = laterParent ? [...prior, laterParent] : prior;
-    let next = repairMeshcoreReplyPreviewFromParent(msg, known);
-    next = repairMeshcoreBracketMessage(next, known);
-    next = refreshMeshcoreReplyParent(next, known, opts.selfNodeId);
+    let next = repairMeshcoreReplyPreviewFromParent(msg, prior);
+    next = repairMeshcoreBracketMessage(next, prior);
+    next = refreshMeshcoreReplyParent(next, prior, opts.selfNodeId);
     next = meshcorePromoteEmojiOnlyReplyToTapback(next);
     prior.push(next);
     out.push(next);
