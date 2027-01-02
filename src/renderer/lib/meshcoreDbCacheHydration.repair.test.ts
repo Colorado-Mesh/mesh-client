@@ -267,4 +267,42 @@ describe('repairMeshcoreHydratedDmRfDuplicates', () => {
     };
     expect(repairMeshcoreHydratedDmRfDuplicates([base, dup])).toHaveLength(1);
   });
+
+  const ME = 0xabc;
+  const MY_OTHER_RADIO = 0xdef;
+
+  function sameDmTwice(row: Partial<ChatMessage>): ChatMessage[] {
+    const first: ChatMessage = {
+      sender_id: ME,
+      sender_name: 'Me',
+      payload: 'are you there?',
+      channel: -1,
+      to: 0x123,
+      timestamp: 1_700_000_000_000,
+      status: 'failed',
+      // A row that was sent here is read back as `rf` too.
+      receivedVia: 'rf',
+      ...row,
+    };
+    return [first, { ...first, timestamp: first.timestamp + 60_000, status: 'acked' }];
+  }
+
+  const statuses = (rows: ChatMessage[], selfNodeId: number) =>
+    repairMeshcoreHydratedMessages(rows, new Set(), selfNodeId).map((m) => m.status);
+
+  it.each([
+    ['the radio that recorded them', { radioNodeId: ME }, 0],
+    ['the radio that recorded them, with another one connected', { radioNodeId: ME }, 0xbbb],
+    ['the connected radio, for rows without one', {}, ME],
+  ])('keeps both of my own equal DMs, known by %s', (_how, row, selfNodeId) => {
+    expect(statuses(sameDmTwice(row), selfNodeId)).toEqual(['failed', 'acked']);
+  });
+
+  it.each([
+    ['somebody', { sender_id: 0x123, to: ME, radioNodeId: ME }, ME],
+    ['my other radio', { sender_id: MY_OTHER_RADIO, to: ME, radioNodeId: ME }, MY_OTHER_RADIO],
+    ['an unknown sender, with no radio known', { sender_id: 0, to: ME }, 0],
+  ])('still shows a DM from %s once when it was heard twice', (_who, row, selfNodeId) => {
+    expect(statuses(sameDmTwice(row), selfNodeId)).toEqual(['failed']);
+  });
 });

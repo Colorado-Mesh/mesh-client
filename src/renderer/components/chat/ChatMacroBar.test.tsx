@@ -386,6 +386,18 @@ describe('ChatMacroBar', () => {
     expect(hintWrap()?.className).toContain('flex-1');
   });
 
+  it('keeps room for the More, edit and hide buttons when the hint row is full', () => {
+    act(() => {
+      useChatMacrosStore.getState().setSize('small');
+      useChatMacrosStore.getState().setCollapsed(false);
+    });
+    renderComposer();
+    // At zero width the bar cannot tell that nothing fits and draws every key on top of the text.
+    expect(computeVisibleMacroCount(0, 'small', 16)).toBe(12);
+    expect(computeVisibleMacroCount(80, 'small', 16)).toBe(0);
+    expect(screen.getByRole('toolbar', { name: 'Message macros' }).className).toContain('min-w-20');
+  });
+
   describe('with all twelve macros filled', () => {
     beforeEach(() => {
       seedAllMacros();

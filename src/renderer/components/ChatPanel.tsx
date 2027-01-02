@@ -6917,7 +6917,6 @@ function ChatPanel({
           allowScheduledSend
           onSendChunk={handleSendChunk}
           payloadLimit={effectiveComposerPayloadLimit}
-          useWireByteCount={protocol === 'meshcom'}
           lxmfReplyHashReplies={lxmfReplyHashReplies}
           showFloodScopeOverride={typeof applyMeshcoreFloodScopeHashtag === 'function'}
           floodScopeStorageKey={viewMode === 'dm' ? undefined : channelScopeKey}
