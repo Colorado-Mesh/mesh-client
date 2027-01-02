@@ -309,7 +309,7 @@ import { enrichMeshtasticReplyPreviews, resolveMeshtasticWireReplyId } from '../
 import { rfConnectionTransportOpts } from '../lib/rfConnectionTypes';
 import { createRfReconnectController } from '../lib/rfReconnectController';
 import { shouldPreferStaticOverDeviceGps } from '../lib/savedLocations';
-import { isOtherThanChosen, noteWake, saveOpenedSerialPort } from '../lib/serialChosenPort';
+import { gaveUpOnChosen, noteWake, saveOpenedSerialPort } from '../lib/serialChosenPort';
 import { isSerialPostWakeUntrusted, noteSerialDeliveryFailure } from '../lib/serialDeliveryHealth';
 import {
   beginSerialPostWakeUntrustedWindow,
@@ -2980,7 +2980,7 @@ export function useMeshtasticRuntime() {
         const exhaustedSerialPort = params.type === 'serial' ? (params.serialPort ?? null) : null;
         if (params.type === 'serial') {
           const captured = captureSerialIdentityForRediscovery(exhaustedSerialPort);
-          if (!isOtherThanChosen('meshtastic', exhaustedSerialPort)) {
+          if (gaveUpOnChosen('meshtastic', exhaustedSerialPort)) {
             await escalateSerialReconnectExhaustion(exhaustedSerialPort, { forgetPort: false });
           }
           serialRediscoveryStopRef.current?.();

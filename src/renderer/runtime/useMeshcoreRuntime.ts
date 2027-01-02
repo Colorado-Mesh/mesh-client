@@ -704,7 +704,7 @@ import { createRepeaterRemoteRpcQueue } from '../lib/repeaterRemoteRpcQueue';
 import { shouldReplaceRetainedChannelList } from '../lib/retainedChannelListOwner';
 import { createRfReconnectController } from '../lib/rfReconnectController';
 import { shouldPreferStaticOverDeviceGps } from '../lib/savedLocations';
-import { isOtherThanChosen, noteWake, saveOpenedSerialPort } from '../lib/serialChosenPort';
+import { gaveUpOnChosen, noteWake, saveOpenedSerialPort } from '../lib/serialChosenPort';
 import { isSerialPostWakeUntrusted, noteSerialDeliveryFailure } from '../lib/serialDeliveryHealth';
 import {
   beginSerialPostWakeUntrustedWindow,
@@ -5494,7 +5494,7 @@ export function useMeshcoreRuntime() {
         if (params.rfType === 'serial') {
           const exhaustedSerialPort = params.serialPort ?? null;
           const captured = captureSerialIdentityForRediscovery(exhaustedSerialPort);
-          if (!isOtherThanChosen('meshcore', exhaustedSerialPort)) {
+          if (gaveUpOnChosen('meshcore', exhaustedSerialPort)) {
             await escalateSerialReconnectExhaustion(exhaustedSerialPort, { forgetPort: false });
           }
           serialRediscoveryStopRef.current?.();

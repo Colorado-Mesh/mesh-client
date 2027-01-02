@@ -2,6 +2,7 @@ import { serialPortMatchesPersistedIdentity } from './serialPortRecovery';
 import {
   areDifferentDevices,
   getPortSignature,
+  loadLastSerialPortSignature,
   persistSerialPortIdentity,
   signaturesEqual,
 } from './serialPortSignature';
@@ -44,6 +45,16 @@ export function isOtherThanChosen(protocol: MeshProtocol, port: SerialPort | nul
   if (!port) return false;
   const chosen = chosenPorts.get(protocol);
   return !chosen || !canBeSameDevice(chosen, port);
+}
+
+/**
+ * Whether the radio that `protocol` gives up on is the one that is saved for all protocols. Without
+ * a `port` it has had none since the app start, and then it is the one that answered it last.
+ */
+export function gaveUpOnChosen(protocol: MeshProtocol, port: SerialPort | null): boolean {
+  if (port) return !isOtherThanChosen(protocol, port);
+  const saved = loadLastSerialPortSignature();
+  return !saved || signaturesEqual(loadLastSerialPortSignature(protocol), saved);
 }
 
 /**

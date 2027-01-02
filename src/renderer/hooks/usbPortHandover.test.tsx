@@ -238,9 +238,8 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     return start(() => app.current.connect(protocol, 'serial'));
   }
 
-  /** The app connects to the radio it used last, without a port picker. */
-  function automatic(protocol: Protocol) {
-    const savedPortId = localStorage.getItem(LAST_SERIAL_PORT_KEY);
+  /** The app connects to the radio it used last, or the user clicks on a saved one. */
+  function automatic(protocol: Protocol, savedPortId = localStorage.getItem(LAST_SERIAL_PORT_KEY)) {
     return start(() => app.current[protocol].connectAutomatic('serial', undefined, savedPortId));
   }
 
@@ -1065,7 +1064,7 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     }
 
     async function expectClickOpensRadioOfSecond(): Promise<void> {
-      const row = await automatic(second);
+      const row = await automatic(second, radio2.name);
       await runUntil(() => row() !== 'pending');
 
       expect(row()).toBe('connected');
@@ -1185,6 +1184,17 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
         await expectClickOpensRadioOfSecond();
       },
     );
+
+    it(`a click on the saved radio of ${second} opens that when ${first} gave up before it had connected`, async () => {
+      await atAppStart(first);
+      await advance(300);
+      granted.delete(radio1);
+      pullCable(radio1);
+      await startApp([second]);
+      await runUntil(() => app.current[first].state.serialNeedsReselect === true, 6_000);
+
+      await expectClickOpensRadioOfSecond();
+    });
   });
 
   it.each([

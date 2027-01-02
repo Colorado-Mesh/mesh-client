@@ -2,13 +2,18 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  gaveUpOnChosen,
   noteChosenPort,
   noteSavedPortAsChosen,
   noteWake,
   resetChosenPortsForTests,
   saveOpenedSerialPort,
 } from './serialChosenPort';
-import { loadLastSerialPortSignature, persistSerialPortIdentity } from './serialPortSignature';
+import {
+  loadLastSerialPortSignature,
+  persistSerialPortIdentity,
+  saveLastSerialPortSignature,
+} from './serialPortSignature';
 
 function portOf(usbProductId: number): SerialPort {
   return { connected: true, getInfo: () => ({ usbVendorId: 0x303a, usbProductId }) } as SerialPort;
@@ -76,5 +81,18 @@ describe('the port that is saved for all protocols', () => {
     saveOpenedSerialPort('meshtastic', port, { reopen: true });
 
     expect(loadLastSerialPortSignature()?.usbProductId).toBe(2);
+  });
+
+  it('is given up when it is the one of a protocol that has no port since the app start', () => {
+    saveLastSerialPortSignature(portOf(1), 'meshcore');
+    const saved = [];
+    for (const model of [1, 2]) {
+      persistSerialPortIdentity(portOf(model));
+      saved.push(gaveUpOnChosen('meshcore', null));
+    }
+    localStorage.clear();
+    saved.push(gaveUpOnChosen('meshcore', null));
+
+    expect(saved).toEqual([true, false, true]);
   });
 });
