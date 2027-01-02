@@ -112,13 +112,16 @@ describe('replaceRfRowsForNodes', () => {
     const findingsByNode = new Map([
       [
         1,
-        [
-          {
-            condition: 'Utilization vs. TX',
-            cause: 'high cu',
-            severity: 'warning' as const,
-          },
-        ],
+        {
+          detectedAt: t,
+          findings: [
+            {
+              condition: 'Utilization vs. TX',
+              cause: 'high cu',
+              severity: 'warning' as const,
+            },
+          ],
+        },
       ],
       [2, null],
     ]);
@@ -150,7 +153,11 @@ describe('replaceRfRowsForNodes', () => {
   it('preserves restored RF rows when preserveRestoredRf is true and findings are empty', () => {
     const t = 1_000_000;
     const rows = [rfRow(5, t)];
-    const out = replaceRfRowsForNodes(rows, new Map([[5, null]]), true);
+    const out = replaceRfRowsForNodes(
+      rows,
+      new Map([[5, { detectedAt: t, findings: null }]]),
+      true,
+    );
     expect(out).toBe(rows);
   });
 });

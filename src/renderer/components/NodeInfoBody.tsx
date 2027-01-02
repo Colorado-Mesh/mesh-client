@@ -35,7 +35,7 @@ import { meshcorePathReliabilityProxy, meshtasticEchoLossProxy } from '../lib/di
 import { getRecommendedAction } from '../lib/diagnostics/RemediationEngine';
 import {
   diagnoseConnectedNode,
-  diagnoseOtherNode,
+  diagnoseRemoteRfSnapshot,
   hasLocalStatsData,
   type RFDiagnosis,
   supportsNodeRfDiagnosticFindings,
@@ -1481,10 +1481,11 @@ function computeRfDiagnosisResults(args: {
     }
   } else {
     const cuStatsOther = args.getCuStats24h(args.node.node_id);
-    findings = diagnoseOtherNode(args.node, {
-      cuStats24h: cuStatsOther ?? undefined,
-      capabilities: args.capabilities,
-    });
+    findings =
+      diagnoseRemoteRfSnapshot(args.node, {
+        cuStats24h: cuStatsOther ?? undefined,
+        capabilities: args.capabilities,
+      })?.findings ?? null;
     if (findings === null) noTelemetry = true;
   }
 

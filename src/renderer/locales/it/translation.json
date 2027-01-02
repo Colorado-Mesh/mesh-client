@@ -2394,7 +2394,7 @@
       "meshCongestion": "Congestione della rete",
       "hiddenTerminalRisk": "Rischio terminale nascosto",
       "loraCollisionCorruption": "Collisione o corruzione LoRa",
-      "externalInterference": "Interferenza esterna",
+      "externalInterference": "Possibile interferenza esterna",
       "widebandNoiseFloor": "Piano di rumore a banda larga",
       "fringeWeakCoverage": "Frange/copertura debole",
       "meshcoreActivityDetected": "Rilevata attività MeshCore",
@@ -2413,7 +2413,7 @@
       "meshCongestion": "Ripetizione ridondante eccessiva degli stessi pacchetti.",
       "hiddenTerminalRisk": "Carico elevato del canale con elevati errori di decodifica: i trasmettitori simultanei potrebbero non sentirsi a vicenda, aumentando le collisioni sul nodo.",
       "loraCollisionCorruption": "Preambolo rilevato ma CRC/decodifica non riuscita (molto spesso traffico LoRa non Meshtastic).",
-      "externalInterference": "Trasmettitore vicino che domina il canale: il tuo nodo indietreggia per evitare collisioni.",
+      "externalInterference": "Il nodo remoto segnala un canale molto occupato, ma trasmette poco.",
       "widebandNoiseFloor": "Interferenze a banda larga (elettronica difettosa, rumore della linea elettrica, ecc.) che aumentano il rumore di fondo.",
       "fringeWeakCoverage": "Il nodo è troppo lontano o scarsamente connesso al resto della mesh.",
       "elevatedNoiseFloor": "Il rumore di fondo della radio è {{noiseFloor}} dBm — interferenza elevata che riduce la portata effettiva.",
@@ -2478,8 +2478,8 @@
         "description": "LoRa o collisioni non Meshtastic: l'antenna direzionale o la pianificazione dei canali possono essere d'aiuto."
       },
       "externalInterference": {
-        "title": "Identificare il trasmettitore dominante",
-        "description": "Un altro trasmettitore sta allontanando il tuo nodo: trova e mitiga la fonte o trasferisciti."
+        "title": "Verifica l’uso del canale vicino al nodo remoto",
+        "description": "Confronta le misure recenti dei nodi vicini. Questi dati da soli non permettono di identificare un trasmettitore."
       },
       "widebandNoiseFloor": {
         "title": "Ridurre le fonti di rumore a banda larga",

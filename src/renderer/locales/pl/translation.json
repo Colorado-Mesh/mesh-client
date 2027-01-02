@@ -2440,7 +2440,7 @@
       "meshCongestion": "Zagęszczenie siatki",
       "hiddenTerminalRisk": "Ukryte ryzyko terminala",
       "loraCollisionCorruption": "Kolizja lub korupcja LoRa",
-      "externalInterference": "Zakłócenia zewnętrzne",
+      "externalInterference": "Możliwe zakłócenia zewnętrzne",
       "widebandNoiseFloor": "Szerokopasmowy poziom szumów",
       "fringeWeakCoverage": "Frędzle/słaby zasięg",
       "meshcoreActivityDetected": "Wykryto aktywność MeshCore",
@@ -2459,7 +2459,7 @@
       "meshCongestion": "Nadmierne, nadmiarowe powtarzanie tych samych pakietów.",
       "hiddenTerminalRisk": "Wysokie obciążenie kanału i częstsze awarie dekodowania — równoczesne nadajniki mogą się nie słyszeć, co zwiększa liczbę kolizji w węźle.",
       "loraCollisionCorruption": "Wykryto preambułę, ale CRC/dekodowanie nie powiodło się (najczęściej ruch LoRa inny niż Meshtastic).",
-      "externalInterference": "Pobliski nadajnik dominujący na kanale — Twój węzeł wycofuje się, aby uniknąć kolizji.",
+      "externalInterference": "Zdalny węzeł zgłasza duże obciążenie kanału, choć sam nadaje niewiele.",
       "widebandNoiseFloor": "Zakłócenia szerokopasmowe (wadliwa elektronika, zakłócenia w linii energetycznej itp.) podnoszące poziom szumów.",
       "fringeWeakCoverage": "Węzeł jest zbyt daleko lub słabo połączony z resztą siatki.",
       "elevatedNoiseFloor": "Poziom szumów radiowych wynosi {{noiseFloor}} dBm — podwyższone zakłócenia zmniejszające skuteczny zasięg.",
@@ -2523,8 +2523,8 @@
         "description": "Non-Meshtastic LoRa lub kolizje — pomocne może być planowanie anteny kierunkowej lub kanału."
       },
       "externalInterference": {
-        "title": "Zidentyfikuj dominujący nadajnik",
-        "description": "Inny nadajnik wycofuje się z Twojego węzła — znajdź i zneutralizuj źródło lub zmień lokalizację."
+        "title": "Sprawdź wykorzystanie kanału w pobliżu zdalnego węzła",
+        "description": "Porównaj ostatnie pomiary z sąsiednich węzłów. Same te dane nie pozwalają zidentyfikować nadajnika."
       },
       "widebandNoiseFloor": {
         "title": "Zredukuj źródła hałasu szerokopasmowego",

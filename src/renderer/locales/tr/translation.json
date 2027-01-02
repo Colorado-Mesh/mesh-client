@@ -2393,7 +2393,7 @@
       "meshCongestion": "Ağ Tıkanıklığı",
       "hiddenTerminalRisk": "Gizli Terminal Riski",
       "loraCollisionCorruption": "LoRa Çarpışması veya Bozulması",
-      "externalInterference": "Dış Girişim",
+      "externalInterference": "Olası dış parazit",
       "widebandNoiseFloor": "Geniş Bant Gürültü Tabanı",
       "fringeWeakCoverage": "Saçak / Zayıf Kapsama",
       "meshcoreActivityDetected": "MeshCore Etkinliği Algılandı",
@@ -2412,7 +2412,7 @@
       "meshCongestion": "Aynı paketlerin aşırı derecede tekrarlanması.",
       "hiddenTerminalRisk": "Yüksek kod çözme hataları ile birlikte yüksek kanal yükü — eş zamanlı vericiler birbirini duyamayabilir, bu da düğümünüzdeki çarpışmaları artırabilir.",
       "loraCollisionCorruption": "Giriş algılandı ancak CRC/kod çözme başarısız oldu (çoğunlukla Meshtastic olmayan LoRa trafiği).",
-      "externalInterference": "Yakındaki verici kanala hakim oluyor; düğümünüz çarpışmaları önlemek için geri çekiliyor.",
+      "externalInterference": "Uzak düğüm, kendisi az yayın yapmasına rağmen kanalın yoğun olduğunu bildiriyor.",
       "widebandNoiseFloor": "Gürültü tabanını yükselten geniş bant paraziti (arızalı elektronikler, elektrik hattı gürültüsü vb.).",
       "fringeWeakCoverage": "Düğüm çok uzakta veya ağın geri kalanına zayıf bir şekilde bağlı.",
       "elevatedNoiseFloor": "Radyo gürültüsü zemini {{noiseFloor}} dBm'dir — etkili menzili azaltan yüksek parazit.",
@@ -2478,8 +2478,8 @@
         "description": "Meshtastic Olmayan LoRa veya çarpışmalar — yönlü anten veya kanal planlaması yardımcı olabilir."
       },
       "externalInterference": {
-        "title": "Baskın vericiyi tanımlayın",
-        "description": "Başka bir verici düğümünüzden uzaklaşıyor; kaynağı bulun ve etkisini azaltın veya yerini değiştirin."
+        "title": "Uzak düğümün çevresindeki kanal kullanımını kontrol edin",
+        "description": "Yakındaki düğümlerin son ölçümlerini karşılaştırın. Bu veriler tek başına vericiyi belirlemek için yeterli değildir."
       },
       "widebandNoiseFloor": {
         "title": "Geniş bant gürültü kaynaklarını azaltın",

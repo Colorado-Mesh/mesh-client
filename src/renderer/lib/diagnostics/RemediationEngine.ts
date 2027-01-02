@@ -243,9 +243,9 @@ const RF_CONDITION_REMEDIES: Record<string, DiagnosticRemedy> = {
     descriptionKey: 'diagnosticsPanel.remedyRf.loraCollisionCorruption.description',
   },
   'External Interference': {
-    title: 'Identify dominant transmitter',
+    title: 'Check channel use near the remote node',
     description:
-      'Another transmitter is backing off your node — find and mitigate the source or relocate.',
+      'Compare recent readings from nearby nodes. These metrics alone cannot identify a transmitter.',
     category: 'Physical',
     severity: 'warning',
     titleKey: 'diagnosticsPanel.remedyRf.externalInterference.title',

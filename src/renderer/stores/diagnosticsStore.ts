@@ -18,7 +18,7 @@ import {
 import { isReticulumDiagnosticRow } from '../lib/diagnostics/ReticulumDiagnosticEngine';
 import {
   diagnoseConnectedNode,
-  diagnoseOtherNode,
+  diagnoseRemoteRfSnapshot,
   hasLocalStatsData,
   resetCuSpikeCooldown,
 } from '../lib/diagnostics/RFDiagnosticEngine';
@@ -1734,17 +1734,17 @@ export const useDiagnosticsStore = create<DiagnosticsState>((set, get) => ({
         if (generation !== diagnosticsReanalysisGeneration) return;
         const preserveRestoredRf = restoredAt != null;
         const selfNode = nodes.get(myNodeNum);
-        const remoteRfFindings = new Map<number, ReturnType<typeof diagnoseOtherNode>>();
+        const remoteRfFindings = new Map<number, ReturnType<typeof diagnoseRemoteRfSnapshot>>();
         runDiagnosticsInChunks(
           remoteEntries,
           DIAGNOSTICS_REANALYSIS_CHUNK_SIZE,
           ([nodeId, node]) => {
             const cuStats24h = get().getCuStats24h(nodeId);
-            const findings = diagnoseOtherNode(node, {
+            const snapshot = diagnoseRemoteRfSnapshot(node, {
               cuStats24h: cuStats24h ?? undefined,
               capabilities,
             });
-            remoteRfFindings.set(nodeId, findings);
+            remoteRfFindings.set(nodeId, snapshot);
           },
           () => {
             if (generation !== diagnosticsReanalysisGeneration) return;

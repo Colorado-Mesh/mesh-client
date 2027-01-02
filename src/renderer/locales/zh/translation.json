@@ -2391,7 +2391,7 @@
       "meshCongestion": "网格拥塞",
       "hiddenTerminalRisk": "隐藏的终端风险",
       "loraCollisionCorruption": "LoRa碰撞或损坏",
-      "externalInterference": "１１ 外部干预",
+      "externalInterference": "可能存在外部干扰",
       "widebandNoiseFloor": "宽带噪声地板",
       "fringeWeakCoverage": "边缘/弱覆盖",
       "meshcoreActivityDetected": "检测到MeshCore活动",
@@ -2410,7 +2410,7 @@
       "meshCongestion": "相同数据包的过度冗余重复。",
       "hiddenTerminalRisk": "高信道负载和高解码故障—并发发射机可能无法听到彼此的声音，从而增加了节点的冲突。",
       "loraCollisionCorruption": "检测到前导码，但CRC/解码失败（最常见的是非Meshtastic LoRa流量）。",
-      "externalInterference": "附近的发射器主宰着频道—您的节点后退以避免冲突。",
+      "externalInterference": "远端节点报告信道繁忙，但自身发射占用的时间很少。",
       "widebandNoiseFloor": "宽带干扰（电子设备故障、电源线噪声等）导致噪声底板升高。",
       "fringeWeakCoverage": "节点距离太远或与网格其余部分的连接不佳。",
       "elevatedNoiseFloor": "无线电噪声底板为{{noiseFloor}} dBm — 干扰升高，有效范围缩短。",
@@ -2474,8 +2474,8 @@
         "description": "非Meshtastic LoRa或碰撞—定向天线或通道规划可能有所帮助。"
       },
       "externalInterference": {
-        "title": "识别主导变送器",
-        "description": "另一个变送器正在退出您的节点—查找并缓解源或重新定位。"
+        "title": "检查远端节点附近的信道使用情况",
+        "description": "请比较附近节点最近的测量值。仅凭这些数据无法识别发射源。"
       },
       "widebandNoiseFloor": {
         "title": "减少宽带噪声源",

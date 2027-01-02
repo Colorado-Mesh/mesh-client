@@ -2393,7 +2393,7 @@
       "meshCongestion": "Netzüberlastung",
       "hiddenTerminalRisk": "Verborgenes Terminalrisiko",
       "loraCollisionCorruption": "LoRa-Kollision oder Korruption",
-      "externalInterference": "Externe Störungen",
+      "externalInterference": "Mögliche externe Störung",
       "widebandNoiseFloor": "Breitband-Rauschboden",
       "fringeWeakCoverage": "Rand / Schwache Abdeckung",
       "meshcoreActivityDetected": "MeshCore-Aktivität erkannt",
@@ -2412,7 +2412,7 @@
       "meshCongestion": "Übermäßige redundante Wiederholung der gleichen Pakete.",
       "hiddenTerminalRisk": "Hohe Kanallast mit erhöhten Dekodierungsfehlern — gleichzeitige Sender hören sich möglicherweise nicht, was die Kollisionen an Ihrem Knoten erhöht.",
       "loraCollisionCorruption": "Präambel erkannt, aber CRC/Dekodierung fehlgeschlagen (meistens nicht-Meshtastic LoRa-Verkehr).",
-      "externalInterference": "Der Sender in der Nähe dominiert den Kanal — Ihr Knoten zieht sich zurück, um Kollisionen zu vermeiden.",
+      "externalInterference": "Der entfernte Knoten meldet eine hohe Kanalauslastung und sendet selbst nur wenig.",
       "widebandNoiseFloor": "Breitbandige Störungen (fehlerhafte Elektronik, Stromleitungsgeräusche usw.), die den Geräuschpegel erhöhen.",
       "fringeWeakCoverage": "Der Knoten ist zu weit entfernt oder schlecht mit dem Rest des Netzes verbunden.",
       "elevatedNoiseFloor": "Der Funkgeräuschpegel beträgt {{noiseFloor}} dBm — erhöhte Interferenz reduziert die effektive Reichweite.",
@@ -2477,8 +2477,8 @@
         "description": "Nicht-Meshtastic LoRa oder Kollisionen — Richtantenne oder Kanalplanung können helfen."
       },
       "externalInterference": {
-        "title": "Identifizieren Sie den dominanten Sender",
-        "description": "Ein anderer Sender zieht sich von deinem Knoten zurück — finde und entschärfe die Quelle oder verlagere sie."
+        "title": "Kanalnutzung in der Nähe des entfernten Knotens prüfen",
+        "description": "Vergleichen Sie aktuelle Messwerte benachbarter Knoten. Anhand dieser Werte allein lässt sich kein Sender identifizieren."
       },
       "widebandNoiseFloor": {
         "title": "Breitband-Rauschquellen reduzieren",

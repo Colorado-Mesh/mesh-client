@@ -5,6 +5,7 @@ import {
   detectCuSpike,
   diagnoseConnectedNode,
   diagnoseOtherNode,
+  diagnoseRemoteRfSnapshot,
   forgetCuSpikeCooldown,
   resetCuSpikeCooldown,
   supportsNodeRfDiagnosticFindings,
@@ -101,7 +102,25 @@ describe('diagnoseConnectedNode Hidden Terminal', () => {
   });
 });
 
+describe('diagnoseRemoteRfSnapshot', () => {
+  it.each([0, NaN, Infinity, Date.now() - 3_600_000, Date.now() + 86_400_000])(
+    'ignores unknown, expired or implausible last contact (%s)',
+    (last_heard) => {
+      expect(
+        diagnoseRemoteRfSnapshot(baseNode({ last_heard, channel_utilization: 32, air_util_tx: 4 })),
+      ).toBeNull();
+    },
+  );
+});
+
 describe('diagnoseOtherNode', () => {
+  it.each([undefined, NaN])(
+    'does not infer low TX from a missing or invalid value (%s)',
+    (air_util_tx) => {
+      expect(diagnoseOtherNode(baseNode({ channel_utilization: 32, air_util_tx }))).toBeNull();
+    },
+  );
+
   it('accepts optional CU context for spike', () => {
     resetCuSpikeCooldown();
     const node = baseNode({

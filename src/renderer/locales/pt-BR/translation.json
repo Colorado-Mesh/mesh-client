@@ -2393,7 +2393,7 @@
       "meshCongestion": "Congestão da malha",
       "hiddenTerminalRisk": "Risco de terminal oculto",
       "loraCollisionCorruption": "Colisão LoRa ou Corrupção",
-      "externalInterference": "Interferência Externa",
+      "externalInterference": "Possível interferência externa",
       "widebandNoiseFloor": "Piso de Ruído de Banda Larga",
       "fringeWeakCoverage": "Cobertura marginal / fraca",
       "meshcoreActivityDetected": "Atividade MeshCore detectada",
@@ -2412,7 +2412,7 @@
       "meshCongestion": "Repetição redundante excessiva dos mesmos pacotes.",
       "hiddenTerminalRisk": "Alta carga de canal com falhas de decodificação elevadas — os transmissores simultâneos podem não ouvir uns aos outros, aumentando as colisões em seu nó.",
       "loraCollisionCorruption": "Preâmbulo detectado, mas CRC/decodificação falhou (na maioria das vezes tráfego LoRa não Meshtastic).",
-      "externalInterference": "Transmissor próximo dominando o canal — seu nó recua para evitar colisões.",
+      "externalInterference": "O nó remoto informa que o canal está muito ocupado, embora ele próprio transmita pouco.",
       "widebandNoiseFloor": "Interferência de banda larga (eletrônica defeituosa, ruído de linha de energia, etc.) elevando o nível de ruído.",
       "fringeWeakCoverage": "O nó está muito longe ou mal conectado ao resto da malha.",
       "elevatedNoiseFloor": "O nível de ruído de rádio é {{noiseFloor}} dBm — interferência elevada reduzindo o alcance efetivo.",
@@ -2478,8 +2478,8 @@
         "description": "LoRa não Meshtastic ou colisões — a antena direcional ou o planejamento do canal podem ajudar."
       },
       "externalInterference": {
-        "title": "Identificar transmissor dominante",
-        "description": "Outro transmissor está recuando seu nó — encontre e mitigue a fonte ou realoque."
+        "title": "Verifique o uso do canal perto do nó remoto",
+        "description": "Compare as medições recentes dos nós próximos. Esses dados por si só não permitem identificar um transmissor."
       },
       "widebandNoiseFloor": {
         "title": "Reduzir as fontes de ruído de banda larga",
