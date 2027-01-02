@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
+
 import { setConnection, useConnectionStore } from '../stores/connectionStore';
 import {
   addIdentity,
@@ -40,6 +42,7 @@ import {
   resetDebugSnapshotUiContext,
   setDebugSnapshotUiContext,
 } from './debugSnapshotUiContext';
+import { setMeshProfileState } from './meshProfiles/meshProfileStore';
 import {
   ensureOfflineProtocolIdentities,
   OFFLINE_MESHCOM_IDENTITY_ID,
@@ -219,6 +222,7 @@ describe('buildDebugSnapshot', () => {
     resetDebugSnapshotUiContext();
     resetDebugSnapshotMeshtasticContext();
     resetDebugSnapshotMeshcoreContext();
+    setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
     localStorage.clear();
   });
 
@@ -264,6 +268,48 @@ describe('buildDebugSnapshot', () => {
     expect(snap.meshtastic.mqttChannelNameToIndex).toBeNull();
     expect(snap.warnings).toEqual([]);
   });
+
+  it.each(['meshtastic', 'meshcore'] as const)(
+    'counts the saved %s data of the active mesh profile, not of Home',
+    (protocol) => {
+      const homeId = meshProfileMtMcIdentityIds('home')[protocol];
+      const travelId = meshProfileMtMcIdentityIds('travel')[protocol];
+      ensureOfflineProtocolIdentities();
+      addIdentity({ ...useIdentityStore.getState().identities[homeId], id: travelId });
+      const message = { from: 1, to: 0, payload: 'hi', channelIndex: 0 };
+      upsertMessage(homeId, { ...message, id: 'home-1', timestamp: 1 });
+      upsertMessage(homeId, { ...message, id: 'home-2', timestamp: 2 });
+      useNodeStore.setState({ nodes: { [homeId]: { 1: { nodeId: 1 } } } });
+      const slot = () => {
+        const bucket = buildDebugSnapshot()[protocol];
+        return {
+          id: bucket.hydrationSlotId,
+          messages: bucket.hydrationSlotMessageCount,
+          nodes: bucket.hydrationSlotNodeCount,
+          newest: bucket.hydrationSlotNewestMessageTs,
+          session: bucket.sessionState,
+        };
+      };
+
+      setMeshProfileState({ activeProfileId: 'travel', loaded: true });
+      expect(slot()).toEqual({
+        id: travelId,
+        messages: 0,
+        nodes: 0,
+        newest: null,
+        session: 'empty',
+      });
+
+      setMeshProfileState({ activeProfileId: 'home' });
+      expect(slot()).toEqual({
+        id: homeId,
+        messages: 2,
+        nodes: 1,
+        newest: 2,
+        session: 'hydratedOnly',
+      });
+    },
+  );
 
   it('includes Meshtastic channel pills and config summary from debug context', () => {
     ensureOfflineProtocolIdentities();
