@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { bytesToHex } from '@/shared/hexBytes';
+
 import { upsertNode, useNodeStore } from '../../stores/nodeStore';
 import {
   isMeshcoreLocallyDeletedContact,
@@ -21,6 +23,8 @@ import {
 const ID = 'meshcore-persist-test';
 const PUBKEY = Uint8Array.from({ length: 32 }, (_, i) => (i + 1) & 0xff);
 const NODE_ID = 0x12345678;
+
+const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function advertEvent(overrides?: Partial<NodeInfoEvent>): NodeInfoEvent {
   return {
@@ -119,7 +123,6 @@ describe('meshcoreLiveContactPersist', () => {
         identity_id: ID,
         adv_name: 'Alice',
         contact_type: 1,
-        on_radio: 1,
       }),
     );
   });
@@ -135,7 +138,6 @@ describe('meshcoreLiveContactPersist', () => {
         identity_id: ID,
         adv_name: null,
         contact_type: 1,
-        on_radio: 1,
       }),
     );
     expect(window.electronAPI.db.updateMeshcoreContactAdvert).not.toHaveBeenCalled();
@@ -155,6 +157,64 @@ describe('meshcoreLiveContactPersist', () => {
       }),
     );
     expect(window.electronAPI.db.updateMeshcoreContactAdvert).not.toHaveBeenCalled();
+  });
+
+  const { db } = window.electronAPI;
+  const savedRow = (on_radio: number | null) =>
+    vi
+      .mocked(db.getMeshcoreContactById)
+      .mockResolvedValue({ node_id: NODE_ID, public_key: '', on_radio } as never);
+
+  it.each([
+    { title: 'that the radio has', onRadio: true, on_radio: 1 },
+    { title: 'that the radio does not have', onRadio: false, on_radio: 0 },
+    { title: 'only heard over RF', onRadio: undefined, on_radio: null },
+  ])('inserts a new contact $title with on_radio=$on_radio', ({ onRadio, on_radio }) => {
+    persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent({ onRadio }));
+    expect(db.saveMeshcoreContact).toHaveBeenCalledWith(expect.objectContaining({ on_radio }));
+  });
+
+  describe('for a known contact', () => {
+    beforeEach(() => {
+      upsertNode(ID, { nodeId: NODE_ID, longName: 'Alice', hwModel: 'Repeater' });
+    });
+
+    it.each([
+      { from: 0, onRadio: true, to: 1 },
+      { from: null, onRadio: true, to: 1 },
+      { from: 1, onRadio: false, to: 0 },
+    ])('saves on_radio=$to when the row says $from', async ({ from, onRadio, to }) => {
+      savedRow(from);
+      persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent({ onRadio }));
+      await vi.waitFor(() => {
+        expect(db.saveMeshcoreContact).toHaveBeenCalledWith({
+          identity_id: ID,
+          node_id: NODE_ID,
+          public_key: bytesToHex(PUBKEY),
+          contact_type: 2,
+          on_radio: to,
+        });
+      });
+    });
+
+    it.each([
+      { title: 'the row already says so', onRadio: true },
+      { title: 'the radio says nothing about it', onRadio: undefined },
+    ])('leaves the row alone when $title', async ({ onRadio }) => {
+      savedRow(1);
+      persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent({ onRadio }));
+      await flushPromises();
+      expect(db.saveMeshcoreContact).not.toHaveBeenCalled();
+    });
+
+    it('does not bring back a contact removed while it read the row', async () => {
+      savedRow(0);
+      persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent({ onRadio: true }));
+      markMeshcoreLocallyDeletedContact(NODE_ID);
+      await flushPromises();
+      expect(db.getMeshcoreContactById).toHaveBeenCalled();
+      expect(db.saveMeshcoreContact).not.toHaveBeenCalled();
+    });
   });
 
   it('skips persist when public key is invalid', () => {

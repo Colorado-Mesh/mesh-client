@@ -460,7 +460,7 @@ describe('handleMeshcoreRfRx advert identity', () => {
 
     expect(useNodeStore.getState().nodes[ID][nodeId].longName).toBe('Alice');
     expect(window.electronAPI.db.saveMeshcoreContact).toHaveBeenCalledWith(
-      expect.objectContaining({ adv_name: 'Alice', contact_type: 1, on_radio: 1 }),
+      expect.objectContaining({ adv_name: 'Alice', contact_type: 1, on_radio: null }),
     );
     expect(window.electronAPI.db.updateMeshcoreContactAdvert).not.toHaveBeenCalled();
   });

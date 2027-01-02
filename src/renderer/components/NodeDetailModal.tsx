@@ -823,12 +823,8 @@ export default function NodeDetailModal({
           node.node_id,
         );
         if (!cancelled) {
-          if (contact && 'on_radio' in contact) {
-            // on_radio: 1 = on radio, 0 = only in DB, null = treat as on radio (legacy data)
-            setContactOnRadio(contact.on_radio !== 0);
-          } else {
-            setContactOnRadio(true);
-          }
+          // 1 = on the radio, 0 = only in the database, null or no row = not known.
+          setContactOnRadio(contact?.on_radio == null ? null : contact.on_radio === 1);
           let dbHex: string | null = null;
           if (contact?.public_key) {
             const fromDb = meshcoreFullPubKeyBytesFromContactDbHex(contact.public_key);

@@ -59,6 +59,8 @@ export interface NodeInfoEvent {
    * node, so its public key is cryptographically attested rather than merely observed.
    */
   hasXeddsaSigned?: boolean;
+  /** MeshCore: whether the connected radio has this contact. Absent when the packet does not say. */
+  onRadio?: boolean;
   latitude?: number;
   longitude?: number;
   altitude?: number;

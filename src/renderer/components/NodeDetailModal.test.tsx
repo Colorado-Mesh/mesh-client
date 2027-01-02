@@ -818,6 +818,44 @@ describe('NodeDetailModal MeshCore actions', () => {
   });
 });
 
+describe('NodeDetailModal MeshCore contact on the radio', () => {
+  const BADGES = ['Synced', 'On Radio', 'Only in DB'];
+  const BUTTONS = ['Remove from Radio', 'Add to Radio'];
+  let row: { public_key: string; on_radio: number | null } | null;
+  const { db } = window.electronAPI;
+
+  beforeEach(() => {
+    ensureOfflineProtocolIdentities();
+    useNodeStore.setState({ nodes: {} });
+    vi.mocked(db.getNodeNote).mockResolvedValue(null);
+    vi.mocked(db.getMeshcoreContactCount).mockReset().mockResolvedValue(1);
+    vi.mocked(db.getMeshcoreContactById).mockImplementation(() => Promise.resolve(row as never));
+  });
+
+  const savedRow = (on_radio: number | null) => ({
+    public_key: meshcoreKeyHexForNodeId(meshcoreRepeaterNode.node_id),
+    on_radio,
+  });
+  const shown = (labels: string[]) => labels.filter((label) => screen.queryByText(label));
+
+  it.each([
+    { title: 'on the radio', saved: savedRow(1), badge: ['Synced'], button: ['Remove from Radio'] },
+    { title: 'off the radio', saved: savedRow(0), badge: ['Only in DB'], button: ['Add to Radio'] },
+    { title: 'not known yet', saved: savedRow(null), badge: [], button: [] },
+    { title: 'without a saved contact', saved: null, badge: [], button: [] },
+  ])('shows the saved state: $title', async ({ saved, badge, button }) => {
+    row = saved;
+    renderMeshcoreModal();
+    await waitFor(() => {
+      expect(db.getMeshcoreContactCount).toHaveBeenCalled();
+    });
+    await act(() => Promise.resolve());
+
+    expect(shown(BADGES)).toEqual(badge);
+    expect(shown(BUTTONS)).toEqual(button);
+  });
+});
+
 describe('NodeDetailModal MeshCore owner information', () => {
   beforeEach(() => {
     localStorage.clear();

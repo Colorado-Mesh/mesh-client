@@ -310,6 +310,21 @@ describe('MeshCoreProtocol.subscribe', () => {
     teardown();
   });
 
+  it.each([
+    { title: 'the radio has the contact of an advert (128)', event: 128, onRadio: true },
+    { title: 'the radio lacks the contact of a new advert (138)', event: 138, onRadio: false },
+  ])('tells that $title', ({ event, onRadio }) => {
+    const conn = mockMeshCoreConnection();
+    const events: DomainEvent[] = [];
+    const teardown = meshcoreProtocol.subscribe(conn, (e) => events.push(e));
+    conn.emit(event, { publicKey: Uint8Array.from({ length: 32 }, (_, i) => i + 1), type: 2 });
+    expect(events).toContainEqual({
+      type: 'node_info',
+      payload: expect.objectContaining({ onRadio }),
+    });
+    teardown();
+  });
+
   it('emits meshcore_dm_ack on hop ACK (130)', () => {
     const conn = mockMeshCoreConnection();
     const events: DomainEvent[] = [];

@@ -83,6 +83,26 @@ export interface PersistMeshcoreNodeInfoOpts {
   longitudeDeg?: number | null;
 }
 
+/** Saves whether the radio has a contact. The list of the radio fills in the rest of the row. */
+async function saveMeshcoreContactOnRadio(
+  identityId: IdentityId,
+  nodeId: number,
+  publicKeyHex: string,
+  hwModel: string | undefined,
+  onRadio: boolean,
+): Promise<void> {
+  const on_radio = onRadio ? 1 : 0;
+  const row = await window.electronAPI.db.getMeshcoreContactById(identityId, nodeId);
+  if (row?.on_radio === on_radio || !shouldApplyMeshcoreContact(nodeId)) return;
+  await window.electronAPI.db.saveMeshcoreContact({
+    identity_id: identityId,
+    node_id: nodeId,
+    public_key: publicKeyHex,
+    contact_type: meshcoreContactTypeFromHwModel(hwModel ?? ''),
+    on_radio,
+  });
+}
+
 /**
  * After PacketRouter `upsertNode`, mirror legacy event 128/138 SQLite + pubkey registry side effects.
  */
@@ -181,7 +201,7 @@ export function persistMeshcoreNodeInfoAfterAdvert(
           adv_lat: built.persistAdvLatDeg,
           adv_lon: built.persistAdvLonDeg,
           nickname: null,
-          on_radio: 1,
+          on_radio: event.onRadio === undefined ? null : Number(event.onRadio),
         })
         .catch((e: unknown) => {
           console.warn(
@@ -219,6 +239,16 @@ export function persistMeshcoreNodeInfoAfterAdvert(
 
   void window.electronAPI.db
     .updateMeshcoreContactAdvert(identityId, nodeId, lastAdvert, latDeg, lonDeg, persistAdvName)
+    .then(() => {
+      if (event.onRadio === undefined) return;
+      return saveMeshcoreContactOnRadio(
+        identityId,
+        nodeId,
+        bytesToHex(publicKey),
+        existingHw,
+        event.onRadio,
+      );
+    })
     .catch((e: unknown) => {
       console.warn(
         'mcL0894 [meshcoreLiveContactPersist] updateMeshcoreContactAdvert ' + errLikeToLogString(e),

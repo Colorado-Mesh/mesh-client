@@ -259,8 +259,8 @@ export async function importMeshcoreQr(
       return { ok: false, kind: 'contact', toastKey: 'qrIngest.meshcoreContactKeyCollision' };
     }
     const node = mergeMeshcoreQrContactNode(previous, imported);
-    // New contacts default false; existing without a known flag omit so DB on_radio is retained.
-    const onRadio = node.on_radio;
+    // New contacts default false; an existing one keeps the DB on_radio, which can be newer.
+    const onRadio = previous ? undefined : node.on_radio;
 
     deps.skipMountDbHydrationCommit?.();
 

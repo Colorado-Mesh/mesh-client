@@ -126,7 +126,7 @@ class MeshCoreProtocol implements Protocol {
     seedMeshcorePrefixLookupMaps(nodeIdByPrefix, pubKeyByNodeId);
 
     const onAdvert = (data: unknown) => {
-      this.decodeAdvert(data, pubKeyByNodeId, nodeIdByPrefix).forEach(emit);
+      this.decodeAdvert(data, pubKeyByNodeId, nodeIdByPrefix, true).forEach(emit);
     };
     const onDm = (data: unknown) => {
       decodeMeshcoreDirectMessageEvents(
@@ -486,10 +486,12 @@ class MeshCoreProtocol implements Protocol {
     return [{ type: 'meshcore_contact_deleted', payload: { nodeId, publicKey: d.publicKey } }];
   }
 
+  /** The radio sends event 128 for a contact in its list, and 138 for one that it did not store. */
   private decodeAdvert(
     raw: unknown,
     pubKeyByNodeId: Map<number, Uint8Array>,
     nodeIdByPrefix: Map<string, number>,
+    onRadio: boolean,
   ): DomainEvent[] {
     const d = raw as {
       publicKey: Uint8Array;
@@ -509,7 +511,13 @@ class MeshCoreProtocol implements Protocol {
     const events: DomainEvent[] = [
       {
         type: 'node_info',
-        payload: { nodeId, longName: d.advName, lastHeardAt: d.lastAdvert, publicKey: d.publicKey },
+        payload: {
+          nodeId,
+          longName: d.advName,
+          lastHeardAt: d.lastAdvert,
+          publicKey: d.publicKey,
+          onRadio,
+        },
       },
     ];
 
@@ -641,6 +649,7 @@ class MeshCoreProtocol implements Protocol {
       },
       pubKeyByNodeId,
       nodeIdByPrefix,
+      false,
     );
   }
 
