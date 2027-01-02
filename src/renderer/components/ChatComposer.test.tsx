@@ -1478,6 +1478,30 @@ describe('ChatComposer', () => {
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
   });
 
+  it('tells a screen reader the limit of a reply that can be split', () => {
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="ch:0"
+        isConnected
+        allowOutbox={false}
+        replyTo={{
+          sender_id: 2,
+          sender_name: 'Example Other Node 1',
+          payload: 'parent',
+          channel: 0,
+          timestamp: 1780235760,
+          packetId: 7,
+        }}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('textbox')).toHaveAccessibleDescription(
+      'Up to 223 characters per message.',
+    );
+    expect(screen.getByText('0 / 223')).toBeInTheDocument();
+  });
+
   it('counts umlauts and emoji by their bytes, so a full message shows N / N', () => {
     render(
       <ChatComposer
