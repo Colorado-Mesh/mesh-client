@@ -505,6 +505,7 @@ import {
   meshcoreTracePingTriesDirectFirst,
   meshcoreTraceRouteForShownHops,
   meshcoreTraceRouteLearnedByRadio,
+  meshcoreTraceRouteOverHeld,
   meshcoreTraceRouteWithoutLastRelay,
   meshcoreTraceStoredPathFromOutbound,
   meshcoreTraceZeroHopStoredPath,
@@ -8244,6 +8245,7 @@ export function useMeshcoreRuntime() {
             );
             // The radio has no route: plan from the one the app holds, unless a packet just heard
             // from the node shows a path.
+            const historyRoute = usePathHistoryStore.getState().selectBestPath(nodeId);
             const heldRoute =
               meshcoreRadioContactRoute(radioContactPathLen) == null &&
               !meshcoreBestInboundRfOutboundPath(
@@ -8254,12 +8256,22 @@ export function useMeshcoreRuntime() {
               )
                 ? meshcoreTracePingHeldRoute({
                     displayedHopsAway,
-                    historyRoute: usePathHistoryStore.getState().selectBestPath(nodeId),
+                    historyRoute,
                     storedPath,
                     pubKey,
                     hashSizeBytes: synthHashSizeBytes,
                   })
                 : undefined;
+            // Another route for when that one, or the radio's own, is not answered: the relays left
+            // in the contact, or the route in path history if it fits the shown hops.
+            const otherHeldRoute = meshcoreTracePingHeldRoute({
+              displayedHopsAway,
+              historyRoute:
+                !heldRoute && historyRoute?.hopCount === shownHopsAway ? historyRoute : null,
+              storedPath: heldRoute && storedPath,
+              pubKey,
+              hashSizeBytes: synthHashSizeBytes,
+            });
             if (heldRoute) hopsAway = heldRoute.hopCount;
             minPathBytes = meshcoreTracePathMinByteLength(hopsAway, synthHashSizeBytes);
             // Radio 0xFF + displayed hops: try hash-sized dest prefix (then full key) direct
@@ -8670,14 +8682,20 @@ export function useMeshcoreRuntime() {
                   synthHashSizeBytes,
                   tryDirectFirst,
                 );
-                const findLastRoute = async () => {
+                const otherRoute = meshcoreTraceRouteOverHeld(routeSeed, otherHeldRoute, [
+                  pathResolved,
+                  shorterRoute,
+                ]);
+                const failedRoutes = [pathResolved, shorterRoute, otherRoute] as const;
+                const findNextRoute = async () => {
                   // A radio that confirmed no send so far only makes the ping longer.
                   if (!transmittedAnyAttempt) return undefined;
+                  if (otherRoute && tracedRoute !== otherRoute) return otherRoute;
                   const route = meshcoreTraceRouteForShownHops(
                     // An old record is not enough to guess from: the mesh can know better.
                     routeOnlyInHistory ? { ...routeSeed, pathByNodeId: new Map() } : routeSeed,
                     shownHopsAway,
-                    [pathResolved, shorterRoute],
+                    failedRoutes,
                   );
                   if (route !== 'unknown') return route;
                   if (routePrimeRan) return undefined;
@@ -8698,10 +8716,10 @@ export function useMeshcoreRuntime() {
                     routeSeed,
                     primed.path,
                     radioContactPathLen,
-                    [pathResolved, shorterRoute],
+                    failedRoutes,
                   );
                 };
-                let retryRoute = shorterRoute ?? (await findLastRoute());
+                let retryRoute = shorterRoute ?? (await findNextRoute());
                 if (!directRetryEligible && !retryRoute) throw firstTraceError;
                 while (!result) {
                   if (isCancelled() || isTraceAborted()) return markCancelled();
@@ -8743,7 +8761,7 @@ export function useMeshcoreRuntime() {
                   } catch (retryErr: unknown) {
                     retryTrace.cancel('direct retry timed out');
                     if (
-                      retryRoute !== shorterRoute ||
+                      (retryRoute !== shorterRoute && retryRoute !== otherRoute) ||
                       meshcoreTraceCancelledForCliPreempt(retryErr) ||
                       meshcoreCliReplyHoldActive()
                     ) {
@@ -8754,7 +8772,7 @@ export function useMeshcoreRuntime() {
                     } catch (e: unknown) {
                       console.debug('[renderer/runtime/useMeshcoreRuntime] catch:', e);
                     }
-                    retryRoute = await findLastRoute();
+                    retryRoute = await findNextRoute();
                     if (!retryRoute) throw retryErr;
                   }
                 }

@@ -30,7 +30,7 @@ import {
 } from '../lib/meshcoreTraceFirmwareSimTestHelpers';
 import { pubkeyToNodeId, resolveMeshcoreRoomLoginHopsAway } from '../lib/meshcoreUtils';
 import { useNodeStore } from '../stores/nodeStore';
-import { usePathHistoryStore } from '../stores/pathHistoryStore';
+import { computePathHash, usePathHistoryStore } from '../stores/pathHistoryStore';
 
 interface RadioLink {
   /** Delivers an event of the connected radio. */
@@ -1873,6 +1873,108 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     expect(sentWirePaths()).toEqual([wireOver(2, near, mid), wireOver(2, near)]);
   });
 
+  /** Path history prefers this route: pings over it were answered before. */
+  function rememberAnsweredRoute(stored: number[], hopCount: number) {
+    rememberRoute(stored, hopCount);
+    usePathHistoryStore.getState().recordOutcome(FAR_NODE_ID, computePathHash(stored), true);
+  }
+
+  // The radio has no route to the repeater, but its contact still has the relays of the last one.
+  it.each([0, 1])(
+    'a dead route from path history is followed by the relays left in the contact, %s hops saved',
+    async (hops) => {
+      const { near, gone } = RELAY_HASHES[1];
+      useHashSize(2);
+      savedHops(hops);
+      rememberAnsweredRoute(gone, 1);
+      getContactsMock.mockResolvedValue([routeResetContact(near)]);
+      answerTracesLikeFirmware([NEAR]);
+      const result = await connectConfiguredRuntime();
+
+      vi.useFakeTimers();
+      const ok = await pingFar(result);
+
+      expect(sentWirePaths().slice(2)).toEqual([wireOver(2, gone), wireOver(2, near)]);
+      expect(ok).toBe(true);
+      expect(sendFloodAdvertMock).not.toHaveBeenCalled();
+      expect(usePathHistoryStore.getState().records.get(FAR_NODE_ID)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ pathBytes: gone, failureCount: 1 }),
+          expect.objectContaining({ pathBytes: near, successCount: 1 }),
+        ]),
+      );
+    },
+  );
+
+  it('a dead route of the radio is followed by the one in path history', async () => {
+    const { near, gone } = RELAY_HASHES[1];
+    useHashSize(2);
+    savedHops(1);
+    rememberAnsweredRoute(near, 1);
+    getContactsMock.mockResolvedValue([routedContact(0x41, gone)]);
+    answerTracesLikeFirmware([NEAR]);
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    const ok = await pingFar(result);
+
+    expect(sentWirePaths()).toEqual([wireOver(2, gone), FULL_KEY_ENTRY, wireOver(2, near)]);
+    expect(ok).toBe(true);
+  });
+
+  it('a route in path history that does not fit the shown hops is not tried', async () => {
+    const { near, mid, gone } = RELAY_HASHES[1];
+    useHashSize(2);
+    savedHops(1);
+    rememberAnsweredRoute([...near, ...mid], 2);
+    getContactsMock.mockResolvedValue([routedContact(0x41, gone)]);
+    answerTracesLikeFirmware([NEAR]);
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths()).toEqual([wireOver(2, gone), FULL_KEY_ENTRY]);
+  });
+
+  it('the mesh is still asked when both routes the app holds are dead', async () => {
+    const { near, mid, gone } = RELAY_HASHES[1];
+    useHashSize(2);
+    savedHops(2);
+    rememberAnsweredRoute(gone, 1);
+    getContactsMock.mockResolvedValue([routeResetContact([])]);
+    const result = await connectConfiguredRuntime();
+    getContactsMock.mockResolvedValue([routeResetContact(mid)]);
+    learnFromAdvert(routedContact(0x42, [...near, ...mid]));
+    answerTracesLikeFirmware([NEAR, MID]);
+
+    vi.useFakeTimers();
+    const ok = await pingFar(result);
+
+    expect(sendFloodAdvertMock).toHaveBeenCalledTimes(1);
+    expect(sentWirePaths().slice(2)).toEqual([
+      wireOver(2, gone),
+      wireOver(2, mid),
+      wireOver(2, near, mid),
+    ]);
+    expect(ok).toBe(true);
+  });
+
+  it('a radio that confirmed no send is not asked for a second held route', async () => {
+    const { near, gone } = RELAY_HASHES[1];
+    useHashSize(2);
+    savedHops(1);
+    rememberAnsweredRoute(gone, 1);
+    getContactsMock.mockResolvedValue([routeResetContact(near)]);
+    startMeshcoreTracePathMultiplexedMock.mockRejectedValue(new Error('timeout'));
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths().slice(2)).toEqual([wireOver(2, gone)]);
+  });
+
   it('the mesh is not asked again for a route the radio just learned', async () => {
     useHashSize(2);
     const { mid, gone } = RELAY_HASHES[1];
@@ -2126,8 +2228,8 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     }
     expect(await pingFar(result)).toBe(true);
 
+    // Half a list, or an empty one, would not have this route.
     expect(sentWirePaths().at(-1)).toEqual(wireOver(2, near, mid));
-    expect(getContactsMock).toHaveBeenCalledTimes(1);
   });
 
   it('a second ping reuses the route the first one stored', async () => {

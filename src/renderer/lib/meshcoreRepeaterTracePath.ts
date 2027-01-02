@@ -457,12 +457,33 @@ export function meshcoreTraceRouteWithoutLastRelay(
   };
 }
 
+/** The routes a ping tried without an answer, the known one first. */
+export type MeshcoreFailedTraceRoutes = readonly [
+  known: MeshcoreResolvedTraceOutPath,
+  ...others: (MeshcoreResolvedTraceOutPath | undefined)[],
+];
+
 function meshcoreTraceRouteAlreadyFailed(
   route: MeshcoreResolvedTraceOutPath,
-  failedRoutes: [known: MeshcoreResolvedTraceOutPath, shorter?: MeshcoreResolvedTraceOutPath],
+  failedRoutes: MeshcoreFailedTraceRoutes,
 ): boolean {
   const relays = route.outboundPath.toString();
   return failedRoutes.some((failed) => failed?.outboundPath.toString() === relays);
+}
+
+/** The way a ping sends a second route that the app holds, unless that one failed already. */
+export function meshcoreTraceRouteOverHeld(
+  seed: Parameters<typeof resolveMeshcoreTraceOutPathSeed>[0],
+  held: { path: Uint8Array; hopCount: number } | undefined,
+  failedRoutes: MeshcoreFailedTraceRoutes,
+): MeshcoreResolvedTraceOutPath | undefined {
+  if (!held || !failedRoutes[0].autoReturn) return undefined;
+  const route = resolveMeshcoreTraceOutPathSeed({
+    ...seed,
+    tracePlan: { ...seed.tracePlan, storedPath: held.path, pathTooShort: false },
+    hopsAway: held.hopCount,
+  });
+  return meshcoreTraceRouteAlreadyFailed(route, failedRoutes) ? undefined : route;
 }
 
 /**
@@ -474,7 +495,7 @@ function meshcoreTraceRouteAlreadyFailed(
 export function meshcoreTraceRouteForShownHops(
   seed: Parameters<typeof resolveMeshcoreTraceOutPathSeed>[0],
   shownHopsAway: number,
-  failedRoutes: [known: MeshcoreResolvedTraceOutPath, shorter?: MeshcoreResolvedTraceOutPath],
+  failedRoutes: MeshcoreFailedTraceRoutes,
 ): MeshcoreResolvedTraceOutPath | 'unknown' | undefined {
   if (!failedRoutes[0].autoReturn || shownHopsAway === seed.hopsAway) return undefined;
   const route = resolveMeshcoreTraceOutPathSeed({
@@ -495,7 +516,7 @@ export function meshcoreTraceRouteLearnedByRadio(
   seed: Parameters<typeof resolveMeshcoreTraceOutPathSeed>[0],
   storedPath: Uint8Array | undefined,
   radioContactPathLen: number | null,
-  failedRoutes: [known: MeshcoreResolvedTraceOutPath, shorter?: MeshcoreResolvedTraceOutPath],
+  failedRoutes: MeshcoreFailedTraceRoutes,
 ): MeshcoreResolvedTraceOutPath | undefined {
   const hopsAway = meshcoreRadioContactRoute(radioContactPathLen)?.hopCount;
   const tracePlan = planMeshcoreRepeaterTraceRoute({
