@@ -333,6 +333,13 @@ export function throwIfMeshcoreTcpBridgeDiedDuringOpenHopOp(
   }
 }
 
+/** The setup that a command waited for has ended, and its link is closed already. */
+export class MeshcoreTcpClosedDuringSetupError extends Error {
+  constructor() {
+    super(MESHCORE_TCP_OPENHOP_BRIDGE_DIED_DURING_OP);
+  }
+}
+
 export type OpenHopOpSettlement<T> =
   { status: 'fulfilled'; value: T } | { status: 'rejected'; reason: unknown };
 

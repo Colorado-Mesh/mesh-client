@@ -31,6 +31,7 @@ import {
   getSerialOpenHold,
   releasePublishedSerialOpenHold,
   releasePublishedSerialOpenHoldIfMatch,
+  startSerialPortUse,
 } from '../serialPortClaim';
 import type {
   ConnectionType,
@@ -208,6 +209,12 @@ class ConnectionDriver {
     params: TransportParams,
     opts?: { skipDiscoverSelf?: boolean },
   ): Promise<ConnectionDriverConnectResult> {
+    const isReopen = params.type === 'serial' && params.reopen === true;
+    // Not only when its turn comes: another protocol can reopen a port before that.
+    const serialPortUse = startSerialPortUse(protocolType as MeshProtocol, {
+      reopen: isReopen,
+      retry: params.type === 'serial' && params.retry,
+    });
     let applyStoredMeshcomOperatorCallsign:
       ((handle: unknown, identityId: string) => void) | undefined;
     if (protocolType === 'meshcom') {
@@ -276,6 +283,7 @@ class ConnectionDriver {
         throw err;
       } finally {
         this.openingIdentityId = null;
+        serialPortUse.hasOpened();
       }
       // Each serial open publishes its port.
       const serialPort = params.type === 'serial' ? getSerialOpenHold(meshType) : null;
@@ -316,13 +324,24 @@ class ConnectionDriver {
           const slot = this.slots.get(transportId);
           if (slot) slot.lastDataAt = Date.now();
         };
+        // Only an answer shows that this is a radio of this protocol. MeshCom is connected without
+        // one, so there it is enough that the user has chosen the port.
+        let isPortInUse = info !== undefined || (meshType === 'meshcom' && !isReopen);
+        const onAnswer = () => {
+          touch();
+          if (!serialPort || isPortInUse) return;
+          isPortInUse = true;
+          serialPortUse.hasAnswered(serialPort);
+        };
         // protocol-specific: MeshCom KISS/NET Console replays bytes queued before onData.
         // Destination matching needs the stored operator callsign already on the handle.
         applyStoredMeshcomOperatorCallsign?.(handle, resolvedIdentityId);
         teardown = protocol.subscribe(
           handle,
           (event) => {
-            touch();
+            // The libraries report a status also without the radio.
+            if (event.type === 'device_status') touch();
+            else onAnswer();
             try {
               packetRouter.dispatch(event, resolvedIdentityId);
             } catch (err) {
@@ -356,6 +375,7 @@ class ConnectionDriver {
           serialPort,
         });
         slotRegistered = true;
+        if (serialPort && isPortInUse) serialPortUse.hasAnswered(serialPort);
 
         setConnection(identityId, {
           status: 'connecting',
@@ -384,6 +404,7 @@ class ConnectionDriver {
             'mcL0820 [ConnectionDriver] destroy after connect setup failure ' + String(e),
           );
         });
+        await releasePublishedSerialOpenHoldIfMatch(meshType, serialPort);
         if (createdProvisional) removeIdentityFromStore(identityId);
         throw err;
       }

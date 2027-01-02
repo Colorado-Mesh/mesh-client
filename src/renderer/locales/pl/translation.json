@@ -2714,6 +2714,8 @@
     "title": "Coś poszło nie tak",
     "unexpectedError": "Wystąpił nieoczekiwany błąd",
     "tryAgain": "Spróbuj ponownie",
+    "staleChunk": "Niektóre pliki aplikacji zmieniły się od otwarcia tego okna. Załaduj ponownie, aby wczytać najnowszą wersję.",
+    "reloadApp": "Załaduj ponownie aplikację",
     "persistHint": "Jeśli problem będzie się powtarzał, spróbuj przełączyć się na inną kartę lub uruchomić ponownie aplikację."
   },
   "firmwareStatus": {

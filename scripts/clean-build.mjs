@@ -19,7 +19,9 @@
  * `.rsstack/` Git checkouts themselves are never removed (only their regenerable target
  * dirs), and the upstream lrgp-rs lockfile is removed only when Git confirms it is untracked.
  * Local tooling state and user data (`.hermes/`, `.ori/`, `.rtk/`, `.cursor/`, `.claude/`,
- * `reticulum-sidecar/reticulum-config/`, keys/certs/databases) are intentionally never removed.
+ * `.codegraph/`, `graphify-out/`, `reticulum-sidecar/reticulum-config/`, keys/certs/databases)
+ * are intentionally never removed. Code-intel indexes are expensive to rebuild and `.codegraph/`
+ * backs a live local daemon, so cleaning build output must leave them intact.
  */
 import { lstatSync, rmSync } from 'fs';
 import { createInterface } from 'readline';
@@ -83,10 +85,9 @@ const TIER1_PATHS = [
   '.build',
   '.swiftpm',
   'Package.resolved',
-  // Materialized Semgrep rule fixtures and local code-intel indexes.
+  // Materialized Semgrep rule fixtures (transient; recreated by check:semgrep-rules).
+  // Local code-intel indexes (`.codegraph`, `graphify-out`) are intentionally kept.
   'scripts/semgrep-tests-run',
-  '.codegraph',
-  'graphify-out',
   // Rust target dirs inside the Ratspeak workspace checkouts (rebuilt on demand by
   // check:ratspeak-overlays / check:rsnomad) plus cargo's lrgp-rs lockfile only when untracked.
   '.rsstack/rsReticulum/target',
