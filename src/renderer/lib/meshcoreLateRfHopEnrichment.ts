@@ -21,6 +21,7 @@ import {
 import { getConnection } from '../stores/connectionStore';
 import { upsertMessage, useMessageStore } from '../stores/messageStore';
 import { errLikeToLogString } from './errLikeToLogString';
+import { saveMeshcoreMessageInsteadOfQueued } from './ingest/coalescedMeshcoreMessageWrites';
 import { normalizeMeshcoreIncomingText } from './meshcoreChannelText';
 import { MESHCORE_CHAT_CORRELATE_WINDOW_MS } from './meshcoreRawPacketCorrelate';
 import { sanitizeMeshcoreChatWireText } from './meshcoreUtils';
@@ -401,13 +402,14 @@ export function applyMeshcoreLateRfHopEnrichment(
       : {}),
     receivedVia: nextReceivedVia,
   });
-  void window.electronAPI.db
-    .saveMeshcoreMessage(messageToDbRow(chat, getConnection(identityId)?.myNodeNum, identityId))
-    .catch((e: unknown) => {
-      console.warn(
-        'mcL0908 [meshcoreLateRfHopEnrichment] saveMeshcoreMessage failed ' + errLikeToLogString(e),
-      );
-    });
+  // The message was often received just now, and its first state still waits to be saved.
+  void saveMeshcoreMessageInsteadOfQueued(
+    messageToDbRow(chat, getConnection(identityId)?.myNodeNum, identityId),
+  ).catch((e: unknown) => {
+    console.warn(
+      'mcL0908 [meshcoreLateRfHopEnrichment] saveMeshcoreMessage failed ' + errLikeToLogString(e),
+    );
+  });
 
   if (corrected) {
     markMeshcoreHopCorrected(target.storeId, input.now ?? Date.now());

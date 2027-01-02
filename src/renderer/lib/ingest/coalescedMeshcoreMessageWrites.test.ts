@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_SUPPRESSED_MESHCORE_WRITE_KEYS } from '@/renderer/lib/sessionMemoryCaps';
 
 import {
+  dropQueuedMeshcoreMessageWrite,
   enqueueMeshcoreMessageWrite,
   flushMeshcoreMessageWrites,
   MESHCORE_MESSAGE_WRITE_COALESCE_MS,
   resetCoalescedMeshcoreMessageWritesForTests,
   retractMeshcoreMessageWrite,
+  saveMeshcoreMessageInsteadOfQueued,
   suppressedMeshcoreWriteKeyCountForTests,
 } from './coalescedMeshcoreMessageWrites';
 
@@ -173,6 +175,123 @@ describe('coalescedMeshcoreMessageWrites', () => {
     window.dispatchEvent(new Event('pagehide'));
     expect(saveMeshcoreMessagesSync).toHaveBeenCalledTimes(2);
     warn.mockRestore();
+  });
+
+  it('drops the older states of a message that is saved directly, and no other message', async () => {
+    const row = {
+      identity_id: 'id',
+      sender_id: 7,
+      channel_idx: 0,
+      to_node: null,
+      timestamp: 1,
+      payload: 'hello',
+      received_via: 'rf' as const,
+    };
+    const others = [
+      { ...row, identity_id: 'other' },
+      { ...row, sender_id: 8 },
+      { ...row, channel_idx: 1 },
+      { ...row, to_node: 9 },
+      { ...row, timestamp: 2 },
+      { ...row, payload: 'hello again' },
+    ];
+    for (const queued of [row, ...others, { ...row, rx_hops: 2 }]) {
+      enqueueMeshcoreMessageWrite(queued);
+    }
+
+    dropQueuedMeshcoreMessageWrite({ ...row, received_via: 'both' });
+    await flushMeshcoreMessageWrites();
+
+    expect(saveMeshcoreMessages.mock.calls).toEqual([[others]]);
+  });
+
+  describe('a message that is saved directly while it waits', () => {
+    const waiting = {
+      identity_id: 'id',
+      sender_id: 7,
+      channel_idx: 0,
+      to_node: null,
+      timestamp: 1,
+      payload: 'hello',
+      received_via: 'rf' as const,
+    };
+    const first = { ...waiting, received_via: 'both' as const };
+    const second = { ...first, rx_hops: 2 };
+    const written = () => saveMeshcoreMessages.mock.calls.flatMap(([rows]) => rows as unknown[]);
+
+    /** Saves `row`. Returns how main ends that. */
+    function save(row: typeof first): (ok: boolean) => Promise<void> {
+      let end: (ok: boolean) => void = () => {};
+      saveMeshcoreMessage.mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            end = (ok) => {
+              if (ok) resolve();
+              else reject(new Error('busy'));
+            };
+          }),
+      );
+      const saving = saveMeshcoreMessageInsteadOfQueued(row);
+      return async (ok) => {
+        end(ok);
+        if (ok) await saving;
+        else await expect(saving).rejects.toThrow('busy');
+      };
+    }
+
+    it('is written once when that save succeeds', async () => {
+      enqueueMeshcoreMessageWrite(waiting);
+      await save(first)(true);
+      await flushMeshcoreMessageWrites();
+
+      expect(written()).toEqual([]);
+    });
+
+    it('is written with its new state when that save fails', async () => {
+      enqueueMeshcoreMessageWrite(waiting);
+      await save(first)(false);
+      await flushMeshcoreMessageWrites();
+
+      expect(written()).toEqual([first]);
+    });
+
+    it.each([
+      ['is not written over by a failed older save', true, []],
+      ['is written with its last state when two saves fail', false, [second]],
+    ])('%s', async (_what, secondSaved, expected) => {
+      enqueueMeshcoreMessageWrite(waiting);
+      const endFirst = save(first);
+      const endSecond = save(second);
+      if (secondSaved) await endSecond(true);
+      await endFirst(false);
+      if (!secondSaved) await endSecond(false);
+      await flushMeshcoreMessageWrites();
+
+      expect(written()).toEqual(expected);
+    });
+
+    it('is not written over when a newer state was queued before the save fails', async () => {
+      enqueueMeshcoreMessageWrite(waiting);
+      const endFirst = save(first);
+      enqueueMeshcoreMessageWrite(second);
+      await flushMeshcoreMessageWrites();
+      await endFirst(false);
+      await flushMeshcoreMessageWrites();
+
+      expect(written()).toEqual([second]);
+    });
+
+    it('does not take another message with it', async () => {
+      const other = { ...first, payload: 'bye' };
+      enqueueMeshcoreMessageWrite(waiting);
+      const endFirst = save(first);
+      const endOther = save(other);
+      await endFirst(false);
+      await endOther(false);
+      await flushMeshcoreMessageWrites();
+
+      expect(written()).toEqual([first]);
+    });
   });
 
   it('drops a pending row so a later flush cannot restore it', async () => {

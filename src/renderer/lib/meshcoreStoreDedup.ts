@@ -19,6 +19,8 @@ import { parseMeshcoreChannelIncomingFromThread } from './meshcoreChannelText';
 import {
   indexMeshcoreMessageForDedupe,
   lookupMeshcoreMessageIdByDedupeKey,
+  lookupMeshcoreMessageIdByMqttTime,
+  rememberMeshcoreMqttTime,
   removeMeshcoreDedupeIndexForMessage,
 } from './meshcoreMessageDedupeIndex';
 import { nextMeshcoreMessageLocalOrder } from './meshcoreMessageOrder';
@@ -370,6 +372,60 @@ function moveMeshcoreRepliesToTime(
   }
 }
 
+/** The channel message that MQTT gave this time. Its row has the radio's time. */
+function findMeshcoreRecordByMqttTime(
+  identityId: IdentityId,
+  channel: number,
+  mqttTime: string,
+): MessageRecord | undefined {
+  const bucket = useMessageStore.getState().messages[identityId] as
+    Record<string, MessageRecord> | undefined;
+  return bucket?.[lookupMeshcoreMessageIdByMqttTime(identityId, channel, mqttTime) ?? ''];
+}
+
+/** `replyTo` of a parent that was picked earlier: it can have got the radio's time since. */
+export function currentMeshcoreReplyTo(
+  identityId: IdentityId,
+  channel: number,
+  replyTo: string | undefined,
+): string | undefined {
+  const moved = findMeshcoreRecordByMqttTime(identityId, channel, replyTo ?? '');
+  if (!moved) return replyTo;
+  const records = Object.values(useMessageStore.getState().messages[identityId] ?? {});
+  // A later message can have the old time, and then it is the one that was picked.
+  return records.some(
+    (record) => record.channelIndex === channel && String(record.timestamp) === replyTo,
+  )
+    ? replyTo
+    : String(moved.timestamp);
+}
+
+/**
+ * The `messages` that `replyTo` of a picked message can mean: those of its channel, which is -1 for
+ * direct ones. Only the picked one when it has the radio's time now. None when it can be another
+ * person's message than the first one of that second: a row with both copies has lost the MQTT time
+ * that told them apart.
+ */
+export function pickedMeshcoreMessages(
+  identityId: IdentityId,
+  channel: number,
+  replyTo: string | undefined,
+  messages: readonly ChatMessage[],
+): ChatMessage[] {
+  const inChannel = messages.filter((m) => m.channel === channel);
+  const texts = inChannel.filter((m) => m.emoji == null || m.replyId == null);
+  const sameTime = texts.filter((m) => String(m.timestamp) === replyTo);
+  if (sameTime.length === 0) {
+    const moved = findMeshcoreRecordByMqttTime(identityId, channel, replyTo ?? '');
+    return moved ? [messageRecordToChatMessage(moved)] : inChannel;
+  }
+  const [{ sender_name, to }] = sameTime;
+  const certain = sameTime.every(
+    (m) => (m.sender_name === sender_name && m.to === to) || m.receivedVia !== 'both',
+  );
+  return certain ? texts : [];
+}
+
 function applyRoomPostDuplicateMerge(
   identityId: IdentityId,
   roomDup: ChatMessage,
@@ -553,6 +609,7 @@ function upsertMeshcoreMessageWithDedupInStore(
       incomingMessage: msg,
     });
     if (adoptChannelTimestamp) {
+      rememberMeshcoreMqttTime(identityId, msg.channel, crossDup.timestamp, canonicalId);
       moveMeshcoreRepliesToTime(identityId, msg.channel, crossDup.timestamp, msg.timestamp);
     }
     return { inserted: false, storeUpdated: true, message: merged, canonicalId };

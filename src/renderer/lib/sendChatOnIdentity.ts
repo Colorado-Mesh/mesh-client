@@ -51,7 +51,11 @@ import {
   addMeshcoreNodeContactToRadio,
   type MeshcoreRoomLoginPathSyncConn,
 } from './meshcoreRoomLoginPathSync';
-import { listChatMessagesFromStore } from './meshcoreStoreDedup';
+import {
+  currentMeshcoreReplyTo,
+  listChatMessagesFromStore,
+  pickedMeshcoreMessages,
+} from './meshcoreStoreDedup';
 import type { SendResult } from './protocols/Protocol';
 import { useRelayCoverageStore } from './relayCoverage/relayCoverageStore';
 import {
@@ -77,7 +81,9 @@ function persistMeshcoreOutboundRow(
   status: 'sending' | 'acked' | 'failed' | 'blocked',
   packetId?: number,
 ): void {
-  const chat = messageRecordToChatMessage({ ...record, status });
+  // The parent can have got the radio's time while this was sent.
+  const replyTo = currentMeshcoreReplyTo(identityId, record.channelIndex, record.replyTo);
+  const chat = messageRecordToChatMessage({ ...record, status, replyTo });
   chat.sender_id = myNodeNum;
   chat.sender_name = senderName;
   if (packetId != null) chat.packetId = packetId;
@@ -296,7 +302,9 @@ export function sendChatOnIdentity(
   request: ChatSendRequest,
   notices: ChatSendNotices = {},
 ): string | null | undefined {
-  const { text, channelIndex, destination, destinationHash, replyTo, retryOfStoreId } = request;
+  const { text, channelIndex, destination, destinationHash, retryOfStoreId } = request;
+  const replyChannel = destination != null ? -1 : channelIndex;
+  const replyTo = currentMeshcoreReplyTo(identityId, replyChannel, request.replyTo);
   // A lookup by id can miss (identity removed mid-send), whatever the record type says.
   const identity = useIdentityStore.getState().identities[identityId] as IdentityRecord | undefined;
   if (!identity) {
@@ -426,7 +434,12 @@ export function sendChatOnIdentity(
         channelIndex,
         destination,
         myNodeNum,
-        messages: listChatMessagesFromStore(identityId),
+        messages: pickedMeshcoreMessages(
+          identityId,
+          replyChannel,
+          request.replyTo,
+          listChatMessagesFromStore(identityId),
+        ),
         openWireCompat,
       })
     : { wireText: text, displayPayload: text };
