@@ -328,32 +328,6 @@ describe('a contact that the user removes', () => {
     expect(shown()).toEqual(['Hill', 'Valley']);
   });
 
-  it('that the radio did not remove stays hidden and is removed at the next sync', async () => {
-    const radio = new Radio(key(0x01), hill(), valley());
-    await connect(radio);
-    radio.nextRemove = () => Promise.reject(new Error('busy'));
-
-    await remove(HILL);
-    expect(pushAppToast).toHaveBeenCalledWith(
-      i18n.t('meshcore.errors.removeContactFailed'),
-      'warning',
-    );
-    radio.nextRemove = () => Promise.reject(new Error('busy'));
-    await refresh();
-    expect(radio.names()).toEqual(['Hill', 'Valley']);
-    expect(shown()).toEqual(['Valley']);
-
-    await refresh();
-    expect(radio.names()).toEqual(['Valley']);
-    expect(radio.removeRequests).toHaveLength(3);
-    expect(shown()).toEqual(['Valley']);
-
-    radio.contacts.push(hill());
-    await refresh();
-    expect(radio.names()).toEqual(['Valley', 'Hill']);
-    expect(shown()).toEqual(['Hill', 'Valley']);
-  });
-
   it('that the radio no longer had is not removed when it is added later', async () => {
     const radio = new Radio(key(0x01), hill(), valley());
     await connect(radio);
@@ -532,6 +506,35 @@ describe('a contact that the user removes', () => {
       },
     },
   ];
+
+  it.each(syncs)(
+    'that the radio did not remove is hidden and removed by $way',
+    async ({ sync }) => {
+      const radio = new Radio(key(0x01), hill(), valley());
+      await connect(radio);
+      radio.nextRemove = () => Promise.reject(new Error('busy'));
+
+      await remove(HILL);
+      expect(pushAppToast).toHaveBeenCalledWith(
+        i18n.t('meshcore.errors.removeContactFailed'),
+        'warning',
+      );
+      radio.nextRemove = () => Promise.reject(new Error('busy'));
+      await sync();
+      expect(radio.names()).toEqual(['Hill', 'Valley']);
+      expect(shown()).toEqual(['Valley']);
+
+      await sync();
+      expect(radio.names()).toEqual(['Valley']);
+      expect(radio.removeRequests).toHaveLength(3);
+      expect(shown()).toEqual(['Valley']);
+
+      radio.contacts.push(hill());
+      await sync();
+      expect(radio.names()).toEqual(['Valley', 'Hill']);
+      expect(shown()).toEqual(['Hill', 'Valley']);
+    },
+  );
 
   it.each(syncs)('in another program is saved as off the radio by $way', async ({ sync }) => {
     const radio = new Radio(key(0x01), hill(), valley());
