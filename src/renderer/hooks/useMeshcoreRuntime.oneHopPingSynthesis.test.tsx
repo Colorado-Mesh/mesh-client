@@ -1199,35 +1199,38 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     expect(known).toMatchObject({ pathBytes: HELD_2_BYTE.stored, successCount: 0 });
   });
 
-  it('a path just heard from the repeater wins over an older route', async () => {
-    useHashSize(2);
-    savedHops(1);
-    rememberRoute(HELD_2_BYTE.stored);
-    getContactsMock.mockResolvedValue([routeResetContact([])]);
-    answerTracesLikeFirmware([NEAR]);
-    const result = await connectConfiguredRuntime();
-    // An advert that came in over the near relay alone: flood route, one 2-byte hash.
-    const advert = new Uint8Array(2 + 2 + 32 + 4 + 64 + 1);
-    advert.set([(4 << 2) | 1, 0x41, 0x57, 0xa1]);
-    advert.set(FAR.pubKey, 4);
-    advert[104] = 0x02;
-    act(() => {
-      radioLink.emit?.(136, { lastSnr: 5, lastRssi: -60, raw: advert });
-    });
-    await waitFor(() => {
-      expect(result.current.rawPackets.some((p) => p.fromNodeId === FAR_NODE_ID)).toBe(true);
-    });
+  it.each([null, 0, 1])(
+    'a path just heard from the repeater wins over an older route, %s hops saved',
+    async (hops) => {
+      useHashSize(2);
+      savedHops(hops);
+      rememberRoute(HELD_2_BYTE.stored);
+      getContactsMock.mockResolvedValue([routeResetContact([])]);
+      answerTracesLikeFirmware([NEAR]);
+      const result = await connectConfiguredRuntime();
+      // An advert that came in over the near relay alone: flood route, one 2-byte hash.
+      const advert = new Uint8Array(2 + 2 + 32 + 4 + 64 + 1);
+      advert.set([(4 << 2) | 1, 0x41, 0x57, 0xa1]);
+      advert.set(FAR.pubKey, 4);
+      advert[104] = 0x02;
+      act(() => {
+        radioLink.emit?.(136, { lastSnr: 5, lastRssi: -60, raw: advert });
+      });
+      await waitFor(() => {
+        expect(result.current.rawPackets.some((p) => p.fromNodeId === FAR_NODE_ID)).toBe(true);
+      });
 
-    vi.useFakeTimers();
-    const ok = await pingFar(result);
+      vi.useFakeTimers();
+      const ok = await pingFar(result);
 
-    expect(sentWirePaths()).toEqual([
-      HELD_2_BYTE.ownPrefix,
-      FULL_KEY_ENTRY,
-      [0x57, 0xa1, 0x07, 0xc3, 0x57, 0xa1],
-    ]);
-    expect(ok).toBe(true);
-  });
+      expect(sentWirePaths()).toEqual([
+        HELD_2_BYTE.ownPrefix,
+        FULL_KEY_ENTRY,
+        [0x57, 0xa1, 0x07, 0xc3, 0x57, 0xa1],
+      ]);
+      expect(ok).toBe(true);
+    },
+  );
 
   it('a repeater in direct range whose route the radio reset is pinged by its own key', async () => {
     getContactsMock.mockResolvedValue([routeResetContact([0x57, 0x21])]);
