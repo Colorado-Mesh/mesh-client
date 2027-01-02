@@ -27,7 +27,11 @@ describe('a MeshCore reply to an older message of a person who wrote again', () 
   });
 
   /** Loads the thread as the app does when it starts, from rows without a radio number. */
-  async function load(where: 'channel' | 'direct', author: number): Promise<void> {
+  async function load(
+    where: 'channel' | 'direct',
+    author: number,
+    receivedVia?: 'mqtt',
+  ): Promise<void> {
     const texts: [sender: number, name: string, payload: string, parent?: number][] = [
       [CARL, 'Carl', 'one'],
       [CARL, 'Carl', 'two'],
@@ -47,6 +51,7 @@ describe('a MeshCore reply to an older message of a person who wrote again', () 
       reply_id: parent ?? null,
       reply_preview_text: parent == null ? null : 'one',
       reply_preview_sender: parent == null ? null : 'Carl',
+      received_via: receivedVia,
     }));
     vi.mocked(window.electronAPI.db.getMeshcoreIdentityHydration).mockResolvedValueOnce({
       contacts: [],
@@ -115,6 +120,14 @@ describe('a MeshCore reply to an older message of a person who wrote again', () 
       expect(savedQuotes()).toEqual([]);
     },
   );
+
+  it('goes to the newest message when it came only over MQTT and no radio is connected', async () => {
+    persistMeshcoreSelfNodeId(ME);
+    // Written on another client of this node: the app has only guessed what it answers.
+    await load('channel', ME, 'mqtt');
+
+    expect(showList(0).quotes(0)).toEqual(['two', 'two', 'two']);
+  });
 
   it.each([ME, 0])(
     'goes to the newest message when somebody else wrote it (own number %i)',

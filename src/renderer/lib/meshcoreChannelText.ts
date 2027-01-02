@@ -356,9 +356,7 @@ export function meshcoreChatMessagesForDisplay(
   const bySenderTime = [...messages].sort(
     (a, b) => a.timestamp - b.timestamp || compareMeshcoreDisplayTie(a, b),
   );
-  const repaired = repairMeshcoreDisplayMessages(orderMeshcoreDmsWithinSecond(bySenderTime), {
-    selfNodeId: opts.selfNodeId || loadPersistedMeshcoreSelfNodeId(),
-  });
+  const repaired = repairMeshcoreDisplayMessages(orderMeshcoreDmsWithinSecond(bySenderTime), opts);
   return orderMeshcoreDmsWithinSecond(
     repaired.sort((a, b) => compareChatReceiveOrder(a, b, compareMeshcoreDisplayTie)),
   );
@@ -1355,6 +1353,7 @@ function repairMeshcoreDisplayMessages(
   messages: readonly ChatMessage[],
   opts: MeshcoreDisplayRepairOpts = {},
 ): ChatMessage[] {
+  const lastSelfNodeId = opts.selfNodeId ? 0 : loadPersistedMeshcoreSelfNodeId();
   const prior: ChatMessage[] = [];
   const out: ChatMessage[] = [];
   for (const msg of messages) {
@@ -1365,7 +1364,10 @@ function repairMeshcoreDisplayMessages(
     }
     let next = repairMeshcoreReplyPreviewFromParent(msg, prior);
     next = repairMeshcoreBracketMessage(next, prior);
-    next = refreshMeshcoreReplyParent(next, prior, opts.selfNodeId);
+    // Not the last radio for a row that came only over MQTT: another client of the node may have
+    // written it, and then its parent is a guess.
+    const ownNodeId = opts.selfNodeId || (next.receivedVia === 'mqtt' ? 0 : lastSelfNodeId);
+    next = refreshMeshcoreReplyParent(next, prior, ownNodeId);
     next = meshcorePromoteEmojiOnlyReplyToTapback(next);
     prior.push(next);
     out.push(next);
