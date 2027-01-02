@@ -24,6 +24,7 @@ import {
   isBleScanBusyErrorMessage,
 } from './reticulum/reticulumBleAdapterLease';
 import { getReticulumBleBondDesyncActive } from './reticulum/reticulumBleBondDesync';
+import { noteChosenPort, noteSavedPortAsChosen, saveOpenedSerialPort } from './serialChosenPort';
 import {
   beginExclusiveSerialClaim,
   getLastClaimedSerialPort,
@@ -285,6 +286,7 @@ export async function createConnection(
         endSerialClaim = end;
         try {
           await releaseConflictingSerialSessionsUnlocked('meshtastic', p);
+          noteChosenPort('meshtastic', p);
           await closeSerialPortIfOpen(p);
         } catch (err) {
           endSerialClaim();
@@ -459,7 +461,8 @@ export async function reconnectSerial(
     `[connection] reconnectSerial: getPorts returned ${ports.length} port(s), lastPortId=${lastPortId ?? 'none'}`,
   );
   // A click on a saved radio means the one picked last, which may not have answered yet.
-  const isByTheApp = opts?.reopen || isProtocolSerialRfAutoConnectInFlight('meshtastic');
+  const isAppStart = isProtocolSerialRfAutoConnectInFlight('meshtastic');
+  const isByTheApp = opts?.reopen || isAppStart;
   let port: SerialPort;
   try {
     port = selectGrantedSerialPort(
@@ -486,7 +489,8 @@ export async function reconnectSerial(
       port,
       async () => {
         await closeSerialPortIfOpen(port);
-        persistSerialPortIdentity(port);
+        if (isAppStart) noteSavedPortAsChosen('meshtastic', ports);
+        else saveOpenedSerialPort('meshtastic', port, opts);
         console.debug(
           `[connection] reconnectSerial: using port portId=${(port as SerialPort & { portId?: string }).portId ?? 'none'} usbVendor=${port.getInfo().usbVendorId ?? 'n/a'} usbProduct=${port.getInfo().usbProductId ?? 'n/a'}`,
         );

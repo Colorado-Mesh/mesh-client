@@ -31,6 +31,7 @@ import {
 } from '../lib/protocolRfAutoConnectGate';
 import { ensureMeshcomProtocolLoaded } from '../lib/protocols/meshcomProtocolLoader';
 import { rfMaxReconnectAttemptsForTransport } from '../lib/rfReconnectShared';
+import { resetSerialDeliveryHealthForTests } from '../lib/serialDeliveryHealth';
 import {
   getRegisteredSerialDisconnectTargets,
   routeSerialServiceDisconnect,
@@ -145,6 +146,8 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
   beforeEach(async () => {
     localStorage.clear();
     resetSerialClaimStateForTests();
+    // A wake in the test before this one makes the app reopen each link that is quiet for long.
+    resetSerialDeliveryHealthForTests();
     // Left from an earlier use of a USB radio.
     localStorage.setItem(LAST_SERIAL_PORT_KEY, 'an earlier port');
     radio1 = new UsbRadio('radio 1', 0x1001);
@@ -1053,12 +1056,20 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
       granted = new Set([radio1, radio2]);
     }
 
-    async function startApp(): Promise<void> {
-      for (const protocol of [first, second]) {
+    async function startApp(order: readonly Protocol[] = [first, second]): Promise<void> {
+      for (const protocol of order) {
         const connect = await atAppStart(protocol);
         await runUntil(() => connect() !== 'pending');
       }
       await advance(3_000);
+    }
+
+    async function expectClickOpensRadioOfSecond(): Promise<void> {
+      const row = await automatic(second);
+      await runUntil(() => row() !== 'pending');
+
+      expect(row()).toBe('connected');
+      expect(getSerialOpenHold(second)).toBe(radio2);
     }
 
     beforeEach(async () => {
@@ -1115,6 +1126,48 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
 
       expect(getSerialOpenHold(first)).toBe(radio1);
     });
+
+    it.each(['', ', also when its link was lost since'])(
+      `a click on the saved radio of ${second} opens that, not the one that ${first} has opened%s`,
+      async (since) => {
+        await startApp([second, first]);
+        if (since) {
+          pullCable(radio1);
+          await advance(30_000);
+        }
+        expect(getSerialOpenHold(first)).toBe(radio1);
+
+        await expectClickOpensRadioOfSecond();
+
+        expect(getSerialOpenHold(first)).toBe(radio1);
+      },
+    );
+
+    it(`a click on a saved radio opens the one that ${second} has opened again since`, async () => {
+      await startApp();
+      await connectTo(first, new UsbRadio('radio 3', 0x1003));
+      pullCable(radio2);
+      await advance(30_000);
+      await disconnect(second);
+
+      await expectClickOpensRadioOfSecond();
+    });
+
+    it('an unplug of the radio that was picked last ends no link of another one', async () => {
+      const last = new UsbRadio('radio 3', 0x1003);
+      granted.add(last);
+      persistSerialPortIdentity(last.asPort());
+      await startApp();
+      const opens = [radio1, radio2].map((radio) => vi.spyOn(radio, 'open'));
+
+      granted.delete(last);
+      pullCable(last);
+      await advance(10_000);
+
+      for (const open of opens) expect(open).not.toHaveBeenCalled();
+      expect(getSerialOpenHold(first)).toBe(radio1);
+      expect(getSerialOpenHold(second)).toBe(radio2);
+    });
   });
 
   it.each([
@@ -1142,6 +1195,34 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
 
       expect(row()).toBe('connected');
       expect(getSerialOpenHold(protocol)).toBe(radio2);
+    },
+  );
+
+  it.each([
+    { lender: 'meshcore', taker: 'meshtastic', user: 'meshtastic' },
+    { lender: 'meshtastic', taker: 'meshcom', user: 'meshcore' },
+  ] as const)(
+    'a click on a saved radio of $user does not open the one that $lender got back from $taker',
+    async ({ lender, taker, user }) => {
+      await connectTo(lender, radio1);
+      if (user === taker) await connectTo(user, radio2);
+      radio1.broken = true;
+      const connect = await overUsb(taker, radio1);
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      radio1.broken = false;
+      await runUntil(() => getSerialOpenHold(lender) === radio1);
+      if (user !== taker) {
+        await connectTo(user, radio2);
+        pullCable(radio1);
+        await advance(30_000);
+      }
+
+      const row = await automatic(user);
+      await runUntil(() => row() !== 'pending');
+
+      expect(row()).toBe('connected');
+      expect(getSerialOpenHold(user)).toBe(radio2);
     },
   );
 

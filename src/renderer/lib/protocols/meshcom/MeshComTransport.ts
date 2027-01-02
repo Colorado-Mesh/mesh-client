@@ -15,13 +15,13 @@ import { encodeMeshcomBleCommand, MESHCOM_BLE_HELLO } from '../../meshcom/meshco
 import { encodeMeshcomSerialLine } from '../../meshcom/meshcomSerial';
 import { runMeshcomTcpAuth } from '../../meshcom/meshcomTcpAuth';
 import { createSerializedWritableStream } from '../../meshtastic/meshtasticTransportLossDetection';
+import { saveOpenedSerialPort } from '../../serialChosenPort';
 import { noteSerialTransportLoss } from '../../serialDeliveryHealth';
 import {
   logLoraSerialConnectedSnapshot,
   withExclusiveSerialPortClaim,
 } from '../../serialPortClaim';
 import { openSerialPortWithTimeout } from '../../serialPortRecovery';
-import { persistSerialPortIdentity } from '../../serialPortSignature';
 import type { TransportParams } from '../../types';
 
 export type MeshComTransportKind = 'udp' | 'tcp' | 'netconsole' | 'serial' | 'ble';
@@ -418,7 +418,7 @@ class WebSerialMeshComConnection implements MeshComConnection {
         // A radio picked once more, or opened again after a wake that its USB link survived.
         await closeMeshcomSerialConnection(port);
         await closeSerialPortIfOpen(port);
-        persistSerialPortIdentity(port);
+        saveOpenedSerialPort('meshcom', port);
         try {
           await openSerialPortWithTimeout(port, MESHCOM_SERIAL_BAUD, 'MeshCom serial open');
         } catch (err) {

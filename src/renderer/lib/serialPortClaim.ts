@@ -6,6 +6,7 @@ import {
   isProtocolRfAutoConnectCancelled,
   isProtocolSerialRfAutoConnectInFlight,
 } from './protocolRfAutoConnectGate';
+import { resetChosenPortsForTests } from './serialChosenPort';
 import { closeReplacedLinksOn, runSerialClaimPeerRelease } from './serialClaimPeerRelease';
 import { getRegisteredSerialDisconnectTargets } from './serialDisconnectRouter';
 import { closeSerialPortIfOpen, forgetGrantedSerialPortBestEffort } from './serialPortRecovery';
@@ -619,6 +620,7 @@ export function cancelAllLoraRfAutoConnect(): void {
 export function resetSerialClaimStateForTests(): void {
   lastSerialClaimAttempt = null;
   lastClaimedPorts.clear();
+  resetChosenPortsForTests();
   serialClaimInFlight = null;
   serialClaimChain = Promise.resolve();
   serialOpenHolds.clear();

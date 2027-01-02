@@ -23,6 +23,7 @@ import { createSerializedWritableStream } from '../../meshtastic/meshtasticTrans
 import { parseTcpAddress } from '../../parseTcpAddress';
 import { isProtocolSerialRfAutoConnectInFlight } from '../../protocolRfAutoConnectGate';
 import { getReticulumBleBondDesyncActive } from '../../reticulum/reticulumBleBondDesync';
+import { noteSavedPortAsChosen, saveOpenedSerialPort } from '../../serialChosenPort';
 import {
   getLastClaimedSerialPort,
   logLoraSerialConnectedSnapshot,
@@ -31,7 +32,6 @@ import {
 import { openSerialPortWithTimeout } from '../../serialPortRecovery';
 import {
   isAmbiguousSerialPortMatchError,
-  persistSerialPortIdentity,
   selectGrantedSerialPort,
 } from '../../serialPortSignature';
 import {
@@ -523,7 +523,6 @@ export function patchMeshcoreWebSerialWritable(
 }
 
 async function openSerialPort(port: SerialPort): Promise<Connection> {
-  persistSerialPortIdentity(port);
   try {
     await openSerialPortWithTimeout(port, 115200, 'MeshCore serial open');
   } catch (err) {
@@ -546,6 +545,7 @@ async function connectSerial(): Promise<Connection> {
   const port = await navigator.serial.requestPort();
   return withExclusiveSerialPortClaim('meshcore', port, async () => {
     await closeSerialPortIfOpen(port);
+    saveOpenedSerialPort('meshcore', port);
     return openSerialPort(port);
   });
 }
@@ -560,7 +560,8 @@ export async function reconnectMeshcoreSerial(
   }
   const ports = await navigator.serial.getPorts();
   // A click on a saved radio means the one picked last, which may not have answered yet.
-  const isByTheApp = opts?.reopen || isProtocolSerialRfAutoConnectInFlight('meshcore');
+  const isAppStart = isProtocolSerialRfAutoConnectInFlight('meshcore');
+  const isByTheApp = opts?.reopen || isAppStart;
   let port: SerialPort;
   try {
     port = selectGrantedSerialPort(
@@ -583,6 +584,8 @@ export async function reconnectMeshcoreSerial(
     port,
     async () => {
       await closeSerialPortIfOpen(port);
+      if (isAppStart) noteSavedPortAsChosen('meshcore', ports);
+      else saveOpenedSerialPort('meshcore', port, opts);
       return openSerialPort(port);
     },
     opts,

@@ -1,3 +1,4 @@
+import { isOtherThanChosen } from './serialChosenPort';
 import { serialPortMatchesPersistedIdentity } from './serialPortRecovery';
 import type { MeshProtocol } from './types';
 
@@ -76,7 +77,9 @@ export function routeSerialServiceDisconnect(port: SerialPort): void {
     if (open != null && open === port && tryNotify(target)) return;
   }
 
-  for (const target of serialDisconnectTargets.values()) {
+  // Maybe a new port object. A link that the app has opened by itself can be to another radio.
+  for (const [protocol, target] of serialDisconnectTargets) {
+    if (isOtherThanChosen(protocol, target?.getOpenSerialPort?.() ?? null)) continue;
     if (tryNotify(target)) return;
   }
 }
