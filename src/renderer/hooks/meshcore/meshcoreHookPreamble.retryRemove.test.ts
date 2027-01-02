@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MeshCoreContactRaw } from '../../lib/meshcore/meshcoreHookTypes';
+import { getMeshcoreContacts } from '../../lib/meshcore/meshcoreInitContacts';
 import {
   clearMeshcoreLocallyDeletedContact,
   isMeshcoreLocallyDeletedContact,
@@ -34,6 +35,16 @@ function contact(seed: number): MeshCoreContactRaw {
     flags: 0,
   };
 }
+
+/** The list that the app gets from a radio without contacts. */
+const emptyList = () =>
+  getMeshcoreContacts({
+    on: (_event, cb) => {
+      cb({ count: 0 });
+    },
+    off: vi.fn(),
+    getContacts: () => Promise.resolve([]),
+  });
 
 /** What the app does when the user removes a contact. */
 function removeInApp(nodeId: number, radioId?: number): void {
@@ -145,7 +156,7 @@ describe('retryRadioRemoveDeletedContacts', () => {
 
   it('means the radio that synced last when none is connected', async () => {
     const conn = radioThatRemoves();
-    await retryRadioRemoveDeletedContacts(conn, [], listNow());
+    await retryRadioRemoveDeletedContacts(conn, await emptyList(), listNow());
     removeInApp(deletedId);
 
     await retryRadioRemoveDeletedContacts(conn, [deleted], listNow(OTHER_RADIO));
@@ -161,7 +172,7 @@ describe('retryRadioRemoveDeletedContacts', () => {
     removeInApp(deletedId, radioId);
     const conn = radioThatRemoves();
 
-    await retryRadioRemoveDeletedContacts(conn, [], listNow());
+    await retryRadioRemoveDeletedContacts(conn, await emptyList(), listNow());
     await retryRadioRemoveDeletedContacts(conn, [deleted], listNow());
 
     expect(conn.removeContact).not.toHaveBeenCalled();
@@ -174,7 +185,7 @@ describe('retryRadioRemoveDeletedContacts', () => {
     removeInApp(deletedId, RADIO);
     const conn = radioThatRemoves();
 
-    await retryRadioRemoveDeletedContacts(conn, [], list());
+    await retryRadioRemoveDeletedContacts(conn, await emptyList(), list());
     await retryRadioRemoveDeletedContacts(conn, [deleted], listNow());
 
     expect(conn.removeContact).toHaveBeenCalledTimes(1);

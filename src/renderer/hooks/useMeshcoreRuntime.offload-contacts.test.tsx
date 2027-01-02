@@ -77,8 +77,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
     constructor(port: unknown) {
       touch(port);
     }
-    on() {
-      return undefined;
+    private listStart: (start: { count: number }) => void = () => {};
+    on(event: string | number, cb: (start: { count: number }) => void) {
+      if (event === 2) this.listStart = cb;
     }
     off() {
       return undefined;
@@ -91,7 +92,11 @@ vi.mock('@liamcottle/meshcore.js', () => {
     }
     close = vi.fn().mockResolvedValue(undefined);
     getSelfInfo = getSelfInfoMock;
-    getContacts = getContactsMock;
+    getContacts = async () => {
+      const contacts = (await getContactsMock()) as unknown[];
+      this.listStart({ count: contacts.length });
+      return contacts;
+    };
     removeContact = removeContactMock;
     getChannels = vi
       .fn()

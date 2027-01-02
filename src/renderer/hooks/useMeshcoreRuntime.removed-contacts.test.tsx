@@ -42,6 +42,8 @@ class Radio {
   removeRequests: string[] = [];
   /** How it answers the next Remove; by default it removes the contact. */
   nextRemove: (() => Promise<void>) | null = null;
+  /** The name of a contact that gets lost on the way to the app. */
+  lost: string | null = null;
   contacts: RadioContact[];
 
   constructor(
@@ -52,7 +54,7 @@ class Radio {
   }
 
   getContacts(): Promise<RadioContact[]> {
-    return Promise.resolve([...this.contacts]);
+    return Promise.resolve(this.contacts.filter((c) => c.advName !== this.lost));
   }
 
   removeContact(publicKey: Uint8Array): Promise<void> {
@@ -109,7 +111,10 @@ vi.mock('@liamcottle/meshcore.js', () => {
         txPower: 22,
         radioFreq: 902_000_000,
       });
-    getContacts = () => plugged.getContacts();
+    getContacts = () => {
+      this.emit(2, { count: plugged.contacts.length });
+      return plugged.getContacts();
+    };
     removeContact = (publicKey: Uint8Array) => plugged.removeContact(publicKey);
     getChannels = () =>
       Promise.resolve([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);
@@ -499,5 +504,53 @@ describe('a contact that the user removes', () => {
 
     expect(shown()).toEqual(['Valley']);
     expect(rows.rows.has(HILL)).toBe(false);
+  });
+
+  it('is still removed later after a list that lost it', async () => {
+    const radio = new Radio(key(0x01), hill(), valley());
+    await connect(radio);
+    await disconnect();
+    await remove(HILL);
+
+    radio.lost = 'Hill';
+    await connect(radio);
+    expect(radio.names()).toEqual(['Hill', 'Valley']);
+    radio.lost = null;
+    await refresh();
+
+    expect(radio.names()).toEqual(['Valley']);
+  });
+
+  const syncs = [
+    { way: 'a contact refresh', sync: () => refresh() },
+    { way: 'a chat sync', sync: () => act(() => app.current.syncRadioChats()) },
+    {
+      way: 'a new connection',
+      sync: async () => {
+        await disconnect();
+        await connect(plugged);
+      },
+    },
+  ];
+
+  it.each(syncs)('in another program is saved as off the radio by $way', async ({ sync }) => {
+    const radio = new Radio(key(0x01), hill(), valley());
+    await connect(radio);
+    radio.contacts = [valley()];
+
+    await sync();
+
+    expect(rows.rows.get(HILL)?.on_radio).toBe(0);
+    expect(rows.rows.get(VALLEY)?.on_radio).toBe(1);
+  });
+
+  it.each(syncs)('is not mixed up with one that gets lost in $way', async ({ sync }) => {
+    const radio = new Radio(key(0x01), hill(), valley());
+    await connect(radio);
+    radio.lost = 'Hill';
+
+    await sync();
+
+    expect(rows.rows.get(HILL)?.on_radio).toBe(1);
   });
 });

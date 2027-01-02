@@ -37,7 +37,11 @@ vi.mock('@liamcottle/meshcore.js', () => {
       txPower: 22,
       radioFreq: 902_000_000,
     });
-    getContacts = getContactsMock;
+    getContacts = async () => {
+      const contacts = (await getContactsMock()) as unknown[];
+      this.emit(2, { count: contacts.length });
+      return contacts;
+    };
     getChannels = getChannelsMock;
     deleteChannel = deleteChannelMock;
     deviceQuery = vi.fn().mockResolvedValue({

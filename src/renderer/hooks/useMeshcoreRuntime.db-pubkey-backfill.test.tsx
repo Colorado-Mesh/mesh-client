@@ -59,7 +59,11 @@ vi.mock('@liamcottle/meshcore.js', () => {
     }
     close = vi.fn().mockResolvedValue(undefined);
     getSelfInfo = getSelfInfoMock;
-    getContacts = getContactsMock;
+    getContacts = async () => {
+      const contacts = (await getContactsMock()) as unknown[];
+      this.emit(2, { count: contacts.length });
+      return contacts;
+    };
     getChannels = vi
       .fn()
       .mockResolvedValue([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);

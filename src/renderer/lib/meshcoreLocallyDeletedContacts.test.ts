@@ -88,7 +88,7 @@ describe('meshcoreLocallyDeletedContacts', () => {
 
   it('remembers a Remove for the radio of its mesh profile across a restart, until it is done', () => {
     setMeshProfileState({ activeProfileId: 'travel' });
-    finishMeshcoreContactList(meshcoreContactListOrigin(0x99), 'travel');
+    finishMeshcoreContactList(meshcoreContactListOrigin(0x99), true, 'travel');
     restart();
     markMeshcoreLocallyDeletedContact(0x11);
     requestMeshcoreRadioRemove(0x11);

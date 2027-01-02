@@ -214,11 +214,12 @@ export function finishMeshcoreRadioRemove(
 }
 
 /**
- * Call it after the contacts of a list were checked. A Remove that is left from before the list is
- * for a contact that this radio does not have.
+ * Call it after the contacts of a list were checked. A Remove that is left from before a complete
+ * list is for a contact that this radio does not have.
  */
 export function finishMeshcoreContactList(
   list: MeshcoreContactListOrigin,
+  complete: boolean,
   profileId: MeshProfileId | null,
 ): void {
   const removes = radioRemovesOf(profileId);
@@ -226,7 +227,7 @@ export function finishMeshcoreContactList(
     const [radioId, nodeId] = entry.split(':').map(Number);
     const ofThisRadio = radioId === list.radioId || radioId === 0;
     const removedLater = (removedAt.get(nodeId) ?? 0) > list.requestedAt;
-    if (ofThisRadio && !removedLater) removes.pending.delete(entry);
+    if (complete && ofThisRadio && !removedLater) removes.pending.delete(entry);
   }
   removes.lastRadio = list.radioId;
   saveRadioRemoves(profileId);

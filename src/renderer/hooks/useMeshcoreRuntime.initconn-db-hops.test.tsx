@@ -76,19 +76,22 @@ vi.mock('@liamcottle/meshcore.js', () => {
     }
     close = vi.fn().mockResolvedValue(undefined);
     getSelfInfo = getSelfInfoMock;
-    getContacts = vi.fn().mockResolvedValue([
-      {
-        publicKey: REMOTE_PUBKEY,
-        type: 2,
-        advName: 'RemoteInit',
-        lastAdvert: 1_700_000_000,
-        advLat: 0,
-        advLon: 0,
-        flags: 0,
-        outPathLen: 0,
-        outPath: new Uint8Array([REMOTE_PUBKEY[0], 0, 0]),
-      },
-    ]);
+    getContacts = vi.fn().mockImplementation(() => {
+      this.emit(2, { count: 1 });
+      return Promise.resolve([
+        {
+          publicKey: REMOTE_PUBKEY,
+          type: 2,
+          advName: 'RemoteInit',
+          lastAdvert: 1_700_000_000,
+          advLat: 0,
+          advLon: 0,
+          flags: 0,
+          outPathLen: 0,
+          outPath: new Uint8Array([REMOTE_PUBKEY[0], 0, 0]),
+        },
+      ]);
+    });
     getChannels = vi
       .fn()
       .mockResolvedValue([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);

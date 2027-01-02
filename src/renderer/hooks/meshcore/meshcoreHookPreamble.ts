@@ -15,6 +15,7 @@ import type {
   MeshcoreContactDbRow,
   MeshCoreContactRaw,
 } from '../../lib/meshcore/meshcoreHookTypes';
+import { isCompleteMeshcoreContactList } from '../../lib/meshcore/meshcoreInitContacts';
 import {
   getMeshcorePubKey,
   registerMeshcorePubKey,
@@ -1306,19 +1307,19 @@ export async function removeMeshcoreContactFromRadio(
 }
 
 /**
- * Compares a complete contact list of a radio with the contacts that the user removed, and returns
+ * Compares a contact list of a radio with the contacts that the user removed, and returns
  * the contacts that are on the radio. A Remove that did not reach this radio yet is passed on, once
  * it worked never again. A removed contact that the radio lists after that was added again: it is
  * shown again.
  */
 export async function retryRadioRemoveDeletedContacts(
   conn: Pick<MeshCoreConnection, 'removeContact'>,
-  contacts: MeshCoreContactRaw[],
+  contactsRaw: MeshCoreContactRaw[],
   list: MeshcoreContactListOrigin,
 ): Promise<MeshCoreContactRaw[]> {
   const { activeProfileId } = getMeshProfileState();
   const kept: MeshCoreContactRaw[] = [];
-  for (const c of contacts) {
+  for (const c of contactsRaw.map(meshcoreContactRawFromDevice)) {
     const id = pubkeyToNodeId(c.publicKey);
     const check = checkListedMeshcoreContact(id, list, activeProfileId);
     if (check === 'stale') continue;
@@ -1340,6 +1341,6 @@ export async function retryRadioRemoveDeletedContacts(
     }
     kept.push(c);
   }
-  finishMeshcoreContactList(list, activeProfileId);
+  finishMeshcoreContactList(list, isCompleteMeshcoreContactList(contactsRaw), activeProfileId);
   return kept;
 }

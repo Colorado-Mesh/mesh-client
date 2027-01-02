@@ -239,6 +239,7 @@ import type {
 } from '../lib/meshcore/meshcoreHookTypes';
 import {
   fetchMeshcoreContactsForInit,
+  isCompleteMeshcoreContactList,
   MeshcoreContactsStallError,
   MeshcoreContactsTimeoutError,
 } from '../lib/meshcore/meshcoreInitContacts';
@@ -4295,22 +4296,23 @@ export function useMeshcoreRuntime() {
         let previousNodesBaseline = meshcorePreviousNodesBaselineForBuild();
         let newNodes = previousNodesBaseline;
         if (contactsDumpOk) {
-          try {
-            await window.electronAPI.db.markAllMeshcoreContactsOffRadio(
-              meshcoreDbIdentityId(identityId),
-            );
-          } catch (e) {
-            console.warn(
-              'mcL1214 [useMeshcoreRuntime] initConn markAllMeshcoreContactsOffRadio failed ' +
-                errLikeToLogString(e),
-            );
+          if (isCompleteMeshcoreContactList(contactsRaw)) {
+            try {
+              await window.electronAPI.db.markAllMeshcoreContactsOffRadio(
+                meshcoreDbIdentityId(identityId),
+              );
+            } catch (e) {
+              console.warn(
+                'mcL1214 [useMeshcoreRuntime] initConn markAllMeshcoreContactsOffRadio failed ' +
+                  errLikeToLogString(e),
+              );
+            }
           }
           assertInitConnStillLive();
-          const contacts = await retryRadioRemoveDeletedContacts(
-            conn,
-            contactsRaw.map(meshcoreContactRawFromDevice),
-            { ...contactList, radioId: myNodeId },
-          );
+          const contacts = await retryRadioRemoveDeletedContacts(conn, contactsRaw, {
+            ...contactList,
+            radioId: myNodeId,
+          });
           assertInitConnStillLive();
           initOnRadioContactCount = contacts.length;
           setMeshcoreContactsForTelemetry(contacts);
@@ -6859,11 +6861,7 @@ export function useMeshcoreRuntime() {
 
         const contactsRaw = await readChatContacts(conn, generation);
         assertCurrent();
-        const contacts = await retryRadioRemoveDeletedContacts(
-          conn,
-          contactsRaw.map(meshcoreContactRawFromDevice),
-          contactList,
-        );
+        const contacts = await retryRadioRemoveDeletedContacts(conn, contactsRaw, contactList);
         assertCurrent();
         setMeshcoreContactsForTelemetry(contacts);
         setMeshcoreRadioContactsLoaded(true);
@@ -6878,7 +6876,9 @@ export function useMeshcoreRuntime() {
           deferPathHistory: true,
           assertCurrent,
           awaitPersistence: true,
-          radioSnapshotBefore,
+          radioSnapshotBefore: isCompleteMeshcoreContactList(contactsRaw)
+            ? radioSnapshotBefore
+            : undefined,
         });
         applyMeshcoreNodesToUi(newNodes);
         const identityId = meshcoreIdentityIdRef.current;
@@ -6936,7 +6936,7 @@ export function useMeshcoreRuntime() {
         );
         const contacts = await retryRadioRemoveDeletedContacts(
           conn,
-          snapshot.contacts.map(meshcoreContactRawFromDevice),
+          snapshot.contacts,
           contactList,
         );
         assertCurrent();
@@ -6950,7 +6950,9 @@ export function useMeshcoreRuntime() {
           deferPathHistory: true,
           assertCurrent,
           awaitPersistence: true,
-          radioSnapshotBefore,
+          radioSnapshotBefore: isCompleteMeshcoreContactList(snapshot.contacts)
+            ? radioSnapshotBefore
+            : undefined,
         });
         assertCurrent();
         applyMeshcoreNodesToUi(merged);
