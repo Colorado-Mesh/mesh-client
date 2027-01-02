@@ -11,6 +11,7 @@ import { useNodeStore } from '../../stores/nodeStore';
 import { usePositionHistoryStore } from '../../stores/positionHistoryStore';
 import { errLikeToLogString } from '../errLikeToLogString';
 import { shouldPreserveStaticGpsForSelfNode } from '../gpsSource';
+import { getIdentityNode } from '../identityStoreReads';
 import { loadPersistedMeshcoreSelfNodeId } from '../meshcoreLastSelfNodeId';
 import {
   shouldApplyMeshcoreContact,
@@ -96,7 +97,7 @@ export function isOtherMeshcoreContactKey(
   );
 }
 
-/** Saves whether the radio has a contact. The list of the radio fills in the rest of the row. */
+/** Saves whether the radio has a contact. A new row gets what the app heard of the contact. */
 export async function saveMeshcoreContactOnRadio(
   identityId: IdentityId,
   nodeId: number,
@@ -108,13 +109,24 @@ export async function saveMeshcoreContactOnRadio(
   const row = await window.electronAPI.db.getMeshcoreContactById(identityId, nodeId);
   if (isOtherMeshcoreContactKey(row?.public_key, publicKeyHex)) return;
   if (row?.on_radio === on_radio || !shouldApplyMeshcoreContact(nodeId)) return;
+  const node = getIdentityNode(identityId, nodeId);
   await window.electronAPI.db.saveMeshcoreContact({
     identity_id: identityId,
     node_id: nodeId,
     public_key: publicKeyHex,
     // The database then refuses another key too; it takes a placeholder for one.
     create_only: !meshcoreIsSyntheticPlaceholderPubKeyHex(row?.public_key ?? ''),
-    contact_type: meshcoreContactTypeFromHwModel(hwModel ?? ''),
+    // Without them the database saves 0 for both.
+    contact_type: row?.contact_type || meshcoreContactTypeFromHwModel(hwModel ?? ''),
+    contact_flags: row?.contact_flags,
+    ...(row
+      ? {}
+      : {
+          adv_name: rememberedMeshcoreLiveAdvertName(nodeId),
+          last_advert: node?.last_heard,
+          adv_lat: node?.latitude,
+          adv_lon: node?.longitude,
+        }),
     on_radio,
   });
 }
@@ -185,12 +197,13 @@ export function persistMeshcoreNodeInfoAfterAdvert(
     usePositionHistoryStore.getState().recordPosition(nodeId, latDeg, lonDeg);
   }
 
+  const contactType = opts?.contactType ?? event.contactType;
   const built = meshcoreMinimalNodeFromAdvertEvent(publicKey, {
     nowSec,
     advLat: latDeg != null && latDeg !== 0 ? Math.round(latDeg * MESHCORE_COORD_SCALE) : undefined,
     advLon: lonDeg != null && lonDeg !== 0 ? Math.round(lonDeg * MESHCORE_COORD_SCALE) : undefined,
     lastAdvert: rawAdvertSec,
-    contactType: opts?.contactType,
+    contactType,
     advName: event.longName,
   });
 
@@ -235,9 +248,11 @@ export function persistMeshcoreNodeInfoAfterAdvert(
   const persistAdvName = persistableMeshcoreAdvertName(event.longName, nodeId);
   rememberMeshcoreLiveAdvertName(nodeId, persistAdvName);
   const existingHw = existingRecord.hwModel;
-  if (opts?.contactType != null && Number.isFinite(opts.contactType)) {
-    const newHw = CONTACT_TYPE_LABELS[Math.floor(opts.contactType)] ?? 'Unknown';
+  let hwModel = existingHw;
+  if (contactType != null && Number.isFinite(contactType)) {
+    const newHw = CONTACT_TYPE_LABELS[Math.floor(contactType)] ?? 'Unknown';
     const merged = mergeHwModelOnContactUpdate(existingHw, newHw);
+    hwModel = merged;
     if (merged !== existingHw) {
       const mergedType = meshcoreContactTypeFromHwModel(merged);
       if (mergedType !== undefined) {
@@ -261,7 +276,7 @@ export function persistMeshcoreNodeInfoAfterAdvert(
         identityId,
         nodeId,
         bytesToHex(publicKey),
-        existingHw,
+        hwModel,
         event.onRadio,
       );
     })

@@ -323,6 +323,17 @@ export interface SavedNode {
 }
 
 /** Result of `db:migrateMeshtasticNodeNum` (node renumbered with the same public key). */
+/** One row of `meshcore_contacts`: what the app reads of it for a single contact. */
+export interface SavedMeshcoreContact {
+  node_id: number;
+  public_key: string;
+  on_radio: number | null;
+  adv_name?: string | null;
+  contact_type?: number | null;
+  contact_flags?: number | null;
+  favorited?: number | null;
+}
+
 export interface MigrateMeshtasticNodeNumResult {
   migrated: boolean;
   messagesUpdated: number;
@@ -1303,11 +1314,7 @@ export interface ElectronAPI {
     getMeshcoreContactById: (
       identityId: string | null,
       nodeId: number,
-    ) => Promise<{
-      node_id: number;
-      public_key: string;
-      on_radio: number;
-    } | null>;
+    ) => Promise<SavedMeshcoreContact | null>;
     updateMeshcoreContactNickname: (
       identityId: string,
       nodeId: number,

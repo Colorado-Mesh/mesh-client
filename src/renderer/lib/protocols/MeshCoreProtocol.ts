@@ -495,6 +495,7 @@ class MeshCoreProtocol implements Protocol {
   ): DomainEvent[] {
     const d = raw as {
       publicKey: Uint8Array;
+      type?: number;
       advLat?: number;
       advLon?: number;
       lastAdvert?: number;
@@ -517,6 +518,8 @@ class MeshCoreProtocol implements Protocol {
           lastHeardAt: d.lastAdvert,
           publicKey: d.publicKey,
           onRadio,
+          // Type 0 means that the advert does not say.
+          contactType: d.type || undefined,
         },
       },
     ];
@@ -642,6 +645,7 @@ class MeshCoreProtocol implements Protocol {
     return this.decodeAdvert(
       {
         publicKey: d.publicKey,
+        type: d.type,
         advLat: d.advLat,
         advLon: d.advLon,
         lastAdvert: d.lastAdvert,

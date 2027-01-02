@@ -325,6 +325,21 @@ describe('MeshCoreProtocol.subscribe', () => {
     teardown();
   });
 
+  it.each([
+    { title: 'passes the contact type of a new advert (138) on', type: 2, contactType: 2 },
+    { title: 'does not take type 0 for a contact type', type: 0, contactType: undefined },
+  ])('$title', ({ type, contactType }) => {
+    const conn = mockMeshCoreConnection();
+    const events: DomainEvent[] = [];
+    const teardown = meshcoreProtocol.subscribe(conn, (e) => events.push(e));
+    conn.emit(138, { publicKey: Uint8Array.from({ length: 32 }, (_, i) => i + 1), type });
+    expect(events[0]).toEqual({
+      type: 'node_info',
+      payload: expect.objectContaining({ contactType }),
+    });
+    teardown();
+  });
+
   it('emits meshcore_dm_ack on hop ACK (130)', () => {
     const conn = mockMeshCoreConnection();
     const events: DomainEvent[] = [];

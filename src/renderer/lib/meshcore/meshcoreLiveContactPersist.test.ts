@@ -128,6 +128,14 @@ describe('meshcoreLiveContactPersist', () => {
     );
   });
 
+  it('inserts a removed contact that is heard again with the type of the advert', () => {
+    markMeshcoreLocallyDeletedContact(NODE_ID);
+    persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent({ onRadio: false, contactType: 2 }));
+    expect(window.electronAPI.db.saveMeshcoreContact).toHaveBeenCalledWith(
+      expect.objectContaining({ adv_name: 'Alice', contact_type: 2, on_radio: 0 }),
+    );
+  });
+
   it('inserts a new contact with null adv_name for a Node-HEX advert', () => {
     persistMeshcoreNodeInfoAfterAdvert(
       ID,
@@ -161,10 +169,10 @@ describe('meshcoreLiveContactPersist', () => {
   });
 
   const { db } = window.electronAPI;
-  const savedRow = (on_radio: number | null, public_key = '') =>
+  const savedRow = (on_radio: number | null, public_key = '', rest: object = {}) =>
     vi
       .mocked(db.getMeshcoreContactById)
-      .mockResolvedValue({ node_id: NODE_ID, public_key, on_radio } as never);
+      .mockResolvedValue({ node_id: NODE_ID, public_key, on_radio, ...rest });
 
   it.each([
     { title: 'that the radio has', onRadio: true, on_radio: 1 },
@@ -195,6 +203,25 @@ describe('meshcoreLiveContactPersist', () => {
           create_only: true,
           contact_type: 2,
           on_radio: to,
+        });
+      });
+    });
+
+    it.each([
+      { title: 'keeps the saved type and flags', saved: 3, to: 3 },
+      { title: 'fills in the type of a row without one', saved: 0, to: 2 },
+    ])('$title', async ({ saved, to }) => {
+      savedRow(0, '', { adv_name: 'Saved', contact_type: saved, contact_flags: 5 });
+      persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent({ onRadio: true }));
+      await vi.waitFor(() => {
+        expect(db.saveMeshcoreContact).toHaveBeenCalledWith({
+          identity_id: ID,
+          node_id: NODE_ID,
+          public_key: bytesToHex(PUBKEY),
+          create_only: true,
+          contact_type: to,
+          contact_flags: 5,
+          on_radio: 1,
         });
       });
     });
