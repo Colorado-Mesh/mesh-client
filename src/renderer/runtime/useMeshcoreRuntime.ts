@@ -38,6 +38,7 @@ import { clearMeshcoreScanRecoveryAfterOperatorWrite } from '@/renderer/lib/radi
 import { BLE_ADAPTER_LEASE_RELEASED_EVENT } from '@/renderer/lib/reticulum/reticulumBleAdapterLease';
 import { getReticulumBleBondDesyncActive } from '@/renderer/lib/reticulum/reticulumBleBondDesync';
 import { MAX_MESH_ENTITY_CAP, trimMapToMaxSizeKeeping } from '@/renderer/lib/sessionMemoryCaps';
+import type { MeshProfileId } from '@/shared/hobbyistGapsContracts';
 import { MESHCORE_MQTT_CHAT_CONNECTION_ID } from '@/shared/meshcoreMqttConnections';
 import { RADIO_HEALTH_SAMPLE_INTERVAL_MS } from '@/shared/radioHealth';
 import { touch } from '@/shared/touch';
@@ -11651,6 +11652,7 @@ export function useMeshcoreRuntime() {
     conn: MeshCoreConnection | null;
     identityId: string | null;
     nodeId: number;
+    profileId: MeshProfileId | null;
   } | null>(null);
 
   const meshcoreDeviceBackupBridge = useMemo(
@@ -11699,6 +11701,7 @@ export function useMeshcoreRuntime() {
               contact.advLon,
             ),
           );
+          clearMeshcoreLocallyDeletedContact(pubkeyToNodeId(contact.publicKey), pin?.profileId);
         },
         removeContact: async (publicKey) => {
           const pin = meshcoreBackupImportPinRef.current;
@@ -11770,6 +11773,7 @@ export function useMeshcoreRuntime() {
         conn: connRef.current,
         identityId: meshcoreIdentityIdRef.current,
         nodeId: myNodeNumRef.current,
+        profileId: getMeshProfileState().activeProfileId,
       };
       try {
         return await meshcoreDeviceBackupBridge.applyImport(parsed.companion, mode);

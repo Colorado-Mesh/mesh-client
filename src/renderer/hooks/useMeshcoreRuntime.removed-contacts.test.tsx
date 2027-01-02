@@ -9,6 +9,10 @@ import { bytesToHex } from '@/shared/hexBytes';
 import { touch } from '@/shared/touch';
 
 import { pushAppToast } from '../components/Toast';
+import {
+  buildMeshcoreDeviceBackupEnvelope,
+  serializeDeviceBackupEnvelope,
+} from '../lib/deviceBackup/buildDeviceBackup';
 import i18n from '../lib/i18n';
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { resetMeshcoreColdStoreHydratedForTests } from '../lib/meshcoreColdStoreHydration';
@@ -72,6 +76,14 @@ class Radio {
     return Promise.resolve();
   }
 
+  addOrUpdateContact(contact: RadioContact): Promise<void> {
+    const hex = bytesToHex(contact.publicKey);
+    const at = this.contacts.findIndex((c) => bytesToHex(c.publicKey) === hex);
+    if (at < 0) this.contacts.push(contact);
+    else this.contacts[at] = contact;
+    return Promise.resolve();
+  }
+
   names(): string[] {
     return this.contacts.map((c) => c.advName);
   }
@@ -126,6 +138,12 @@ vi.mock('@liamcottle/meshcore.js', () => {
       return plugged.getContacts();
     };
     removeContact = (publicKey: Uint8Array) => plugged.removeContact(publicKey);
+    addOrUpdateContact = (publicKey: Uint8Array, type: number, flags: number, ...rest: never[]) => {
+      const [outPathLen, outPath, advName, lastAdvert, advLat, advLon] = rest;
+      const route = { outPathLen, outPath };
+      const advert = { advName, lastAdvert, advLat, advLon };
+      return plugged.addOrUpdateContact({ publicKey, type, flags, ...route, ...advert });
+    };
     getChannels = () =>
       Promise.resolve([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);
     deviceQuery = () =>
@@ -303,6 +321,13 @@ describe('a contact that the user removes', () => {
     act(() => {
       setMeshProfileState({ activeProfileId: id });
     });
+  }
+
+  /** Writes the contact to the radio from a backup file. */
+  function restoreHill() {
+    const contact = { public_key: bytesToHex(HILL_KEY), type: 2, adv_name: 'Hill' };
+    const file = buildMeshcoreDeviceBackupEnvelope({ contacts: [contact] });
+    return app.current.importDeviceBackup(serializeDeviceBackupEnvelope(file), 'merge');
   }
 
   const shown = () =>
@@ -585,6 +610,7 @@ describe('a contact that the user removes', () => {
         way: 'sent a room post',
         want: () => expect(app.current.sendRoomPost(HILL, 'hello')).rejects.toThrow('log in again'),
       },
+      { way: 'restored from a backup', want: restoreHill },
       {
         way: 'scanned',
         want: () =>
