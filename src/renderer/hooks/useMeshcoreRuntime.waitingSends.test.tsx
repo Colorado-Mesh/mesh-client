@@ -62,6 +62,8 @@ class CompanionRadio {
   reads = 0;
   /** Commands that carry something of the user's, as `<command>:<text>`. */
   readonly got: string[] = [];
+  /** The channel of each channel message in `got`. */
+  readonly channels: number[] = [];
 
   constructor(private readonly keyByte: number) {}
 
@@ -91,6 +93,7 @@ class CompanionRadio {
         return [[6, 0, ...u32(0x1234), ...u32(2_000)]];
       case COMMAND.channelText:
         this.got.push(`channel:${text(7)}`);
+        this.channels.push(frame[2]);
         return [[0]];
       case COMMAND.contacts:
         return [
@@ -1037,15 +1040,15 @@ describe('a MeshCore command that waits for its TCP link', () => {
     const RADIO_TIME = 1_700_000_010_000;
     const MQTT_TIME = RADIO_TIME + 347;
 
-    function hear(receivedVia: 'mqtt' | 'rf'): void {
+    function hear(receivedVia: 'mqtt' | 'rf', sender = 'Alice', channel = 0): void {
       act(() => {
         upsertMeshcoreMessageWithDedup(
           HOME_ID,
           buildMeshcoreChannelIncomingMessage([], {
-            rawText: 'Alice: news',
-            senderId: 0x11,
-            displayName: 'Alice',
-            channel: 0,
+            rawText: `${sender}: news`,
+            senderId: sender === 'Alice' ? 0x11 : 0x22,
+            displayName: sender,
+            channel,
             timestamp: receivedVia === 'rf' ? RADIO_TIME : MQTT_TIME,
             receivedVia,
           }),
@@ -1086,6 +1089,24 @@ describe('a MeshCore command that waits for its TCP link', () => {
       expect(reaction()?.replyId).toBe(RADIO_TIME);
       const rows = vi.mocked(window.electronAPI.db.saveMeshcoreMessage).mock.calls;
       expect(rows.map(([row]) => [row.payload, row.reply_id])).toEqual([['👍', RADIO_TIME]]);
+    });
+
+    it.each([
+      ['in another channel', 1, ['mqtt', 'rf']],
+      ['of another person', 0, ['rf']],
+    ] as const)('leaves a message %s from the new time alone', async (_which, channel, copies) => {
+      await connectTo('radio-a');
+      for (const copy of copies) hear(copy, 'Robert', channel);
+      hear('mqtt');
+      hear('rf');
+
+      const ended = await start(() => runtime.current.sendReaction('👍', MQTT_TIME, 0));
+      await runUntil(() => ended() !== 'pending');
+
+      expect(ended()).toBe('done');
+      expect(got('radio-a')).toEqual(['channel:@[Alice] 👍']);
+      expect(bridge.radios['radio-a'].channels).toEqual([0]);
+      expect(reaction()).toMatchObject({ channel: 0, replyId: RADIO_TIME });
     });
 
     it('does not take the place of one to a direct message from the same time', async () => {

@@ -12045,11 +12045,13 @@ export function useMeshcoreRuntime() {
       }
       const storeId = resolveMeshcoreStoreIdentityId();
       const messages = readMeshcoreMessages();
-      const findByKey = (key: number) =>
-        messages.find((m) => m.packetId === key || m.timestamp === key);
+      const movedTo = Number(currentMeshcoreReplyTo(storeId ?? '', channel, String(replyId)));
       const reactedTo =
-        findByKey(replyId) ??
-        findByKey(Number(currentMeshcoreReplyTo(storeId ?? '', channel, String(replyId))));
+        messages.find((m) => m.packetId === replyId || m.timestamp === replyId) ??
+        // Other messages can have the radio's second too. The one that moved there has both copies.
+        messages.find(
+          (m) => m.channel === channel && m.timestamp === movedTo && m.receivedVia === 'both',
+        );
       if (reactedTo == null) {
         throw new Error('Reaction target message not found');
       }
