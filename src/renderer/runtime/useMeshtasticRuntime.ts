@@ -6062,6 +6062,7 @@ export function useMeshtasticRuntime() {
       latchExplicitDisconnect,
       clearExplicitDisconnectLatch,
       hasRadio: () => deviceRef.current != null,
+      isReconnecting: () => isReconnectingRef.current,
       connectAutomatic,
       sendChatMessage: sendMessage,
     });

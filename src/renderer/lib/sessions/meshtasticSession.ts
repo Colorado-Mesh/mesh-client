@@ -37,6 +37,8 @@ export interface MeshtasticSessionApi {
   clearExplicitDisconnectLatch?: () => void;
   /** False as soon as the link to the radio is lost or closed. */
   hasRadio?: () => boolean;
+  /** True from the loss of a link until the app has the radio back or gives it up. */
+  isReconnecting?: () => boolean;
   /**
    * Meshtastic chat send (RF and MQTT-only via TransportManager). Returns the optimistic
    * messageStore id (`String(tempId)`), re-keyed via `renameMessageId` on device ACK.

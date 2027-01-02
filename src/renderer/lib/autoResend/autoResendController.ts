@@ -237,10 +237,13 @@ function isFromSameNode({ identityId, protocol, ownNodeNum }: TrackedOutbound): 
 /**
  * Protocol-specific: without a radio, Meshtastic sends over MQTT, and the channel numbers then mean
  * the channels of the MQTT settings. Tracked messages were written with a radio, and their first
- * send was published too if their channel allows it.
+ * send was published too if their channel allows it. Null while the app reconnects: the status says
+ * so only after the lost link is closed.
  */
-function isWithoutRadio(protocol: MeshProtocol): boolean {
-  return protocol === 'meshtastic' && tryGetMeshtasticSession()?.hasRadio?.() === false;
+function isWithoutRadio(protocol: MeshProtocol): boolean | null {
+  const session = protocol === 'meshtastic' ? tryGetMeshtasticSession() : null;
+  if (session?.hasRadio?.() !== false) return false;
+  return session.isReconnecting?.() ? null : true;
 }
 
 function fireResend(key: string): void {
@@ -265,12 +268,13 @@ function fireResend(key: string): void {
     return;
   }
   const isSameNode = isFromSameNode(info);
-  if (isSameNode === null) {
+  const noRadio = isWithoutRadio(entry.protocol);
+  if (isSameNode === null || noRadio === null) {
     schedule(key, info, entry.messageId, Date.now(), SETUP_CHECK_MS);
     return;
   }
   tracked.delete(key);
-  if (!isSameNode || isWithoutRadio(entry.protocol)) {
+  if (!isSameNode || noRadio) {
     emitOutcome(info, 'gave-up', false);
     return;
   }

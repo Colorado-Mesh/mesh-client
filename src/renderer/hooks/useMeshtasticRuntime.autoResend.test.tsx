@@ -49,6 +49,8 @@ interface ToRadio {
 class MainTcpBridge {
   /** How long a radio takes until it says who it is. */
   setupMs = 1;
+  /** How long main takes to close the link. */
+  closeMs = 1;
   isReachable = true;
   readonly got: Record<string, string[]> = { 'radio-a': [], 'radio-b': [] };
   private host = '';
@@ -63,7 +65,7 @@ class MainTcpBridge {
       this.host = host;
     });
     vi.mocked(tcp.disconnect).mockImplementation(async () => {
-      await ipc(1);
+      await ipc(this.closeMs);
       this.host = '';
     });
     vi.mocked(tcp.write).mockImplementation(async (frame) => {
@@ -253,14 +255,18 @@ describe('a Meshtastic message that is resent automatically', () => {
   );
 
   it.each([
-    [200, 'off'],
-    [5_000, 'off'],
-    [12_000, 'off'],
-    [5_000, 'connected'],
+    [200, 'off', 1],
+    [5_000, 'off', 1],
+    [12_000, 'off', 1],
+    [5_000, 'connected', 1],
+    // It falls due while the lost link is still being closed.
+    [200, 'off', 3_000],
+    [200, 'connected', 3_000],
   ])(
-    'goes out once the radio is back when its link was lost %i ms before it falls due (MQTT %s)',
-    async (before, mqtt) => {
+    'goes out once the radio is back when its link was lost %i ms before it falls due (MQTT %s, closing takes %i ms)',
+    async (before, mqtt, closeMs) => {
       await failsOnRadioA();
+      bridge.closeMs = closeMs;
       if (mqtt === 'connected') await mqttConnects();
       const [{ nextAt }] = Object.values(useAutoResendStore.getState().entries);
       await advance(nextAt - before - 1 - Date.now());
