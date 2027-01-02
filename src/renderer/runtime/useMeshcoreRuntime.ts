@@ -8245,7 +8245,8 @@ export function useMeshcoreRuntime() {
             );
             // The radio has no route: plan from the one the app holds, unless a packet just heard
             // from the node shows a path.
-            const historyRoute = usePathHistoryStore.getState().selectBestPath(nodeId);
+            const historyRoute = await usePathHistoryStore.getState().ensureBestPathLoaded(nodeId);
+            if (isCancelled() || isTraceAborted()) return markCancelled();
             const heldRoute =
               meshcoreRadioContactRoute(radioContactPathLen) == null &&
               !meshcoreBestInboundRfOutboundPath(

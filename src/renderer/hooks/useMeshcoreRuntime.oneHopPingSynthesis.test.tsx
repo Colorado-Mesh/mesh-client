@@ -613,6 +613,7 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     getContactsMock.mockReset();
     sendFloodAdvertMock.mockReset().mockResolvedValue(undefined);
     startMeshcoreTracePathMultiplexedMock.mockReset();
+    vi.mocked(window.electronAPI.db.getMeshcorePathHistory).mockResolvedValue([]);
     usePathHistoryStore.setState({ records: new Map(), lruOrder: [] });
     getSelfInfoMock.mockResolvedValue({
       name: 'SelfRadio',
@@ -970,6 +971,60 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     },
   );
 
+  // The app keeps the routes of the 50 contacts used last in memory, the others in its database.
+  it('the first ping finds a known route that only the database has', async () => {
+    useHashSize(2);
+    savedHops(1);
+    getContactsMock.mockResolvedValue([routeResetContact([])]);
+    answerTracesLikeFirmware([NEAR, MID]);
+    const result = await connectConfiguredRuntime();
+    const { stored, ownPrefix, wirePath } = HELD_2_BYTE;
+    vi.mocked(window.electronAPI.db.getMeshcorePathHistory).mockResolvedValue([
+      {
+        id: 1,
+        node_id: FAR_NODE_ID,
+        path_hash: computePathHash(stored),
+        hop_count: 2,
+        path_bytes: JSON.stringify(stored),
+        was_flood_discovery: 0,
+        success_count: 1,
+        failure_count: 0,
+        trip_time_ms: 900,
+        route_weight: 1,
+        last_success_ts: 1_790_000_000_000,
+        created_at: 1_790_000_000_000,
+        updated_at: 1_790_000_000_000,
+      },
+    ]);
+
+    vi.useFakeTimers();
+    const ok = await pingFar(result);
+
+    expect(sentWirePaths()).toEqual([ownPrefix, FULL_KEY_ENTRY, wirePath]);
+    expect(ok).toBe(true);
+  });
+
+  it.each(['the radio disconnects', 'the user cancels it'])(
+    'a ping sends nothing when %s while the known route is read',
+    async (reason) => {
+      savedHops(1);
+      getContactsMock.mockResolvedValue([routeResetContact([])]);
+      answerTracesIn(IN_RANGE);
+      const result = await connectConfiguredRuntime();
+      const cancel = new AbortController();
+      vi.mocked(window.electronAPI.db.getMeshcorePathHistory).mockImplementation(async () => {
+        if (reason === 'the user cancels it') cancel.abort();
+        else await result.current.disconnect();
+        return [];
+      });
+
+      const outcome = await act(() => result.current.traceRouteOutcome(FAR_NODE_ID, cancel.signal));
+
+      expect(outcome).toMatchObject({ outcome: 'cancelled' });
+      expect(sentWirePaths()).toEqual([]);
+    },
+  );
+
   it.each([1, 3])(
     'ping sends a contact that is not on the radio over the known route, %s hops saved',
     async (hops) => {
@@ -1316,11 +1371,10 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     expect(result.current.nodes.get(FAR_NODE_ID)?.hops_away).toBeGreaterThanOrEqual(1);
 
     const ensureBestPathLoaded = usePathHistoryStore.getState().ensureBestPathLoaded;
-    let readsDuringPing = 0;
     usePathHistoryStore.setState({
       ensureBestPathLoaded: async () => {
-        readsDuringPing += 1;
-        await result.current.disconnect();
+        // The read before the direct try is not the one that this is about.
+        if (sentWirePaths().length > 0) await result.current.disconnect();
         return null;
       },
     });
@@ -1328,7 +1382,7 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
       vi.useFakeTimers();
       const ok = await pingFar(result);
 
-      expect(readsDuringPing).toBeGreaterThan(0);
+      expect(result.current.state.status).toBe('disconnected');
       expect(startMeshcoreTracePathMultiplexedMock).toHaveBeenCalledTimes(1);
       expect(startMeshcoreTracePathMultiplexedMock.mock.calls[0]?.[4] ?? 0).toBe(0);
       expect(ok).toBe(false);
