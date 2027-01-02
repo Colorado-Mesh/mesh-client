@@ -722,7 +722,7 @@ See also [Sleep, wake, and long-running sessions](#sleep-wake-and-long-running-s
 
 **Symptoms**: After the port permission is revoked (step 3 above) the device reconnects on its own without a manual **Select serial port**, or it does not and you are prompted after ~1 minute.
 
-**Cause**: `serialPortAutoRediscovery.ts` captures the port signature before escalate clears saved identity, then polls granted Web Serial ports every **5 s** for up to a **60 s** window, matching by signature (or Chromium `portId`). A match reconnects automatically; the window expiring calls `onTimeout` (forget port + picker).
+**Cause**: `serialPortAutoRediscovery.ts` captures the port signature before escalate clears saved identity, then polls granted Web Serial ports every **5 s** for up to a **60 s** window, matching by signature (or Chromium `portId`). A match reconnects automatically; the window expiring calls `onTimeout` (forget port + picker). The window does not run out while the computer sleeps: a wake starts it again.
 
 **What to do**: Leave the device plugged in for the ~1 minute window. If it still doesn't rediscover, use **Select serial port** to re-grant the port.
 

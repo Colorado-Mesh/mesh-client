@@ -13,6 +13,10 @@ export function setSystemSuspended(suspended: boolean): void {
   }
 }
 
+export function isSystemSuspended(): boolean {
+  return systemSuspended;
+}
+
 export function waitForSystemResumed(): Promise<void> {
   if (!systemSuspended) return Promise.resolve();
   return new Promise((resolve) => {
