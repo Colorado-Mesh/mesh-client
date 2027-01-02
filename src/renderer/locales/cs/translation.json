@@ -3548,7 +3548,7 @@
     "clearAllContactsButton": "Vymazat všechny kontakty",
     "autoOffloadWhenFull": "Automatické vypnutí, když je rádio plné",
     "autoOffloadWhenFullLabel": "Automatické vyložení po zaplnění",
-    "autoOffloadWhenFullDesc": "Když je úložiště zpráv o kontaktech plné, automaticky odešlete kontakty do databáze aplikace (stejně jako Offload).",
+    "autoOffloadWhenFullDesc": "Když je seznam kontaktů v rádiu plný nebo téměř plný, kontakty se automaticky přesunou do databáze aplikace. Oblíbené zůstanou v rádiu.",
     "overwriteOldestEvictsNote": "Přepsat nejstarší je také zapnuto. Rádio nahradí staré kontakty bez jejich uložení do aplikace; automatické načtení se pokusí spustit jako první, ale kontakty vyměněné během odpojení aplikace se ztratí.",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "Skryje trvalé upozornění na zaplněné kontakty. Ruční odložení a odznak počtu kontaktů zůstanou dostupné. Vypnutím obnovíte připomínky."

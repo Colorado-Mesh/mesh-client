@@ -11,6 +11,11 @@ export interface MeshcoreOffloadProgress {
 export interface MeshcoreOffloadFromRadioOptions {
   signal?: AbortSignal;
   onProgress?: (progress: MeshcoreOffloadProgress) => void;
+  /**
+   * Set for the automatic offload. Gets the number of contacts on the radio; nothing is removed
+   * when it returns false. Favorites stay on the radio.
+   */
+  confirmFull?: (onRadioCount: number) => boolean;
 }
 
 export class MeshcoreOffloadAbortedError extends DOMException {

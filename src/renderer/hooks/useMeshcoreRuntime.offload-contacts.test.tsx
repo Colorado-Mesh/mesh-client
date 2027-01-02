@@ -2,12 +2,21 @@
  * Regression: offload must persist radio contact pubkeys to SQLite before removeContact.
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { bytesToHex } from '@/shared/hexBytes';
 import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 import { touch } from '@/shared/touch';
 
 import type * as CapacityPush from '../lib/meshcore/meshcoreContactCapacityPush';
+import {
+  isMeshcoreAutoOffloadInFlight,
+  isMeshcoreFirmwareContactsFullActive,
+  maybeRequestMeshcoreAutoOffloadForError,
+  requestMeshcoreAutoOffload,
+  resetMeshcoreContactCapacityPushForTests,
+  writeMeshcoreAutoOffloadWhenFull,
+} from '../lib/meshcore/meshcoreContactCapacityPush';
 import { isMeshcoreOffloadAbortError } from '../lib/meshcoreOffload';
 import { pubkeyToNodeId } from '../lib/meshcoreUtils';
 import { ensureMeshProfileIdentitiesForProfile } from '../lib/meshProfiles/ensureMeshProfileIdentities';
@@ -27,6 +36,11 @@ vi.mock('../lib/meshcore/meshcoreContactCapacityPush', async (importOriginal) =>
     },
   };
 });
+
+vi.mock('../components/Toast', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  pushAppToast: vi.fn(),
+}));
 
 vi.spyOn(console, 'warn').mockImplementation(() => {});
 vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -49,6 +63,9 @@ const PEER_PUBKEY_2_HEX = '2122232425262728292a2b2c2d2e2f303132333435363738393a3
 const PEER_PUBKEY_2 = pubKeyBytesFromHex(PEER_PUBKEY_2_HEX);
 const PEER_NODE_ID = pubkeyToNodeId(PEER_PUBKEY);
 const MY_NODE_ID = pubkeyToNodeId(SELF_PUBKEY);
+
+/** Contact table size the radio reports; null on firmware that does not report it. */
+const radioMax = vi.hoisted(() => ({ contacts: null as number | null }));
 
 const offloadCallOrder: string[] = [];
 const getContactsMock = vi.fn();
@@ -79,11 +96,14 @@ vi.mock('@liamcottle/meshcore.js', () => {
     getChannels = vi
       .fn()
       .mockResolvedValue([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);
-    deviceQuery = vi.fn().mockResolvedValue({
-      firmwareVer: 1,
-      firmware_build_date: 'test',
-      manufacturerModel: 'test',
-    });
+    deviceQuery = vi.fn().mockImplementation(() =>
+      Promise.resolve({
+        firmwareVer: 1,
+        firmware_build_date: 'test',
+        manufacturerModel: 'test',
+        maxContacts: radioMax.contacts,
+      }),
+    );
     syncDeviceTime = vi.fn().mockResolvedValue(undefined);
     getBatteryVoltage = vi.fn().mockResolvedValue({ batteryMilliVolts: 4200 });
     sendToRadioFrame = vi
@@ -169,6 +189,8 @@ vi.mock('@liamcottle/meshcore.js', () => {
   };
 });
 
+import { pushAppToast } from '../components/Toast';
+import i18n from '../lib/i18n';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
 import { resetMeshcoreRuntimeElectronMocks } from '../vitestClearHelpers';
 
@@ -473,7 +495,7 @@ describe('useMeshcoreRuntime offloadContactsFromRadio', () => {
     if (!runner) throw new Error('runtime registered no contacts-full offload runner');
 
     await act(async () => {
-      await expect(runner()).resolves.toBe(0);
+      await expect(runner(() => true)).resolves.toBe(0);
     });
     expect(removeContactMock).toHaveBeenCalledWith(PEER_PUBKEY);
   });
@@ -515,5 +537,189 @@ describe('useMeshcoreRuntime offloadContactsFromRadio', () => {
     } finally {
       setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
     }
+  });
+});
+
+/** `count` contacts as the radio lists them, without the own node. */
+function radioContacts(count: number, flags: (index: number) => number = () => 0) {
+  return Array.from({ length: count }, (_, i) => {
+    const publicKey = new Uint8Array(32).fill(0x11);
+    publicKey[0] = i & 0xff;
+    publicKey[1] = (i >> 8) & 0xff;
+    return {
+      publicKey,
+      type: 2,
+      advName: `Repeater ${i}`,
+      lastAdvert: 1_700_000_000,
+      advLat: 0,
+      advLon: 0,
+      flags: flags(i),
+      outPathLen: 0,
+      outPath: new Uint8Array(0),
+    };
+  });
+}
+
+describe('automatic offload', () => {
+  /** What the radio holds: a removal takes the contact out of the next list. */
+  let onRadio: ReturnType<typeof radioContacts> = [];
+
+  async function connectWith(contacts: ReturnType<typeof radioContacts>, max: number | null) {
+    radioMax.contacts = max;
+    // The radio fills up after the connect: a full list at connect starts an offload by itself.
+    onRadio = [];
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: { requestPort: vi.fn().mockResolvedValue(makeMockSerialPort()) },
+    });
+    const { result } = renderHook(() => useMeshcoreRuntime());
+    await act(async () => {
+      await result.current.connect('serial');
+    });
+    await waitFor(() => {
+      expect(result.current.state.status).toBe('configured');
+    });
+    onRadio = contacts;
+    removeContactMock.mockClear();
+    vi.mocked(pushAppToast).mockClear();
+    return result;
+  }
+
+  async function offloadDone(start: () => void) {
+    await act(async () => {
+      start();
+      await vi.waitFor(() => {
+        expect(isMeshcoreAutoOffloadInFlight()).toBe(false);
+      });
+    });
+  }
+
+  beforeEach(() => {
+    resetMeshcoreRuntimeElectronMocks();
+    resetMeshcoreContactCapacityPushForTests();
+    writeMeshcoreAutoOffloadWhenFull(true);
+    getSelfInfoMock.mockResolvedValue({
+      name: 'SelfRadio',
+      publicKey: SELF_PUBKEY,
+      type: 1,
+      txPower: 22,
+      radioFreq: 902_000_000,
+    });
+    getContactsMock.mockReset();
+    getContactsMock.mockImplementation(() => Promise.resolve([...onRadio]));
+    removeContactMock.mockReset();
+    removeContactMock.mockImplementation((publicKey: Uint8Array) => {
+      onRadio = onRadio.filter((c) => pubkeyToNodeId(c.publicKey) !== pubkeyToNodeId(publicKey));
+      return Promise.resolve();
+    });
+    vi.mocked(window.electronAPI.db.saveMeshcoreContactsBatch).mockReset();
+    vi.mocked(window.electronAPI.db.saveMeshcoreContactsBatch).mockImplementation((rows) =>
+      Promise.resolve(rows.length),
+    );
+    vi.mocked(window.electronAPI.db.offloadAllMeshcoreContacts).mockClear();
+    vi.mocked(window.electronAPI.db.markMeshcoreContactOffRadio).mockReset();
+    vi.mocked(window.electronAPI.db.markMeshcoreContactOffRadio).mockResolvedValue({ changes: 1 });
+    vi.mocked(window.electronAPI.db.getNodes).mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    writeMeshcoreAutoOffloadWhenFull(false);
+    resetMeshcoreContactCapacityPushForTests();
+    radioMax.contacts = null;
+  });
+
+  it('removes nothing when the radio answers "table full" with 33 of 350 contacts', async () => {
+    await connectWith(radioContacts(33), 350);
+
+    await offloadDone(() => {
+      maybeRequestMeshcoreAutoOffloadForError({ errCode: 3 });
+    });
+
+    expect(removeContactMock).not.toHaveBeenCalled();
+    expect(onRadio).toHaveLength(33);
+    // The list showed that the table is not full, so the panel must not say so.
+    expect(isMeshcoreFirmwareContactsFullActive()).toBe(false);
+    expect(pushAppToast).not.toHaveBeenCalled();
+  });
+
+  it('keeps favorites when the table is full, and marks only what left the radio', async () => {
+    const contacts = radioContacts(95, (i) => (i === 3 ? 0x01 : i === 4 ? 0x02 : 0));
+    const ids = contacts.map((c) => pubkeyToNodeId(c.publicKey));
+    const starredInApp = ids[5];
+    const refused = ids[6];
+    await connectWith(contacts, 100);
+    vi.mocked(window.electronAPI.db.getMeshcoreContacts).mockResolvedValue(
+      contacts.map((c, i) => ({
+        node_id: ids[i],
+        public_key: bytesToHex(c.publicKey),
+        adv_name: c.advName,
+        contact_type: c.type,
+        favorited: ids[i] === starredInApp ? 1 : 0,
+      })),
+    );
+    const removeFromRadio = removeContactMock.getMockImplementation()!;
+    removeContactMock.mockImplementation((publicKey: Uint8Array) =>
+      pubkeyToNodeId(publicKey) === refused
+        ? Promise.reject(new Error('refused'))
+        : removeFromRadio(publicKey),
+    );
+
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+
+    // Index 4 has another flag (telemetry), which does not make it a favorite.
+    expect(onRadio.map((c) => pubkeyToNodeId(c.publicKey))).toEqual([
+      ids[3],
+      starredInApp,
+      refused,
+    ]);
+    const marked = vi
+      .mocked(window.electronAPI.db.markMeshcoreContactOffRadio)
+      .mock.calls.map(([, hex]) => hex);
+    expect(marked).toHaveLength(92);
+    for (const kept of onRadio) expect(marked).not.toContain(bytesToHex(kept.publicKey));
+    // That call marks every row, also those of the contacts that stay.
+    expect(window.electronAPI.db.offloadAllMeshcoreContacts).not.toHaveBeenCalled();
+    expect(pushAppToast).toHaveBeenLastCalledWith(
+      i18n.t('radioPanel.offloadedContacts', { count: 92 }),
+      'success',
+    );
+  });
+
+  it('keeps reporting a full radio when only favorites are on it', async () => {
+    await connectWith(
+      radioContacts(95, () => 0x01),
+      100,
+    );
+
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+
+    expect(removeContactMock).not.toHaveBeenCalled();
+    expect(isMeshcoreFirmwareContactsFullActive()).toBe(true);
+  });
+
+  it('removes nothing when the favorites cannot be read', async () => {
+    await connectWith(radioContacts(95), 100);
+    vi.mocked(window.electronAPI.db.getMeshcoreContacts).mockRejectedValue(new Error('locked'));
+
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+
+    expect(removeContactMock).not.toHaveBeenCalled();
+  });
+
+  it('the Offload button still removes every contact, favorites too', async () => {
+    const contacts = radioContacts(5, () => 0x01);
+    const result = await connectWith(contacts, 350);
+
+    await act(async () => {
+      await expect(result.current.offloadContactsFromRadio()).resolves.toBe(5);
+    });
+
+    expect(onRadio).toEqual([]);
   });
 });

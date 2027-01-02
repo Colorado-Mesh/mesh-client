@@ -58,8 +58,13 @@ export function subscribeMeshcoreRadioMaxContacts(listener: () => void): () => v
   };
 }
 
-/** Resolves to how many contacts left the radio. `undefined` counts as a removal. */
-export type MeshcoreContactsFullOffloadRunner = () => Promise<number | undefined>;
+/**
+ * Reads the contacts on the radio and offloads only when `confirmFull` accepts their number.
+ * Resolves to how many left the radio, or to `undefined` when the table was not full.
+ */
+export type MeshcoreContactsFullOffloadRunner = (
+  confirmFull: (onRadioCount: number) => boolean,
+) => Promise<number | undefined>;
 
 let contactsFullOffloadRunner: MeshcoreContactsFullOffloadRunner | null = null;
 
@@ -216,22 +221,44 @@ export function endMeshcoreOffload(): void {
   contactsFullOffloadInFlight = false;
 }
 
-async function runContactsFullOffload(): Promise<void> {
+/** Checks a "full" signal against the number of contacts that the radio really holds. */
+function isContactTableFull(reason: MeshcoreAutoOffloadReason, onRadioCount: number): boolean {
+  const radioMax = getMeshcoreRadioMaxContacts();
+  const sizeUnknown =
+    radioMaxContacts === null || meshcoreReportedMaxContactsIsProtocolCeiling(radioMax);
+  // Only a full table sends 0x90 and 0x8F. Error code 3 also answers commands that failed for
+  // other reasons, so it always needs the count.
+  if (sizeUnknown && (reason === 'firmware_full' || reason === 'overwrite_eviction')) return true;
+  return onRadioCount >= meshcoreContactThresholds(radioMax).critical;
+}
+
+async function runContactsFullOffload(
+  reason: MeshcoreAutoOffloadReason,
+  onStart?: () => void,
+): Promise<number | undefined> {
   const runner = contactsFullOffloadRunner;
   if (!runner) {
     console.warn(
       'mcL0886 [meshcoreContactCapacityPush] contacts-full offload requested but no runner',
     );
-    return;
+    return 0;
   }
-  if (!tryBeginMeshcoreOffload()) return;
+  if (!tryBeginMeshcoreOffload()) return 0;
   try {
-    const removed = await runner();
+    const removed = await runner((onRadioCount) => {
+      const full = isContactTableFull(reason, onRadioCount);
+      console.debug(
+        `[meshcoreContactCapacityPush] offload reason=${reason} onRadio=${onRadioCount} full=${full}`,
+      );
+      if (full) onStart?.();
+      return full;
+    });
     // Zero removals leave the table full — keep the firmware-full latch and debounce stamp.
     if (removed !== 0) {
       setFirmwareContactsFullActive(false);
       lastContactsFullAlarmAt = 0;
     }
+    return removed;
   } finally {
     endMeshcoreOffload();
   }
@@ -280,8 +307,9 @@ export function requestMeshcoreAutoOffload(
     }
     lastContactsFullAlarmAt = now;
     console.debug(`[meshcoreContactCapacityPush] auto-offload starting reason=${reason}`);
-    pushAppToast(i18n.t('radioPanel.contactsFullAutoOffloadStarted'), 'warning', 6000);
-    void runContactsFullOffload().catch((e: unknown) => {
+    void runContactsFullOffload(reason, () => {
+      pushAppToast(i18n.t('radioPanel.contactsFullAutoOffloadStarted'), 'warning', 6000);
+    }).catch((e: unknown) => {
       console.warn(
         'mcL0888 [meshcoreContactCapacityPush] auto-offload failed ' + errLikeToLogString(e),
       );
@@ -305,12 +333,19 @@ export function requestMeshcoreAutoOffload(
   const action: ToastAction = {
     label: i18n.t('radioPanel.contactsFullAlarmAction'),
     onClick: () => {
-      void runContactsFullOffload().catch((e: unknown) => {
-        console.warn(
-          'mcL0889 [meshcoreContactCapacityPush] offload CTA failed ' + errLikeToLogString(e),
-        );
-        pushAppToast(i18n.t('radioPanel.failedOffloadContacts'), 'error');
-      });
+      void runContactsFullOffload(reason)
+        .then((removed) => {
+          // The table was not full after all: the click still needs an answer.
+          if (removed === undefined) {
+            pushAppToast(i18n.t('radioPanel.offloadedContacts', { count: 0 }), 'success');
+          }
+        })
+        .catch((e: unknown) => {
+          console.warn(
+            'mcL0889 [meshcoreContactCapacityPush] offload CTA failed ' + errLikeToLogString(e),
+          );
+          pushAppToast(i18n.t('radioPanel.failedOffloadContacts'), 'error');
+        });
     },
   };
   const secondaryAction: ToastAction = {

@@ -357,7 +357,7 @@ Operator guide: [MeshCore guide](docs/meshcore.md). MeshCore runs simultaneously
 - **Contact Auto-Add**: configure auto-add mode (on/off), overwrite existing, max hops; apply settings to device
 - **Clear All Contacts**: destructive action with confirmation (**Radio → Contact management**)
 - **Send Advert**: broadcast your node's presence (flood advert) to the mesh with loading state and toast feedback. The header **Flood Advert** is a split button; its chevron opens **Zero-hop Advert**, which reaches only radios in direct range
-- **Auto-offload when full** (Radio tab, contact settings): moves contacts from the radio to the app database when the contact table is nearly full (based on the radio-reported table size), when the radio reports it is full, rejects a contact as full, or evicts one under overwrite-oldest
+- **Auto-offload when full** (Radio tab, contact settings): moves contacts from the radio to the app database when the contact table is nearly full (based on the radio-reported table size), when the radio reports it is full, rejects a contact as full, or evicts one under overwrite-oldest. It first counts the contacts on the radio and does nothing when the table is not full. Favorites (starred in the app, or marked as favorite on the radio) stay on the radio
 - **Manual Contact Approval**: toggle between auto-add (contacts appear automatically when heard) and manual-add (new contacts require approval before appearing); preference is persisted and re-applied on reconnect
 
 **Messaging**

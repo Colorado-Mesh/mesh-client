@@ -36,6 +36,11 @@ import {
   writeMeshcoreContactsFullAlarmDismissed,
 } from './meshcoreContactCapacityPush';
 
+/** Stands for a radio with 350 contacts that all leave it. */
+function fullTableRunner(confirmFull: (onRadioCount: number) => boolean): Promise<number> {
+  return Promise.resolve(confirmFull(350) ? 350 : 0);
+}
+
 describe('meshcoreContactCapacityPush', () => {
   const identityId = 'meshcore:test';
 
@@ -143,7 +148,7 @@ describe('meshcoreContactCapacityPush', () => {
   it('clears permanent dismiss when enabling auto-offload', async () => {
     writeMeshcoreContactsFullAlarmDismissed(true);
     writeMeshcoreAutoOffloadWhenFull(true);
-    const runner = vi.fn().mockResolvedValue(undefined);
+    const runner = vi.fn(fullTableRunner);
     registerMeshcoreContactsFullOffloadRunner(runner);
 
     handleMeshcoreContactsFullPush(3_000);
@@ -159,7 +164,7 @@ describe('meshcoreContactCapacityPush', () => {
 
   it('auto-offloads when preference is enabled', async () => {
     writeMeshcoreAutoOffloadWhenFull(true);
-    const runner = vi.fn().mockResolvedValue(undefined);
+    const runner = vi.fn(fullTableRunner);
     registerMeshcoreContactsFullOffloadRunner(runner);
 
     handleMeshcoreContactsFullPush(5_000);
@@ -175,7 +180,10 @@ describe('meshcoreContactCapacityPush', () => {
 
   it('debounces auto-offload toasts and runner while cooldown is active', async () => {
     writeMeshcoreAutoOffloadWhenFull(true);
-    const runner = vi.fn().mockRejectedValue(new Error('offload failed'));
+    const runner = vi.fn(async (confirmFull: (onRadioCount: number) => boolean) => {
+      await fullTableRunner(confirmFull);
+      throw new Error('offload failed');
+    });
     registerMeshcoreContactsFullOffloadRunner(runner);
 
     handleMeshcoreContactsFullPush(10_000);
@@ -202,6 +210,61 @@ describe('meshcoreContactCapacityPush', () => {
       });
     },
   );
+
+  it.each([
+    // Table size known: every signal needs a (nearly) full table.
+    { reason: 'table_full_error', max: 350, count: 33, full: false },
+    { reason: 'firmware_full', max: 350, count: 33, full: false },
+    { reason: 'overwrite_eviction', max: 350, count: 33, full: false },
+    { reason: 'table_full_error', max: 350, count: 339, full: false },
+    { reason: 'table_full_error', max: 350, count: 340, full: true },
+    { reason: 'table_full_error', max: 100, count: 95, full: true },
+    // Size not reported, or the 510 ceiling: only the pushes of a full table count by themselves.
+    { reason: 'firmware_full', max: null, count: 100, full: true },
+    { reason: 'overwrite_eviction', max: null, count: 100, full: true },
+    { reason: 'table_full_error', max: null, count: 33, full: false },
+    { reason: 'firmware_full', max: 510, count: 400, full: true },
+    { reason: 'table_full_error', max: 510, count: 400, full: false },
+    { reason: 'table_full_error', max: 510, count: 1000, full: true },
+  ] as const)(
+    'takes $count contacts of $max for full=$full after $reason',
+    async ({ reason, max, count, full }) => {
+      writeMeshcoreAutoOffloadWhenFull(true);
+      setMeshcoreRadioMaxContacts(max);
+      const answers: boolean[] = [];
+      registerMeshcoreContactsFullOffloadRunner((confirmFull) => {
+        answers.push(confirmFull(count));
+        return Promise.resolve(undefined);
+      });
+
+      requestMeshcoreAutoOffload(reason, 1_000);
+      await vi.waitFor(() => {
+        expect(isMeshcoreAutoOffloadInFlight()).toBe(false);
+      });
+
+      expect(answers).toEqual([full]);
+      // "Starting auto-offload" is only said when it starts.
+      expect(pushAppToast).toHaveBeenCalledTimes(full ? 1 : 0);
+    },
+  );
+
+  it.each([
+    { title: 'says so when the table was not full', removed: undefined, toasts: 2 },
+    { title: 'leaves the result to the runner otherwise', removed: 12, toasts: 1 },
+  ])('Offload in the alarm $title', async ({ removed, toasts }) => {
+    setMeshcoreRadioMaxContacts(350);
+    registerMeshcoreContactsFullOffloadRunner(() => Promise.resolve(removed));
+    handleMeshcoreContactsFullPush(1_000);
+
+    vi.mocked(pushAppToast).mock.calls[0]?.[3]?.action?.onClick();
+    await vi.waitFor(() => {
+      expect(isMeshcoreFirmwareContactsFullActive()).toBe(false);
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(pushAppToast).toHaveBeenCalledTimes(toasts);
+  });
 
   it('does not start a second offload while one is in flight', async () => {
     writeMeshcoreAutoOffloadWhenFull(true);

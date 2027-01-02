@@ -54,7 +54,7 @@ Notes:
 - Contacts arrive from heard **adverts**, radio contact sync after connect, optional MQTT stubs, and manual import / share.
 - **Favourites** are exempt from age-based prune. Stars are stored with the contact.
 - Built-in type filters: **Type: Chat** (default), **Type: Repeater**, **Type: Room**. Custom **Contact Groups** work the same as on Meshtastic — see [Settings — Contact groups](settings.md#contact-groups).
-- **Radio →** contact management controls how the companion auto-adds adverts (**Auto add all** / **Auto add selected**, overwrite oldest non-favourites, max hops). Offload frees slots when the radio table is full (~350) while keeping rows in the app database.
+- **Radio →** contact management controls how the companion auto-adds adverts (**Auto add all** / **Auto add selected**, overwrite oldest non-favourites, max hops). **Offload** moves every contact from the radio to the app database, which frees the slots of a full radio table (~350). **Auto-offload when full** does the same when the radio table is full or nearly full, but leaves favourites on the radio.
 - Deleting a contact removes local DB rows (and that room’s BBS messages). If the radio still has the contact, it may return on the next dump.
 
 Export / share a contact from the contact detail when you need to move a public key to another operator.

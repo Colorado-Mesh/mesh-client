@@ -46,7 +46,7 @@ import {
 import { resolveMeshcoreOutboundWireText } from './meshcoreChannelText';
 import { scheduleMeshcoreDmAckPending } from './meshcoreDmAckDelivery';
 import { nextMeshcoreMessageLocalOrder } from './meshcoreMessageOrder';
-import { isMeshcoreNotFoundError, isMeshcoreTableFullError } from './meshcoreRadioErr';
+import { isMeshcoreNotFoundError } from './meshcoreRadioErr';
 import {
   addMeshcoreNodeContactToRadio,
   type MeshcoreRoomLoginPathSyncConn,
@@ -522,12 +522,8 @@ export function sendChatOnIdentity(
     try {
       return await identity.protocol.sendMessage(sendHandle, opts);
     } catch (e: unknown) {
-      if (!isMeshcoreNotFoundError(e) || destination == null) {
-        if (isMeshcoreTableFullError(e)) {
-          maybeRequestMeshcoreAutoOffloadForError(e);
-        }
-        throw e;
-      }
+      // ERR_CODE_TABLE_FULL here means that the radio had no free packet, not a full contact list.
+      if (!isMeshcoreNotFoundError(e) || destination == null) throw e;
       const storeRecord = nodesOf(identityId)?.[destination];
       const nodeForRadio = storeRecord
         ? nodeRecordToMeshNode(storeRecord)

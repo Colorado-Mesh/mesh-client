@@ -593,6 +593,7 @@ import {
 import {
   buildMeshcoreSetOtherParamsFrame,
   enrichMeshCoreSelfInfo,
+  MESHCORE_CONTACT_FLAG_FAVORITE,
   packMeshcoreTelemetryModesByte,
 } from '../lib/meshcoreTelemetryPrivacy';
 import {
@@ -1428,6 +1429,21 @@ async function saveOffloadedContactRows(
     );
     throw e;
   }
+}
+
+/** Drops the favorites: starred in the app, or with the favorite flag on the radio. */
+async function withoutMeshcoreFavorites(
+  contacts: MeshCoreContactRaw[],
+  identityId: string,
+): Promise<MeshCoreContactRaw[]> {
+  const rows = (await window.electronAPI.db.getMeshcoreContacts(
+    identityId,
+  )) as MeshcoreContactDbRow[];
+  const starred = new Set(rows.filter((row) => row.favorited).map((row) => row.node_id));
+  return contacts.filter(
+    (c) =>
+      (c.flags & MESHCORE_CONTACT_FLAG_FAVORITE) === 0 && !starred.has(pubkeyToNodeId(c.publicKey)),
+  );
 }
 
 /** Merge an offloaded radio contact with live advert/nickname state into a DB row. */
@@ -7503,23 +7519,27 @@ export function useMeshcoreRuntime() {
 
   const offloadContactsFromRadio = useCallback(
     async (options?: MeshcoreOffloadFromRadioOptions): Promise<number> => {
-      const { signal, onProgress } = options ?? {};
+      const { signal, onProgress, confirmFull } = options ?? {};
       const conn = connRef.current;
       if (!conn) {
         throw new Error('Not connected to radio');
       }
       const myId = myNodeNumRef.current;
-      const raw = await conn.getContacts();
+      const identityId = meshcoreIdentityIdRef.current;
+      const dbIdentityId = meshcoreDbIdentityId(identityId);
+      const onRadio = (await conn.getContacts()).filter(
+        (c) => pubkeyToNodeId(c.publicKey) !== myId,
+      );
       throwIfMeshcoreOffloadAborted(signal);
+      if (confirmFull && !confirmFull(onRadio.length)) return 0;
+      const raw = confirmFull ? await withoutMeshcoreFavorites(onRadio, dbIdentityId) : onRadio;
       const contacts = raw.map(meshcoreContactRawFromDevice);
       const now = new Date().toISOString();
       const pendingDbRows: ReturnType<typeof contactToDbRow>[] = [];
       const liveNodes = readMeshcoreNodes();
       const nicknameMap = nicknameMapRef.current;
-      const identityId = meshcoreIdentityIdRef.current;
       for (const contact of contacts) {
         const id = pubkeyToNodeId(contact.publicKey);
-        if (id === myId) continue;
         pendingDbRows.push(
           buildOffloadedContactRow({
             contact,
@@ -7531,9 +7551,9 @@ export function useMeshcoreRuntime() {
         );
       }
       const toRemove = pendingDbRows.length;
-      await saveOffloadedContactRows(pendingDbRows, onProgress, meshcoreDbIdentityId(identityId));
+      await saveOffloadedContactRows(pendingDbRows, onProgress, dbIdentityId);
       throwIfMeshcoreOffloadAborted(signal);
-      // Offloaded contacts leave the radio but stay in SQLite (on_radio=1) — keep their pubkey
+      // Offloaded contacts leave the radio but stay in SQLite — keep their pubkey
       // hex in the map so the Contacts list / node detail can still show/copy the real key.
       setMeshcorePubKeyHexByNodeId((prev) => {
         const next = new Map(prev);
@@ -7545,13 +7565,16 @@ export function useMeshcoreRuntime() {
       });
       let removed = 0;
       for (const c of raw) {
-        const id = pubkeyToNodeId(c.publicKey);
-        if (id === myId) continue;
         throwIfMeshcoreOffloadAborted(signal, removed);
         try {
           await conn.removeContact(c.publicKey);
           removed += 1;
           onProgress?.({ phase: 'removing', current: removed, total: toRemove });
+          // The row was saved as on the radio; it has just left it.
+          await window.electronAPI.db.markMeshcoreContactOffRadio(
+            dbIdentityId,
+            bytesToHex(c.publicKey),
+          );
         } catch (e: unknown) {
           if (isMeshcoreOffloadAbortError(e)) {
             throw e;
@@ -12981,11 +13004,12 @@ export function useMeshcoreRuntime() {
   ]);
 
   useEffect(() => {
-    registerMeshcoreContactsFullOffloadRunner(async () => {
-      // Bind to this radio's profile before the first await.
-      const dbIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
-      const removedFromRadio = await offloadContactsFromRadio();
-      const offloadedCount = await window.electronAPI.db.offloadAllMeshcoreContacts(dbIdentityId);
+    registerMeshcoreContactsFullOffloadRunner(async (confirmFull) => {
+      let full = false;
+      const removedFromRadio = await offloadContactsFromRadio({
+        confirmFull: (onRadioCount) => (full = confirmFull(onRadioCount)),
+      });
+      if (!full) return undefined;
       try {
         await refreshContacts();
       } catch (e) {
@@ -12997,12 +13021,7 @@ export function useMeshcoreRuntime() {
         // Latch/debounce ownership stays with runContactsFullOffload (zero removals keep latch).
         return removedFromRadio;
       }
-      pushAppToast(
-        i18n.t('radioPanel.offloadedContacts', {
-          count: Math.max(offloadedCount, removedFromRadio),
-        }),
-        'success',
-      );
+      pushAppToast(i18n.t('radioPanel.offloadedContacts', { count: removedFromRadio }), 'success');
       return removedFromRadio;
     });
     return () => registerMeshcoreContactsFullOffloadRunner(null);
