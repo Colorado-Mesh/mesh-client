@@ -41,6 +41,7 @@ import {
   getMeshcoreRadioMaxContacts,
   subscribeMeshcoreRadioMaxContacts,
 } from '../lib/meshcore/meshcoreContactCapacityPush';
+import { setMeshcoreContactOnRadio } from '../lib/meshcore/meshcoreContactOnRadio';
 import { resolveMeshcoreDestinationPubKeyHexSync } from '../lib/meshcore/meshcoreDestinationPubKey';
 import { meshcoreFloodSendPercent } from '../lib/meshcore/meshcoreFloodSendPercent';
 import type {
@@ -1289,13 +1290,7 @@ export default function NodeDetailModal({
             setAddRemoveLoading(true);
             setActionStatus(t('nodeDetailModal.addingToRadio'));
             try {
-              await window.electronAPI.db.saveMeshcoreContact({
-                identity_id: meshcoreDbId,
-                node_id: node.node_id,
-                public_key: contactPubkey,
-                on_radio: 1,
-                last_synced_from_radio: new Date().toISOString(),
-              });
+              await setMeshcoreContactOnRadio(meshcoreDbId, node, contactPubkey, true);
               setContactOnRadio(true);
               // Refresh count
               const count = await window.electronAPI.db.getMeshcoreContactCount(meshcoreDbId);
@@ -1304,7 +1299,9 @@ export default function NodeDetailModal({
             } catch (e) {
               console.warn('mcL0479 [NodeDetailModal] addToRadio failed ' + errLikeToLogString(e));
               setActionStatus(
-                e instanceof Error ? e.message : t('nodeDetailModal.addToRadioFailed'),
+                e instanceof Error
+                  ? translateMeshcoreUserMessage(t, e.message)
+                  : t('nodeDetailModal.addToRadioFailed'),
               );
             } finally {
               setAddRemoveLoading(false);
@@ -1323,12 +1320,7 @@ export default function NodeDetailModal({
             setAddRemoveLoading(true);
             setActionStatus(t('nodeDetailModal.removingFromRadio'));
             try {
-              await window.electronAPI.db.saveMeshcoreContact({
-                identity_id: meshcoreDbId,
-                node_id: node.node_id,
-                public_key: contactPubkey,
-                on_radio: 0,
-              });
+              await setMeshcoreContactOnRadio(meshcoreDbId, node, contactPubkey, false);
               setContactOnRadio(false);
               // Refresh count
               const count = await window.electronAPI.db.getMeshcoreContactCount(meshcoreDbId);
@@ -1339,7 +1331,9 @@ export default function NodeDetailModal({
                 'mcL0480 [NodeDetailModal] removeFromRadio failed ' + errLikeToLogString(e),
               );
               setActionStatus(
-                e instanceof Error ? e.message : t('nodeDetailModal.removeFromRadioFailed'),
+                e instanceof Error
+                  ? translateMeshcoreUserMessage(t, e.message)
+                  : t('nodeDetailModal.removeFromRadioFailed'),
               );
             } finally {
               setAddRemoveLoading(false);

@@ -84,7 +84,7 @@ export interface PersistMeshcoreNodeInfoOpts {
 }
 
 /** Saves whether the radio has a contact. The list of the radio fills in the rest of the row. */
-async function saveMeshcoreContactOnRadio(
+export async function saveMeshcoreContactOnRadio(
   identityId: IdentityId,
   nodeId: number,
   publicKeyHex: string,
