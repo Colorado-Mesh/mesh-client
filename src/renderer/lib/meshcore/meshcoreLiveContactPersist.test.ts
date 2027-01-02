@@ -9,6 +9,7 @@ import {
   markMeshcoreLocallyDeletedContact,
   resetMeshcoreLocallyDeletedContactsForTests,
 } from '../meshcoreLocallyDeletedContacts';
+import { meshcoreSyntheticPlaceholderPubKeyHex } from '../meshcoreUtils';
 import type { NodeInfoEvent } from '../protocols/Protocol';
 import {
   forgetMeshcoreLiveAdvertName,
@@ -160,10 +161,10 @@ describe('meshcoreLiveContactPersist', () => {
   });
 
   const { db } = window.electronAPI;
-  const savedRow = (on_radio: number | null) =>
+  const savedRow = (on_radio: number | null, public_key = '') =>
     vi
       .mocked(db.getMeshcoreContactById)
-      .mockResolvedValue({ node_id: NODE_ID, public_key: '', on_radio } as never);
+      .mockResolvedValue({ node_id: NODE_ID, public_key, on_radio } as never);
 
   it.each([
     { title: 'that the radio has', onRadio: true, on_radio: 1 },
@@ -191,9 +192,35 @@ describe('meshcoreLiveContactPersist', () => {
           identity_id: ID,
           node_id: NODE_ID,
           public_key: bytesToHex(PUBKEY),
+          create_only: true,
           contact_type: 2,
           on_radio: to,
         });
+      });
+    });
+
+    it('keeps the saved key when another key has the same node id', async () => {
+      savedRow(0, 'ab'.repeat(32));
+      persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent({ onRadio: true }));
+      await flushPromises();
+      expect(db.getMeshcoreContactById).toHaveBeenCalled();
+      expect(db.saveMeshcoreContact).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { title: 'its own key', key: bytesToHex(PUBKEY).toUpperCase(), create_only: true },
+      {
+        title: 'a placeholder key',
+        key: meshcoreSyntheticPlaceholderPubKeyHex(NODE_ID),
+        create_only: false,
+      },
+    ])('saves the state of a contact saved with $title', async ({ key, create_only }) => {
+      savedRow(0, key);
+      persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent({ onRadio: true }));
+      await vi.waitFor(() => {
+        expect(db.saveMeshcoreContact).toHaveBeenCalledWith(
+          expect.objectContaining({ public_key: bytesToHex(PUBKEY), create_only, on_radio: 1 }),
+        );
       });
     });
 

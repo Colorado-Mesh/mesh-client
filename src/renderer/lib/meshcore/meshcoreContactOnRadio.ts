@@ -8,12 +8,16 @@ import { addMeshcoreNodeContactToRadio } from '../meshcoreRoomLoginPathSync';
 import { getMeshProfileState } from '../meshProfiles/meshProfileStore';
 import type { IdentityId, MeshNode } from '../types';
 import type { MeshCoreConnection } from './meshcoreHookTypes';
-import { saveMeshcoreContactOnRadio } from './meshcoreLiveContactPersist';
+import {
+  isOtherMeshcoreContactKey,
+  saveMeshcoreContactOnRadio,
+} from './meshcoreLiveContactPersist';
 import { serializeMeshcoreUserMessage } from './meshcoreMessageI18n';
 
 /**
  * Adds a contact to the connected radio or removes it there, and saves the new state.
- * Failure point: no connection, or the radio refuses. It throws, and the saved state stays.
+ * Failure point: no connection, another key has the node id, or the radio refuses. It throws,
+ * and the saved state stays.
  */
 export async function setMeshcoreContactOnRadio(
   identityId: IdentityId,
@@ -27,11 +31,15 @@ export async function setMeshcoreContactOnRadio(
     throw new Error(serializeMeshcoreUserMessage('meshcore.errors.notConnected'));
   }
   const { activeProfileId } = getMeshProfileState();
+  const radioId = loadPersistedMeshcoreSelfNodeId();
+  const row = await window.electronAPI.db.getMeshcoreContactById(identityId, node.node_id);
+  if (isOtherMeshcoreContactKey(row?.public_key, publicKeyHex)) {
+    throw new Error(serializeMeshcoreUserMessage({ key: 'qrIngest.meshcoreContactKeyCollision' }));
+  }
   if (onRadio) {
     await addMeshcoreNodeContactToRadio(conn, publicKey, node);
     clearMeshcoreLocallyDeletedContact(node.node_id, activeProfileId);
   } else {
-    const radioId = loadPersistedMeshcoreSelfNodeId();
     await removeMeshcoreContactFromRadio(conn, publicKey, radioId, activeProfileId);
   }
   await saveMeshcoreContactOnRadio(identityId, node.node_id, publicKeyHex, node.hw_model, onRadio);

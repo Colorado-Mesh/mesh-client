@@ -66,6 +66,20 @@ describe('setMeshcoreContactOnRadio', () => {
     expect(radio.addOrUpdateContact).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { way: 'add', onRadio: true },
+    { way: 'remove', onRadio: false },
+  ])('does not $way a contact when its node id is saved with another key', async ({ onRadio }) => {
+    const row = { node_id: NODE_ID, public_key: 'ab'.repeat(32), on_radio: onRadio ? 0 : 1 };
+    db.getMeshcoreContactById.mockResolvedValue(row);
+
+    await expect(setOnRadio(onRadio)).rejects.toThrow('qrIngest.meshcoreContactKeyCollision');
+
+    expect(radio.addOrUpdateContact).not.toHaveBeenCalled();
+    expect(radio.removeContact).not.toHaveBeenCalled();
+    expect(db.saveMeshcoreContact).not.toHaveBeenCalled();
+  });
+
   it('takes an open Remove back when the contact is added', async () => {
     requestMeshcoreRadioRemove(NODE_ID, RADIO);
     expect(checkInList(meshcoreContactListOrigin(RADIO))).toBe('remove');

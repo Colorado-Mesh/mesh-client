@@ -21,6 +21,7 @@ import {
   mergeHwModelOnContactUpdate,
   meshcoreContactTypeFromHwModel,
   meshcoreIsPlaceholderNodeLongName,
+  meshcoreIsSyntheticPlaceholderPubKeyHex,
   meshcoreMinimalNodeFromAdvertEvent,
   pubkeyToNodeId,
 } from '../meshcoreUtils';
@@ -83,6 +84,18 @@ export interface PersistMeshcoreNodeInfoOpts {
   longitudeDeg?: number | null;
 }
 
+/** Two keys can have the same node id. A placeholder is no key, the real one may replace it. */
+export function isOtherMeshcoreContactKey(
+  savedKeyHex: string | undefined,
+  publicKeyHex: string,
+): boolean {
+  return (
+    savedKeyHex?.length === 64 &&
+    !meshcoreIsSyntheticPlaceholderPubKeyHex(savedKeyHex) &&
+    savedKeyHex.toLowerCase() !== publicKeyHex.toLowerCase()
+  );
+}
+
 /** Saves whether the radio has a contact. The list of the radio fills in the rest of the row. */
 export async function saveMeshcoreContactOnRadio(
   identityId: IdentityId,
@@ -93,11 +106,14 @@ export async function saveMeshcoreContactOnRadio(
 ): Promise<void> {
   const on_radio = onRadio ? 1 : 0;
   const row = await window.electronAPI.db.getMeshcoreContactById(identityId, nodeId);
+  if (isOtherMeshcoreContactKey(row?.public_key, publicKeyHex)) return;
   if (row?.on_radio === on_radio || !shouldApplyMeshcoreContact(nodeId)) return;
   await window.electronAPI.db.saveMeshcoreContact({
     identity_id: identityId,
     node_id: nodeId,
     public_key: publicKeyHex,
+    // The database then refuses another key too; it takes a placeholder for one.
+    create_only: !meshcoreIsSyntheticPlaceholderPubKeyHex(row?.public_key ?? ''),
     contact_type: meshcoreContactTypeFromHwModel(hwModel ?? ''),
     on_radio,
   });
