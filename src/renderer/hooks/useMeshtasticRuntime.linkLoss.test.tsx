@@ -541,5 +541,14 @@ describe('useMeshtasticRuntime when the link closes', () => {
       expect(app.current.state.serialNeedsReselect).toBe(true);
       expect(radio.opens).toHaveLength(1 + 8);
     });
+
+    it('ends the check at once when the link closes, because its request is rejected', async () => {
+      await wake();
+      radio.dropLink();
+      await advance(1_000);
+
+      const [, warn] = consoleSpies;
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('STALE FAILED'));
+    });
   });
 });
