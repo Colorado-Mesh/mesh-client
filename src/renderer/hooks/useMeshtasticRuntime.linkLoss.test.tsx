@@ -1,6 +1,6 @@
 /**
  * What the app does when a Meshtastic link closes while the radio still owes it answers. Runs the
- * real runtime and the real @meshtastic/core on a simulated TCP or Bluetooth radio.
+ * real runtime and the real @meshtastic/core on a simulated TCP, Bluetooth or USB radio.
  */
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf';
 import { Protobuf } from '@meshtastic/core';
@@ -12,6 +12,11 @@ import { getIdentityChatMessages } from '../lib/identityStoreReads';
 import { isMeshtasticSendCutOff } from '../lib/meshtastic/meshtasticApplyErrorMessage';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
 import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
+import {
+  isSerialPostWakeUntrusted,
+  resetSerialDeliveryHealthForTests,
+} from '../lib/serialDeliveryHealth';
+import { UsbRadio } from '../lib/usbRadioTestHelpers';
 import { useMeshtasticRuntime } from '../runtime/useMeshtasticRuntime';
 import { useMessageStore } from '../stores/messageStore';
 
@@ -35,11 +40,13 @@ interface ToRadio {
     | { case: 'heartbeat' };
 }
 
-/** The main process's side of a TCP and a Bluetooth link, with one radio behind it. */
+/** The far end of a TCP, a Bluetooth and a USB link, with one radio behind it. */
 class SimulatedRadio {
   reachable = true;
   closesDuringSetup = false;
   acknowledges = true;
+  /** Sends its status after each request. */
+  sendsStatus = false;
   /** When the app opened the link. */
   readonly opens: number[] = [];
   /** Texts that reached the radio. */
@@ -103,6 +110,26 @@ class SimulatedRadio {
       this.onClosed.add(closed);
       return () => this.onClosed.delete(closed);
     });
+    const usb = new UsbRadio('radio', 0x1001);
+    const openPort = usb.open.bind(usb);
+    usb.open = () => {
+      this.opens.push(Date.now());
+      this.open = true;
+      return openPort();
+    };
+    usb.hear = (bytes) => {
+      this.read(bytes.subarray(bytes.indexOf(0x94) + 4));
+    };
+    this.onData.add((frame) => {
+      usb.send(frame);
+    });
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: {
+        getPorts: () => Promise.resolve([usb]),
+        requestPort: () => Promise.resolve(usb),
+      },
+    });
   }
 
   dropLink(): void {
@@ -124,6 +151,7 @@ class SimulatedRadio {
       this.write({ case: 'configCompleteId', value: payloadVariant.value });
     }
     if (payloadVariant.case !== 'packet') return;
+    if (this.sendsStatus) this.write({ case: 'queueStatus', value: { free: 16, maxlen: 16 } });
     const { id, payloadVariant: content } = payloadVariant.value;
     if (content.case !== 'decoded') return;
     if (content.value.portnum !== Portnums.PortNum.TEXT_MESSAGE_APP) return;
@@ -165,6 +193,7 @@ describe('useMeshtasticRuntime when the link closes', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    resetSerialDeliveryHealthForTests();
     useMessageStore.setState({ messages: {} });
     ensureOfflineProtocolIdentities();
     consoleSpies = (['error', 'warn', 'log', 'debug', 'info', 'trace'] as const).map((level) =>
@@ -190,7 +219,7 @@ describe('useMeshtasticRuntime when the link closes', () => {
     });
 
   /** Connects like the user does. Returns what is called when that connect fails. */
-  async function connect(link: 'tcp' | 'ble' = 'tcp') {
+  async function connect(link: 'tcp' | 'ble' | 'serial' = 'tcp') {
     ({ result: app, unmount } = renderHook(() => useMeshtasticRuntime()));
     const failure = vi.fn();
     void app.current.connect(link, 'radio', 'radio').catch(failure);
@@ -352,5 +381,43 @@ describe('useMeshtasticRuntime when the link closes', () => {
         expect(radio.opens).toHaveLength(1 + attempts);
       },
     );
+  });
+
+  describe('over USB, after the computer has slept', () => {
+    async function wake(): Promise<void> {
+      await connect('serial');
+      act(() => {
+        app.current.onPowerResume();
+      });
+      expect(isSerialPostWakeUntrusted()).toBe(true);
+      await advance(3_000);
+      expect(app.current.state.status).toBe('configured');
+      expect(radio.opens).toHaveLength(2);
+    }
+
+    it('keeps the link to a radio that answers', async () => {
+      radio.sendsStatus = true;
+      await wake();
+      await advance(1_000);
+      expect(isSerialPostWakeUntrusted()).toBe(false);
+
+      await advance(70_000);
+      expect(app.current.state.status).toBe('configured');
+      expect(radio.opens).toHaveLength(2);
+      expect(unhandled).not.toHaveBeenCalled();
+    });
+
+    it('opens the port again when nothing arrives after the setup', async () => {
+      await wake();
+      await advance(8_500);
+      expect(app.current.state.status).toBe('configured');
+
+      await advance(2_000);
+      expect(app.current.state.status).toBe('reconnecting');
+      expect(isSerialPostWakeUntrusted()).toBe(true);
+      await advance(60_000);
+      expect(radio.opens.length).toBeGreaterThan(2);
+      expect(unhandled).not.toHaveBeenCalled();
+    });
   });
 });

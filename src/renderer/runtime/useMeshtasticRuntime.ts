@@ -1595,7 +1595,14 @@ export function useMeshtasticRuntime() {
           const device = deviceRef.current;
           if (!device) throw new Error('no device for post-wake probe');
           // Active ToRadio round-trip — configure-completion alone must not clear untrusted.
-          await device.heartbeat();
+          // Any packet counts as the answer, because nothing arrives through a dead port. The
+          // promise of the library is no answer: it can stay open for 60 s on a healthy radio.
+          await new Promise<void>((resolve, reject) => {
+            device.events.onFromRadio.one(() => {
+              resolve();
+            });
+            device.getMetadata(myNodeNumRef.current).catch(reject);
+          });
         },
         {
           isCurrent: () => reconnectGenerationRef.current === probeGeneration,
