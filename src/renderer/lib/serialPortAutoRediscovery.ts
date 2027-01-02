@@ -52,14 +52,16 @@ export interface StartSerialRediscoveryOptions {
   pollIntervalMs?: number;
 }
 
+/** Each starts the time limit of a running search again. */
 const runningSearches = new Set<() => void>();
 
 /**
- * At a wake. The recovery after it looks for the radio itself, but some seconds later: a search that
- * times out before that would give up the permission for the port.
+ * At a wake. The recovery after it starts some seconds later, and a search that times out before
+ * that would give up the permission for the port. It goes on because MeshCom's recovery does not find
+ * a radio that came back with a new port id.
  */
-export function stopSerialRediscoveries(): void {
-  for (const stop of runningSearches) stop();
+export function extendSerialRediscoveries(): void {
+  for (const startTimeLimit of runningSearches) startTimeLimit();
 }
 
 /**
@@ -82,8 +84,6 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
   if (!signature && !portId) {
     return () => {};
   }
-  // The recovery after the wake looks for the radio itself.
-  if (isSystemSuspended()) return () => {};
   const serial = typeof navigator !== 'undefined' ? navigator.serial : undefined;
   if (!serial?.getPorts) {
     return () => {};
@@ -100,7 +100,7 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
   const cleanup = () => {
     if (cleaned) return;
     cleaned = true;
-    runningSearches.delete(cleanup);
+    runningSearches.delete(startTimeLimit);
     if (pollTimer != null) {
       clearInterval(pollTimer);
       pollTimer = null;
@@ -109,6 +109,17 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
       clearTimeout(timeoutTimer);
       timeoutTimer = null;
     }
+  };
+
+  const startTimeLimit = () => {
+    if (timeoutTimer != null) clearTimeout(timeoutTimer);
+    // The wake starts it.
+    if (isSystemSuspended()) return;
+    timeoutTimer = setTimeout(() => {
+      if (cleaned) return;
+      cleanup();
+      onTimeout?.();
+    }, timeoutMs);
   };
 
   const tryFind = async () => {
@@ -150,16 +161,12 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
     }
   };
 
-  runningSearches.add(cleanup);
+  runningSearches.add(startTimeLimit);
   void tryFind();
   pollTimer = setInterval(() => {
     void tryFind();
   }, pollIntervalMs);
-  timeoutTimer = setTimeout(() => {
-    if (cleaned) return;
-    cleanup();
-    onTimeout?.();
-  }, timeoutMs);
+  startTimeLimit();
 
   return cleanup;
 }

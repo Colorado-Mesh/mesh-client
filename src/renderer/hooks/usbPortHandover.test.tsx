@@ -1389,6 +1389,35 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
   );
 
   it.each(
+    (['meshtastic', 'meshcore', 'meshcom'] as const).flatMap((protocol) =>
+      [20_000, 57_000].map((searched) => ({ protocol, searched })),
+    ),
+  )(
+    '$protocol finds a radio that a wake brings back with a new port id $searched ms after the last attempt when the app was not told of the sleep',
+    async ({ protocol, searched }) => {
+      Object.assign(radio1, { portId: 'radio 1' });
+      await connectTo(protocol, radio1);
+      radio1.broken = true;
+      act(() => {
+        radio1.unplug();
+      });
+      await runUntil(() => app.current[protocol].state.status === 'disconnected', 6_000);
+      await advance(searched);
+      radio1.broken = false;
+      act(() => {
+        wake();
+      });
+      Object.assign(radio1, { portId: 'radio 1 again' });
+      await advance(68_000);
+      // This radio never answers the check after a wake, so the app opens it again and again.
+      await runUntil(() => getSerialOpenHold(protocol) !== null, 40);
+
+      expect(radio1.forgotten).toBe(false);
+      expect(getSerialOpenHold(protocol)).toBe(radio1);
+    },
+  );
+
+  it.each(
     // Meshtastic starts no search here: the row above covers it.
     (['meshcore', 'meshcom'] as const).flatMap((protocol) =>
       [56_000, 70_000].map((asleep) => ({ protocol, asleep })),

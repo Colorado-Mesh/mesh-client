@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
-import { stopSerialRediscoveries } from '@/renderer/lib/serialPortAutoRediscovery';
+import { extendSerialRediscoveries } from '@/renderer/lib/serialPortAutoRediscovery';
 import { setSystemSuspended } from '@/renderer/lib/systemPowerState';
 import type { MeshProtocol } from '@/renderer/lib/types';
 
@@ -112,7 +112,7 @@ export function usePowerRecovery(
     const offResume = window.electronAPI.onPowerResume(() => {
       console.debug('[usePowerRecovery] system resume — scheduling recovery');
       setSystemSuspended(false);
-      stopSerialRediscoveries();
+      extendSerialRediscoveries();
       clearTimers();
       void window.electronAPI.mqtt.powerResume().catch((e: unknown) => {
         console.warn('mcL0760 [usePowerRecovery] mqtt.powerResume failed ' + errLikeToLogString(e));
