@@ -594,6 +594,7 @@ const RADIO_ROUTE_SCENARIOS: RadioRouteScenario[] = [
   },
 ];
 
+const ONE_RELAY_SCENARIOS = RADIO_ROUTE_SCENARIOS.filter(({ relays }) => relays.length === 1);
 const TWO_RELAY_SCENARIOS = RADIO_ROUTE_SCENARIOS.filter(({ relays }) => relays.length === 2);
 
 describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
@@ -1402,6 +1403,140 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     expect(prefixAgain?.[4] ?? 0).toBe(0);
     expect(fullKeyAgain?.[4]).toBe(3);
     expect(Array.from(routedAgain?.[1] as Uint8Array)).toEqual([0x57, 0x07, 0x57]);
+  });
+
+  // The repeater is one hop closer now, and the last relay of the known route does not reach it.
+  it.each(
+    RADIO_ROUTE_SCENARIOS.map((scenario, i) => ({
+      ...scenario,
+      shorterWirePath:
+        scenario.relays.length === 1 ? FULL_KEY_ENTRY : ONE_RELAY_SCENARIOS[i % 3].wirePath,
+    })),
+  )(
+    'a route that is not answered is tried once more without its last relay: $name',
+    async ({ relays, outPathLenByte, route, staleTail, wirePath, shorterWirePath }) => {
+      const hops = relays.length;
+      const stored = outPathLenByte < 0x40 ? [...route, ...(staleTail ?? []).slice(0, 1)] : route;
+      rememberRoute(stored, hops);
+      getContactsMock.mockResolvedValue([
+        makeRoutedRadioContact({
+          pubKey: FAR.pubKey,
+          advName: 'DEN-FAR-RC',
+          outPathLenByte,
+          route,
+          staleTail,
+        }),
+      ]);
+      answerTracesLikeFirmware(relays.slice(0, -1));
+      const result = await connectConfiguredRuntime();
+
+      vi.useFakeTimers();
+      const ok = await pingFar(result);
+
+      expect(sentWirePaths()).toEqual([wirePath, shorterWirePath]);
+      expect(ok).toBe(true);
+      expect(result.current.nodes.get(FAR_NODE_ID)?.hops_away).toBe(hops - 1);
+      // The second try is short: most of these pings fail anyway.
+      expect(startMeshcoreTracePathMultiplexedMock.mock.calls.map((call) => call[2])).toEqual([
+        30_000, 8_000,
+      ]);
+      // The route failed, and only a route over a relay gets a success.
+      const records = usePathHistoryStore.getState().records.get(FAR_NODE_ID) ?? [];
+      expect(records).toHaveLength(2);
+      expect(records.find((record) => record.hopCount === hops)).toMatchObject({
+        pathBytes: stored,
+        successCount: 0,
+        failureCount: 1,
+      });
+      expect(records.find((record) => record.hopCount === hops - 1)).toMatchObject({
+        successCount: hops - 1,
+        failureCount: 0,
+      });
+    },
+  );
+
+  it('a remembered route that is one relay too long is tried without that relay', async () => {
+    useHashSize(2);
+    rememberRoute(HELD_2_BYTE.stored);
+    getContactsMock.mockResolvedValue([routeResetContact([])]);
+    answerTracesLikeFirmware([NEAR]);
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    const ok = await pingFar(result);
+
+    expect(sentWirePaths()).toEqual([
+      HELD_2_BYTE.ownPrefix,
+      FULL_KEY_ENTRY,
+      HELD_2_BYTE.wirePath,
+      ONE_RELAY_SCENARIOS[1].wirePath,
+    ]);
+    expect(ok).toBe(true);
+  });
+
+  it('a route over one relay is not followed by a direct try that already ran', async () => {
+    useHashSize(2);
+    rememberRoute(ONE_RELAY_SCENARIOS[1].route, 1);
+    getContactsMock.mockResolvedValue([routeResetContact([])]);
+    answerTracesLikeFirmware([NEAR, MID]);
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    const ok = await pingFar(result);
+
+    expect(sentWirePaths()).toEqual([
+      HELD_2_BYTE.ownPrefix,
+      FULL_KEY_ENTRY,
+      ONE_RELAY_SCENARIOS[1].wirePath,
+    ]);
+    expect(ok).toBe(false);
+  });
+
+  it('the full-key retry to a repeater the radio lists as direct keeps its long wait', async () => {
+    getContactsMock.mockResolvedValue([
+      makeRoutedRadioContact({
+        pubKey: FAR.pubKey,
+        advName: 'DEN-FAR-RC',
+        outPathLenByte: 0x00,
+        route: [],
+      }),
+    ]);
+    answerTracesLikeFirmware([NEAR]);
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths()).toEqual([[0x07], FULL_KEY_ENTRY]);
+    expect(startMeshcoreTracePathMultiplexedMock.mock.calls.map((call) => call[2])).toEqual([
+      8_000, 30_000,
+    ]);
+  });
+
+  it('a route is not marked as failed when the radio disconnects during its try', async () => {
+    const scenario = TWO_RELAY_SCENARIOS[1];
+    rememberRoute(scenario.route);
+    getContactsMock.mockResolvedValue([
+      makeRoutedRadioContact({
+        pubKey: FAR.pubKey,
+        advName: 'DEN-FAR-RC',
+        outPathLenByte: scenario.outPathLenByte,
+        route: scenario.route,
+      }),
+    ]);
+    const result = await connectConfiguredRuntime();
+    startMeshcoreTracePathMultiplexedMock.mockImplementation(async () => {
+      await result.current.disconnect();
+      throw new Error('disconnect');
+    });
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths()).toEqual([scenario.wirePath]);
+    expect(usePathHistoryStore.getState().records.get(FAR_NODE_ID)).toMatchObject([
+      { pathBytes: scenario.route, failureCount: 0 },
+    ]);
   });
 
   it('a ping ends and frees node detail when the radio never answers its contact read', async () => {

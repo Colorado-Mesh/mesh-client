@@ -23,6 +23,7 @@ import {
   meshcoreTracePingHeldRoute,
   meshcoreTracePingHopsAway,
   meshcoreTracePingTriesDirectFirst,
+  meshcoreTraceRouteWithoutLastRelay,
   meshcoreTraceStoredPathFromOutbound,
   meshcoreTraceZeroHopStoredPath,
   planMeshcoreRepeaterTraceRoute,
@@ -863,6 +864,42 @@ describe('resolveMeshcoreTraceOutPathSeed', () => {
     expect(resolved.autoReturn).toBe(true);
     expect(resolved.outboundPath).toEqual(new Uint8Array([0x57, 0xaa]));
     expect(resolved.outPath).toEqual(new Uint8Array([0x57, 0xaa, 0x07, 0xbb, 0x57, 0xaa]));
+  });
+});
+
+describe('meshcoreTraceRouteWithoutLastRelay', () => {
+  const dest = makePubKey(0x07);
+  const route = {
+    outPath: Uint8Array.of(0x57, 0x07, 0x57),
+    outboundPath: Uint8Array.of(0x57),
+    storedPath: Uint8Array.of(0x57, 0x07),
+    composed: false,
+    autoReturn: true,
+  };
+
+  it('has nothing to try after a guessed route', () => {
+    expect(meshcoreTraceRouteWithoutLastRelay(route, dest, 1, false)).toEqual({
+      outPath: dest,
+      outboundPath: new Uint8Array(0),
+      storedPath: undefined,
+      composed: false,
+      autoReturn: false,
+    });
+    expect(
+      meshcoreTraceRouteWithoutLastRelay({ ...route, composed: true }, dest, 1, false),
+    ).toBeUndefined();
+  });
+
+  it('has nothing to try after a zero-hop trace with the full key', () => {
+    const direct = { outPath: dest, outboundPath: dest, storedPath: dest };
+    expect(
+      meshcoreTraceRouteWithoutLastRelay(
+        { ...direct, composed: false, autoReturn: false },
+        dest,
+        1,
+        false,
+      ),
+    ).toBeUndefined();
   });
 });
 

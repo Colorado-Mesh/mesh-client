@@ -428,6 +428,35 @@ export function meshcoreTraceDirectRetryEligible(
   return tracePathLen >= 1 && tracePathLen < 32;
 }
 
+/**
+ * What a ping tries once more when a known route is not answered: the route without its last
+ * relay, because the node may be one hop closer now. With no relay left this is the full key,
+ * sent direct, unless the direct tries already ran.
+ */
+export function meshcoreTraceRouteWithoutLastRelay(
+  route: MeshcoreResolvedTraceOutPath,
+  destPubKey: Uint8Array,
+  hashSizeBytes: 1 | 2 | 3,
+  triedDirect: boolean,
+): MeshcoreResolvedTraceOutPath | undefined {
+  // A zero-hop trace has no relays, and a composed route is only a guess.
+  if (!route.autoReturn || route.composed) return undefined;
+  const outboundPath = route.outboundPath.slice(0, -hashSizeBytes);
+  const direct = outboundPath.length === 0;
+  if (direct && triedDirect) return undefined;
+  return {
+    outPath: direct
+      ? destPubKey.slice()
+      : meshcoreExpandTracePathWithAutoReturn(outboundPath, destPubKey, hashSizeBytes),
+    outboundPath,
+    storedPath: direct
+      ? undefined
+      : meshcoreTraceStoredPathFromOutbound(outboundPath, destPubKey, hashSizeBytes),
+    composed: false,
+    autoReturn: !direct,
+  };
+}
+
 /** True when a multiplex cancel was caused by 0-hop CLI preempt (must not direct-retry). */
 export function meshcoreTraceCancelledForCliPreempt(error: unknown): boolean {
   const msg = error instanceof Error ? error.message : String(error);

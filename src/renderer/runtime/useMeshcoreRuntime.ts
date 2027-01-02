@@ -499,6 +499,7 @@ import {
   meshcoreTracePingRadioHasNoRoute,
   meshcoreTracePingRadioSaysDirect,
   meshcoreTracePingTriesDirectFirst,
+  meshcoreTraceRouteWithoutLastRelay,
   meshcoreTraceStoredPathFromOutbound,
   meshcoreTraceZeroHopStoredPath,
   planMeshcoreRepeaterTraceRoute,
@@ -8580,7 +8581,7 @@ export function useMeshcoreRuntime() {
             tracePathHash =
               attemptPathBytes.length > 0 ? computePathHash(attemptPathBytes) : undefined;
             let tracePathInUse = outPath;
-            const traceAutoReturn = pathResolved.autoReturn;
+            let tracedRoute = pathResolved;
             let result;
             // 0-hop hash-prefix attempts must fail fast so full-pubkey direct retry can run.
             // Blind synthesized routes (radio still 0xFF) also fail fast — a wrong relay used to
@@ -8599,7 +8600,7 @@ export function useMeshcoreRuntime() {
                 companionPathHashMode,
               ),
               destPubKey: pubKey,
-              roundTrip: traceAutoReturn,
+              roundTrip: pathResolved.autoReturn,
             };
             let traceWire: MeshcoreTraceWirePath;
             if (directFirst) {
@@ -8650,15 +8651,35 @@ export function useMeshcoreRuntime() {
                   hopsAway,
                   tracePathInUse.length,
                 );
-                if (!directRetryEligible) throw firstTraceError;
-                if (isCancelled()) return markCancelled();
-                tracePathInUse = new Uint8Array(pubKey);
+                const shorterRoute = meshcoreTraceRouteWithoutLastRelay(
+                  pathResolved,
+                  pubKey,
+                  synthHashSizeBytes,
+                  tryDirectFirst,
+                );
+                if (!directRetryEligible && !shorterRoute) throw firstTraceError;
+                if (isCancelled() || isTraceAborted()) return markCancelled();
+                if (shorterRoute) {
+                  // The known route failed. What comes next has its own outcome.
+                  if (tracePathHash) {
+                    usePathHistoryStore.getState().recordOutcome(nodeId, tracePathHash, false);
+                  }
+                  tracedRoute = shorterRoute;
+                  tracePathHash =
+                    shorterRoute.storedPath && computePathHash(Array.from(shorterRoute.storedPath));
+                }
+                tracePathInUse = shorterRoute?.outPath ?? new Uint8Array(pubKey);
                 // The full key goes out as one 8-byte entry, the longest firmware matches.
-                traceWire = meshcoreTraceWirePath(tracePathInUse, traceWireOpts);
+                traceWire = meshcoreTraceWirePath(tracePathInUse, {
+                  ...traceWireOpts,
+                  roundTrip: tracedRoute.autoReturn,
+                });
                 const retryTrace = startMeshcoreTracePathMultiplexed(
                   conn,
                   traceWire.path,
-                  MESHCORE_TRACE_TIMEOUT_MS,
+                  shorterRoute
+                    ? MESHCORE_TRACE_PING_DIRECT_FIRST_EXTRA_MS
+                    : MESHCORE_TRACE_TIMEOUT_MS,
                   repeaterRemoteRpcRef.current,
                   traceWire.flags,
                   markTraceTransmitted,
@@ -8676,10 +8697,11 @@ export function useMeshcoreRuntime() {
               }
             }
             if (isCancelled() || isTraceAborted()) return markCancelled();
+            const traceAutoReturn = tracedRoute.autoReturn;
             const traceHops = meshcoreTracePathLenToHops(result.pathLen, traceAutoReturn);
             // An auto-return reply carries the round trip; keep the stored route as it was.
             const replyOutPath = traceAutoReturn
-              ? (pathResolved.storedPath ?? new Uint8Array(0))
+              ? (tracedRoute.storedPath ?? new Uint8Array(0))
               : meshcoreTraceResultToOutPathBytes(
                   result.pathLenByte,
                   result.pathHashes,

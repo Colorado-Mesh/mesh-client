@@ -83,7 +83,8 @@ export const MESHCOM_BLE_SETTINGS_WAIT_MS = 15 * MS_PER_SECOND;
 export const MESHCORE_TRACE_TIMEOUT_MS = 30 * MS_PER_SECOND;
 /**
  * Wait past the radio's own estimate for a ping's direct try at a node the radio has no route
- * to, before the ping falls back to its planned route (same budget as a zero-hop first try).
+ * to, before the ping falls back to its planned route (same budget as a zero-hop first try), and
+ * for the last try without the last relay of a route that was not answered.
  */
 export const MESHCORE_TRACE_PING_DIRECT_FIRST_EXTRA_MS = 8 * MS_PER_SECOND;
 /**
