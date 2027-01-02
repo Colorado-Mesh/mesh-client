@@ -155,6 +155,8 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+const SINGLE_PACKET_HINT = 'MeshCore sends one packet per message; longer messages can’t be sent.';
+
 describe('ChatComposer', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -522,6 +524,24 @@ describe('ChatComposer', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(140) } });
     expect(screen.getByText('chatPanel.composeHint')).toBeInTheDocument();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(200) } });
+    expect(screen.queryByText('chatPanel.composeHint')).not.toBeInTheDocument();
+    // The callout below the row says the same as the info icon.
+    expect(screen.queryByLabelText(SINGLE_PACKET_HINT)).not.toBeInTheDocument();
+  });
+
+  it('gives a split text the room of the Enter hint, and has no single-packet icon', () => {
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="ch:0"
+        isConnected
+        allowOutbox={false}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('chatPanel.composeHint')).toBeInTheDocument();
+    expect(screen.queryByLabelText(SINGLE_PACKET_HINT)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(250) } });
     expect(screen.queryByText('chatPanel.composeHint')).not.toBeInTheDocument();
   });
 
@@ -1333,26 +1353,33 @@ describe('ChatComposer', () => {
   );
 
   it.each([
-    ['meshtastic', '0 / 228'],
-    ['meshcore', '0 / 158'],
-    ['meshcom', '0 / 160'],
-  ] as const)('shows the %s counter in an empty box, outside any live region', (protocol, text) => {
-    render(
-      <ChatComposer
-        protocol={protocol}
-        viewKey="ch:0"
-        isConnected
-        allowOutbox={false}
-        onSendChunk={vi.fn()}
-      />,
-    );
-    const counter = screen.getByText(text);
-    expect(counter.className).toContain('text-muted');
-    // A screen reader would read every key press out loud.
-    expect(counter.closest('[aria-live], [role="status"], [role="alert"]')).toBeNull();
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } });
-    expect(counter).toHaveTextContent(text.replace('0', '5'));
-  });
+    ['meshtastic', 'channel', '0 / 228'],
+    ['meshtastic', 'dm', '0 / 228'],
+    ['meshcore', 'channel', '0 / 158'],
+    ['meshcore', 'dm', '0 / 160'],
+    ['meshcore', 'room', '0 / 156'],
+    ['meshcom', 'channel', '0 / 160'],
+  ] as const)(
+    'shows the %s %s counter in an empty box, in no live region',
+    (protocol, ctx, text) => {
+      render(
+        <ChatComposer
+          protocol={protocol}
+          composerContext={ctx}
+          viewKey="ch:0"
+          isConnected
+          allowOutbox={false}
+          onSendChunk={vi.fn()}
+        />,
+      );
+      const counter = screen.getByText(text);
+      expect(counter.className).toContain('text-muted');
+      // A screen reader would read every key press out loud.
+      expect(counter.closest('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } });
+      expect(counter).toHaveTextContent(text.replace('0', '5'));
+    },
+  );
 
   it('keeps the room for a full counter, so the row does not move while typing', () => {
     render(
@@ -1364,16 +1391,15 @@ describe('ChatComposer', () => {
         onSendChunk={vi.fn()}
       />,
     );
-    const notice = 'MeshCore sends one packet per message; longer messages can’t be sent.';
     expect(screen.getByText('0 / 158').style.minWidth).toBe('8ch');
     // The info icon holds its place, but nobody can reach it before the limit is near.
-    expect(screen.getByLabelText(notice).closest('.invisible')).not.toBeNull();
+    expect(screen.getByLabelText(SINGLE_PACKET_HINT).closest('.invisible')).not.toBeNull();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(140) } });
     expect(screen.getByText('140 / 158').style.minWidth).toBe('8ch');
-    expect(screen.getByLabelText(notice).closest('.invisible')).toBeNull();
+    expect(screen.getByLabelText(SINGLE_PACKET_HINT).closest('.invisible')).toBeNull();
   });
 
-  it('announces a split text again only when the number of parts changes', () => {
+  it('announces a split text again only when the number of parts changes, and a text that is too long', () => {
     const { container } = render(
       <ChatComposer
         protocol="meshtastic"
@@ -1391,6 +1417,7 @@ describe('ChatComposer', () => {
     expect(twoParts).toBeTruthy();
     expect(announcedAt(301)).toBe(twoParts);
     expect(announcedAt(500)).not.toBe(twoParts);
+    expect(announcedAt(5000)).toMatch(/^Too long/);
   });
 
   it('shows no counter for a large LXMF limit until it is near', () => {
