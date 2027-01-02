@@ -10,6 +10,7 @@ import {
   resetMeshcoreLocallyDeletedContactsForTests,
 } from '../meshcoreLocallyDeletedContacts';
 import { meshcoreSyntheticPlaceholderPubKeyHex } from '../meshcoreUtils';
+import { setMeshProfileState } from '../meshProfiles/meshProfileStore';
 import type { NodeInfoEvent } from '../protocols/Protocol';
 import {
   forgetMeshcoreLiveAdvertName,
@@ -268,6 +269,16 @@ describe('meshcoreLiveContactPersist', () => {
       await flushPromises();
       expect(db.getMeshcoreContactById).toHaveBeenCalled();
       expect(db.saveMeshcoreContact).not.toHaveBeenCalled();
+    });
+
+    it('saves it although it is removed in a profile opened while it read the row', async () => {
+      savedRow(0);
+      persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent({ onRadio: true }));
+      setMeshProfileState({ activeProfileId: 'travel' });
+      markMeshcoreLocallyDeletedContact(NODE_ID);
+      await flushPromises();
+      setMeshProfileState({ activeProfileId: null });
+      expect(db.saveMeshcoreContact).toHaveBeenCalledWith(expect.objectContaining({ on_radio: 1 }));
     });
   });
 

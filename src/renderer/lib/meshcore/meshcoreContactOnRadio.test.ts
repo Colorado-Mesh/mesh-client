@@ -6,12 +6,13 @@ import { bytesToHex } from '@/shared/hexBytes';
 import { connectionDriver } from '../drivers/ConnectionDriver';
 import {
   checkListedMeshcoreContact,
+  markMeshcoreLocallyDeletedContact,
   meshcoreContactListOrigin,
   requestMeshcoreRadioRemove,
   resetMeshcoreLocallyDeletedContactsForTests,
 } from '../meshcoreLocallyDeletedContacts';
 import { meshcoreContactToMeshNode, pubkeyToNodeId } from '../meshcoreUtils';
-import { getMeshProfileState } from '../meshProfiles/meshProfileStore';
+import { getMeshProfileState, setMeshProfileState } from '../meshProfiles/meshProfileStore';
 import { MESHCORE_ROOM_LOGIN_PATH_SYNC_TIMEOUT_MS } from '../timeConstants';
 import { setMeshcoreContactOnRadio } from './meshcoreContactOnRadio';
 
@@ -191,6 +192,19 @@ describe('setMeshcoreContactOnRadio', () => {
     await setOnRadio(true);
 
     expect(checkInList(meshcoreContactListOrigin(RADIO))).toBe('keep');
+  });
+
+  it('saves the state although the contact is removed in a profile opened meanwhile', async () => {
+    radio.addOrUpdateContact.mockImplementation(() => {
+      setMeshProfileState({ activeProfileId: 'travel' });
+      markMeshcoreLocallyDeletedContact(NODE_ID);
+      return Promise.resolve();
+    });
+
+    await setOnRadio(true);
+
+    setMeshProfileState({ activeProfileId: null });
+    expect(db.saveMeshcoreContact).toHaveBeenCalledWith(expect.objectContaining({ on_radio: 1 }));
   });
 
   it('ignores the contact in a list that was requested before it was removed', async () => {

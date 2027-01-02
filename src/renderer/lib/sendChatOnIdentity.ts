@@ -53,6 +53,7 @@ import {
   type MeshcoreRoomLoginPathSyncConn,
 } from './meshcoreRoomLoginPathSync';
 import { listChatMessagesFromStore } from './meshcoreStoreDedup';
+import { getMeshProfileState } from './meshProfiles/meshProfileStore';
 import type { SendResult } from './protocols/Protocol';
 import { useRelayCoverageStore } from './relayCoverage/relayCoverageStore';
 import {
@@ -552,13 +553,15 @@ export function sendChatOnIdentity(
     }
   };
 
+  // The key lookup of a DM takes a while: another profile can be active after it.
+  const { activeProfileId } = getMeshProfileState();
   const beginOutboundSend = (dmKey: Uint8Array | undefined): void => {
     if (isMeshcoreDm) {
       if (!dmKey) {
         failMeshcoreDmNoKey();
         return;
       }
-      cancelMeshcoreRadioRemoves(destination);
+      cancelMeshcoreRadioRemoves(destination, activeProfileId);
       destinationPubKey = dmKey;
     }
 

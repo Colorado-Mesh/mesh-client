@@ -22,12 +22,19 @@ import {
   parseMeshcoreDmIncomingFromThread,
 } from '../lib/meshcoreChannelText';
 import { setMeshcoreDmAckPendingImpl } from '../lib/meshcoreDmAckDelivery';
+import {
+  checkListedMeshcoreContact,
+  meshcoreContactListOrigin,
+  requestMeshcoreRadioRemove,
+  resetMeshcoreLocallyDeletedContactsForTests,
+} from '../lib/meshcoreLocallyDeletedContacts';
 import { MeshcoreRadioRejectedError } from '../lib/meshcoreRadioErr';
 import {
   ingestMeshcoreChannelMessage,
   listChatMessagesFromStore,
   upsertMeshcoreMessageWithDedup,
 } from '../lib/meshcoreStoreDedup';
+import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
 import { meshtasticProtocol } from '../lib/protocols/MeshtasticProtocol';
 import { reticulumProtocol } from '../lib/protocols/ReticulumProtocol';
@@ -716,6 +723,40 @@ describe('useSendMessage', () => {
       sendSpy.mockRestore();
       writeMeshcoreAutoOffloadWhenFull(false);
       resetMeshcoreContactCapacityPushForTests();
+    }
+  });
+
+  it('takes back the Remove of a DM contact in the profile that sent it', async () => {
+    const destination = 0x23;
+    const radio = 0x1001;
+    const askedToRemove = (profileId: string) =>
+      checkListedMeshcoreContact(destination, meshcoreContactListOrigin(radio), profileId);
+    const sendSpy = vi.spyOn(meshcoreProtocol, 'sendMessage').mockResolvedValue({ packetId: 1 });
+    // The app does not have the key, so it asks the radio. Another profile is opened meanwhile.
+    vi.mocked(connectionDriver.getHandle).mockReturnValue({
+      getContacts: () => {
+        setMeshProfileState({ activeProfileId: 'travel' });
+        return Promise.resolve([{ publicKey: meshcoreKeyForNodeId(destination) }]);
+      },
+    });
+    seedMeshcoreDmSender(ID_MC_DM, 10);
+    for (const profileId of ['travel', 'home']) {
+      setMeshProfileState({ activeProfileId: profileId });
+      requestMeshcoreRadioRemove(destination, radio);
+    }
+    try {
+      const { result } = renderHook(() => useSendMessage(ID_MC_DM));
+      result.current('dm hello', -1, destination);
+      await vi.waitFor(() => {
+        expect(sendSpy).toHaveBeenCalled();
+      });
+
+      expect(askedToRemove('home')).toBe('keep');
+      expect(askedToRemove('travel')).toBe('remove');
+    } finally {
+      sendSpy.mockRestore();
+      setMeshProfileState({ activeProfileId: null });
+      resetMeshcoreLocallyDeletedContactsForTests();
     }
   });
 

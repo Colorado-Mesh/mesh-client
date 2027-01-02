@@ -298,6 +298,13 @@ describe('a contact that the user removes', () => {
     });
   }
 
+  /** What an open profile switch or the archiving of the open profile changes first. */
+  function openProfile(id: string): void {
+    act(() => {
+      setMeshProfileState({ activeProfileId: id });
+    });
+  }
+
   const shown = () =>
     [HILL, VALLEY]
       .filter((id) => app.current.nodes.has(id))
@@ -461,7 +468,10 @@ describe('a contact that the user removes', () => {
     expect(isMeshcoreLocallyDeletedContact(HILL)).toBe(true);
   });
 
-  it('does not come back when it is removed while a contact list is being saved', async () => {
+  it.each([
+    { when: 'while a contact list is being saved', next: 'home' },
+    { when: 'while a list is being saved and another profile is opened', next: 'travel' },
+  ])('does not come back when it is removed $when', async ({ next }) => {
     const radio = new Radio(key(0x01), hill(), valley());
     await connect(radio);
     const { db } = window.electronAPI;
@@ -485,6 +495,7 @@ describe('a contact that the user removes', () => {
     });
 
     await remove(HILL);
+    openProfile(next);
     await act(async () => {
       goOn();
       await vi.waitFor(() => {
@@ -492,6 +503,7 @@ describe('a contact that the user removes', () => {
       });
     });
 
+    openProfile('home');
     expect(shown()).toEqual(['Valley']);
     expect(rows.rows.has(HILL)).toBe(false);
   });
@@ -574,16 +586,23 @@ describe('a contact that the user removes', () => {
         want: () => expect(app.current.sendRoomPost(HILL, 'hello')).rejects.toThrow('log in again'),
       },
       {
-        way: 'imported from a file',
-        want: () => {
-          const contact = { name: 'Hill', public_key: bytesToHex(HILL_KEY) };
-          vi.mocked(window.electronAPI.meshcore.openJsonFile).mockResolvedValue(
-            JSON.stringify([contact]),
-          );
-          return app.current.importContacts();
-        },
+        way: 'scanned',
+        want: () =>
+          app.current.importContactFromQr(
+            `meshcore://contact/add?name=Hill&public_key=${bytesToHex(HILL_KEY)}&type=2`,
+          ),
       },
     ];
+    const importFile = {
+      way: 'imported from a file',
+      want: () => {
+        const contact = { name: 'Hill', public_key: bytesToHex(HILL_KEY) };
+        vi.mocked(window.electronAPI.meshcore.openJsonFile).mockResolvedValue(
+          JSON.stringify([contact]),
+        );
+        return app.current.importContacts();
+      },
+    };
     const identity = () => getIdentityIdForProtocol('meshcore') ?? '';
 
     async function removeAndHear(): Promise<Radio> {
@@ -601,7 +620,7 @@ describe('a contact that the user removes', () => {
       return radio;
     }
 
-    it.each(wants)('stays on the radio once it is $way', async ({ want }) => {
+    it.each([...wants, importFile])('stays on the radio once it is $way', async ({ want }) => {
       const radio = await removeAndHear();
 
       await act(async () => {
@@ -612,6 +631,23 @@ describe('a contact that the user removes', () => {
       expect(radio.names()).toEqual(['Hill', 'Valley']);
       expect(shown()).toEqual(['Hill', 'Valley']);
     });
+
+    it.each(wants)(
+      'stays on the radio of its profile when another one is opened while it is $way',
+      async ({ want }) => {
+        const radio = await removeAndHear();
+
+        await act(async () => {
+          const done = want();
+          openProfile('travel');
+          await done;
+        });
+        openProfile('home');
+        await refresh();
+
+        expect(radio.names()).toEqual(['Hill', 'Valley']);
+      },
+    );
 
     it('is removed from it when only its star is taken away', async () => {
       const radio = await removeAndHear();

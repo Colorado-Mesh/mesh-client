@@ -3117,6 +3117,7 @@ export function useMeshcoreRuntime() {
     ): Promise<Map<number, MeshNode>> => {
       // Bind the batch to this sync's profile now: teardown nulls the live ref mid-sync.
       const persistIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
+      const { activeProfileId } = getMeshProfileState();
       const prevSnap = opts?.previousNodes ?? new Map<number, MeshNode>();
       const nextNodes = new Map<number, MeshNode>();
       // Persisted hop counts from `nodes` are the source of truth across app restarts and
@@ -3152,7 +3153,8 @@ export function useMeshcoreRuntime() {
       const pendingDbRows: ReturnType<typeof contactToDbRow>[] = [];
       for (const contact of contacts) {
         // Removed by the user, maybe while the saved hops were read.
-        if (isMeshcoreLocallyDeletedContact(pubkeyToNodeId(contact.publicKey))) continue;
+        const nodeId = pubkeyToNodeId(contact.publicKey);
+        if (isMeshcoreLocallyDeletedContact(nodeId, activeProfileId)) continue;
         const { node, mergedAdvName, slicedPath } = buildMeshcoreContactNode(
           contact,
           prevSnap,
@@ -11999,6 +12001,7 @@ export function useMeshcoreRuntime() {
     async (text: string): Promise<MeshcoreQrImportResult> => {
       // Offline under a travel profile this is that profile's bucket, not Home's offline slot.
       const identityId = meshcoreIdentityIdRef.current ?? getIdentityIdForProtocolClear('meshcore');
+      const { activeProfileId } = getMeshProfileState();
       const result = await importMeshcoreQr(text, {
         identityId,
         skipMountDbHydrationCommit: () => {
@@ -12009,7 +12012,7 @@ export function useMeshcoreRuntime() {
         const nodeId = result.nodeId;
         const node = result.node;
         // Explicit re-import clears a local delete tombstone so the contact can reappear.
-        clearMeshcoreLocallyDeletedContact(nodeId);
+        clearMeshcoreLocallyDeletedContact(nodeId, activeProfileId);
         if (result.publicKey) {
           pubKeyMapRef.current.set(nodeId, result.publicKey);
           nicknameMapRef.current.set(nodeId, node.long_name);
@@ -12082,6 +12085,7 @@ export function useMeshcoreRuntime() {
         throw new Error('Not connected to radio');
       }
       const entrySession = meshcoreRadioSessionRef.current;
+      const { activeProfileId } = getMeshProfileState();
       const parsed = reactionGlyphFromPicker(glyph);
       if (!parsed) {
         throw new Error('Invalid reaction emoji');
@@ -12123,7 +12127,7 @@ export function useMeshcoreRuntime() {
             'Cannot send reaction: no encryption key for this contact. Wait for a full contact exchange, refresh contacts, or remove name-only stubs.',
           );
         }
-        cancelMeshcoreRadioRemoves(peerNodeId);
+        cancelMeshcoreRadioRemoves(peerNodeId, activeProfileId);
         await runMeshcoreUserTxWithLiveTcp(async () => {
           const liveConn = connRef.current;
           if (!liveConn) throw new Error('Not connected to radio');

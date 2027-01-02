@@ -50,7 +50,7 @@ function restart(): void {
 /** Which of the contacts 0x11, 0x22 and 0x33 count as deleted on a mesh profile. */
 function deletedOn(activeProfileId: string): number[] {
   setMeshProfileState({ activeProfileId });
-  return [0x11, 0x22, 0x33].filter(isMeshcoreLocallyDeletedContact);
+  return [0x11, 0x22, 0x33].filter((id) => isMeshcoreLocallyDeletedContact(id));
 }
 
 /** What happens to contact 0x11 when a radio lists it on a mesh profile. */

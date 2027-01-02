@@ -1355,7 +1355,7 @@ export async function retryRadioRemoveDeletedContacts(
           `[meshcore] retry removeContact: dropped tombstoned contact 0x${id.toString(16)}`,
         );
         // It was heard again and is shown, but after the Remove the app only got its key.
-        if (!isMeshcoreLocallyDeletedContact(id)) {
+        if (!isMeshcoreLocallyDeletedContact(id, activeProfileId)) {
           await saveRemovedMeshcoreContact(c, activeProfileId);
         }
         continue;

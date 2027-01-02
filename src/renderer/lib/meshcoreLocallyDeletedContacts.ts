@@ -266,16 +266,20 @@ export function finishMeshcoreContactList(
   saveRadioRemoves(profileId);
 }
 
-export function isMeshcoreLocallyDeletedContact(nodeId: number): boolean {
+/** Pass the profile when you ask after an await: another one can be active by now. */
+export function isMeshcoreLocallyDeletedContact(
+  nodeId: number,
+  profileId = activeProfileId(),
+): boolean {
   return (
     isValidMeshcoreTombstoneId(nodeId) &&
-    restoreMeshcoreLocallyDeletedContactsFromStorage().has(nodeId)
+    restoreMeshcoreLocallyDeletedContactsFromStorage(profileId).has(nodeId)
   );
 }
 
 /** True when UI/DB upsert paths may apply this contact id (not user-tombstoned). */
-export function shouldApplyMeshcoreContact(nodeId: number): boolean {
-  return nodeId > 0 && !isMeshcoreLocallyDeletedContact(nodeId);
+export function shouldApplyMeshcoreContact(nodeId: number, profileId = activeProfileId()): boolean {
+  return nodeId > 0 && !isMeshcoreLocallyDeletedContact(nodeId, profileId);
 }
 
 export function filterOutMeshcoreLocallyDeletedContacts<T>(nodes: Map<number, T>): Map<number, T> {

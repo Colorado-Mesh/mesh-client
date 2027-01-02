@@ -84,5 +84,12 @@ export async function setMeshcoreContactOnRadio(
   } else {
     await removeMeshcoreContactFromRadio(conn, publicKey, radioId, activeProfileId);
   }
-  await saveMeshcoreContactOnRadio(identityId, node.node_id, publicKeyHex, node.hw_model, onRadio);
+  await saveMeshcoreContactOnRadio(
+    identityId,
+    node.node_id,
+    publicKeyHex,
+    node.hw_model,
+    onRadio,
+    activeProfileId,
+  );
 }

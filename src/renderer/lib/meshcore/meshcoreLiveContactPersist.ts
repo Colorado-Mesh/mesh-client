@@ -6,6 +6,7 @@
  * Fallback: skip DB write; reconnect refreshContacts repairs rows.
  */
 import { bytesToHex } from '@/shared/hexBytes';
+import type { MeshProfileId } from '@/shared/hobbyistGapsContracts';
 
 import { useNodeStore } from '../../stores/nodeStore';
 import { usePositionHistoryStore } from '../../stores/positionHistoryStore';
@@ -26,6 +27,7 @@ import {
   meshcoreMinimalNodeFromAdvertEvent,
   pubkeyToNodeId,
 } from '../meshcoreUtils';
+import { getMeshProfileState } from '../meshProfiles/meshProfileStore';
 import { mergeMeshcoreLastHeardFromAdvert } from '../nodeStatus';
 import type { NodeInfoEvent } from '../protocols/Protocol';
 import { MAX_MESH_ENTITY_CAP, setWithMaxSize } from '../sessionMemoryCaps';
@@ -97,18 +99,22 @@ export function isOtherMeshcoreContactKey(
   );
 }
 
-/** Saves whether the radio has a contact. A new row gets what the app heard of the contact. */
+/**
+ * Saves whether the radio has a contact, unless it is removed in the profile of the radio. A new row
+ * gets what the app heard of the contact.
+ */
 export async function saveMeshcoreContactOnRadio(
   identityId: IdentityId,
   nodeId: number,
   publicKeyHex: string,
   hwModel: string | undefined,
   onRadio: boolean,
+  profileId: MeshProfileId | null,
 ): Promise<void> {
   const on_radio = onRadio ? 1 : 0;
   const row = await window.electronAPI.db.getMeshcoreContactById(identityId, nodeId);
   if (isOtherMeshcoreContactKey(row?.public_key, publicKeyHex)) return;
-  if (row?.on_radio === on_radio || !shouldApplyMeshcoreContact(nodeId)) return;
+  if (row?.on_radio === on_radio || !shouldApplyMeshcoreContact(nodeId, profileId)) return;
   const node = getIdentityNode(identityId, nodeId);
   await window.electronAPI.db.saveMeshcoreContact({
     identity_id: identityId,
@@ -149,6 +155,7 @@ export function persistMeshcoreNodeInfoAfterAdvert(
 
   const nodeId = event.nodeId > 0 ? event.nodeId : pubkeyToNodeId(publicKey);
   if (nodeId === 0) return;
+  const { activeProfileId } = getMeshProfileState();
   const tombstoned = !shouldApplyMeshcoreContact(nodeId);
   if (tombstoned) {
     // Live radio advert (128/138 / RF) means the companion re-added the contact.
@@ -278,6 +285,7 @@ export function persistMeshcoreNodeInfoAfterAdvert(
         bytesToHex(publicKey),
         hwModel,
         event.onRadio,
+        activeProfileId,
       );
     })
     .catch((e: unknown) => {

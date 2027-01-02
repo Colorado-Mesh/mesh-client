@@ -157,6 +157,22 @@ describe('retryRadioRemoveDeletedContacts', () => {
       );
     });
 
+    it('also when a profile in which it is hidden is opened meanwhile', async () => {
+      setMeshProfileState({ activeProfileId: 'home' });
+      markMeshcoreLocallyDeletedContact(deletedId);
+      setMeshProfileState({ activeProfileId: 'trip' });
+      requestMeshcoreRadioRemove(deletedId, RADIO);
+      const conn = radioThatRemoves();
+      conn.removeContact.mockImplementation(() => {
+        setMeshProfileState({ activeProfileId: 'home' });
+        return Promise.resolve();
+      });
+
+      await retryRadioRemoveDeletedContacts(conn, [deleted], listNow());
+
+      expect(save).toHaveBeenCalledWith(expect.objectContaining({ identity_id: 'mp:trip:mc' }));
+    });
+
     it('not when it is hidden', async () => {
       removeInApp(deletedId, RADIO);
 
