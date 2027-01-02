@@ -83,6 +83,14 @@ describe('the port that is saved for all protocols', () => {
     expect(loadLastSerialPortSignature()?.usbProductId).toBe(2);
   });
 
+  it('is given up with the chosen port, also if that has never answered the protocol', () => {
+    saveLastSerialPortSignature(portOf(1), 'meshcore');
+    const port = portOf(2);
+    saveOpenedSerialPort('meshcore', port);
+
+    expect(gaveUpOnChosen('meshcore', port)).toBe(true);
+  });
+
   it('is given up when it is the one of a protocol that has no port since the app start', () => {
     saveLastSerialPortSignature(portOf(1), 'meshcore');
     const saved = [];
