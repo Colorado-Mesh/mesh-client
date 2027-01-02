@@ -342,8 +342,10 @@ describe('useMeshtasticRuntime when the link closes', () => {
       const saveStatus = vi.mocked(window.electronAPI.db.updateMessageStatus);
       saveStatus.mockClear();
 
-      void switchMeshProfile('travel');
+      const switched = switchMeshProfile('travel');
       await advance(1_000);
+      // It ends with modules that load late. Fake time does not wait for them, a next switch does.
+      await act(() => switched);
 
       expect(getIdentityIdForProtocol('meshtastic')).not.toBe(home);
       expect(messages(home)).toEqual(expected);
