@@ -18,11 +18,14 @@ import { notifyBlePrimaryRfLinkReady } from './meshcoreDualNobleBleInit';
 import { armMeshtasticLateConfigureRetryableSwallow } from './meshtastic/meshtasticLateConfigureRetryableSwallow';
 import { sendMeshtasticPhoneApiDisconnect } from './meshtastic/meshtasticPhoneApiDisconnect';
 import { parseMeshtasticTcpAddress } from './parseMeshtasticTcpAddress';
+import { loadPickedSerialPortSignature, savePickedSerialPort } from './pickedSerialPorts';
+import { isProtocolSerialRfAutoConnectInFlight } from './protocolRfAutoConnectGate';
 import {
   isBlePeripheralConflictErrorMessage,
   isBleScanBusyErrorMessage,
 } from './reticulum/reticulumBleAdapterLease';
 import { getReticulumBleBondDesyncActive } from './reticulum/reticulumBleBondDesync';
+import { noteChosenPort, noteSavedPortAsChosen, saveOpenedSerialPort } from './serialChosenPort';
 import {
   beginExclusiveSerialClaim,
   getLastClaimedSerialPort,
@@ -42,6 +45,7 @@ export { closeSerialPortIfOpen };
 import {
   getPortSignature,
   isAmbiguousSerialPortMatchError,
+  loadLastSerialPortSignature,
   persistSerialPortIdentity,
   selectGrantedSerialPort,
 } from './serialPortSignature';
@@ -273,6 +277,7 @@ export async function createConnection(
       let serialClaimAbandoned = false;
       serialApi.requestPort = async (options?: { filters?: unknown[] }) => {
         const p = await origRequestPort(options);
+        savePickedSerialPort('meshtastic', p);
         startSerialOpenDeadline();
         capturedSerialPort.port = p;
         const end = await beginExclusiveSerialClaim('meshtastic');
@@ -284,6 +289,7 @@ export async function createConnection(
         endSerialClaim = end;
         try {
           await releaseConflictingSerialSessionsUnlocked('meshtastic', p);
+          noteChosenPort('meshtastic', p);
           await closeSerialPortIfOpen(p);
         } catch (err) {
           endSerialClaim();
@@ -443,8 +449,8 @@ export function getBlePeripheralIdFromMeshTransport(transport: unknown): string 
  * enumerate ports that were previously granted permission.
  *
  * @param lastPortId - The portId stored from the last manual selection when
- *   Chromium exposes it; otherwise matching uses saved USB/Bluetooth signature
- *   from `serialPortSignature.ts` (same store as MeshCore).
+ *   Chromium exposes it; otherwise matching uses the USB/Bluetooth signature
+ *   that `serialPortSignature.ts` has saved.
  */
 export async function reconnectSerial(
   lastPortId?: string | null,
@@ -457,12 +463,18 @@ export async function reconnectSerial(
   console.debug(
     `[connection] reconnectSerial: getPorts returned ${ports.length} port(s), lastPortId=${lastPortId ?? 'none'}`,
   );
+  // A click on a saved radio means that one, the app itself the one that answered last.
+  const isAppStart = isProtocolSerialRfAutoConnectInFlight('meshtastic');
+  const isByTheApp = opts?.reopen || isAppStart;
   let port: SerialPort;
   try {
     port = selectGrantedSerialPort(
       ports,
       lastPortId,
       opts?.reopen ? getLastClaimedSerialPort('meshtastic') : null,
+      isByTheApp
+        ? loadLastSerialPortSignature('meshtastic')
+        : loadPickedSerialPortSignature('meshtastic', lastPortId),
     );
   } catch (err) {
     // Dual CP2105 (Standard + Enhanced) share VID/PID — open the picker instead of
@@ -482,7 +494,8 @@ export async function reconnectSerial(
       port,
       async () => {
         await closeSerialPortIfOpen(port);
-        persistSerialPortIdentity(port);
+        if (isAppStart) noteSavedPortAsChosen('meshtastic', ports);
+        else saveOpenedSerialPort('meshtastic', port, opts);
         console.debug(
           `[connection] reconnectSerial: using port portId=${(port as SerialPort & { portId?: string }).portId ?? 'none'} usbVendor=${port.getInfo().usbVendorId ?? 'n/a'} usbProduct=${port.getInfo().usbProductId ?? 'n/a'}`,
         );

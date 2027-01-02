@@ -126,6 +126,14 @@ describe('humanizeSerialError', () => {
     },
   );
 
+  it('leaves the MeshCore hint out when a radio does not answer Meshtastic', () => {
+    mockPlatform('linux');
+    const noAnswer = new Error('meshcore.errors.serialNoAnswer');
+    expect(humanizeSerialError(noAnswer, markT(), { protocol: 'meshtastic' })).toBe(
+      'T(meshcore.errors.serialNoAnswer)',
+    );
+  });
+
   it('translates other MeshCore error keys instead of showing them raw', () => {
     mockPlatform('darwin');
     expect(humanizeSerialError(new Error('meshcore.errors.connectionFailed'), markT())).toBe(

@@ -6,6 +6,9 @@ import {
   isAmbiguousSerialPortMatchError,
   isSerialNoMatchError,
   LAST_SERIAL_PORT_SIGNATURE_KEY,
+  loadLastSerialPortSignature,
+  persistSerialPortIdentity,
+  saveLastSerialPortSignature,
   selectGrantedSerialPort,
   SERIAL_MULTIPLE_MATCH_ERROR,
   SERIAL_NO_MATCH_ERROR,
@@ -116,6 +119,41 @@ describe('serialPortSignature', () => {
       serialNumber: 'right-sn',
     });
     expect(selectGrantedSerialPort([wrong, right], null)).toBe(right);
+  });
+
+  describe('the radio saved for one protocol', () => {
+    const own = mockPort({ usbVendorId: 1, usbProductId: 1 });
+    const lastOfAll = mockPort({ usbVendorId: 2, usbProductId: 2 });
+
+    beforeEach(() => {
+      vi.spyOn(console, 'debug').mockImplementation(() => {});
+      persistSerialPortIdentity(lastOfAll);
+    });
+
+    afterEach(() => {
+      localStorage.clear();
+    });
+
+    it('counts for that protocol instead of the one that any protocol opened last', () => {
+      saveLastSerialPortSignature(own, 'meshcore');
+      const ports = [lastOfAll, own];
+      const saved = loadLastSerialPortSignature('meshcore');
+      expect(selectGrantedSerialPort(ports, null, null, saved)).toBe(own);
+      expect(selectGrantedSerialPort(ports, null)).toBe(lastOfAll);
+    });
+
+    it('is not replaced by the one of another protocol while it is unplugged', () => {
+      saveLastSerialPortSignature(own, 'meshcore');
+      const saved = loadLastSerialPortSignature('meshcore');
+      expect(() => selectGrantedSerialPort([lastOfAll], null, null, saved)).toThrow(
+        SERIAL_NO_MATCH_ERROR,
+      );
+    });
+
+    it('is the one of an older version, which saved one for all protocols', () => {
+      const saved = loadLastSerialPortSignature('meshcore');
+      expect(selectGrantedSerialPort([own, lastOfAll], null, null, saved)).toBe(lastOfAll);
+    });
   });
 
   describe('selectGrantedSerialPort for a caller that had a port', () => {

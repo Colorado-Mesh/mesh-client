@@ -233,6 +233,7 @@ import {
 } from '../lib/mqttProfiles';
 import { requestOpenSetting } from '../lib/openSettingRequest';
 import { parseStoredJson } from '../lib/parseStoredJson';
+import { notePickedPortId } from '../lib/pickedSerialPorts';
 import {
   blePickerDisplayName,
   defaultPickerSort,
@@ -2707,6 +2708,7 @@ function LoraConnectionPanelImpl({
               clearTimeout(autoConnectTimeoutRef.current);
               autoConnectTimeoutRef.current = null;
             }
+            notePickedPortId(match.portId);
             window.electronAPI.selectSerialPort(match.portId);
             setConnectionStage('connectionPanel.stageConnecting');
             return;
@@ -2829,6 +2831,7 @@ function LoraConnectionPanelImpl({
         let errorMsg: string;
         if (selectedType === 'serial') {
           errorMsg = humanizeSerialError(err, t, {
+            protocol,
             inAppHolders: listInAppSerialHolders(protocol, peekLastSerialClaimPort(protocol)),
           });
         } else if (
@@ -3039,6 +3042,7 @@ function LoraConnectionPanelImpl({
       const conn: LastConnection = { type: 'serial', serialPortId: portId };
       saveLastConnection(protocol, conn);
       setLastConnection(conn);
+      notePickedPortId(portId);
       window.electronAPI.selectSerialPort(portId);
       setShowSerialPicker(false);
       setConnectionStage('connectionPanel.stageConnecting');
@@ -3366,6 +3370,7 @@ function LoraConnectionPanelImpl({
         onAutoConnect('serial', undefined, target.serialPortId).catch((err: unknown) => {
           if (isReplacedConnect(ownership, err)) return;
           const serialErr = humanizeSerialError(err, t, {
+            protocol,
             inAppHolders: listInAppSerialHolders(protocol, peekLastSerialClaimPort(protocol)),
           });
           showConnectFailure(() => {

@@ -1511,4 +1511,18 @@ describe('ConnectionPanel when a cancelled connect fails late', () => {
       },
     );
   });
+
+  it.each(['by hand', 'from the list'])(
+    'a USB radio that does not answer Meshtastic, opened %s, is no case for MeshCore firmware',
+    async (how) => {
+      saveDevice('meshtastic', 'serial', 'Radio A', 7);
+      renderPanel('meshtastic');
+      if (how === 'by hand') connectByHand('USB Serial');
+      else reconnect('Radio A');
+
+      await connects[0].fail('meshcore.errors.serialNoAnswer');
+
+      expect(alerts()).toEqual(['The radio did not answer over USB.']);
+    },
+  );
 });

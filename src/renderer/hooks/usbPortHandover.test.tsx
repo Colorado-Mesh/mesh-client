@@ -20,25 +20,34 @@ import {
 
 import { MESH_PROFILE_DEFAULT_ID } from '@/shared/meshProfileIdentityIds';
 
+import { latchHiddenProtocolStop } from '../lib/hiddenProtocolStop';
 import { saveLastConnection } from '../lib/lastConnectionStorage';
 import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
+import { disconnectRfAndClearChannelsForMeshProfileSwitch } from '../lib/meshProfiles/meshProfileSwitchTeardown';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
+import { notePickedPortId } from '../lib/pickedSerialPorts';
 import {
   beginProtocolSerialRfAutoConnectAttempt,
   endProtocolSerialRfAutoConnectAttempt,
 } from '../lib/protocolRfAutoConnectGate';
 import { ensureMeshcomProtocolLoaded } from '../lib/protocols/meshcomProtocolLoader';
 import { rfMaxReconnectAttemptsForTransport } from '../lib/rfReconnectShared';
+import { resetSerialDeliveryHealthForTests } from '../lib/serialDeliveryHealth';
 import {
   getRegisteredSerialDisconnectTargets,
   routeSerialServiceDisconnect,
 } from '../lib/serialDisconnectRouter';
 import {
+  getLastClaimedSerialPort,
   getSerialOpenHold,
   listAnyInAppSerialHolders,
   resetSerialClaimStateForTests,
 } from '../lib/serialPortClaim';
-import { LAST_SERIAL_PORT_KEY, persistSerialPortIdentity } from '../lib/serialPortSignature';
+import {
+  LAST_SERIAL_PORT_KEY,
+  persistSerialPortIdentity,
+  saveLastSerialPortSignature,
+} from '../lib/serialPortSignature';
 import { getMeshcomSession } from '../lib/sessions/meshcomSession';
 import { getMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import { getMeshtasticSession } from '../lib/sessions/meshtasticSession';
@@ -142,6 +151,8 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
   beforeEach(async () => {
     localStorage.clear();
     resetSerialClaimStateForTests();
+    // A wake in the test before this one makes the app reopen each link that is quiet for long.
+    resetSerialDeliveryHealthForTests();
     // Left from an earlier use of a USB radio.
     localStorage.setItem(LAST_SERIAL_PORT_KEY, 'an earlier port');
     radio1 = new UsbRadio('radio 1', 0x1001);
@@ -161,6 +172,7 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
           picked.forgotten = false;
           // The panel keeps the id that Electron has for the port. The port itself has none.
           localStorage.setItem(LAST_SERIAL_PORT_KEY, picked.name);
+          notePickedPortId(picked.name);
           return picked;
         },
       },
@@ -232,15 +244,16 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     return start(() => app.current.connect(protocol, 'serial'));
   }
 
-  /** The app connects to the radio it used last, without a port picker. */
-  function automatic(protocol: Protocol) {
-    const savedPortId = localStorage.getItem(LAST_SERIAL_PORT_KEY);
+  /** The app connects to the radio it used last, or the user clicks on a saved one. */
+  function automatic(protocol: Protocol, savedPortId = localStorage.getItem(LAST_SERIAL_PORT_KEY)) {
     return start(() => app.current[protocol].connectAutomatic('serial', undefined, savedPortId));
   }
 
   /** As useProtocolRfAutoConnect does it. Nobody has chosen the radio for this protocol now. */
-  function atAppStart(protocol: Protocol) {
-    const savedPortId = localStorage.getItem(LAST_SERIAL_PORT_KEY);
+  function atAppStart(
+    protocol: Protocol,
+    savedPortId = localStorage.getItem(LAST_SERIAL_PORT_KEY),
+  ) {
     return start(async () => {
       const attempt = beginProtocolSerialRfAutoConnectAttempt(protocol);
       try {
@@ -563,6 +576,15 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
       expect(keeps()).toBe(false);
     },
   );
+
+  it('Meshtastic waits on for a radio that does not answer it and that no other protocol uses', async () => {
+    radio1.firmware = 'meshcore';
+    const connect = await overUsb('meshtastic', radio1);
+    await advance(45_000);
+
+    expect(connect()).toBe('pending');
+    expect(getSerialOpenHold('meshtastic')).toBe(radio1);
+  });
 
   it('MeshCore leaves a radio that does not answer it', async () => {
     radio1.firmware = 'meshtastic';
@@ -1027,6 +1049,358 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     );
   });
 
+  describe.each([
+    { first: 'meshtastic', second: 'meshcore' },
+    { first: 'meshcore', second: 'meshtastic' },
+  ] as const)('after a restart, with a radio of $first and one of $second', ({ first, second }) => {
+    /** The app starts again. Nothing is left but what it has saved. */
+    async function restart(): Promise<void> {
+      for (const protocol of [first, second]) await disconnect(protocol);
+      await advance(3_000);
+      resetSerialClaimStateForTests();
+      radio1 = new UsbRadio(radio1.name, 0x1001);
+      radio2 = new UsbRadio(radio2.name, 0x1002);
+      granted = new Set([radio1, radio2]);
+    }
+
+    async function startApp(order: readonly Protocol[] = [first, second]): Promise<void> {
+      for (const protocol of order) {
+        const connect = await atAppStart(protocol);
+        await runUntil(() => connect() !== 'pending');
+      }
+      await advance(3_000);
+    }
+
+    async function expectClickOpensRadioOfSecond(): Promise<void> {
+      const row = await automatic(second, 'a port that an older version saved');
+      await runUntil(() => row() !== 'pending');
+
+      expect(row()).toBe('connected');
+      expect(getSerialOpenHold(second)).toBe(radio2);
+    }
+
+    beforeEach(async () => {
+      for (const [protocol, radio] of [
+        [first, radio1],
+        [second, radio2],
+      ] as const) {
+        saveLastConnection(protocol, { type: 'serial', serialPortId: radio.name });
+        await connectTo(protocol, radio);
+      }
+      await restart();
+    });
+
+    it('each protocol opens its own radio', async () => {
+      await startApp();
+
+      expect(getSerialOpenHold(first)).toBe(radio1);
+      expect(getSerialOpenHold(second)).toBe(radio2);
+    });
+
+    it('what an older version saved for all protocols still opens the last radio', async () => {
+      for (const protocol of [first, second]) {
+        localStorage.removeItem(`mesh-client:lastSerialPortSignature:${protocol}`);
+      }
+
+      const connect = await atAppStart(second);
+      await runUntil(() => connect() !== 'pending');
+      await advance(3_000);
+
+      expect(getSerialOpenHold(second)).toBe(radio2);
+    });
+
+    it('each protocol opens its own radio, also when another one was flashed since', async () => {
+      const flashed = new UsbRadio('radio 3', 0x1003);
+      granted.add(flashed);
+      persistSerialPortIdentity(flashed.asPort());
+
+      await startApp();
+
+      expect(getSerialOpenHold(first)).toBe(radio1);
+      expect(getSerialOpenHold(second)).toBe(radio2);
+      expect(flashed.state).toBe('closed');
+    });
+
+    it(`${first} opens its own radio after a wake when that was unplugged at app start`, async () => {
+      granted.delete(radio1);
+      const connect = await atAppStart(first);
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      granted.add(radio1);
+
+      await sleepAndWake();
+      await runUntil(() => getSerialOpenHold(first) !== null);
+
+      expect(getSerialOpenHold(first)).toBe(radio1);
+    });
+
+    it.each(['', ', also when its link was lost since'])(
+      `a click on the saved radio of ${second} opens that, not the one that ${first} has opened%s`,
+      async (since) => {
+        await startApp([second, first]);
+        if (since) {
+          pullCable(radio1);
+          await advance(30_000);
+        }
+        expect(getSerialOpenHold(first)).toBe(radio1);
+
+        await expectClickOpensRadioOfSecond();
+
+        expect(getSerialOpenHold(first)).toBe(radio1);
+      },
+    );
+
+    it(`a click on a saved radio opens the one that ${second} has opened again since`, async () => {
+      await startApp();
+      await connectTo(first, new UsbRadio('radio 3', 0x1003));
+      pullCable(radio2);
+      await advance(30_000);
+      await disconnect(second);
+
+      await expectClickOpensRadioOfSecond();
+    });
+
+    it('an unplug of the radio that was picked last ends no link of another one', async () => {
+      const last = new UsbRadio('radio 3', 0x1003);
+      granted.add(last);
+      persistSerialPortIdentity(last.asPort());
+      await startApp();
+      const opens = [radio1, radio2].map((radio) => vi.spyOn(radio, 'open'));
+
+      granted.delete(last);
+      pullCable(last);
+      await advance(10_000);
+
+      for (const open of opens) expect(open).not.toHaveBeenCalled();
+      expect(getSerialOpenHold(first)).toBe(radio1);
+      expect(getSerialOpenHold(second)).toBe(radio2);
+    });
+
+    it.each(['is still unplugged', 'is plugged in again'])(
+      `a click on the saved radio of ${second} opens that when the app gave up on the one of ${first}, which %s`,
+      async (now) => {
+        await startApp();
+        granted.delete(radio1);
+        pullCable(radio1);
+        await runUntil(() => app.current[first].state.status === 'disconnected', 6_000);
+        await advance(7_000);
+        if (now === 'is plugged in again') {
+          granted.add(radio1);
+          await runUntil(() => getSerialOpenHold(first) === radio1);
+        }
+
+        await expectClickOpensRadioOfSecond();
+      },
+    );
+
+    it.each(['', ', on a board that MeshCom has too'])(
+      `a click on the saved radio of ${second} opens that when ${first} gave up before it had connected%s`,
+      async (what) => {
+        if (what) saveLastSerialPortSignature(radio1.asPort(), 'meshcom');
+        await atAppStart(first);
+        await advance(300);
+        granted.delete(radio1);
+        pullCable(radio1);
+        await runUntil(() => app.current[first].state.serialNeedsReselect === true, 6_000);
+
+        await expectClickOpensRadioOfSecond();
+      },
+    );
+
+    it(`a click on the saved radio of ${first} opens that, not the one that was picked last`, async () => {
+      const row = await automatic(first, radio1.name);
+      await runUntil(() => row() !== 'pending');
+
+      expect(row()).toBe('connected');
+      expect(getSerialOpenHold(first)).toBe(radio1);
+    });
+
+    it(`a click on the saved radio of ${first} opens no other one when that is unplugged`, async () => {
+      granted.delete(radio1);
+
+      const row = await automatic(first, radio1.name);
+      await runUntil(() => row() !== 'pending');
+
+      expect(row()).toContain('No matching previously used serial device');
+    });
+
+    it(`a click on the saved radio of ${first} opens the port picker when there is one more of the kind`, async () => {
+      const twin = new UsbRadio('radio 3', 0x1001);
+      granted.add(twin);
+      choice = twin;
+
+      const row = await automatic(first, radio1.name);
+      await runUntil(() => row() !== 'pending');
+
+      expect(row()).toBe('connected');
+      expect(getSerialOpenHold(first)).toBe(twin);
+    });
+  });
+
+  it.each([
+    { protocol: 'meshtastic', last: 'gave no answer' },
+    { protocol: 'meshtastic', last: 'was cancelled' },
+    { protocol: 'meshcore', last: 'gave no answer' },
+    { protocol: 'meshcore', last: 'was cancelled' },
+    { protocol: 'meshcore', last: 'did not open' },
+  ] as const)(
+    'a click on a saved radio opens the one picked last for $protocol, which $last',
+    async ({ protocol, last }) => {
+      await connectTo(protocol, radio1);
+      if (last === 'did not open') radio2.broken = true;
+      else radio2.firmware = 'another one';
+      const connect = await overUsb(protocol, radio2);
+      await runUntil(() => radio2.state === 'open' || connect() !== 'pending');
+      await advance(last === 'was cancelled' ? 1_000 : 45_000);
+      // Meshtastic waits without an end.
+      if (connect() === 'pending') await disconnect(protocol);
+      radio2.broken = false;
+      radio2.firmware = null;
+
+      const row = await automatic(protocol);
+      await runUntil(() => row() !== 'pending');
+
+      expect(row()).toBe('connected');
+      expect(getSerialOpenHold(protocol)).toBe(radio2);
+    },
+  );
+
+  it.each(['meshtastic', 'meshcore'] as const)(
+    'a click on a saved radio opens the one picked last for %s after a wake, although it did not open',
+    async (protocol) => {
+      await connectTo(protocol, radio1);
+      radio2.broken = true;
+      const connect = await overUsb(protocol, radio2);
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      radio2.broken = false;
+      // At a wake, MeshCore connects after Meshtastic.
+      if (protocol === 'meshcore') await connectTo('meshtastic', new UsbRadio('radio 3', 0x1003));
+
+      await sleepAndWake();
+      await runUntil(() => getSerialOpenHold(protocol) !== null);
+      await advance(3_000);
+      const row = await automatic(protocol, radio2.name);
+      await runUntil(() => row() !== 'pending');
+
+      expect(row()).toBe('connected');
+      expect(getSerialOpenHold(protocol)).toBe(radio2);
+    },
+  );
+
+  it('a click on a saved radio opens the one that worked when the app opened none after a wake', async () => {
+    await connectTo('meshtastic', radio1);
+    radio2.broken = true;
+    const connect = await overUsb('meshtastic', radio2);
+    await runUntil(() => connect() !== 'pending');
+    expect(connect()).toContain('failed');
+    await sleepAndWake();
+    granted.clear();
+    await advance(60_000);
+    expect(getSerialOpenHold('meshtastic')).toBeNull();
+    granted = new Set([radio1, radio2]);
+    radio2.broken = false;
+
+    const row = await automatic('meshtastic', radio1.name);
+    await runUntil(() => row() !== 'pending');
+
+    expect(row()).toBe('connected');
+    expect(getSerialOpenHold('meshtastic')).toBe(radio1);
+  });
+
+  it.each([
+    { lender: 'meshcore', taker: 'meshtastic', user: 'meshtastic' },
+    { lender: 'meshtastic', taker: 'meshcom', user: 'meshcore' },
+  ] as const)(
+    'a click on a saved radio of $user does not open the one that $lender got back from $taker',
+    async ({ lender, taker, user }) => {
+      await connectTo(lender, radio1);
+      if (user === taker) await connectTo(user, radio2);
+      radio1.broken = true;
+      const connect = await overUsb(taker, radio1);
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      radio1.broken = false;
+      await runUntil(() => getSerialOpenHold(lender) === radio1);
+      if (user !== taker) {
+        await connectTo(user, radio2);
+        pullCable(radio1);
+        await advance(30_000);
+      }
+
+      const row = await automatic(user, radio2.name);
+      await runUntil(() => row() !== 'pending');
+
+      expect(row()).toBe('connected');
+      expect(getSerialOpenHold(user)).toBe(radio2);
+    },
+  );
+
+  it.each([
+    { protocol: 'meshtastic', last: 'did not open' },
+    { protocol: 'meshcore', last: 'did not open' },
+    { protocol: 'meshcore', last: 'gave no answer' },
+  ] as const)(
+    '$protocol finds its radio on a new port when another one of the same model $last',
+    async ({ protocol, last }) => {
+      radio2 = new UsbRadio('radio 2', radio1.getInfo().usbProductId);
+      await connectTo(protocol, radio1);
+      if (last === 'did not open') radio2.broken = true;
+      else radio2.firmware = 'another one';
+      const connect = await overUsb(protocol, radio2);
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      radio2.broken = false;
+      radio2.firmware = null;
+      await advance(1_000);
+
+      const again = new UsbRadio('radio 1 again', radio1.getInfo().usbProductId);
+      await sleepAndWake(() => {
+        granted.delete(radio1);
+        pullCable();
+        granted.add(again);
+      });
+      await runUntil(() => getSerialOpenHold(protocol) !== null);
+
+      expect(getSerialOpenHold(protocol)).toBe(again);
+    },
+  );
+
+  it.each(['meshtastic', 'meshcore'] as const)(
+    '%s finds its radio after its new port did not open once',
+    async (protocol) => {
+      await connectTo(protocol, radio1);
+      granted.delete(radio1);
+      pullCable();
+      const again = new UsbRadio('radio 1 again', radio1.getInfo().usbProductId);
+      again.broken = true;
+      const connect = await overUsb(protocol, again);
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      again.broken = false;
+
+      await sleepAndWake();
+      await runUntil(() => getSerialOpenHold(protocol) !== null);
+
+      expect(getSerialOpenHold(protocol)).toBe(again);
+    },
+  );
+
+  it('the name of a MeshCore radio is saved for its own port, not for the one picked last', async () => {
+    saveLastConnection('meshcore', { type: 'serial', serialPortId: radio1.name });
+    await connectTo('meshcore', radio1);
+    await connectTo('meshtastic', radio2);
+    localStorage.removeItem('mesh-client:serialPortNodeNames');
+
+    pullCable(radio1);
+    await advance(30_000);
+
+    expect(getSerialOpenHold('meshcore')).toBe(radio1);
+    expect(JSON.parse(localStorage.getItem('mesh-client:serialPortNodeNames') ?? '{}')).toEqual({
+      [radio1.name]: 'Radio',
+    });
+  });
+
   describe.each(['meshtastic', 'meshcore'] as const)('a radio with %s firmware', (firmware) => {
     const other = firmware === 'meshtastic' ? 'meshcore' : 'meshtastic';
 
@@ -1248,6 +1622,76 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     );
   });
 
+  describe.each([
+    { first: 'meshtastic', second: 'meshcore', third: 'meshcom' },
+    { first: 'meshcore', second: 'meshtastic', third: 'meshcom' },
+  ] as const)(
+    'a radio in use for $first that an automatic connect of $second cannot open',
+    ({ first, second, third }) => {
+      let connect: () => string;
+
+      beforeEach(async () => {
+        await connectTo(second, radio1);
+        await connectTo(first, radio1);
+        radio1.broken = true;
+        connect = await automatic(second);
+        await runUntil(() => radio1.state === 'closed');
+      });
+
+      function expectFirstError(): void {
+        expect(connect()).toContain('failed');
+        expect(connect()).not.toContain('Another protocol');
+      }
+
+      it(`goes back to ${first} once after the second try`, async () => {
+        await advance(1_000);
+        expect(connect()).toBe('pending');
+        await runUntil(() => connect() !== 'pending');
+        radio1.broken = false;
+        const opened = vi.spyOn(radio1, 'open');
+        await advance(60_000);
+
+        expectFirstError();
+        expect(opened).toHaveBeenCalledTimes(1);
+        expect(app.current[first].state.status).toBe('configured');
+        expect(app.current[second].state.status).toBe('disconnected');
+        expect(getSerialOpenHold(first)).toBe(radio1);
+      });
+
+      it.each([first, third])(
+        'stays with %s when the user picks it before that',
+        async (picked) => {
+          await advance(1_000);
+          radio1.broken = false;
+          await connectTo(picked, radio1);
+          const opened = vi.spyOn(radio1, 'open');
+          await runUntil(() => connect() !== 'pending');
+          await advance(60_000);
+          expect(opened).not.toHaveBeenCalled();
+          expect(getSerialOpenHold(picked)).toBe(radio1);
+          expect(app.current[picked].state.status).toBe('configured');
+          await sleepAndWake();
+          await advance(60_000);
+
+          expectFirstError();
+          if (picked === 'meshcom') {
+            // It asks for the port then. Nobody else opens it.
+            expect(opened).not.toHaveBeenCalled();
+            expect(app.current.meshcom.state).toMatchObject({
+              status: 'disconnected',
+              serialNeedsReselect: true,
+            });
+          } else {
+            expect(getSerialOpenHold(picked)).toBe(radio1);
+            expect(app.current[picked].state.status).toBe('configured');
+          }
+          expect(app.current[second].state.status).toBe('disconnected');
+          if (picked === third) expect(app.current[first].state.status).toBe('disconnected');
+        },
+      );
+    },
+  );
+
   describe('two boards of the same kind', () => {
     beforeEach(() => {
       radio2 = new UsbRadio('radio 2', 0x1001);
@@ -1284,6 +1728,53 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
 
         expect(app.current[protocol].state.status).toBe('configured');
         expect(getSerialOpenHold(protocol)).toBe(radio1);
+      },
+    );
+
+    it.each([
+      ['meshtastic', 'meshcore'],
+      ['meshcore', 'meshtastic'],
+      ['meshtastic', 'meshcom'],
+      ['meshcore', 'meshcom'],
+    ] as const)(
+      '%s, which the app gave up on, does not open the one of %s after a restart',
+      async (gone, other) => {
+        await connectTo(gone, radio1);
+        await connectTo(other, radio2);
+        granted.delete(radio1);
+        pullCable(radio1);
+        await runUntil(() => app.current[gone].state.serialNeedsReselect === true, 6_000);
+        await disconnect(other);
+        await advance(3_000);
+        resetSerialClaimStateForTests();
+
+        const connect = await atAppStart(gone, radio1.name);
+        await runUntil(() => connect() !== 'pending');
+
+        expect(connect()).toContain('failed');
+        expect(radio2.state).toBe('closed');
+      },
+    );
+
+    it.each([
+      ['meshtastic', 'meshcore'],
+      ['meshcore', 'meshtastic'],
+      ['meshtastic', 'meshcom'],
+      ['meshcore', 'meshcom'],
+    ] as const)(
+      'a click on the saved radio of %s, which the app gave up on, leaves the one of %s alone',
+      async (gone, other) => {
+        await connectTo(gone, radio1);
+        await connectTo(other, radio2);
+        granted.delete(radio1);
+        pullCable(radio1);
+        await runUntil(() => app.current[gone].state.serialNeedsReselect === true, 6_000);
+
+        const row = await automatic(gone, radio1.name);
+        await runUntil(() => row() !== 'pending');
+
+        expect(row()).toContain('failed');
+        expect(getSerialOpenHold(other)).toBe(radio2);
       },
     );
   });
@@ -1572,6 +2063,569 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
       expect(getSerialOpenHold('meshcore')).toBe(radio1);
     },
   );
+
+  describe.each([
+    { first: 'meshtastic', second: 'meshcore' },
+    { first: 'meshtastic', second: 'meshcom' },
+    { first: 'meshcore', second: 'meshtastic' },
+    { first: 'meshcore', second: 'meshcom' },
+  ] as const)('a radio in use for $first that is picked for $second', ({ first, second }) => {
+    const users = () => ({
+      [first]: app.current[first].state.status,
+      [second]: app.current[second].state.status,
+      radio1: (['meshtastic', 'meshcore', 'meshcom'] as const).filter(
+        (p) => getSerialOpenHold(p) === radio1.asPort(),
+      ),
+    });
+    const isBack = { [first]: 'configured', [second]: 'disconnected', radio1: [first] };
+
+    /** `second` opens the radio, which gives it no answer. */
+    async function openWithoutAnswer(): Promise<void> {
+      radio1.firmware = first;
+      await overUsb(second, radio1);
+      await runUntil(() => getSerialOpenHold(second) !== null);
+      await advance(1_000);
+      expect(users()).toMatchObject({ [first]: 'disconnected', radio1: [second] });
+    }
+
+    /** From now on, the next close of its port takes a while. */
+    function closeSlowly(): MockInstance {
+      const close = radio1.close.bind(radio1);
+      return vi.spyOn(radio1, 'close').mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 2_500));
+        await close();
+      });
+    }
+
+    beforeEach(async () => {
+      await connectTo(first, radio1);
+    });
+
+    it.each([0, 1_000, 3_000])(
+      `goes back to ${first} when it does not open twice, %i ms apart`,
+      async (pause) => {
+        radio1.broken = true;
+        for (let i = 0; i < 2; i++) {
+          const connect = await overUsb(second, radio1);
+          await runUntil(() => connect() !== 'pending');
+          expect(connect()).toContain('failed');
+          await advance(pause);
+        }
+        radio1.broken = false;
+        await advance(60_000);
+
+        expect(users()).toEqual(isBack);
+      },
+    );
+
+    it.each([0, 1_000, 3_000])(
+      `goes back to ${first} when the user cancels twice while it opens, %i ms apart`,
+      async (pause) => {
+        radio1.openMs = 3_000;
+        for (let i = 0; i < 2; i++) {
+          const connect = await overUsb(second, radio1);
+          await runUntil(() => radio1.state === 'opening');
+          await advance(1_000);
+          await cancel(second);
+          await runUntil(() => connect() !== 'pending');
+          await advance(pause);
+        }
+        radio1.openMs = 50;
+        await advance(60_000);
+
+        expect(users()).toEqual(isBack);
+      },
+    );
+
+    if (second !== 'meshcom') {
+      it.each([0, 1_000, 3_000])(
+        `goes back to ${first} when it gives ${second} no answer twice, %i ms apart`,
+        async (pause) => {
+          await openWithoutAnswer();
+          await cancel(second);
+          await advance(pause);
+          await overUsb(second, radio1);
+          await advance(100_000);
+
+          expect(users()).toEqual(isBack);
+        },
+      );
+    }
+
+    it(`goes back to ${first} when its port does not open`, async () => {
+      radio1.broken = true;
+      const connect = await overUsb(second, radio1);
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      radio1.broken = false;
+      await advance(30_000);
+
+      expect(users()).toEqual(isBack);
+    });
+
+    if (second !== 'meshcom') {
+      it(`goes back to ${first} when it does not answer ${second}`, async () => {
+        await openWithoutAnswer();
+        await advance(60_000);
+
+        expect(users()).toEqual(isBack);
+      });
+
+      it(`goes back to ${first}, and a wake opens the one that ${second} had before`, async () => {
+        await connectTo(second, radio2);
+        radio1.firmware = first;
+        const connect = await overUsb(second, radio1);
+        await advance(60_000);
+        expect(connect()).toContain('serialNoAnswer');
+        expect(users()).toEqual(isBack);
+
+        await sleepAndWake();
+        await advance(60_000);
+
+        expect(users()).toEqual({ ...isBack, [second]: 'configured' });
+        expect(getSerialOpenHold(second)).toBe(radio2);
+      });
+
+      it(`goes back to ${first} when it does not answer ${second} after a restart either`, async () => {
+        await openWithoutAnswer();
+        pullCable();
+        await advance(90_000);
+
+        expect(users()).toEqual(isBack);
+      });
+
+      it(`goes back to ${first} when the user cancels before it has answered ${second}`, async () => {
+        await openWithoutAnswer();
+        await cancel(second);
+        await advance(10_000);
+
+        expect(users()).toEqual(isBack);
+      });
+
+      it(`goes back to ${first} when the user picks another one before it has answered ${second}`, async () => {
+        await openWithoutAnswer();
+        await connectTo(second, radio2);
+        await advance(7_000);
+
+        expect(users()).toEqual({ ...isBack, [second]: 'configured' });
+        expect(getSerialOpenHold(second)).toBe(radio2);
+      });
+
+      it(`is not for ${first} when the user connects that over TCP before it has answered ${second}`, async () => {
+        await openWithoutAnswer();
+        const overNetwork = await overTcp(first);
+        await advance(60_000);
+
+        expect(overNetwork()).toBe('connected');
+        expect(users()[first]).toBe('configured');
+        expect(getSerialOpenHold(first)).toBeNull();
+      });
+
+      it(`is for ${second} when it restarts there before its first answer`, async () => {
+        await openWithoutAnswer();
+        radio1.firmware = null;
+        pullCable();
+        await advance(60_000);
+
+        expect(users()).toEqual({
+          [first]: 'disconnected',
+          [second]: 'configured',
+          radio1: [second],
+        });
+      });
+
+      it(`is not for ${first} while the user tries ${second} once more`, async () => {
+        await openWithoutAnswer();
+        await cancel(second);
+        await advance(24_500);
+        expect(users()).toEqual(isBack);
+
+        // Half a minute after the first try, the second one still waits for an answer.
+        await openWithoutAnswer();
+        await advance(3_000);
+
+        expect(users()).toMatchObject({ [first]: 'disconnected', radio1: [second] });
+      });
+
+      it(`is not for ${second} after that, when ${first} cannot open it any more`, async () => {
+        await openWithoutAnswer();
+        radio1.broken = true;
+        const opened = vi.spyOn(radio1, 'open');
+        await runUntil(() => opened.mock.calls.length > 0, 600);
+        await disconnect(first);
+        radio1.broken = false;
+        await advance(30_000);
+
+        expect(users()).toEqual({ [first]: 'disconnected', [second]: 'disconnected', radio1: [] });
+      });
+    }
+
+    it.each(['cancels', 'picks another one'])(
+      `goes back to ${first} when the user %s while it still closes`,
+      async (how) => {
+        const closed = closeSlowly();
+        await overUsb(second, radio1);
+        await runUntil(() => closed.mock.calls.length > 0);
+        await advance(500);
+        if (how === 'cancels') await cancel(second);
+        else await overUsb(second, radio2);
+        await advance(30_000);
+
+        expect(users()).toMatchObject({ [first]: 'configured', radio1: [first] });
+      },
+    );
+
+    it.each(['while the picker is open', 'while it still closes'])(
+      `stays closed when the user disconnects ${first} %s`,
+      async (when) => {
+        saveLastConnection(first, { type: 'serial', serialPortId: radio1.name });
+        closeSlowly();
+        const isPicking = when === 'while the picker is open';
+        let pick = () => {};
+        if (isPicking) {
+          const requestPort = navigator.serial!.requestPort.bind(navigator.serial);
+          vi.spyOn(navigator.serial!, 'requestPort').mockImplementationOnce(async () => {
+            await new Promise<void>((resolve) => (pick = resolve));
+            return requestPort();
+          });
+        } else await cancel(first);
+        radio1.broken = true;
+        const connect = await overUsb(second, radio1);
+        if (isPicking) await cancel(first);
+        await advance(1_000);
+        pick();
+        await runUntil(() => connect() !== 'pending');
+        radio1.broken = false;
+        await disconnect(second);
+        await sleepAndWake();
+        await advance(30_000);
+
+        expect(users()).toEqual({ [first]: 'disconnected', [second]: 'disconnected', radio1: [] });
+      },
+    );
+
+    /** What the user does with `first` while the port is on its way to `second`. */
+    const leave = {
+      disconnects: () => start(() => app.current.disconnect(first)),
+      'turns off': () =>
+        start(() => {
+          latchHiddenProtocolStop(first);
+          return app.current.disconnect(first);
+        }),
+      'switches the mesh profile of': () => start(disconnectRfAndClearChannelsForMeshProfileSwitch),
+      'connects over TCP': () => overTcp(first),
+    };
+    const ways = Object.keys(leave) as (keyof typeof leave)[];
+    it.each(ways.flatMap((way) => ['', ' slowly'].map((slowly) => ({ way, slowly }))))(
+      `is not opened when the user $way ${first} while it closes$slowly`,
+      async ({ way, slowly }) => {
+        const closed = slowly ? closeSlowly() : null;
+        radio1.broken = true;
+        const connect = await overUsb(second, radio1);
+        if (closed) await runUntil(() => closed.mock.calls.length > 0);
+        await advance(closed ? 500 : 1_600);
+        const left = await leave[way]();
+        await runUntil(() => connect() !== 'pending' && left() !== 'pending');
+        radio1.broken = false;
+        const opened = vi.spyOn(radio1, 'open');
+        await advance(40_000);
+        await disconnect(second);
+        await sleepAndWake();
+        await advance(30_000);
+
+        expect(left()).toBe('connected');
+        expect(opened).not.toHaveBeenCalled();
+        expect(users()).toMatchObject({
+          [first]: way === 'connects over TCP' ? 'configured' : 'disconnected',
+          radio1: [],
+        });
+      },
+    );
+
+    it(`is not opened when ${first} goes on to another one, and it still closes`, async () => {
+      radio1.broken = true;
+      const connect = await overUsb(second, radio1);
+      closeSlowly();
+      const next = await overUsb(first, radio2);
+      await runUntil(() => connect() !== 'pending' && next() !== 'pending');
+      radio1.broken = false;
+      const opened = vi.spyOn(radio2, 'open');
+      await advance(30_000);
+
+      expect(users()).toEqual({ [first]: 'configured', [second]: 'disconnected', radio1: [] });
+      expect(getSerialOpenHold(first)).toBe(radio2);
+      expect(opened).not.toHaveBeenCalled();
+    });
+
+    it(`is not opened when the user has turned off ${first} meanwhile`, async () => {
+      radio1.openMs = 3_000;
+      await overUsb(second, radio1);
+      await runUntil(() => radio1.state === 'opening');
+      latchHiddenProtocolStop(first);
+      await cancel(second);
+      radio1.openMs = 50;
+      await advance(30_000);
+
+      expect(users()).toEqual({ [first]: 'disconnected', [second]: 'disconnected', radio1: [] });
+    });
+
+    it(`goes back to ${first} when the user cancels while it opens`, async () => {
+      radio1.openMs = 3_000;
+      await overUsb(second, radio1);
+      await runUntil(() => radio1.state === 'opening');
+      await cancel(second);
+      radio1.openMs = 50;
+      await advance(30_000);
+
+      expect(users()).toEqual(isBack);
+    });
+
+    it(`goes back to ${first} when the user picks another one for ${second} while it opens`, async () => {
+      radio1.openMs = 3_000;
+      await overUsb(second, radio1);
+      await runUntil(() => radio1.state === 'opening');
+      const connect = await overUsb(second, radio2);
+      radio1.openMs = 50;
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toBe('connected');
+      await advance(30_000);
+
+      expect(users()).toMatchObject({ [first]: 'configured', radio1: [first] });
+      expect(getSerialOpenHold(second)).toBe(radio2);
+    });
+
+    it(`is not for ${first} while it opens, and not after it has answered ${second}`, async () => {
+      radio1.openMs = 9_000;
+      const connect = await overUsb(second, radio1);
+      await runUntil(() => connect() !== 'pending');
+      radio1.openMs = 50;
+      expect(connect()).toBe('connected');
+      await advance(5_000);
+      expect(users()).toEqual({
+        [first]: 'disconnected',
+        [second]: 'configured',
+        radio1: [second],
+      });
+
+      await disconnect(second);
+      await sleepAndWake();
+      await advance(30_000);
+
+      expect(users().radio1).toEqual([]);
+    });
+
+    it(`stays with ${first} when the picker is closed`, async () => {
+      const opened = vi.spyOn(radio1, 'open');
+      choice = null;
+      const connect = await start(() => app.current.connect(second, 'serial'));
+      await runUntil(() => connect() !== 'pending');
+      expect(connect()).toContain('failed');
+      await advance(5_000);
+
+      expect(users()).toEqual(isBack);
+      expect(opened).not.toHaveBeenCalled();
+    });
+
+    it(`is not opened when the user has connected ${first} over TCP meanwhile`, async () => {
+      radio1.openMs = 9_000;
+      const connect = await overUsb(second, radio1);
+      await runUntil(() => radio1.state === 'opening');
+      const overNetwork = await overTcp(first);
+      radio1.broken = true;
+      await runUntil(() => connect() !== 'pending' && overNetwork() !== 'pending');
+      radio1.broken = false;
+      await advance(30_000);
+
+      expect(overNetwork()).toBe('connected');
+      expect(users()).toEqual({ [first]: 'configured', [second]: 'disconnected', radio1: [] });
+    });
+  });
+
+  it('a radio of MeshCore that is picked for Meshtastic does not depend on MeshCom', async () => {
+    await connectTo('meshcore', radio1);
+    radio1.firmware = 'meshcore';
+    await overUsb('meshtastic', radio1);
+    await runUntil(() => getSerialOpenHold('meshtastic') !== null);
+
+    radio2.broken = true;
+    const connect = await overUsb('meshcom', radio2);
+    await runUntil(() => connect() !== 'pending');
+    expect(connect()).toContain('failed');
+    await advance(1_000);
+    expect(app.current.meshcore.state.status).toBe('disconnected');
+
+    radio2.broken = false;
+    await connectTo('meshcom', radio2);
+    await cancel('meshtastic');
+    await advance(10_000);
+
+    expect(getSerialOpenHold('meshcore')).toBe(radio1);
+    expect(app.current.meshcore.state.status).toBe('configured');
+    expect(getSerialOpenHold('meshcom')).toBe(radio2);
+  });
+
+  describe.each(['meshtastic', 'meshcore'] as const)(
+    'a radio in use for MeshCom that is picked for %s',
+    (second) => {
+      /** For 5 minutes, MeshCom does nothing. Any attempt would replace its state. */
+      async function expectNothingOfMeshcom(): Promise<void> {
+        const { state } = app.current.meshcom;
+        expect(state).toMatchObject({
+          status: 'disconnected',
+          connectionLoss: false,
+          serialNeedsReselect: false,
+        });
+        await advance(5 * 60_000);
+        expect(app.current.meshcom.state).toBe(state);
+      }
+
+      const failures = {
+        'its port does not open': async () => {
+          radio1.broken = true;
+          const connect = await overUsb(second, radio1);
+          await runUntil(() => connect() !== 'pending');
+          expect(connect()).toContain('failed');
+          radio1.broken = false;
+        },
+        'the user cancels while it opens': async () => {
+          radio1.openMs = 3_000;
+          await overUsb(second, radio1);
+          await runUntil(() => radio1.state === 'opening');
+          await cancel(second);
+          await runUntil(() => radio1.state === 'closed');
+          radio1.openMs = 50;
+        },
+        'the user gives up waiting for its answer': async () => {
+          radio1.firmware = 'meshcom';
+          await overUsb(second, radio1);
+          await runUntil(() => getSerialOpenHold(second) === radio1.asPort());
+          await advance(45_000);
+          await disconnect(second);
+          radio1.firmware = null;
+        },
+      };
+      const hows = Object.keys(failures) as (keyof typeof failures)[];
+
+      beforeEach(async () => {
+        // With an id, MeshCom could open the port again without the picker.
+        Object.assign(radio1, { portId: radio1.name });
+        await connectTo('meshcom', radio1);
+      });
+
+      it.each(hows)('is not opened again by MeshCom when %s', async (how) => {
+        await failures[how]();
+        const opened = vi.spyOn(radio1, 'open');
+        await expectNothingOfMeshcom();
+
+        expect(opened).not.toHaveBeenCalled();
+      });
+
+      it.each(hows)('nor when %s, and it is picked once more and then given up', async (how) => {
+        await failures[how]();
+        expect(app.current.meshcom.state.status).toBe('disconnected');
+        await connectTo(second, radio1);
+        await expectNothingOfMeshcom();
+
+        await disconnect(second);
+        const opened = vi.spyOn(radio1, 'open');
+        await expectNothingOfMeshcom();
+
+        expect(opened).not.toHaveBeenCalled();
+      });
+    },
+  );
+
+  it('MeshCom opens no radio after a wake when the port that was picked last did not open', async () => {
+    await connectTo('meshcom', radio1);
+    radio2.broken = true;
+    const connect = await overUsb('meshcom', radio2);
+    await runUntil(() => connect() !== 'pending');
+    expect(connect()).toContain('failed');
+    radio2.broken = false;
+    const opened = [vi.spyOn(radio1, 'open'), vi.spyOn(radio2, 'open')];
+    expect(getLastClaimedSerialPort('meshcom')).toBe(radio2);
+
+    await sleepAndWake();
+    await advance(60_000);
+
+    for (const open of opened) expect(open).not.toHaveBeenCalled();
+    expect(app.current.meshcom.state).toMatchObject({
+      status: 'disconnected',
+      serialNeedsReselect: true,
+    });
+  });
+
+  describe.each(['meshtastic', 'meshcore'] as const)(
+    'after %s could not open the radio that was picked for it',
+    (protocol) => {
+      async function failToOpen(radio: UsbRadio): Promise<void> {
+        radio.broken = true;
+        const connect = await overUsb(protocol, radio);
+        await runUntil(() => connect() !== 'pending');
+        expect(connect()).toContain('failed');
+        radio.broken = false;
+      }
+
+      it('a wake opens the one that worked before', async () => {
+        await connectTo(protocol, radio1);
+        await failToOpen(radio2);
+        await failToOpen(radio2);
+
+        await sleepAndWake();
+        await advance(60_000);
+
+        expect(getSerialOpenHold(protocol)).toBe(radio1);
+        expect(app.current[protocol].state.status).toBe('configured');
+      });
+
+      it.each([
+        { link: 'works', opened: 'the one picked last' },
+        { link: 'fails', opened: 'the one that worked before' },
+      ])('a wake opens $opened after a TCP link that $link', async ({ link }) => {
+        await connectTo(protocol, radio1);
+        if (link === 'fails') {
+          const { tcp } = window.electronAPI[protocol];
+          vi.mocked(tcp.connect).mockRejectedValueOnce(new Error('ECONNREFUSED'));
+        }
+        const connect = await overTcp(protocol);
+        await runUntil(() => connect() !== 'pending');
+        expect(connect()).toContain(link === 'works' ? 'connected' : 'failed');
+        await advance(5_000);
+        await failToOpen(radio2);
+
+        await sleepAndWake();
+        await advance(60_000);
+
+        expect(getSerialOpenHold(protocol)).toBe(link === 'works' ? radio2 : radio1);
+      });
+
+      it('a wake does not open one that the user has disconnected', async () => {
+        await connectTo(protocol, radio1);
+        await disconnect(protocol);
+        await failToOpen(radio2);
+        const opened = vi.spyOn(radio1, 'open');
+
+        await sleepAndWake();
+        await advance(60_000);
+
+        expect(opened).not.toHaveBeenCalled();
+        expect(getSerialOpenHold(protocol)).toBe(radio2);
+      });
+    },
+  );
+
+  it('a radio that restarts when it is opened for MeshCore is opened again, and not the older one', async () => {
+    await connectTo('meshcore', radio1);
+    const answer = radio2.stopAnswering();
+    await overUsb('meshcore', radio2);
+    await runUntil(() => radio2.asked > 0);
+    pullCable(radio2);
+    answer();
+    await advance(60_000);
+
+    expect(getSerialOpenHold('meshcore')).toBe(radio2);
+    expect(app.current.meshcore.state.status).toBe('configured');
+  });
 
   it('MeshCore gets its radio after a wake when Meshtastic opens it by mistake', async () => {
     radio1.firmware = 'meshtastic';

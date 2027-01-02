@@ -30,6 +30,7 @@ import {
   initNobleBleDualRadioStartup,
   resetNobleBleConnectMutexForTests,
 } from '../lib/meshcoreDualNobleBleInit';
+import { loadPickedSerialPortSignature, savePickedSerialPort } from '../lib/pickedSerialPorts';
 import {
   getCachedSecureSecret,
   MESHCORE_IDENTITY_SECRET_KEY,
@@ -3621,6 +3622,43 @@ describe('ConnectionPanel saved device history', () => {
       screen.getByRole('button', { name: 'Delete saved device 10.0.0.9:4403' }),
     ).toBeInTheDocument();
   });
+
+  it.each(['port-1', 'a port of the last app start'])(
+    'notes which port it answers the picker with after a click on the saved radio %s',
+    async (savedId) => {
+      const user = userEvent.setup();
+      let discover: ((ports: SerialPort[]) => void) | undefined;
+      vi.mocked(window.electronAPI.onSerialPortsDiscovered).mockImplementation((cb) => {
+        discover = cb;
+        return () => {};
+      });
+      localStorage.setItem(
+        'mesh-client:connectionHistory:meshtastic',
+        JSON.stringify([{ id: 'row', lastUsedAt: 1, type: 'serial', serialPortId: savedId }]),
+      );
+      render(
+        <ConnectionPanel
+          state={disconnectedState}
+          onConnect={vi.fn().mockResolvedValue(undefined)}
+          onAutoConnect={vi.fn(() => new Promise<void>(() => {}))}
+          onDisconnect={vi.fn().mockResolvedValue(undefined)}
+          mqttStatus="disconnected"
+          protocol="meshtastic"
+        />,
+      );
+
+      await user.click(screen.getByRole('button', { name: `Reconnect to ${savedId}` }));
+      act(() => {
+        discover!([{ portId: 'port-1', displayName: 'My USB', portName: '/dev/ttyUSB0' }]);
+      });
+      if (savedId !== 'port-1') await user.click(screen.getByRole('button', { name: /My USB/ }));
+      expect(window.electronAPI.selectSerialPort).toHaveBeenLastCalledWith('port-1');
+
+      const port = { getInfo: () => ({ usbProductId: 1 }) };
+      savePickedSerialPort('meshtastic', port as Parameters<typeof savePickedSerialPort>[1]);
+      expect(loadPickedSerialPortSignature('meshtastic', 'port-1')?.usbProductId).toBe(1);
+    },
+  );
 
   it('does not backfill the previous protocol endpoint under MeshCore on switch', async () => {
     localStorage.setItem(

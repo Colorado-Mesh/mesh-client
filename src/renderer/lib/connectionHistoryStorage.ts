@@ -15,6 +15,7 @@ import {
   saveLastConnection,
 } from './lastConnectionStorage';
 import { parseStoredJson } from './parseStoredJson';
+import { removePickedSerialPort } from './pickedSerialPorts';
 import type { ConnectionType, MeshProtocol } from './types';
 
 export interface UpsertConnectionHistoryOptions {
@@ -367,6 +368,7 @@ export function deleteConnectionHistory(
       return null;
     }
   }
+  if (removed.serialPortId) removePickedSerialPort(protocol, removed.serialPortId);
   return next;
 }
 

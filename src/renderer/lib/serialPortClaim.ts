@@ -6,6 +6,7 @@ import {
   isProtocolRfAutoConnectCancelled,
   isProtocolSerialRfAutoConnectInFlight,
 } from './protocolRfAutoConnectGate';
+import { resetChosenPortsForTests } from './serialChosenPort';
 import { closeReplacedLinksOn, runSerialClaimPeerRelease } from './serialClaimPeerRelease';
 import { getRegisteredSerialDisconnectTargets } from './serialDisconnectRouter';
 import { closeSerialPortIfOpen, forgetGrantedSerialPortBestEffort } from './serialPortRecovery';
@@ -14,6 +15,7 @@ import {
   getPortSignature,
   loadLastSerialPortSignature,
   noteDifferentDevices,
+  saveLastSerialPortSignature,
   SERIAL_PORT_TAKEN_ERROR,
   signaturesEqual,
   wasUnpluggedFirst,
@@ -91,7 +93,19 @@ const serialOpenHolds = new Map<MeshProtocol, SerialPort>();
 /** The port that each protocol used last, in the order in which they did. */
 const lastUsedPorts = new Map<MeshProtocol, SerialPort>();
 
-/** How many connects the user has started for each protocol. */
+/** The port that worked for each protocol last, until the user disconnects it or leaves USB. */
+const workingPorts = new Map<MeshProtocol, SerialPort>();
+
+/**
+ * Protocols that give or have given their radio to a connect of another one, `to`. That one has
+ * neither failed nor got an answer yet, and the user has not done anything with the lender since.
+ */
+const lentPorts = new Map<
+  MeshProtocol,
+  { to: MeshProtocol; takeBack: () => void; isClosing: boolean }
+>();
+
+/** How often the user has started or ended a connect of each protocol. */
 const startedConnects = new Map<MeshProtocol, number>();
 
 /** How long a radio has to answer a connect before another protocol may open it again. */
@@ -136,6 +150,43 @@ export function noteSerialPortUser(protocol: MeshProtocol, port: SerialPort): vo
   }
   lastUsedPorts.delete(protocol);
   lastUsedPorts.set(protocol, port);
+  workingPorts.set(protocol, port);
+  for (const [lender, { to }] of lentPorts) if (to === protocol) lentPorts.delete(lender);
+  saveLastSerialPortSignature(port, protocol);
+}
+
+/** The connect of `protocol` is over. Whoever has lent it a radio gets that back. */
+export function giveBackPort(protocol: MeshProtocol): void {
+  for (const [lender, { to, takeBack, isClosing }] of lentPorts) {
+    if (to !== protocol || isClosing) continue;
+    lentPorts.delete(lender);
+    takeBack();
+  }
+}
+
+/** The newest connect of `protocol` has failed. A wake opens the port that worked before again. */
+export function noteConnectFailed(protocol: MeshProtocol): void {
+  const port = workingPorts.get(protocol);
+  const failed = lastClaimedPorts.get(protocol);
+  if (port) {
+    // Remembers that they are two radios, for when this one comes back on a new port.
+    if (failed) areDifferentDevices(port, failed);
+    lastClaimedPorts.set(protocol, port);
+  }
+  giveBackPort(protocol);
+}
+
+/** The user does something else with `protocol`, so it does not get back what it has lent. */
+export function forgetLentPort(protocol: MeshProtocol): void {
+  lentPorts.delete(protocol);
+}
+
+/** The user has disconnected `protocol`, or with `isLent` has picked its radio for another one. */
+export function noteDisconnected(protocol: MeshProtocol, opts?: { isLent?: boolean }): void {
+  startedConnects.set(protocol, (startedConnects.get(protocol) ?? 0) + 1);
+  workingPorts.delete(protocol);
+  if (!opts?.isLent) forgetLentPort(protocol);
+  giveBackPort(protocol);
 }
 
 /**
@@ -146,22 +197,37 @@ export function noteSerialPortUser(protocol: MeshProtocol, port: SerialPort): vo
 export function startSerialPortUse(
   protocol: MeshProtocol,
   opts?: { reopen?: boolean; retry?: boolean },
-): { hasOpened: () => void; hasAnswered: (port: SerialPort) => void } {
+): { hasOpened: () => void; hasAnswered: (port: SerialPort | null) => void } {
   if (!opts?.reopen && !opts?.retry) {
     unansweredPorts.delete(protocol);
     lastUsedPorts.delete(protocol);
     startedConnects.set(protocol, (startedConnects.get(protocol) ?? 0) + 1);
+    giveBackPort(protocol);
   }
   const connect = startedConnects.get(protocol);
   const isNewest = () => startedConnects.get(protocol) === connect;
   return {
     hasOpened: () => {
+      if (isNewest()) {
+        // Meshtastic waits for an answer without an end. Nobody else may have to wait for that.
+        setTimeout(() => {
+          const isLent = [...lentPorts.values()].some(({ to }) => to === protocol);
+          if (!isNewest() || !isLent) return;
+          const target = getRegisteredSerialDisconnectTargets().get(protocol);
+          if (!target?.endUnansweredConnect?.()) giveBackPort(protocol);
+        }, SERIAL_ANSWER_LIMIT_MS);
+        return;
+      }
       const tried = unansweredPorts.get(protocol);
-      if (tried && !isNewest()) tried.isReplaced = true;
+      if (tried) tried.isReplaced = true;
+      // It was replaced or cancelled while another protocol still closed the port for it.
+      giveBackPort(protocol);
     },
     hasAnswered: (port) => {
-      if (isNewest()) noteSerialPortUser(protocol, port);
-      else if (unansweredPorts.get(protocol)?.port === port) unansweredPorts.delete(protocol);
+      if (!isNewest()) {
+        if (unansweredPorts.get(protocol)?.port === port) unansweredPorts.delete(protocol);
+      } else if (port) noteSerialPortUser(protocol, port);
+      else workingPorts.delete(protocol);
     },
   };
 }
@@ -435,9 +501,16 @@ export async function releaseConflictingSerialSessionsUnlocked(
           (held ? ' (matched open port)' : ' (matched USB signature)'),
       );
       cancelProtocolRfAutoConnect(protocol);
+      const isInUse = lastUsedPorts.has(protocol) && isStillWanted(protocol);
+      const takeBack = isInUse && target.rememberLink?.();
+      const loan = takeBack && { to: claimingProtocol, takeBack, isClosing: true };
+      if (loan) lentPorts.set(protocol, loan);
       try {
         // Runs inside the claimer's ConnectionDriver.connect: see serialClaimPeerRelease.
         await runSerialClaimPeerRelease(protocol, releaseHold);
+        // It can still be wanted: only an older link was on the port then.
+        if (isStillWanted(protocol)) forgetLentPort(protocol);
+        if (loan) loan.isClosing = false;
       } catch (e) {
         console.warn(
           `mcL1139 [serialPortClaim] ${protocol} releaseHold failed for ${claimingProtocol}: ${errLikeToLogString(e)}`,
@@ -547,10 +620,13 @@ export function cancelAllLoraRfAutoConnect(): void {
 export function resetSerialClaimStateForTests(): void {
   lastSerialClaimAttempt = null;
   lastClaimedPorts.clear();
+  resetChosenPortsForTests();
   serialClaimInFlight = null;
   serialClaimChain = Promise.resolve();
   serialOpenHolds.clear();
   lastUsedPorts.clear();
+  workingPorts.clear();
+  lentPorts.clear();
   unansweredPorts.clear();
   startedConnects.clear();
   serialClaimAttemptEpoch.clear();

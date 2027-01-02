@@ -1,3 +1,4 @@
+import { isOtherThanChosen } from './serialChosenPort';
 import { serialPortMatchesPersistedIdentity } from './serialPortRecovery';
 import type { MeshProtocol } from './types';
 
@@ -11,6 +12,13 @@ export interface SerialDisconnectTarget {
    * so another protocol can open the same USB device.
    */
   releaseHold?: () => Promise<void>;
+  /**
+   * Called before `releaseHold`. Returns what opens the radio again after it, as after a lost link.
+   * Without it, the protocol stays disconnected.
+   */
+  rememberLink?: () => () => void;
+  /** Ends its connect that still waits for the first answer. False when none does. */
+  endUnansweredConnect?: () => boolean;
   /** It uses its last USB port, or the app opens that again by itself: at the latest at a wake. */
   keepsLastPort?: () => boolean;
 }
@@ -69,7 +77,9 @@ export function routeSerialServiceDisconnect(port: SerialPort): void {
     if (open != null && open === port && tryNotify(target)) return;
   }
 
-  for (const target of serialDisconnectTargets.values()) {
+  // Maybe a new port object. A link that the app has opened by itself can be to another radio.
+  for (const [protocol, target] of serialDisconnectTargets) {
+    if (isOtherThanChosen(protocol, target?.getOpenSerialPort?.() ?? null)) continue;
     if (tryNotify(target)) return;
   }
 }

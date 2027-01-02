@@ -1,4 +1,6 @@
 import { setRendererStorageItem } from '@/renderer/lib/rendererStorage';
+
+import type { MeshProtocol } from './types';
 /**
  * Persist Web Serial port identity for gesture-free reconnect when `portId` is
  * missing or unstable (Electron/Chromium). Shared by MeshCore and Meshtastic.
@@ -113,9 +115,14 @@ export function loadLastSerialPortId(): string | null {
   }
 }
 
-export function loadLastSerialPortSignature(): SerialPortSignature | null {
+/**
+ * The device that answered `protocol` last. Older versions saved only the one that any protocol
+ * opened last. It still counts when `protocol` is not given or has none of its own.
+ */
+export function loadLastSerialPortSignature(protocol?: MeshProtocol): SerialPortSignature | null {
   try {
-    const raw = localStorage.getItem(LAST_SERIAL_PORT_SIGNATURE_KEY);
+    const own = protocol && localStorage.getItem(`${LAST_SERIAL_PORT_SIGNATURE_KEY}:${protocol}`);
+    const raw = own ?? localStorage.getItem(LAST_SERIAL_PORT_SIGNATURE_KEY);
     if (!raw) return null;
     return JSON.parse(raw) as SerialPortSignature;
   } catch (e: unknown) {
@@ -125,9 +132,11 @@ export function loadLastSerialPortSignature(): SerialPortSignature | null {
   }
 }
 
-function saveLastSerialPortSignature(sig: SerialPortSignature): void {
+/** Without `protocol`, saves the device that the whole app opened last. */
+export function saveLastSerialPortSignature(port: SerialPort, protocol?: MeshProtocol): void {
+  const key = LAST_SERIAL_PORT_SIGNATURE_KEY + (protocol ? `:${protocol}` : '');
   try {
-    setRendererStorageItem(LAST_SERIAL_PORT_SIGNATURE_KEY, JSON.stringify(sig));
+    setRendererStorageItem(key, JSON.stringify(getPortSignature(port)));
   } catch (e: unknown) {
     console.debug('[renderer/lib/serialPortSignature] catch:', e);
   }
@@ -186,13 +195,14 @@ export function isSerialPortTakenError(err: unknown): boolean {
  * When 2+ ports share the saved signature, throws {@link SERIAL_MULTIPLE_MATCH_ERROR}
  * so callers open the picker instead of binding the wrong Dual CP2105 interface.
  *
- * All protocols share the saved id and signature, so they name the radio that any of them opened
- * last. With `ownPort`, the port the caller had, only that device matches.
+ * With `ownPort`, the port the caller had, only that device matches. Otherwise the one with
+ * `savedSignature` does, by default the one that the app opened last.
  */
 export function selectGrantedSerialPort(
   ports: SerialPort[],
   lastPortId?: string | null,
   ownPort?: SerialPort | null,
+  savedSignature = loadLastSerialPortSignature(),
 ): SerialPort {
   if (ports.length === 0) {
     throw new Error('No previously granted serial ports found');
@@ -204,7 +214,7 @@ export function selectGrantedSerialPort(
   if (wantedId) {
     port = (ports as (SerialPort & { portId?: string })[]).find((p) => p.portId === wantedId);
   }
-  const lastSignature = ownPort ? getPortSignature(ownPort) : loadLastSerialPortSignature();
+  const lastSignature = ownPort ? getPortSignature(ownPort) : savedSignature;
   if (!port && lastSignature) {
     const matches = ports.filter(
       (candidate) =>
@@ -225,7 +235,7 @@ export function selectGrantedSerialPort(
 }
 
 export function persistSerialPortIdentity(port: SerialPort): void {
-  saveLastSerialPortSignature(getPortSignature(port));
+  saveLastSerialPortSignature(port);
   const portId = (port as SerialPort & { portId?: string }).portId;
   if (portId) {
     try {

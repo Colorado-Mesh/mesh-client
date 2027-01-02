@@ -326,11 +326,11 @@ class ConnectionDriver {
         };
         // Only an answer shows that this is a radio of this protocol. MeshCom is connected without
         // one, so there it is enough that the user has chosen the port.
-        let isPortInUse = info !== undefined || (meshType === 'meshcom' && !isReopen);
+        let hasAnswered = info !== undefined || (meshType === 'meshcom' && !isReopen);
         const onAnswer = () => {
           touch();
-          if (!serialPort || isPortInUse) return;
-          isPortInUse = true;
+          if (hasAnswered) return;
+          hasAnswered = true;
           serialPortUse.hasAnswered(serialPort);
         };
         // protocol-specific: MeshCom KISS/NET Console replays bytes queued before onData.
@@ -375,7 +375,7 @@ class ConnectionDriver {
           serialPort,
         });
         slotRegistered = true;
-        if (serialPort && isPortInUse) serialPortUse.hasAnswered(serialPort);
+        if (hasAnswered) serialPortUse.hasAnswered(serialPort);
 
         setConnection(identityId, {
           status: 'connecting',

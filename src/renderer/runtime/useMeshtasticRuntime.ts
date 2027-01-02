@@ -294,6 +294,7 @@ import { mergeMeshtasticTraceRouteIntoResultsMap } from '../lib/meshtasticTraceR
 import { consumeMqttUserDisconnect } from '../lib/mqttDisconnectIntent';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
+import { forgetAmbiguousSerialPortSignature } from '../lib/pickedSerialPorts';
 import {
   consumeProtocolSerialAutoConnectOpenGuard,
   isProtocolRfAutoConnectCancelled,
@@ -309,6 +310,7 @@ import { enrichMeshtasticReplyPreviews, resolveMeshtasticWireReplyId } from '../
 import { rfConnectionTransportOpts } from '../lib/rfConnectionTypes';
 import { createRfReconnectController } from '../lib/rfReconnectController';
 import { shouldPreferStaticOverDeviceGps } from '../lib/savedLocations';
+import { gaveUpOnChosen, noteWake, saveOpenedSerialPort } from '../lib/serialChosenPort';
 import { isSerialPostWakeUntrusted, noteSerialDeliveryFailure } from '../lib/serialDeliveryHealth';
 import {
   beginSerialPostWakeUntrustedWindow,
@@ -322,8 +324,11 @@ import {
   startSerialRediscovery,
 } from '../lib/serialPortAutoRediscovery';
 import {
+  forgetLentPort,
   forgetLostSerialPort,
   getSerialOpenHold,
+  noteConnectFailed,
+  noteDisconnected,
   releasePublishedSerialOpenHold,
 } from '../lib/serialPortClaim';
 import {
@@ -331,11 +336,7 @@ import {
   SERIAL_DEAD_THRESHOLD_MS,
   SERIAL_STALE_THRESHOLD_MS,
 } from '../lib/serialPortRecovery';
-import {
-  isSerialPortTakenError,
-  loadLastSerialPortId,
-  persistSerialPortIdentity,
-} from '../lib/serialPortSignature';
+import { isSerialPortTakenError, loadLastSerialPortId } from '../lib/serialPortSignature';
 import { MAX_OUTBOUND_TEMP_ID_ENTRIES, setWithMaxSize } from '../lib/sessionMemoryCaps';
 import {
   clearMeshtasticOutboundTempId,
@@ -2980,7 +2981,10 @@ export function useMeshtasticRuntime() {
         const exhaustedSerialPort = params.type === 'serial' ? (params.serialPort ?? null) : null;
         if (params.type === 'serial') {
           const captured = captureSerialIdentityForRediscovery(exhaustedSerialPort);
-          await escalateSerialReconnectExhaustion(exhaustedSerialPort, { forgetPort: false });
+          if (gaveUpOnChosen('meshtastic', exhaustedSerialPort)) {
+            await escalateSerialReconnectExhaustion(exhaustedSerialPort, { forgetPort: false });
+          }
+          forgetAmbiguousSerialPortSignature('meshtastic');
           serialRediscoveryStopRef.current?.();
           serialRediscoveryStopRef.current = startSerialRediscovery({
             signature: captured.signature,
@@ -2994,7 +2998,7 @@ export function useMeshtasticRuntime() {
               ) {
                 return;
               }
-              persistSerialPortIdentity(port);
+              saveOpenedSerialPort('meshtastic', port, { reopen: true });
               if (connectionParamsRef.current?.type === 'serial') {
                 connectionParamsRef.current.serialPort = port;
                 connectionParamsRef.current.lastSerialPortId =
@@ -3188,6 +3192,7 @@ export function useMeshtasticRuntime() {
     }
     if (connectionParamsRef.current?.type === 'serial') {
       beginSerialPostWakeUntrustedWindow();
+      noteWake('meshtastic');
     }
     console.debug('[useMeshtasticRuntime] power resume — resetting reconnect budget');
     // Also one that has started since the sleep.
@@ -3357,6 +3362,7 @@ export function useMeshtasticRuntime() {
       blePeripheralId?: string,
       lastSerialPortId?: string | null,
     ): Promise<number | null> => {
+      forgetLentPort('meshtastic');
       clearConfigureTimeout();
       clearPostCommitRebootRecovery();
       deviceConfiguredRef.current = false;
@@ -3476,6 +3482,8 @@ export function useMeshtasticRuntime() {
     setState((s) => ({ ...s, status: 'disconnected', myNodeNum: 0, connectionType: null }));
   }, []);
 
+  const endUnansweredConnectRef = useRef<(() => boolean) | null>(null);
+
   const attachRfSession = useCallback(
     async (
       driverIdentityId: string,
@@ -3588,9 +3596,17 @@ export function useMeshtasticRuntime() {
         }
       })();
 
+      const noAnswer = new Promise<never>((_resolve, reject) => {
+        endUnansweredConnectRef.current = () => {
+          if (reconnectGenerationRef.current !== generation) return false;
+          reject(new Error('meshcore.errors.serialNoAnswer'));
+          return true;
+        };
+      });
       try {
         await configureMeshtasticDeviceWithRetry(activeDevice, {
           logTag: 'useMeshtasticRuntime attachRfSession',
+          noAnswer,
         });
       } catch (err) {
         // Configure failed after a newer connect bumped generation — surface as superseded so
@@ -3683,6 +3699,7 @@ export function useMeshtasticRuntime() {
       if (connectionParamsRef.current?.type === 'serial') {
         connectionParamsRef.current.serialPort = null;
       }
+      noteConnectFailed('meshtastic');
       restoreMqttOnlyChannelConfigs();
       pushMqttChannelKeys();
     },
@@ -3696,7 +3713,7 @@ export function useMeshtasticRuntime() {
   );
 
   const finalizeDriverDisconnect = useCallback(
-    async (opts?: { disconnectDriver?: boolean }) => {
+    async (opts?: { disconnectDriver?: boolean; isLent?: boolean }) => {
       const disconnectDriver = opts?.disconnectDriver !== false;
       clearConfigureTimeout();
       clearPostCommitRebootRecovery();
@@ -3717,6 +3734,7 @@ export function useMeshtasticRuntime() {
       reconnectGenerationRef.current++;
       meshtasticRfReconnectRef.current.cancel();
       connectionParamsRef.current = null;
+      noteDisconnected('meshtastic', opts);
 
       const device = deviceRef.current;
       deviceRef.current = null;
@@ -5995,7 +6013,7 @@ export function useMeshtasticRuntime() {
     }
     await releasePublishedSerialOpenHold('meshtastic');
     if (keepsSession()) return;
-    await finalizeDriverDisconnect({ disconnectDriver: true });
+    await finalizeDriverDisconnect({ disconnectDriver: true, isLent: true });
   };
 
   useEffect(() => {
@@ -6013,6 +6031,15 @@ export function useMeshtasticRuntime() {
       },
       onDisconnected: () => handleConnectionLostRef.current(),
       releaseHold: () => releaseSerialHoldRef.current(),
+      rememberLink: () => {
+        const params = connectionParamsRef.current;
+        return () => {
+          connectionParamsRef.current = params;
+          meshtasticExplicitDisconnectRef.current = false;
+          handleConnectionLostRef.current();
+        };
+      },
+      endUnansweredConnect: () => endUnansweredConnectRef.current?.() ?? false,
       keepsLastPort: () =>
         connectionParamsRef.current?.type === 'serial' && !meshtasticExplicitDisconnectRef.current,
     });

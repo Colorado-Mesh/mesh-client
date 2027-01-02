@@ -21,7 +21,10 @@ import { patchMeshcoreCompanionTxEchoFilter } from '../../meshcoreCompanionTxEch
 import { notifyBlePrimaryRfLinkReady } from '../../meshcoreDualNobleBleInit';
 import { createSerializedWritableStream } from '../../meshtastic/meshtasticTransportLossDetection';
 import { parseTcpAddress } from '../../parseTcpAddress';
+import { loadPickedSerialPortSignature, savePickedSerialPort } from '../../pickedSerialPorts';
+import { isProtocolSerialRfAutoConnectInFlight } from '../../protocolRfAutoConnectGate';
 import { getReticulumBleBondDesyncActive } from '../../reticulum/reticulumBleBondDesync';
+import { noteSavedPortAsChosen, saveOpenedSerialPort } from '../../serialChosenPort';
 import {
   getLastClaimedSerialPort,
   logLoraSerialConnectedSnapshot,
@@ -30,7 +33,7 @@ import {
 import { openSerialPortWithTimeout } from '../../serialPortRecovery';
 import {
   isAmbiguousSerialPortMatchError,
-  persistSerialPortIdentity,
+  loadLastSerialPortSignature,
   selectGrantedSerialPort,
 } from '../../serialPortSignature';
 import {
@@ -522,7 +525,6 @@ export function patchMeshcoreWebSerialWritable(
 }
 
 async function openSerialPort(port: SerialPort): Promise<Connection> {
-  persistSerialPortIdentity(port);
   try {
     await openSerialPortWithTimeout(port, 115200, 'MeshCore serial open');
   } catch (err) {
@@ -543,8 +545,10 @@ async function openSerialPort(port: SerialPort): Promise<Connection> {
 async function connectSerial(): Promise<Connection> {
   if (!navigator.serial?.requestPort) throw new Error('Web Serial API not available');
   const port = await navigator.serial.requestPort();
+  savePickedSerialPort('meshcore', port);
   return withExclusiveSerialPortClaim('meshcore', port, async () => {
     await closeSerialPortIfOpen(port);
+    saveOpenedSerialPort('meshcore', port);
     return openSerialPort(port);
   });
 }
@@ -558,12 +562,18 @@ export async function reconnectMeshcoreSerial(
     throw new Error('Web Serial API not available');
   }
   const ports = await navigator.serial.getPorts();
+  // A click on a saved radio means that one, the app itself the one that answered last.
+  const isAppStart = isProtocolSerialRfAutoConnectInFlight('meshcore');
+  const isByTheApp = opts?.reopen || isAppStart;
   let port: SerialPort;
   try {
     port = selectGrantedSerialPort(
       ports,
       lastPortId,
       opts?.reopen ? getLastClaimedSerialPort('meshcore') : null,
+      isByTheApp
+        ? loadLastSerialPortSignature('meshcore')
+        : loadPickedSerialPortSignature('meshcore', lastPortId),
     );
   } catch (err) {
     if (isAmbiguousSerialPortMatchError(err)) {
@@ -579,6 +589,8 @@ export async function reconnectMeshcoreSerial(
     port,
     async () => {
       await closeSerialPortIfOpen(port);
+      if (isAppStart) noteSavedPortAsChosen('meshcore', ports);
+      else saveOpenedSerialPort('meshcore', port, opts);
       return openSerialPort(port);
     },
     opts,
