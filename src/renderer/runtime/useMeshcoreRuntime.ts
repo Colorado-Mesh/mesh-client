@@ -84,6 +84,7 @@ import {
   MESHCORE_SEND_FLOOD_ADVERT_TIMEOUT_MS,
   MESHCORE_STATUS_TIMEOUT_MS,
   MESHCORE_TELEMETRY_TIMEOUT_MS,
+  MESHCORE_TRACE_PRIME_CONTACT_REFRESH_MS,
   MESHCORE_TRACE_TIMEOUT_MS,
   meshcoreContactRawFromDevice,
   meshcoreDmAckKeyU32,
@@ -7839,7 +7840,12 @@ export function useMeshcoreRuntime() {
         return meshcoreSnapshotContactPathFromContacts(nodeId, [], storedPath);
       }
       try {
-        const contactsRaw = await conn.getContacts();
+        // meshcore.js waits for the reply forever, and the ping with it.
+        const contactsRaw = await withTimeout(
+          conn.getContacts(),
+          MESHCORE_TRACE_PRIME_CONTACT_REFRESH_MS,
+          'meshcorePingGetContacts',
+        );
         const snap = meshcoreSnapshotContactPathFromContacts(
           nodeId,
           contactsRaw.map(meshcoreContactRawFromDevice),

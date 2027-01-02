@@ -2,11 +2,20 @@
  * MeshCore traceRoute: synthesize [relayPrefix, destPrefix] for UI-only 1-hop targets
  * when a direct 0-hop repeater neighbor is known.
  */
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { touch } from '@/shared/touch';
 
+import NodeDetailModal from '../components/NodeDetailModal';
 import { mergeAppSetting } from '../lib/appSettingsStorage';
 import type { MeshcoreContactDbRow } from '../lib/meshcore/meshcoreHookTypes';
 import { clearMeshcorePubKeyRegistry } from '../lib/meshcore/meshcorePubKeyRegistry';
@@ -1393,6 +1402,37 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     expect(prefixAgain?.[4] ?? 0).toBe(0);
     expect(fullKeyAgain?.[4]).toBe(3);
     expect(Array.from(routedAgain?.[1] as Uint8Array)).toEqual([0x57, 0x07, 0x57]);
+  });
+
+  it('a ping ends and frees node detail when the radio never answers its contact read', async () => {
+    getContactsMock.mockResolvedValue([routeResetContact([])]);
+    answerTracesIn(IN_RANGE);
+    const result = await connectConfiguredRuntime();
+    render(
+      <NodeDetailModal
+        node={result.current.nodes.get(FAR_NODE_ID) ?? null}
+        protocol="meshcore"
+        onClose={vi.fn()}
+        onRequestPosition={vi.fn()}
+        onTraceRoute={(nodeId) => result.current.traceRoute(nodeId)}
+        onDeleteNode={vi.fn()}
+        onToggleFavorite={vi.fn()}
+        isConnected
+        homeNode={null}
+      />,
+    );
+    getContactsMock.mockReturnValue(new Promise(() => undefined));
+
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole('button', { name: 'Trace Route' }));
+    await act(() => vi.advanceTimersByTimeAsync(19_000));
+    expect(screen.getByRole('button', { name: 'Tracing...' })).toBeInTheDocument();
+    expect(sentWirePaths()).toEqual([]);
+
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.getByRole('button', { name: 'Trace Route' })).toBeInTheDocument();
+    expect(sentWirePaths()).toEqual([[0x07]]);
+    expect(result.current.meshcoreRepeaterRpcPending.get(FAR_NODE_ID)?.has('ping')).toBeFalsy();
   });
 
   it('a second ping reuses the route the first one stored', async () => {
