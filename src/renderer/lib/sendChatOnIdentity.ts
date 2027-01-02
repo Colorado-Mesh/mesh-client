@@ -45,6 +45,7 @@ import {
 } from './meshcore/meshcoreTcpInitBurst';
 import { resolveMeshcoreOutboundWireText } from './meshcoreChannelText';
 import { scheduleMeshcoreDmAckPending } from './meshcoreDmAckDelivery';
+import { cancelMeshcoreRadioRemoves } from './meshcoreLocallyDeletedContacts';
 import { nextMeshcoreMessageLocalOrder } from './meshcoreMessageOrder';
 import { isMeshcoreNotFoundError } from './meshcoreRadioErr';
 import {
@@ -557,6 +558,7 @@ export function sendChatOnIdentity(
         failMeshcoreDmNoKey();
         return;
       }
+      cancelMeshcoreRadioRemoves(destination);
       destinationPubKey = dmKey;
     }
 

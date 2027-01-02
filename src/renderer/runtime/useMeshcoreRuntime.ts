@@ -397,6 +397,7 @@ import {
 } from '../lib/meshcoreInfraAdminSecrets';
 import { persistMeshcoreSelfNodeId } from '../lib/meshcoreLastSelfNodeId';
 import {
+  cancelMeshcoreRadioRemoves,
   clearMeshcoreLocallyDeletedContact,
   filterOutMeshcoreLocallyDeletedContacts,
   isMeshcoreLocallyDeletedContact,
@@ -11227,6 +11228,7 @@ export function useMeshcoreRuntime() {
       if (!conn) {
         throw new Error(MESHCORE_ERR_NOT_CONNECTED);
       }
+      cancelMeshcoreRadioRemoves(nodeId);
       if (meshcoreIsRoomLoginQueued(nodeId)) {
         meshcoreCancelRoomLogin(nodeId);
       }
@@ -11873,6 +11875,7 @@ export function useMeshcoreRuntime() {
       );
       nicknameMapRef.current.set(nodeId, name);
       pubKeyMapRef.current.set(nodeId, pubKey);
+      cancelMeshcoreRadioRemoves(nodeId);
       validEntries.push({ nodeId, name, pubKey, latitude, longitude });
     }
 
@@ -12034,6 +12037,7 @@ export function useMeshcoreRuntime() {
       // Local nodes map can lead the identity store briefly after commit; don't no-op favoriting.
       const localNode = latest_nodesRef.current.get(nodeId);
       if (!storeRecord && !localNode) return;
+      if (favorited) cancelMeshcoreRadioRemoves(nodeId);
 
       const prevFav = storeRecord?.favorited ?? localNode?.favorited ?? false;
       if (storeId) {
@@ -12119,6 +12123,7 @@ export function useMeshcoreRuntime() {
             'Cannot send reaction: no encryption key for this contact. Wait for a full contact exchange, refresh contacts, or remove name-only stubs.',
           );
         }
+        cancelMeshcoreRadioRemoves(peerNodeId);
         await runMeshcoreUserTxWithLiveTcp(async () => {
           const liveConn = connRef.current;
           if (!liveConn) throw new Error('Not connected to radio');

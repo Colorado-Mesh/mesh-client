@@ -166,8 +166,19 @@ export function clearMeshcoreLocallyDeletedContact(
   if (isValidMeshcoreTombstoneId(nodeId)) {
     showMeshcoreLocallyDeletedContact(nodeId, profileId);
     removedAt.delete(nodeId);
-    const { pending } = radioRemovesOf(profileId);
-    for (const entry of pending) if (entry.endsWith(`:${nodeId}`)) pending.delete(entry);
+    cancelMeshcoreRadioRemoves(nodeId, profileId);
+  }
+}
+
+/**
+ * The user wants a contact after all, so no radio has to remove it any more. A contact that is
+ * hidden stays hidden until a radio lists it or hears it.
+ */
+export function cancelMeshcoreRadioRemoves(nodeId: number, profileId = activeProfileId()): void {
+  const { pending } = radioRemovesOf(profileId);
+  for (const entry of pending) {
+    if (!entry.endsWith(`:${nodeId}`)) continue;
+    pending.delete(entry);
     saveRadioRemoves(profileId);
   }
 }

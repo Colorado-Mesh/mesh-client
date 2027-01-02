@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  cancelMeshcoreRadioRemoves,
   checkListedMeshcoreContact,
   clearMeshcoreLocallyDeletedContact,
   filterOutMeshcoreLocallyDeletedContacts,
@@ -104,6 +105,21 @@ describe('meshcoreLocallyDeletedContacts', () => {
 
     expect({ listed: listedOn('travel'), deleted: deletedOn('travel') }).toEqual({
       listed: 'keep',
+      deleted: [0x11],
+    });
+  });
+
+  it('forgets the Remove of one contact across a restart, and leaves it hidden', () => {
+    markMeshcoreLocallyDeletedContact(0x11);
+    requestMeshcoreRadioRemove(0x11, 0x99);
+    requestMeshcoreRadioRemove(0x22, 0x99);
+    cancelMeshcoreRadioRemoves(0x11);
+    restart();
+
+    const other = checkListedMeshcoreContact(0x22, meshcoreContactListOrigin(0x99), 'home');
+    expect({ listed: listedOn('home'), other, deleted: deletedOn('home') }).toEqual({
+      listed: 'keep',
+      other: 'remove',
       deleted: [0x11],
     });
   });

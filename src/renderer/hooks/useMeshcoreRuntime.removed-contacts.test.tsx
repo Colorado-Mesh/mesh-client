@@ -10,6 +10,7 @@ import { touch } from '@/shared/touch';
 
 import { pushAppToast } from '../components/Toast';
 import i18n from '../lib/i18n';
+import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { resetMeshcoreColdStoreHydratedForTests } from '../lib/meshcoreColdStoreHydration';
 import {
   isMeshcoreLocallyDeletedContact,
@@ -19,8 +20,10 @@ import { pubkeyToNodeId } from '../lib/meshcoreUtils';
 import { ensureMeshProfileIdentitiesForProfile } from '../lib/meshProfiles/ensureMeshProfileIdentities';
 import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
+import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
 import { useIdentityStore } from '../stores/identityStore';
+import { addMessage, useMessageStore } from '../stores/messageStore';
 import { useNodeStore } from '../stores/nodeStore';
 import { resetMeshcoreRuntimeElectronMocks } from '../vitestClearHelpers';
 
@@ -44,6 +47,8 @@ class Radio {
   nextRemove: (() => Promise<void>) | null = null;
   /** The name of a contact that gets lost on the way to the app. */
   lost: string | null = null;
+  /** Tells the connected app that the radio heard a contact in its list (code 0x80). */
+  hear: (publicKey: Uint8Array) => void = () => {};
   contacts: RadioContact[];
 
   constructor(
@@ -79,6 +84,11 @@ vi.mock('@liamcottle/meshcore.js', () => {
   class MockConnection {
     private handlers = new Map<string | number, Set<(...args: unknown[]) => void>>();
 
+    constructor() {
+      plugged.hear = (publicKey) => {
+        this.emit(128, { publicKey });
+      };
+    }
     on(event: string | number, cb: (...args: unknown[]) => void) {
       this.handlers.set(event, (this.handlers.get(event) ?? new Set()).add(cb));
     }
@@ -122,6 +132,11 @@ vi.mock('@liamcottle/meshcore.js', () => {
       Promise.resolve({ firmwareVer: 1, firmware_build_date: 'test', manufacturerModel: 'test' });
     syncDeviceTime = () => Promise.resolve();
     getBatteryVoltage = () => Promise.resolve({ batteryMilliVolts: 4200 });
+    /** Takes every direct message. */
+    sendCommandSendTxtMsg = () => {
+      this.emit(6, { result: 0, expectedAckCrc: 7, estTimeout: 1000 });
+      return Promise.resolve();
+    };
     /** Answers the channel reads: one channel. */
     sendToRadioFrame = (data: Uint8Array) => {
       if (data[0] === 22) this.emit('rx', Uint8Array.from([13, 14, 100, 1, 0, 0, 0, 0]));
@@ -214,6 +229,7 @@ describe('a contact that the user removes', () => {
     resetMeshcoreLocallyDeletedContactsForTests();
     resetMeshcoreColdStoreHydratedForTests();
     useNodeStore.setState({ nodes: {} });
+    useMessageStore.setState({ messages: {} });
     useIdentityStore.setState({ identities: {}, activeIdentityId: null });
     ensureOfflineProtocolIdentities();
     const home = { id: 'home', name: 'Home', createdAt: 1 };
@@ -535,6 +551,77 @@ describe('a contact that the user removes', () => {
       expect(shown()).toEqual(['Hill', 'Valley']);
     },
   );
+
+  describe('that the radio did not remove, and that is heard again,', () => {
+    const wants: { way: string; want: () => unknown }[] = [
+      { way: 'starred', want: () => app.current.setNodeFavorited(HILL, true) },
+      {
+        way: 'sent a message',
+        want: () =>
+          sendChatOnIdentity(identity(), { text: 'hello', channelIndex: 0, destination: HILL }),
+      },
+      {
+        way: 'sent a reaction',
+        want: () => {
+          const to = app.current.state.myNodeNum;
+          const message = { from: HILL, to, payload: 'hello', channelIndex: -1, timestamp: 5 };
+          addMessage(identity(), { id: '5', ...message });
+          return app.current.sendReaction('👍', 5, -1);
+        },
+      },
+      {
+        way: 'sent a room post',
+        want: () => expect(app.current.sendRoomPost(HILL, 'hello')).rejects.toThrow('log in again'),
+      },
+      {
+        way: 'imported from a file',
+        want: () => {
+          const contact = { name: 'Hill', public_key: bytesToHex(HILL_KEY) };
+          vi.mocked(window.electronAPI.meshcore.openJsonFile).mockResolvedValue(
+            JSON.stringify([contact]),
+          );
+          return app.current.importContacts();
+        },
+      },
+    ];
+    const identity = () => getIdentityIdForProtocol('meshcore') ?? '';
+
+    async function removeAndHear(): Promise<Radio> {
+      const radio = new Radio(key(0x01), hill(), valley());
+      await connect(radio);
+      radio.nextRemove = () => Promise.reject(new Error('busy'));
+      await remove(HILL);
+      expect(shown()).toEqual(['Valley']);
+      act(() => {
+        radio.hear(HILL_KEY);
+      });
+      await waitFor(() => {
+        expect(shown()).toEqual(['Hill', 'Valley']);
+      });
+      return radio;
+    }
+
+    it.each(wants)('stays on the radio once it is $way', async ({ want }) => {
+      const radio = await removeAndHear();
+
+      await act(async () => {
+        await want();
+      });
+      await refresh();
+
+      expect(radio.names()).toEqual(['Hill', 'Valley']);
+      expect(shown()).toEqual(['Hill', 'Valley']);
+    });
+
+    it('is removed from it when only its star is taken away', async () => {
+      const radio = await removeAndHear();
+
+      await act(() => app.current.setNodeFavorited(HILL, false));
+      await refresh();
+
+      expect(radio.names()).toEqual(['Valley']);
+    });
+  });
 
   it.each(syncs)('in another program is saved as off the radio by $way', async ({ sync }) => {
     const radio = new Radio(key(0x01), hill(), valley());
