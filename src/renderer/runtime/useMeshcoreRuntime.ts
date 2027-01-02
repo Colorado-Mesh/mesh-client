@@ -8230,8 +8230,8 @@ export function useMeshcoreRuntime() {
                 radioContactPathLen,
                 radioPathLeftover: contactSnap.radioPathLeftover,
               }) ||
-              // Last heard direct, so the route the app holds may be older.
-              (heldRoute != null && displayedHopsAway === 0);
+              // Last heard direct, or no hops known: the route the app holds may be older.
+              (heldRoute != null && (displayedHopsAway ?? 0) === 0);
             if (tryDirectFirst) {
               const directHashSizeBytes = meshcoreHashSizeForTraceSeed(
                 radioContactPathLen,

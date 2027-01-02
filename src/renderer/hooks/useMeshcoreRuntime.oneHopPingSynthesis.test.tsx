@@ -945,7 +945,7 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     },
   );
 
-  it.each([null, 1, 3])(
+  it.each([1, 3])(
     'ping sends a contact that is not on the radio over the known route, %s hops saved',
     async (hops) => {
       useHashSize(2);
@@ -963,35 +963,48 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     },
   );
 
-  it('a contact last heard direct that is not on the radio is tried direct before an old route', async () => {
-    useHashSize(2);
-    savedHops(0);
-    rememberRoute(HELD_2_BYTE.stored);
-    getContactsMock.mockResolvedValue([]);
-    answerTracesIn(IN_RANGE);
-    const result = await connectConfiguredRuntime();
+  // Last heard direct, or no hop count saved: the node can be in range and its old route dead.
+  it.each([0, null])(
+    'a contact that is not on the radio is tried direct before an old route, %s hops saved',
+    async (hops) => {
+      useHashSize(2);
+      savedHops(hops);
+      rememberRoute(HELD_2_BYTE.stored);
+      getContactsMock.mockResolvedValue([]);
+      answerTracesIn(IN_RANGE);
+      const result = await connectConfiguredRuntime();
+      expect(result.current.nodes.get(FAR_NODE_ID)?.hops_away).toBe(hops ?? undefined);
 
-    vi.useFakeTimers();
-    const ok = await pingFar(result);
+      vi.useFakeTimers();
+      const ok = await pingFar(result);
 
-    expect(sentWirePaths()).toEqual([HELD_2_BYTE.ownPrefix]);
-    expect(ok).toBe(true);
-  });
+      expect(sentWirePaths()).toEqual([HELD_2_BYTE.ownPrefix]);
+      expect(ok).toBe(true);
+      expect(result.current.nodes.get(FAR_NODE_ID)?.hops_away).toBe(0);
+    },
+  );
 
-  it('a contact last heard direct that no longer answers direct is sent over the known route', async () => {
-    useHashSize(2);
-    savedHops(0);
-    rememberRoute(HELD_2_BYTE.stored);
-    getContactsMock.mockResolvedValue([]);
-    answerTracesLikeFirmware([NEAR, MID]);
-    const result = await connectConfiguredRuntime();
+  it.each([0, null])(
+    'a contact that is not on the radio and does not answer direct is sent over the known route, %s hops saved',
+    async (hops) => {
+      useHashSize(2);
+      savedHops(hops);
+      rememberRoute(HELD_2_BYTE.stored);
+      getContactsMock.mockResolvedValue([]);
+      answerTracesLikeFirmware([NEAR, MID]);
+      const result = await connectConfiguredRuntime();
 
-    vi.useFakeTimers();
-    const ok = await pingFar(result);
+      vi.useFakeTimers();
+      const ok = await pingFar(result);
 
-    expect(sentWirePaths()).toEqual([HELD_2_BYTE.ownPrefix, FULL_KEY_ENTRY, HELD_2_BYTE.wirePath]);
-    expect(ok).toBe(true);
-  });
+      expect(sentWirePaths()).toEqual([
+        HELD_2_BYTE.ownPrefix,
+        FULL_KEY_ENTRY,
+        HELD_2_BYTE.wirePath,
+      ]);
+      expect(ok).toBe(true);
+    },
+  );
 
   // After a route reset the contact's buffer still holds the relay hashes. Two- and three-byte
   // hashes were counted as one hop per byte, so the route did not fit its own hop count.
