@@ -522,6 +522,12 @@ describe('meshcoreContactCapacityPush', () => {
       expect(maybeRequestMeshcoreAutoOffloadForCount(90, true, 1_000)).toBe(true);
     });
 
+    it('makes no request when auto-offload is off', () => {
+      writeMeshcoreAutoOffloadWhenFull(false);
+      setMeshcoreRadioMaxContacts(350);
+      expect(maybeRequestMeshcoreAutoOffloadForCount(340, true, 1_000)).toBe(false);
+    });
+
     it('skips count thresholds when DEVICE_INFO reports the 510 protocol ceiling', () => {
       writeMeshcoreAutoOffloadWhenFull(true);
       const runner = vi.fn().mockResolvedValue(undefined);

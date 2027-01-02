@@ -371,6 +371,22 @@ describe('a contact that the user removes', () => {
     expect(isMeshcoreLocallyDeletedContact(HILL)).toBe(false);
   });
 
+  it.each(['home', 'travel'])(
+    'is no longer hidden after a restore in its profile, with %s open at the end',
+    async (profile) => {
+      await connect(new Radio(key(0x01), hill(), valley()));
+      await remove(HILL);
+
+      await act(async () => {
+        const done = restore(hill());
+        openProfile(profile);
+        await done;
+      });
+
+      expect(isMeshcoreLocallyDeletedContact(HILL, 'home')).toBe(false);
+    },
+  );
+
   it('without a radio is removed from it once, at the next sync', async () => {
     const radio = new Radio(key(0x01), hill(), valley());
     await connect(radio);
