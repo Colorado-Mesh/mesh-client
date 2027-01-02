@@ -60,6 +60,21 @@ describe('resolveMeshcorePingHopsAway', () => {
     ).toBe(0);
   });
 
+  it.each([
+    { name: '1-byte hashes', len: 0x02, route: [0x06, 0x47, 0xce] },
+    { name: '2-byte hashes', len: 0x42, route: [0x06, 0x47, 0xce, 0xd2] },
+    { name: '3-byte hashes read as int8', len: 0x82 - 256, route: [1, 2, 3, 4, 5, 6] },
+  ])('counts the hops of the radio route, not the lower displayed ones: $name', (opts) => {
+    expect(
+      resolveMeshcorePingHopsAway({
+        node: { hops_away: 1 },
+        routeBytes: new Uint8Array(opts.route),
+        radioContactPathLen: opts.len,
+        radioPathLeftover: false,
+      }),
+    ).toBe(2);
+  });
+
   it('keeps multi-hop when the companion holds a route', () => {
     expect(
       resolveMeshcorePingHopsAway({

@@ -1,9 +1,7 @@
+import { meshcoreRadioContactRoute } from '@/shared/meshcorePathHash';
 import { touch } from '@/shared/touch';
 
-import {
-  meshcoreTracePingRadioHasNoRoute,
-  meshcoreTracePingRadioSaysDirect,
-} from './meshcoreRepeaterTracePath';
+import { meshcoreTracePingRadioHasNoRoute } from './meshcoreRepeaterTracePath';
 import { resolveMeshcoreRoomLoginHopsAway } from './meshcoreUtils';
 import type { MeshNode } from './types';
 
@@ -22,9 +20,10 @@ export function resolveMeshcoreAdminHopsAway(
 
 /**
  * Hop count TRACE/Ping should plan from.
- * Radio-direct `outPathLen` forces zero hops. Radio `0xFF` (no route) keeps UI/advert hops so
- * direct-first + 1-hop synthesis can run. Otherwise use the same companion-route rules as
- * repeater/Room admin (known empty path → direct).
+ * A route the radio holds is counted by its own `outPathLen` (zero hops when direct): displayed
+ * hops keep the lowest count ever seen, and a route that did not match them was dropped. Radio
+ * `0xFF` (no route) keeps UI/advert hops so direct-first + 1-hop synthesis can run. Otherwise
+ * use the same companion-route rules as repeater/Room admin (known empty path → direct).
  */
 export function resolveMeshcorePingHopsAway(opts: {
   node: Pick<MeshNode, 'hops_away'> | undefined;
@@ -34,8 +33,9 @@ export function resolveMeshcorePingHopsAway(opts: {
   radioPathLeftover: boolean | undefined;
 }): number {
   touch(opts.radioPathLeftover);
-  if (meshcoreTracePingRadioSaysDirect(opts.radioContactPathLen)) {
-    return 0;
+  const radioRoute = meshcoreRadioContactRoute(opts.radioContactPathLen);
+  if (radioRoute) {
+    return radioRoute.hopCount;
   }
   if (meshcoreTracePingRadioHasNoRoute(opts.radioContactPathLen)) {
     return resolveMeshcoreAdminHopsAway(opts.node, undefined);

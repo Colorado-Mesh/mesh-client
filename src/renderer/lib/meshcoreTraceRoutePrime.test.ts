@@ -366,6 +366,107 @@ describe('primeMeshcoreTraceRoute', () => {
     expect(result.path).toEqual(new Uint8Array([0x11, 0x22]));
   });
 
+  // The caller expects three hops, from a count that does not belong to the learned route.
+  it.each([
+    { name: '1-byte hashes', outPathLen: 0x02, route: [0x11, 0x22], hashSizeBytes: 1 as const },
+    { name: '2-byte hashes', outPathLen: 0x42, route: [1, 2, 3, 4], hashSizeBytes: 2 as const },
+    {
+      name: 'another hash size',
+      outPathLen: 0x43,
+      route: [1, 2, 3, 4, 5, 6],
+      hashSizeBytes: 1 as const,
+    },
+  ])(
+    'stops when the radio has a route, whatever hop count was expected: $name',
+    async ({ outPathLen, route, hashSizeBytes }) => {
+      const outPath = new Uint8Array(64);
+      outPath.set(route);
+      const conn = {
+        on: vi.fn(),
+        off: vi.fn(),
+        sendFloodAdvert: vi.fn(() => Promise.resolve()),
+        getContacts: vi.fn(() =>
+          Promise.resolve([
+            {
+              publicKey: REMOTE_PUBKEY,
+              type: 2,
+              advName: 'RC',
+              flags: 0,
+              lastAdvert: 0,
+              advLat: 0,
+              advLon: 0,
+              outPath,
+              outPathLen,
+            } satisfies MeshCoreContactRaw,
+          ]),
+        ),
+      };
+      const prime = primeMeshcoreTraceRoute({
+        conn,
+        nodeId: REMOTE_NODE_ID,
+        pubKey: REMOTE_PUBKEY,
+        hopsAway: 3,
+        outPathMapRef: new Map(),
+        strategy: 'flood',
+        hashSizeBytes,
+      });
+      await vi.runAllTimersAsync();
+
+      expect((await prime).metrics).toMatchObject({ rounds: 1, usableAfterPrime: true });
+
+      // Nothing to wait for when the first read already has the route.
+      conn.getContacts.mockClear();
+      const passive = primeMeshcoreTraceRoute({
+        conn,
+        nodeId: REMOTE_NODE_ID,
+        pubKey: REMOTE_PUBKEY,
+        hopsAway: 3,
+        outPathMapRef: new Map(),
+        strategy: 'passive',
+        hashSizeBytes,
+      });
+      await vi.runAllTimersAsync();
+      await passive;
+      expect(conn.getContacts).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('goes on when the radio lists the contact as direct and only an old path is at hand', async () => {
+    const conn = {
+      on: vi.fn(),
+      off: vi.fn(),
+      sendFloodAdvert: vi.fn(() => Promise.resolve()),
+      getContacts: vi.fn(() =>
+        Promise.resolve([
+          {
+            publicKey: REMOTE_PUBKEY,
+            type: 2,
+            advName: 'RC',
+            flags: 0,
+            lastAdvert: 0,
+            advLat: 0,
+            advLon: 0,
+            outPath: new Uint8Array(64),
+            outPathLen: 0x40,
+          } satisfies MeshCoreContactRaw,
+        ]),
+      ),
+    };
+    const prime = primeMeshcoreTraceRoute({
+      conn,
+      nodeId: REMOTE_NODE_ID,
+      pubKey: REMOTE_PUBKEY,
+      hopsAway: 3,
+      outPathMapRef: new Map(),
+      existingPath: new Uint8Array([1, 2, 3, 4]),
+      strategy: 'flood',
+      hashSizeBytes: 2,
+    });
+    await vi.runAllTimersAsync();
+
+    expect((await prime).metrics).toMatchObject({ rounds: 2, usableAfterPrime: false });
+  });
+
   it('passive strategy waits for 129 without sendFloodAdvert', async () => {
     const conn = {
       on: vi.fn(),
