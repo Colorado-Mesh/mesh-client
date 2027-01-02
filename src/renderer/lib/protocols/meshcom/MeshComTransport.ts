@@ -72,6 +72,8 @@ export interface MeshComConnectionParams {
    * Default true (manual Connect may show the picker).
    */
   allowPortPicker?: boolean;
+  /** See {@link TransportParams}. */
+  reopen?: boolean;
   /** Node `--passwd` for KISS auth / NET Console HMAC (empty = open access). */
   authPassword?: string;
 }
@@ -347,6 +349,7 @@ class WebSerialMeshComConnection implements MeshComConnection {
   constructor(
     private readonly portSignature?: string | null,
     private readonly allowPortPicker = true,
+    private readonly reopen = false,
   ) {}
 
   get onData(): ((bytes: Uint8Array) => void) | null {
@@ -408,18 +411,23 @@ class WebSerialMeshComConnection implements MeshComConnection {
       port = await navigator.serial.requestPort();
     }
 
-    await withExclusiveSerialPortClaim('meshcom', port, async () => {
-      // A radio picked once more, or opened again after a wake that its USB link survived.
-      await closeMeshcomSerialConnection(port);
-      await closeSerialPortIfOpen(port);
-      persistSerialPortIdentity(port);
-      try {
-        await openSerialPortWithTimeout(port, MESHCOM_SERIAL_BAUD, 'MeshCom serial open');
-      } catch (err) {
-        logLoraSerialConnectedSnapshot('open failed', 'meshcom');
-        throw err;
-      }
-    });
+    await withExclusiveSerialPortClaim(
+      'meshcom',
+      port,
+      async () => {
+        // A radio picked once more, or opened again after a wake that its USB link survived.
+        await closeMeshcomSerialConnection(port);
+        await closeSerialPortIfOpen(port);
+        persistSerialPortIdentity(port);
+        try {
+          await openSerialPortWithTimeout(port, MESHCOM_SERIAL_BAUD, 'MeshCom serial open');
+        } catch (err) {
+          logLoraSerialConnectedSnapshot('open failed', 'meshcom');
+          throw err;
+        }
+      },
+      { reopen: this.reopen },
+    );
 
     this.port = port;
     serialConnections.set(port, this);
@@ -717,6 +725,7 @@ export async function createMeshComConnection(
       const conn = new WebSerialMeshComConnection(
         params.portSignature,
         params.allowPortPicker !== false,
+        params.reopen === true,
       );
       await conn.connect();
       return conn;
@@ -755,6 +764,7 @@ export function transportParamsToMeshCom(
         transport: 'serial',
         portSignature: params.portSignature,
         ...(params.allowPortPicker === false ? { allowPortPicker: false } : {}),
+        ...(params.reopen ? { reopen: true } : {}),
       };
     case 'ble':
       return { transport: 'ble', peripheralId: params.peripheralId };

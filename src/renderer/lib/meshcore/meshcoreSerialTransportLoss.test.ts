@@ -117,19 +117,46 @@ describe('meshcoreSerialTransportLoss', () => {
       expect(innerWriteCount).toBe(2);
     });
 
-    it('removes the disconnect listener and its own wrapper on cleanup', () => {
+    it('removes the disconnect listener on cleanup', () => {
       const { port, handlers } = makeMockPort();
       const inner = new WritableStream<Uint8Array>({ write: vi.fn() });
       const conn = { serialPort: port, writable: inner } as unknown as MeshcoreWritableConn;
 
       const detach = attachMeshcoreSerialTransportLossWatch(conn, vi.fn());
-      expect(conn.writable).not.toBe(inner);
-
       detach();
 
       expect(port.removeEventListener).toHaveBeenCalledWith('disconnect', expect.any(Function));
       expect(handlers.size).toBe(0);
-      expect(conn.writable).toBe(inner);
+    });
+
+    it('can still abort a write that hangs after cleanup', async () => {
+      const signals: AbortSignal[] = [];
+      const inner = new WritableStream<Uint8Array>({
+        write: (_chunk, controller) => {
+          signals.push(controller.signal);
+          return new Promise((_, reject) => {
+            controller.signal.addEventListener('abort', () => {
+              reject(new DOMException('The write was aborted.', 'AbortError'));
+            });
+          });
+        },
+      });
+      const conn = { writable: inner } as unknown as MeshcoreWritableConn;
+      const onLost = vi.fn();
+      const detach = attachMeshcoreSerialTransportLossWatch(conn, onLost);
+      const write = conn.writable.getWriter().write(new Uint8Array([1]));
+      const failed = expect(write).rejects.toThrow('The write was aborted.');
+      await vi.waitFor(() => {
+        expect(signals).toHaveLength(1);
+      });
+
+      detach();
+      await conn.writable.abort();
+
+      await failed;
+      expect(signals[0].aborted).toBe(true);
+      expect(inner.locked).toBe(false);
+      expect(onLost).not.toHaveBeenCalled();
     });
 
     it('does not give a closed connection the stream of the next one on that port', async () => {
