@@ -28,6 +28,7 @@ vi.mock('./serialPortClaim', () => ({
   ),
   beginExclusiveSerialClaim: vi.fn(() => Promise.resolve(() => {})),
   releaseConflictingSerialSessionsUnlocked: vi.fn().mockResolvedValue(undefined),
+  getLastClaimedSerialPort: vi.fn(() => null),
   logLoraSerialConnectedSnapshot: vi.fn(),
   publishSerialOpenHold: vi.fn(),
 }));
@@ -132,12 +133,13 @@ describe('connection serial cleanup', () => {
       },
     );
 
-    const reconnectPromise = reconnectSerial('saved-port');
+    const reconnectPromise = reconnectSerial('saved-port', { reopen: true });
     await vi.waitFor(() => {
       expect(withExclusiveSerialPortClaim).toHaveBeenCalledWith(
         'meshtastic',
         port,
         expect.any(Function),
+        { reopen: true },
       );
     });
     expect(port.close).not.toHaveBeenCalled();

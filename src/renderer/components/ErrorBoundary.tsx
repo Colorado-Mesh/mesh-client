@@ -1,8 +1,10 @@
 import type { ErrorInfo, ReactNode } from 'react';
 import { Component } from 'react';
 
+import { isDynamicImportLoadError } from '../lib/dynamicImportError';
 import { errLikeToLogString } from '../lib/errLikeToLogString';
 import i18n from '../lib/i18n';
+import { reloadWindow } from '../lib/reloadWindow';
 
 export interface ErrorBoundaryFallbackProps {
   error: Error | null;
@@ -75,6 +77,7 @@ export default class ErrorBoundary extends Component<Props, State> {
           resetError: this.resetError,
         });
       }
+      const staleChunk = isDynamicImportLoadError(this.state.error);
       return (
         <div
           className="flex h-full flex-col items-center justify-center space-y-4 p-8"
@@ -86,15 +89,17 @@ export default class ErrorBoundary extends Component<Props, State> {
             role="alert"
           >
             <p className="font-mono text-sm break-words text-red-300">
-              {this.state.error?.message || i18n.t('errorBoundary.unexpectedError')}
+              {staleChunk
+                ? i18n.t('errorBoundary.staleChunk')
+                : this.state.error?.message || i18n.t('errorBoundary.unexpectedError')}
             </p>
           </div>
           <button
             type="button"
-            onClick={this.resetError}
+            onClick={staleChunk ? reloadWindow : this.resetError}
             className="bg-ink-700 text-ink-200 hover:bg-ink-600 rounded-lg px-6 py-2 text-sm font-medium transition-colors"
           >
-            {i18n.t('errorBoundary.tryAgain')}
+            {staleChunk ? i18n.t('errorBoundary.reloadApp') : i18n.t('errorBoundary.tryAgain')}
           </button>
           <p className="text-muted text-xs">{i18n.t('errorBoundary.persistHint')}</p>
         </div>

@@ -2658,6 +2658,8 @@
     "title": "Ada yang tidak beres",
     "unexpectedError": "Terjadi kesalahan yang tidak terduga",
     "tryAgain": "Coba Lagi",
+    "staleChunk": "Beberapa file aplikasi berubah sejak jendela ini dibuka. Muat ulang untuk memuat versi terbaru.",
+    "reloadApp": "Muat ulang aplikasi",
     "persistHint": "Jika masalah terus berlanjut, coba beralih ke tab lain atau mulai ulang aplikasi."
   },
   "firmwareStatus": {

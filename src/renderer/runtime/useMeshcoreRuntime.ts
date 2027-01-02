@@ -305,9 +305,11 @@ import {
   forgetMeshcoreTcpUserTxSends,
   isMeshcoreTcpBurstDeadBridge,
   isMeshcoreTcpOpenHopDeadAccepted,
+  MESHCORE_TCP_OPENHOP_BRIDGE_DIED_DURING_OP,
   MESHCORE_TCP_OPENHOP_USER_TX_REOPEN_DELAY_MS,
   MESHCORE_TCP_USER_TX_LIVE_TIMEOUT_MS,
   MeshcoreRadioLeftError,
+  MeshcoreTcpClosedDuringSetupError,
   type MeshcoreUserTxOptions,
   notifyMeshcoreTcpLiveForUserTx,
   pauseMeshcoreTcpLiveDeadline,
@@ -715,16 +717,20 @@ import {
 } from '../lib/serialPortAutoRediscovery';
 import {
   bindSerialClaimAttemptEpoch,
+  forgetLostSerialPort,
   getSerialOpenHold,
   releasePublishedSerialOpenHold,
 } from '../lib/serialPortClaim';
 import {
   escalateSerialReconnectExhaustion,
-  forgetGrantedSerialPortBestEffort,
   SERIAL_STALE_THRESHOLD_MS,
   SERIAL_WATCHDOG_INTERVAL_MS,
 } from '../lib/serialPortRecovery';
-import { LAST_SERIAL_PORT_KEY, persistSerialPortIdentity } from '../lib/serialPortSignature';
+import {
+  isSerialPortTakenError,
+  LAST_SERIAL_PORT_KEY,
+  persistSerialPortIdentity,
+} from '../lib/serialPortSignature';
 import { registerMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import { afterStartupDbPrune } from '../lib/startupDbPrune';
 import { getStoredMeshProtocol } from '../lib/storedMeshProtocol';
@@ -3701,7 +3707,7 @@ export function useMeshcoreRuntime() {
 
   /** Reject promptly when `disconnect()` bumps `meshcoreSetupGenerationRef` (avoids hanging on getChannels, etc.). */
   const awaitUnlessMeshcoreSetupCancelled = useCallback(
-    async <T>(setupGen: number, promise: Promise<T>): Promise<T> => {
+    async <T>(setupGen: number, promise: Promise<T>, isLinkClosed?: () => boolean): Promise<T> => {
       if (meshcoreSetupGenerationRef.current !== setupGen) {
         throw new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError');
       }
@@ -3710,6 +3716,9 @@ export function useMeshcoreRuntime() {
           if (meshcoreSetupGenerationRef.current !== setupGen) {
             clearInterval(id);
             reject(new DOMException(MESHCORE_SETUP_ABORT_MESSAGE, 'AbortError'));
+          } else if (isLinkClosed?.()) {
+            clearInterval(id);
+            reject(new Error(MESHCORE_TCP_OPENHOP_BRIDGE_DIED_DURING_OP));
           }
         }, 50);
         promise.then(
@@ -3903,11 +3912,8 @@ export function useMeshcoreRuntime() {
           observeMeshcoreSetupAbort(parallelContactsPromise);
         }
 
-        /**
-         * Runs the commands parked for an OpenHop link, then lets the other waiting ones go.
-         * Resolves to the error that stopped it, if one did.
-         */
-        const runWaitingUserTx = async (): Promise<Error | null> => {
+        /** Runs the commands parked for an OpenHop link, then lets the other waiting ones go. */
+        const runWaitingUserTx = async (): Promise<void> => {
           try {
             const bridgeDeadBefore = meshcoreTcpBridgeDeadRef.current;
             // The user can disconnect, or connect elsewhere, while the send waits for its reply.
@@ -3924,7 +3930,6 @@ export function useMeshcoreRuntime() {
               meshcoreTcpBridgeDeadRef.current,
             );
             notifyMeshcoreTcpLiveForUserTx();
-            return null;
           } catch (e: unknown) {
             // No longer this session's link: what follows would mark the ended session connected
             // again and close the newer one's socket.
@@ -3938,7 +3943,6 @@ export function useMeshcoreRuntime() {
                 errLikeToLogString(err),
             );
             rejectMeshcoreTcpLiveForUserTx(err);
-            return err;
           }
         };
 
@@ -4185,20 +4189,12 @@ export function useMeshcoreRuntime() {
         // (OpenHop user-TX reopen returns earlier via first-RPC path above.)
         // An auto-reconnect can find commands parked for such a reopen.
         if (transportType === 'tcp' && !meshcoreTcpBridgeDeadRef.current) {
-          const stoppedBy = await runWaitingUserTx();
-          // The link closed before the radio took a command, which now waits for its second try.
-          // End this reconnect so that the next one opens a link for it. The contact dump would
-          // first wait 20 s for an answer on the closed link. Nothing repeats a connect that the
-          // user started, so that one goes on.
-          if (
-            meshcoreIsReconnectingRef.current &&
-            stoppedBy &&
-            isMeshcoreTcpTransportDeadError(stoppedBy)
-          ) {
-            throw stoppedBy;
-          }
+          await runWaitingUserTx();
           await yieldToMeshcoreTcpUserTxSends();
         }
+        /** Nothing answers on such a link: the setup ends, and a waiting command opens the next. */
+        const isTcpLinkClosed = (): boolean =>
+          meshcoreTcpBridgeDeadRef.current && !meshcoreTcpSocketOpenRef.current;
 
         // TCP: after session latch, peer FIN during contacts dump is tolerated (do not abort initConn).
         // Before latch (should not happen for TCP now), dead bridge still aborts.
@@ -4233,6 +4229,7 @@ export function useMeshcoreRuntime() {
             ? await awaitUnlessMeshcoreSetupCancelled(
                 setupGen,
                 fetchMeshcoreContactsForInit(conn, initContactsOpts),
+                isTcpLinkClosed,
               )
             : await parallelContactsPromise!;
           contactsDumpOk = true;
@@ -4530,9 +4527,9 @@ export function useMeshcoreRuntime() {
 
         let proactiveWaitingDrainTransportDead = false;
         try {
-          const proactiveDrainResult = await processWaitingMessagesRef.current?.({
-            showSyncBanner: false,
-          });
+          const proactiveDrainResult = isTcpLinkClosed()
+            ? undefined
+            : await processWaitingMessagesRef.current?.({ showSyncBanner: false });
           // Silent incremental path returns transport-dead without throwing — do not rely on
           // waitingMessagesCountRef (state commit) to decide the drain-only reopen.
           if (proactiveDrainResult === 'transport-dead') {
@@ -5139,12 +5136,9 @@ export function useMeshcoreRuntime() {
       meshcoreConnEventListenersTeardownRef.current = setupEventListeners(conn);
       await initConn(conn, setupGen, { driverIdentityId });
       if (type === 'serial') {
-        const serialPort =
-          meshcoreConnectionParamsRef.current?.serialPort ??
-          (conn as { port?: SerialPort }).port ??
-          null;
         if (meshcoreConnectionParamsRef.current) {
-          meshcoreConnectionParamsRef.current.serialPort = serialPort;
+          meshcoreConnectionParamsRef.current.serialPort =
+            getSerialPortFromMeshcoreConnection(conn);
         }
         startMeshcoreSerialWatchdog(conn);
         if (isSerialPostWakeUntrusted()) {
@@ -5251,6 +5245,10 @@ export function useMeshcoreRuntime() {
       meshcoreExplicitDisconnectRef.current = true;
       meshcoreRadioSessionRef.current += 1;
       endWaitingMeshcoreUserTx();
+      // A closed OpenHop link reopens for the next command. Not once the user has left the radio.
+      meshcoreOpenHopUserTxReopenInFlightRef.current = false;
+      setMeshcoreTcpOpenHopDeadAccepted(false);
+      meshcoreTcpBridgeDeadRef.current = false;
       meshcoreReopeningIdentityRef.current = null;
       // Ends a connect that still waits for the older radio to close.
       meshcoreConnectRequestRef.current += 1;
@@ -5494,6 +5492,7 @@ export function useMeshcoreRuntime() {
           serialRediscoveryStopRef.current = startSerialRediscovery({
             signature: captured.signature,
             portId: captured.portId,
+            lostPort: exhaustedSerialPort,
             onFound: (port) => {
               serialRediscoveryStopRef.current = null;
               if (
@@ -5527,7 +5526,7 @@ export function useMeshcoreRuntime() {
               }
             },
             onTimeout: () => {
-              void forgetGrantedSerialPortBestEffort(exhaustedSerialPort);
+              void forgetLostSerialPort('meshcore', exhaustedSerialPort);
             },
           });
         }
@@ -5556,6 +5555,7 @@ export function useMeshcoreRuntime() {
           host: params.rfType === 'tcp' ? (params.httpAddress ?? 'localhost') : undefined,
           portSignature:
             params.rfType === 'serial' ? (params.serialPortId ?? undefined) : undefined,
+          reopen: true,
         });
         const { driverIdentityId, transportId } = opened;
         if (isSuperseded()) {
@@ -5607,6 +5607,7 @@ export function useMeshcoreRuntime() {
         ) {
           meshcoreDeferredReconnectRef.current = false;
           setMeshcoreTcpOpenHopDeadAccepted(true);
+          rejectMeshcoreTcpLiveForUserTx(new MeshcoreTcpClosedDuringSetupError());
           console.debug(
             '[useMeshcoreRuntime] TCP burst-complete reconnect attach — accepting dead bridge (configured)',
           );
@@ -5929,10 +5930,6 @@ export function useMeshcoreRuntime() {
       if (!host || !connectFn) {
         throw new Error('MeshCore OpenHop user-TX reopen missing TCP host or connect');
       }
-      // The user already picked another radio, which only waits for this link to close.
-      if (meshcoreWaitingConnectRequestRef.current === meshcoreConnectRequestRef.current) {
-        throw new Error('MeshCore OpenHop user-TX reopen skipped (newer connect)');
-      }
       // Keep OpenHop latch during settle so background writes stay suppressed. Immediate
       // reconnect FINs in <200ms (post-fix); match reconnect attempt-1 backoff.
       meshcoreOpenHopUserTxReopenInFlightRef.current = true;
@@ -5986,12 +5983,22 @@ export function useMeshcoreRuntime() {
   /** OpenHop / dead-bridge user TX: park op for OpenHop first-RPC reopen; retry once on dead write. */
   const runMeshcoreUserTxWithLiveTcp = useCallback(
     async <T>(op: () => Promise<T>, opts?: MeshcoreUserTxOptions): Promise<T> => {
+      // The link is still closing. A reply that gets lost with it would be waited for without end.
+      if (meshcoreExplicitDisconnectRef.current) throw new MeshcoreRadioLeftError();
       // While the link reopens for another command, this one joins the queue: that link closes
       // when the queue is empty, and the radio's Ok does not say which command it answers.
       const openHopIntent =
         isMeshcoreTcpOpenHopDeadAccepted() || meshcoreOpenHopUserTxReopenInFlightRef.current;
       if (!openHopIntent && !meshcoreTcpBridgeDeadRef.current) {
         return op();
+      }
+      // The user already picked another radio, which only waits for this link to close. An OpenHop
+      // reopen waits for that too, but it is for the same radio.
+      if (
+        meshcoreWaitingConnectRequestRef.current === meshcoreConnectRequestRef.current &&
+        !meshcoreOpenHopUserTxReopenInFlightRef.current
+      ) {
+        throw new MeshcoreRadioLeftError();
       }
       const session = meshcoreRadioSessionRef.current;
       /** Leaving the radio can itself fail the first write. Its retry must not reach the next one. */
@@ -6000,10 +6007,15 @@ export function useMeshcoreRuntime() {
       };
       // Mid-session dead bridge (not OpenHop): reconnect then run op after live window.
       if (!openHopIntent) {
-        return runWithMeshcoreTcpDeadWriteRetry(async () => {
-          assertSameRadio();
-          await ensureTcpLiveForUserTx();
-        }, op);
+        try {
+          return await runWithMeshcoreTcpDeadWriteRetry(async () => {
+            assertSameRadio();
+            await ensureTcpLiveForUserTx();
+          }, op);
+        } catch (e) {
+          if (!(e instanceof MeshcoreTcpClosedDuringSetupError)) throw e;
+          // The link is now as an OpenHop one that has closed, so the command opens it below.
+        }
       }
 
       let lastErr: unknown;
@@ -6030,6 +6042,8 @@ export function useMeshcoreRuntime() {
           if (decision.action === 'return') return decision.value;
           if (decision.action === 'throw') throw decision.error;
           lastErr = opSettlement.status === 'rejected' ? opSettlement.reason : e;
+          // That was the end of the running setup. This command has not opened a link yet.
+          if (e instanceof MeshcoreTcpClosedDuringSetupError) attempt--;
           continue;
         }
       }
@@ -6042,6 +6056,9 @@ export function useMeshcoreRuntime() {
     meshcoreReconnectGenerationRef.current += 1;
     meshcoreIsReconnectingRef.current = false;
     meshcoreRfReconnectRef.current.cancel();
+    // The recovery after the wake looks for the radio itself.
+    serialRediscoveryStopRef.current?.();
+    serialRediscoveryStopRef.current = null;
   }, []);
 
   const onPowerResume = useCallback(() => {
@@ -6062,6 +6079,9 @@ export function useMeshcoreRuntime() {
       beginSerialPostWakeUntrustedWindow();
     }
     console.debug('[useMeshcoreRuntime] power resume — resetting reconnect budget');
+    // Also one that has started since the sleep.
+    serialRediscoveryStopRef.current?.();
+    serialRediscoveryStopRef.current = null;
     meshcoreReconnectAttemptRef.current = 0;
     meshcoreReconnectGenerationRef.current += 1;
     meshcoreIsReconnectingRef.current = false;
@@ -6149,7 +6169,7 @@ export function useMeshcoreRuntime() {
           httpAddress: type === 'tcp' ? tcpHost : undefined,
           blePeripheralId: type === 'ble' ? (bleId ?? undefined) : undefined,
           serialPortId: type === 'serial' ? localStorage.getItem(LAST_SERIAL_PORT_KEY) : undefined,
-          serialPort: null,
+          serialPort: getSerialPortFromMeshcoreConnection(connRef.current),
         };
         if (bleIdentityOpts) {
           commitConnectedMeshcoreBleSuppression(bleIdentityOpts);
@@ -6169,6 +6189,7 @@ export function useMeshcoreRuntime() {
         if (type === 'tcp' && meshcoreDeferredReconnectRef.current) {
           meshcoreDeferredReconnectRef.current = false;
           setMeshcoreTcpOpenHopDeadAccepted(true);
+          rejectMeshcoreTcpLiveForUserTx(new MeshcoreTcpClosedDuringSetupError());
           console.debug(
             '[useMeshcoreRuntime] TCP burst-complete configure — accepting dead bridge',
           );
@@ -6263,9 +6284,10 @@ export function useMeshcoreRuntime() {
           : undefined;
         bindSerialClaimAttemptEpoch('meshcore', serialAttemptEpoch);
         let opened: Awaited<ReturnType<typeof openMeshCoreTransport>> | undefined;
-        const attachSerialSession = async () => {
+        const attachSerialSession = async (retry = false) => {
           opened = await openMeshCoreTransport('serial', {
             portSignature: lastSerialPortId,
+            retry,
           });
           // A newer connect superseded this open: release it without touching its params.
           if (
@@ -6288,7 +6310,7 @@ export function useMeshcoreRuntime() {
           meshcoreConnectionParamsRef.current = {
             rfType: 'serial',
             serialPortId: lastSerialPortId ?? localStorage.getItem(LAST_SERIAL_PORT_KEY),
-            serialPort: null,
+            serialPort: getSerialPortFromMeshcoreConnection(connRef.current),
           };
           clearMeshcoreBleMacSuppression();
           meshcoreExplicitDisconnectRef.current = false;
@@ -6321,7 +6343,12 @@ export function useMeshcoreRuntime() {
               throw firstErr;
             }
             opened = undefined;
-            await attachSerialSession();
+            try {
+              await attachSerialSession(true);
+            } catch (e: unknown) {
+              // catch-no-log-ok: the caller reports it, or the first one.
+              throw isSerialPortTakenError(e) ? firstErr : e;
+            }
           }
         } catch (err) {
           // A newer connect owns the session (state, connRef, listeners, params): this stale
@@ -12801,6 +12828,8 @@ export function useMeshcoreRuntime() {
       const storedTcp = meshcoreConnectionParamsRef.current?.rfType === 'tcp';
       const connectingTcp = meshcoreConnectTypeRef.current === 'tcp';
       if (!storedTcp && !connectingTcp) return;
+      // A write that fails as the user disconnects. Later commands would wait for that link.
+      if (meshcoreExplicitDisconnectRef.current) return;
       meshcoreTcpBridgeDeadRef.current = true;
       meshcoreTcpSocketOpenRef.current = false;
       // Post-configure contacts dump: keep the configured session; do not reconnect-loop.
@@ -12923,6 +12952,9 @@ export function useMeshcoreRuntime() {
       },
       onDisconnected: () => handleMeshcoreConnectionLostRef.current(),
       releaseHold: () => releaseSerialHoldRef.current(),
+      keepsLastPort: () =>
+        meshcoreConnectionParamsRef.current?.rfType === 'serial' &&
+        !meshcoreExplicitDisconnectRef.current,
     });
     return () => registerMeshcoreSerialDisconnectTarget(null);
   }, []);

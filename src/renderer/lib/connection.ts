@@ -25,6 +25,7 @@ import {
 import { getReticulumBleBondDesyncActive } from './reticulum/reticulumBleBondDesync';
 import {
   beginExclusiveSerialClaim,
+  getLastClaimedSerialPort,
   logLoraSerialConnectedSnapshot,
   publishSerialOpenHold,
   releaseConflictingSerialSessionsUnlocked,
@@ -445,7 +446,10 @@ export function getBlePeripheralIdFromMeshTransport(transport: unknown): string 
  *   Chromium exposes it; otherwise matching uses saved USB/Bluetooth signature
  *   from `serialPortSignature.ts` (same store as MeshCore).
  */
-export async function reconnectSerial(lastPortId?: string | null): Promise<MeshDevice> {
+export async function reconnectSerial(
+  lastPortId?: string | null,
+  opts?: { reopen?: boolean; retry?: boolean },
+): Promise<MeshDevice> {
   if (!navigator.serial?.getPorts) {
     throw new Error('Web Serial API not available');
   }
@@ -455,7 +459,11 @@ export async function reconnectSerial(lastPortId?: string | null): Promise<MeshD
   );
   let port: SerialPort;
   try {
-    port = selectGrantedSerialPort(ports, lastPortId);
+    port = selectGrantedSerialPort(
+      ports,
+      lastPortId,
+      opts?.reopen ? getLastClaimedSerialPort('meshtastic') : null,
+    );
   } catch (err) {
     // Dual CP2105 (Standard + Enhanced) share VID/PID — open the picker instead of
     // binding the first match (Configure hangs on the non-companion UART).
@@ -469,26 +477,31 @@ export async function reconnectSerial(lastPortId?: string | null): Promise<MeshD
   }
   let transport: Awaited<ReturnType<typeof TransportWebSerial.createFromPort>>;
   try {
-    transport = await withExclusiveSerialPortClaim('meshtastic', port, async () => {
-      await closeSerialPortIfOpen(port);
-      persistSerialPortIdentity(port);
-      console.debug(
-        `[connection] reconnectSerial: using port portId=${(port as SerialPort & { portId?: string }).portId ?? 'none'} usbVendor=${port.getInfo().usbVendorId ?? 'n/a'} usbProduct=${port.getInfo().usbProductId ?? 'n/a'}`,
-      );
+    transport = await withExclusiveSerialPortClaim(
+      'meshtastic',
+      port,
+      async () => {
+        await closeSerialPortIfOpen(port);
+        persistSerialPortIdentity(port);
+        console.debug(
+          `[connection] reconnectSerial: using port portId=${(port as SerialPort & { portId?: string }).portId ?? 'none'} usbVendor=${port.getInfo().usbVendorId ?? 'n/a'} usbProduct=${port.getInfo().usbProductId ?? 'n/a'}`,
+        );
 
-      assertMeshtasticSerialWebStreamsAvailable();
-      console.debug(
-        `[connection] reconnectSerial Web Streams OK ${formatJsonForRendererLog({
-          ...getMeshtasticStreamsDiagnostics(),
-        })}`,
-      );
-      const created = await withSerialTransportTimeout(
-        TransportWebSerial.createFromPort(port, 115200),
-        'Meshtastic serial reconnect',
-      );
-      await deassertSerialControlLines(port);
-      return created;
-    });
+        assertMeshtasticSerialWebStreamsAvailable();
+        console.debug(
+          `[connection] reconnectSerial Web Streams OK ${formatJsonForRendererLog({
+            ...getMeshtasticStreamsDiagnostics(),
+          })}`,
+        );
+        const created = await withSerialTransportTimeout(
+          TransportWebSerial.createFromPort(port, 115200),
+          'Meshtastic serial reconnect',
+        );
+        await deassertSerialControlLines(port);
+        return created;
+      },
+      opts,
+    );
   } catch (err) {
     console.warn(
       `mcL0806 [connection] TransportWebSerial.createFromPort failed ${err instanceof Error ? err.message : String(err)}`,

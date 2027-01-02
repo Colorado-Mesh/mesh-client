@@ -12,6 +12,8 @@ describe('useMeshcomRuntime serial reconnect (regression)', () => {
     expect(RUNTIME_SOURCE).toContain('runLoraRfReconnectAttempt({');
     expect(body).toContain('prepareRfConnect(params.rfType, { preserveReconnectState: true })');
     expect(body).toContain("allowPortPicker: params.rfType === 'serial' ? false : undefined");
+    // Another protocol may have opened the port since.
+    expect(body).toContain('reopen: true');
     expect(body).toContain('isMeshcomSerialNeedsReselectError');
     expect(body).toContain('markSerialNeedsReselectExhausted');
     // Retries go back through the owner (scheduleAttempt), never attemptReconnect→onLinkLost.
