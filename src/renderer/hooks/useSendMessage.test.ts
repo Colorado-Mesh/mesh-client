@@ -1711,6 +1711,24 @@ describe('a MeshCore reply whose parent took the time of the radio copy', () => 
     },
   );
 
+  it.each([
+    ['a direct message', { to: SELF, channelIndex: -1, payload: 'psst' }],
+    ['a reaction', { to: 0xffffffff, channelIndex: 0, payload: '🎉', tapback: true, replyTo: '5' }],
+  ])('names its author when %s of another person came first in that second', async (_what, row) => {
+    addMessage(ID_MC, {
+      id: 'row-1',
+      from: 10,
+      senderName: 'Robert',
+      timestamp: RADIO_TIME,
+      status: 'acked',
+      ...row,
+    });
+    hear('mqtt');
+    hear('rf');
+
+    expect(await replyTo(RADIO_TIME)).toEqual(['@[Alice] hi back']);
+  });
+
   it('names the first one of that second when the others have one copy', async () => {
     hear('mqtt');
     hear('rf');

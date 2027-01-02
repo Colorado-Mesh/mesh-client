@@ -31,7 +31,12 @@ import { resetTakDmStatus, startTakDmStatus } from '../lib/tak/takDmStatus';
 import { sendTakTextOnMesh } from '../lib/tak/takMeshSend';
 import { mockConsoleWarn } from '../lib/vitestConsoleMock';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
-import { addMessage, clearMessageIdentity, useMessageStore } from '../stores/messageStore';
+import {
+  addMessage,
+  clearMessageIdentity,
+  type MessageRecord,
+  useMessageStore,
+} from '../stores/messageStore';
 import { resetMeshcoreRuntimeElectronMocks } from '../vitestClearHelpers';
 
 const u32 = (n: number) => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >>> 24) & 0xff];
@@ -413,7 +418,7 @@ describe('a MeshCore command that waits for its TCP link', () => {
   /** How a command that waits is started, by what it is. */
   const commands: Record<string, () => Promise<unknown>> = {
     'a reaction': () => runtime.current.sendReaction('👍', sentAt('hello'), 0),
-    'a reaction to a direct message': () => runtime.current.sendReaction('👍', sentAt('hi'), 0),
+    'a reaction to a direct message': () => runtime.current.sendReaction('👍', sentAt('hi'), -1),
     'a channel message': () => runtime.current.sendMessage('later', 0),
     'a chat message': () => chat('later'),
     'a channel edit': () => runtime.current.setMeshcoreChannel(1, 'Later', CHANNEL_KEY),
@@ -1073,6 +1078,22 @@ describe('a MeshCore command that waits for its TCP link', () => {
 
     const reaction = () => getIdentityChatMessages(HOME_ID).find((m) => m.payload === '👍');
 
+    function addRow(row: Partial<MessageRecord>): void {
+      act(() => {
+        addMessage(HOME_ID, {
+          id: 'row-1',
+          from: CONTACT,
+          senderName: 'Friend',
+          to: runtime.current.state.myNodeNum,
+          payload: 'psst',
+          channelIndex: -1,
+          timestamp: RADIO_TIME,
+          status: 'acked',
+          ...row,
+        });
+      });
+    }
+
     it('goes out when the radio has heard that message since it was picked', async () => {
       await connectTo('radio-a');
       hear('mqtt');
@@ -1175,51 +1196,38 @@ describe('a MeshCore command that waits for its TCP link', () => {
         expect(got('radio-a')).toEqual([]);
       });
 
-      it('does not go out when that person wrote a direct message first in that second', async () => {
+      it.each([
+        ['a direct message', {}],
+        [
+          'a reaction',
+          { to: 0xffffffff, channelIndex: 0, payload: '🎉', tapback: true, replyTo: '5' },
+        ],
+      ])('goes out when %s of another person came first in that second', async (_what, row) => {
         await connectTo('radio-a');
-        act(() => {
-          addMessage(HOME_ID, {
-            id: 'dm-1',
-            from: CONTACT,
-            senderName: 'Alice',
-            to: runtime.current.state.myNodeNum,
-            payload: 'psst',
-            channelIndex: -1,
-            timestamp: RADIO_TIME,
-            status: 'acked',
-          });
-        });
+        addRow(row);
         hear('mqtt');
         hear('rf');
 
-        expect(await react(RADIO_TIME)).toBe('Reaction target message not found');
-        expect(got('radio-a')).toEqual([]);
+        expect(await react(RADIO_TIME)).toBe('done');
+        expect(got('radio-a')).toEqual(['channel:@[Alice] 👍']);
       });
     });
 
-    it('does not take the place of one to a direct message from the same time', async () => {
-      await connectTo('radio-a');
-      hear('mqtt');
-      hear('rf');
-      act(() => {
-        addMessage(HOME_ID, {
-          id: 'dm-1',
-          from: CONTACT,
-          senderName: 'Friend',
-          to: runtime.current.state.myNodeNum,
-          payload: 'psst',
-          channelIndex: -1,
-          timestamp: MQTT_TIME,
-          status: 'acked',
-        });
-      });
+    it.each([
+      ['had before', MQTT_TIME],
+      ['has now', RADIO_TIME],
+    ])(
+      'does not take the place of one to a direct message with the time it %s',
+      async (_w, time) => {
+        await connectTo('radio-a');
+        hear('mqtt');
+        hear('rf');
+        addRow({ timestamp: time });
 
-      const ended = await start(() => runtime.current.sendReaction('👍', MQTT_TIME, 0));
-      await runUntil(() => ended() !== 'pending');
-
-      expect(ended()).toBe('done');
-      expect(got('radio-a')).toEqual(['dm:@[Friend] 👍']);
-    });
+        expect(await react(time, -1)).toBe('done');
+        expect(got('radio-a')).toEqual(['dm:@[Friend] 👍']);
+      },
+    );
   });
 
   describe('with automatic resends', () => {

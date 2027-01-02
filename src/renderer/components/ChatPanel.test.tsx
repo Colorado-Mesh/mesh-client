@@ -4302,6 +4302,67 @@ describe('ChatPanel tapback reaction picker', () => {
     },
   );
 
+  it.each([
+    // MeshCore finds the message by its time, which one in channel 0 can have too.
+    { protocol: 'meshcore', channel: -1 },
+    { protocol: 'meshtastic', channel: 0 },
+    { protocol: 'reticulum', channel: 0 },
+  ] as const)(
+    'reacts to a direct message with channel $channel ($protocol)',
+    async ({ protocol, channel }) => {
+      const onReact = vi.fn().mockResolvedValue(undefined);
+      const user = userEvent.setup();
+      render(
+        <ToastProvider>
+          <ChatPanel
+            {...defaultProps}
+            protocol={protocol}
+            onReact={onReact}
+            initialDmTarget={2}
+            messages={[{ ...baseMessage, channel: -1, to: 1, packetId: 42, payload: 'psst' }]}
+          />
+        </ToastProvider>,
+      );
+      expect(await screen.findByText('psst')).toBeInTheDocument();
+      await user.click(screen.getByTitle('React'));
+      await waitFor(() => {
+        expect(document.querySelector('emoji-picker')).toBeInTheDocument();
+      });
+      document
+        .querySelector('emoji-picker')!
+        .dispatchEvent(new CustomEvent('emoji-click', { detail: { emoji: { unicode: '👍' } } }));
+      await waitFor(() => {
+        expect(onReact).toHaveBeenCalledWith('👍', 42, channel);
+      });
+    },
+  );
+
+  it('sends a MeshCore emoji reply in the channel of its message after a change of channel', async () => {
+    const onReact = vi.fn().mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <ChatPanel
+          {...defaultProps}
+          protocol="meshcore"
+          onReact={onReact}
+          channels={[
+            { index: 0, name: 'General' },
+            { index: 1, name: 'Ops' },
+          ]}
+          messages={[{ ...baseMessage, channel: 1 }]}
+        />
+      </ToastProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: /Ops/ }));
+    await user.click(screen.getByTitle('Reply'));
+    await user.click(screen.getByRole('button', { name: /General/ }));
+    await user.type(document.querySelector('textarea')!, '👍{Enter}');
+    await waitFor(() => {
+      expect(onReact).toHaveBeenCalledWith('👍', baseMessage.timestamp, 1);
+    });
+  });
+
   it.each(
     (['linux', 'darwin', 'win32'] as const).flatMap((platform) =>
       (['meshtastic', 'meshcore', 'reticulum'] as const).map((protocol) => ({

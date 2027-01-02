@@ -401,10 +401,10 @@ export function currentMeshcoreReplyTo(
 }
 
 /**
- * The `messages` that `replyTo` of a picked message can mean: those of its channel, and direct ones
- * because the chat gives channel 0 for them. Only the picked one when it has the radio's time now.
- * None when it can be another person's message than the first one of that second: a row with both
- * copies has lost the MQTT time that told them apart.
+ * The `messages` that `replyTo` of a picked message can mean: those of its channel, which is -1 for
+ * direct ones. Only the picked one when it has the radio's time now. None when it can be another
+ * person's message than the first one of that second: a row with both copies has lost the MQTT time
+ * that told them apart.
  */
 export function pickedMeshcoreMessages(
   identityId: IdentityId,
@@ -412,17 +412,18 @@ export function pickedMeshcoreMessages(
   replyTo: string | undefined,
   messages: readonly ChatMessage[],
 ): ChatMessage[] {
-  const possible = messages.filter((m) => m.to != null || m.channel === channel);
-  const sameTime = possible.filter((m) => String(m.timestamp) === replyTo);
+  const inChannel = messages.filter((m) => m.channel === channel);
+  const texts = inChannel.filter((m) => m.emoji == null || m.replyId == null);
+  const sameTime = texts.filter((m) => String(m.timestamp) === replyTo);
   if (sameTime.length === 0) {
     const moved = findMeshcoreRecordByMqttTime(identityId, channel, replyTo ?? '');
-    return moved ? [messageRecordToChatMessage(moved)] : possible;
+    return moved ? [messageRecordToChatMessage(moved)] : inChannel;
   }
   const [{ sender_name, to }] = sameTime;
   const certain = sameTime.every(
     (m) => (m.sender_name === sender_name && m.to === to) || m.receivedVia !== 'both',
   );
-  return certain ? possible : [];
+  return certain ? texts : [];
 }
 
 function applyRoomPostDuplicateMerge(
@@ -607,9 +608,8 @@ function upsertMeshcoreMessageWithDedupInStore(
       existingMessage: crossDup,
       incomingMessage: msg,
     });
-    const mqttTime = adoptChannelTimestamp ? crossDup.timestamp : msg.timestamp;
-    rememberMeshcoreMqttTime(identityId, msg.channel, mqttTime, canonicalId);
     if (adoptChannelTimestamp) {
+      rememberMeshcoreMqttTime(identityId, msg.channel, crossDup.timestamp, canonicalId);
       moveMeshcoreRepliesToTime(identityId, msg.channel, crossDup.timestamp, msg.timestamp);
     }
     return { inserted: false, storeUpdated: true, message: merged, canonicalId };
