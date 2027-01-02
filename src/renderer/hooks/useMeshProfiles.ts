@@ -3,6 +3,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import type { MeshProfileId } from '@/shared/hobbyistGapsContracts';
 
 import { errLikeToLogString } from '../lib/errLikeToLogString';
+import { startMeshcoreLocallyDeletedContacts } from '../lib/meshcoreLocallyDeletedContacts';
 import {
   getMeshProfileState,
   subscribeMeshProfileState,
@@ -39,7 +40,8 @@ export function useMeshProfiles(): {
   }, []);
 
   const createProfile = useCallback(async (name: string, notes?: string) => {
-    await window.electronAPI.meshProfiles.create(name, notes);
+    const { id } = await window.electronAPI.meshProfiles.create(name, notes);
+    startMeshcoreLocallyDeletedContacts(id);
     await reloadMeshProfilesFromIpc();
   }, []);
 
