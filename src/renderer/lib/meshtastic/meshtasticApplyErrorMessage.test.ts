@@ -1,8 +1,10 @@
 import { Mesh } from '@meshtastic/protobufs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { registerMeshtasticSession } from '../sessions/meshtasticSession';
 import {
   formatMeshtasticModuleApplyError,
+  isMeshtasticSendCutOff,
   meshtasticRoutingErrorName,
   parseMeshtasticRoutingErrorCode,
 } from './meshtasticApplyErrorMessage';
@@ -15,6 +17,20 @@ describe('meshtasticApplyErrorMessage', () => {
   const t = vi.fn((key: string, opts?: Record<string, unknown>) => {
     if (opts) return `${key}:${JSON.stringify(opts)}`;
     return key;
+  });
+
+  it('tells a send that its closed link cut off from one that the radio refused', () => {
+    const unanswered = { id: 1, error: Mesh.Routing_Error.TIMEOUT };
+    const refused = { id: 1, error: Mesh.Routing_Error.BAD_REQUEST };
+    expect(isMeshtasticSendCutOff(unanswered)).toBe(false);
+
+    registerMeshtasticSession({ hasRadio: () => false } as never);
+    expect(isMeshtasticSendCutOff(unanswered)).toBe(true);
+    expect(isMeshtasticSendCutOff(refused)).toBe(false);
+
+    registerMeshtasticSession({ hasRadio: () => true } as never);
+    expect(isMeshtasticSendCutOff(unanswered)).toBe(false);
+    registerMeshtasticSession(null);
   });
 
   it('parses routing error code from SDK rejection object', () => {

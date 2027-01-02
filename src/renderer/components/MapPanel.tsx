@@ -41,6 +41,7 @@ import {
   routingAnomalyNodeIds,
 } from '../lib/diagnostics/diagnosticRows';
 import { isMapSensorMetric } from '../lib/environmentSensorDisplay';
+import { errLikeToLogString } from '../lib/errLikeToLogString';
 import { escapeSvgAttr } from '../lib/escapeSvg';
 import type { OurPosition } from '../lib/gpsSource';
 import { asAppTranslationKey } from '../lib/i18nKeys';
@@ -1862,7 +1863,11 @@ export function OverviewMapPanel({
                             type="button"
                             aria-label={t('mapPanel.waypointDelete')}
                             onClick={() => {
-                              void onDeleteWaypoint(wp.id);
+                              void onDeleteWaypoint(wp.id).catch((e: unknown) => {
+                                console.debug(
+                                  '[MapPanel] delete waypoint failed ' + errLikeToLogString(e),
+                                );
+                              });
                             }}
                             className={buttonClassName('danger', 'sm', 'mt-1')}
                           >

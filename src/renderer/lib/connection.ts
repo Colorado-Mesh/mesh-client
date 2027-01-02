@@ -764,9 +764,10 @@ async function disconnectMeshtasticSerialWithin(device: MeshDevice): Promise<boo
 }
 
 export async function safeDisconnect(device: MeshDevice): Promise<void> {
-  // Arm the swallow window before teardown: device.disconnect() clears the SDK queue, so any
-  // in-flight sendPacket().wait() then rejects with "Packet does not exist". These are expected
-  // teardown races and must not surface as unhandled-rejection error logs.
+  // Arm the swallow window before teardown: device.disconnect() clears the SDK queue, which rejects
+  // the sends that wait (patches/README.md), and a wait() that comes later rejects with "Packet does
+  // not exist". These are expected teardown races and must not surface as unhandled-rejection error
+  // logs.
   armMeshtasticLateConfigureRetryableSwallow();
   const isSerial = getSerialPortFromMeshTransport(device.transport) !== null;
   // Serial only: tell firmware PhoneAPI to reset before we drop the CDC streams (#895).

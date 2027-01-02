@@ -14,6 +14,8 @@ export class UsbRadio extends EventTarget {
   /** What the radio is asked for waits for this. */
   answer: Promise<void> = Promise.resolve();
   asked = 0;
+  /** Takes what the app writes to the port. */
+  hear: (bytes: Uint8Array) => void = () => {};
   /** The only protocol it understands. It understands them all when this is null. */
   firmware: string | null = null;
   private reading: ReadableStream<Uint8Array> | null = null;
@@ -61,6 +63,9 @@ export class UsbRadio extends EventTarget {
   get writable(): WritableStream<Uint8Array> | null {
     if (this.state !== 'open') return null;
     this.writing ??= new WritableStream<Uint8Array>({
+      write: (bytes) => {
+        this.hear(bytes);
+      },
       abort: () => {
         this.writing = null;
       },
@@ -106,6 +111,11 @@ export class UsbRadio extends EventTarget {
     this.connected = false;
     input?.error(new DOMException('The device has been lost.', 'NetworkError'));
     this.dispatchEvent(new Event('disconnect'));
+  }
+
+  /** The radio sends this to the app. */
+  send(bytes: Uint8Array): void {
+    this.input?.enqueue(bytes);
   }
 
   /** The radio answers nothing until the returned function is called. */

@@ -12,11 +12,13 @@ import {
 } from '../../stores/messageStore';
 import { omitRecordKey } from '../../stores/storeUtils';
 import { isEncryptionBlockedSendError } from '../chatSendErrorI18n';
+import { connectionDriver } from '../drivers/ConnectionDriver';
 import { errLikeToLogString } from '../errLikeToLogString';
 import { getIdentityIdForProtocol } from '../identityByProtocol';
 import { tryParseMecp } from '../mecp/mecpMessages';
 import { getRadioCapabilities } from '../radio/providerFactory';
 import { noteSerialDeliveryFailure } from '../serialDeliveryHealth';
+import { tryGetMeshtasticSession } from '../sessions/meshtasticSession';
 import type { IdentityId, MeshProtocol } from '../types';
 import { autoResendDelayMs, REGULAR_MESSAGE_MAX_AUTO_RESENDS } from './autoResendPolicy';
 
@@ -78,7 +80,7 @@ interface TrackedOutbound {
 
 /**
  * How a tracked send's lineage ended: acknowledged, or given up on (still failed after the last
- * automatic resend, a resend that could not start, another radio in the meantime, or
+ * automatic resend, a resend that could not start, another or no radio in the meantime, or
  * {@link giveUpAutoResend}). A manual Resend or a cancelled retry ends it without an outcome.
  */
 export interface AutoResendOutcome {
@@ -112,7 +114,8 @@ function emitOutcome(
     originId: info.originId,
     outcome,
   };
-  if (isDeliveryFailure) {
+  // Without a link, or while it closes, a failure says nothing about the USB port.
+  if (isDeliveryFailure && connectionDriver.getHandle(info.identityId)) {
     const connectionType = getConnection(info.identityId)?.connectionType ?? null;
     noteSerialDeliveryFailure({ reason: 'auto-resend-gave-up', connectionType });
   }
@@ -218,7 +221,7 @@ function removeSupersededBubble(protocol: MeshProtocol, identityId: IdentityId, 
 /**
  * Whether a resend would still carry the name its message was written in. Null while there is no
  * radio to ask. Until one has said whose it is, the own number is 0, or on Meshtastic the previous
- * radio's. While a known radio is away, a resend fails, also over MQTT: the channels are its own.
+ * radio's.
  */
 function isFromSameNode({ identityId, protocol, ownNodeNum }: TrackedOutbound): boolean | null {
   const { status, myNodeNum: current } = getConnection(identityId) ?? {};
@@ -229,6 +232,18 @@ function isFromSameNode({ identityId, protocol, ownNodeNum }: TrackedOutbound): 
     if (status === 'connecting' || status === 'reconnecting') return null;
   }
   return !current || !ownNodeNum || current === ownNodeNum;
+}
+
+/**
+ * Protocol-specific: without a radio, Meshtastic sends over MQTT, and the channel numbers then mean
+ * the channels of the MQTT settings. Tracked messages were written with a radio, and their first
+ * send was published too if their channel allows it. Null while the app reconnects: the status says
+ * so only after the lost link is closed.
+ */
+function isWithoutRadio(protocol: MeshProtocol): boolean | null {
+  const session = protocol === 'meshtastic' ? tryGetMeshtasticSession() : null;
+  if (session?.hasRadio?.() !== false) return false;
+  return session.isReconnecting?.() ? null : true;
 }
 
 function fireResend(key: string): void {
@@ -253,12 +268,13 @@ function fireResend(key: string): void {
     return;
   }
   const isSameNode = isFromSameNode(info);
-  if (isSameNode === null) {
+  const noRadio = isWithoutRadio(entry.protocol);
+  if (isSameNode === null || noRadio === null) {
     schedule(key, info, entry.messageId, Date.now(), SETUP_CHECK_MS);
     return;
   }
   tracked.delete(key);
-  if (!isSameNode) {
+  if (!isSameNode || noRadio) {
     emitOutcome(info, 'gave-up', false);
     return;
   }
