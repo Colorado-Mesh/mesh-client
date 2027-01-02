@@ -14,7 +14,7 @@ import { CONTACT_TYPE_LABELS, meshcoreContactTypeFromHwModel } from '../meshcore
 import { getMeshProfileState } from '../meshProfiles/meshProfileStore';
 import { MESHCORE_ROOM_LOGIN_PATH_SYNC_TIMEOUT_MS } from '../timeConstants';
 import type { IdentityId, MeshNode } from '../types';
-import type { MeshCoreConnection } from './meshcoreHookTypes';
+import type { MeshCoreConnection, MeshCoreContactRaw } from './meshcoreHookTypes';
 import { getMeshcoreContacts, isCompleteMeshcoreContactList } from './meshcoreInitContacts';
 import {
   isOtherMeshcoreContactKey,
@@ -22,19 +22,37 @@ import {
 } from './meshcoreLiveContactPersist';
 import { serializeMeshcoreUserMessage } from './meshcoreMessageI18n';
 
+export type MeshcoreContactFlagsListener = (
+  conn: MeshCoreConnection,
+  nodeId: number,
+  flags: number,
+) => void;
+
+let contactFlagsListener: MeshcoreContactFlagsListener | null = null;
+
+/**
+ * The runtime writes the flags of the last contact list back with a route. The listener gets the
+ * flags that a contact has after `setMeshcoreContactOnRadio`.
+ */
+export function registerMeshcoreContactFlagsListener(
+  listener: MeshcoreContactFlagsListener | null,
+): void {
+  contactFlagsListener = listener;
+}
+
 /** Throws when the list is incomplete and does not have the key. */
-async function isMeshcoreContactListed(
+async function findListedMeshcoreContact(
   conn: MeshCoreConnection,
   publicKey: Uint8Array,
-): Promise<boolean> {
+): Promise<MeshCoreContactRaw | undefined> {
   const contacts = await withTimeout(
     getMeshcoreContacts(conn),
     MESHCORE_ROOM_LOGIN_PATH_SYNC_TIMEOUT_MS,
     'addToRadioGetContacts',
   );
   const hex = bytesToHex(publicKey);
-  if (contacts.some((c) => bytesToHex(c.publicKey) === hex)) return true;
-  if (isCompleteMeshcoreContactList(contacts)) return false;
+  const listed = contacts.find((c) => bytesToHex(c.publicKey) === hex);
+  if (listed || isCompleteMeshcoreContactList(contacts)) return listed;
   throw new Error(serializeMeshcoreUserMessage({ key: 'nodeDetailModal.addToRadioFailed' }));
 }
 
@@ -61,8 +79,15 @@ export async function setMeshcoreContactOnRadio(
   if (isOtherMeshcoreContactKey(row?.public_key, publicKeyHex)) {
     throw new Error(serializeMeshcoreUserMessage({ key: 'qrIngest.meshcoreContactKeyCollision' }));
   }
+  // The permission to run commands on our radio is only given with its own confirmation.
+  let flags =
+    ((row?.contact_flags ?? 0) & ~MESHCORE_CONTACT_FLAG_REMOTE_CLI) |
+    (row?.favorited ? MESHCORE_CONTACT_FLAG_FAVORITE : 0);
   if (onRadio) {
-    if (!(await isMeshcoreContactListed(conn, publicKey))) {
+    const listed = await findListedMeshcoreContact(conn, publicKey);
+    if (listed) {
+      flags = listed.flags;
+    } else {
       const type = row?.contact_type || meshcoreContactTypeFromHwModel(node.hw_model) || 0;
       await addMeshcoreNodeContactToRadio(
         conn,
@@ -75,15 +100,14 @@ export async function setMeshcoreContactOnRadio(
           hw_model: CONTACT_TYPE_LABELS[type],
         },
         undefined,
-        // The permission to run commands on our radio is only given with its own confirmation.
-        ((row?.contact_flags ?? 0) & ~MESHCORE_CONTACT_FLAG_REMOTE_CLI) |
-          (row?.favorited ? MESHCORE_CONTACT_FLAG_FAVORITE : 0),
+        flags,
       );
     }
     clearMeshcoreLocallyDeletedContact(node.node_id, activeProfileId);
   } else {
     await removeMeshcoreContactFromRadio(conn, publicKey, radioId, activeProfileId);
   }
+  contactFlagsListener?.(conn, node.node_id, flags);
   await saveMeshcoreContactOnRadio(
     identityId,
     node.node_id,

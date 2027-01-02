@@ -209,6 +209,7 @@ import {
   requestMeshcoreAutoOffload,
   setMeshcoreRadioMaxContacts,
 } from '../lib/meshcore/meshcoreContactCapacityPush';
+import { registerMeshcoreContactFlagsListener } from '../lib/meshcore/meshcoreContactOnRadio';
 import { takeMeshcoreDiscoverSelfCache } from '../lib/meshcore/meshcoreDiscoverSelfCache';
 import {
   armMeshcoreDmAckPending,
@@ -3264,6 +3265,13 @@ export function useMeshcoreRuntime() {
   useEffect(() => {
     buildNodesFromContactsRef.current = buildNodesFromContacts;
   }, [buildNodesFromContacts]);
+
+  useEffect(() => {
+    registerMeshcoreContactFlagsListener((conn, nodeId, flags) => {
+      if (conn === connRef.current) radioContactFlagsByNodeRef.current.set(nodeId, flags);
+    });
+    return () => registerMeshcoreContactFlagsListener(null);
+  }, []);
 
   const applyMeshcoreNodesToUi = useCallback(
     (nodeMap: Map<number, MeshNode>) => {

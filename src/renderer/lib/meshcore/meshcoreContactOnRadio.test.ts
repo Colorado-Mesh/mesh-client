@@ -14,7 +14,10 @@ import {
 import { meshcoreContactToMeshNode, pubkeyToNodeId } from '../meshcoreUtils';
 import { getMeshProfileState, setMeshProfileState } from '../meshProfiles/meshProfileStore';
 import { MESHCORE_ROOM_LOGIN_PATH_SYNC_TIMEOUT_MS } from '../timeConstants';
-import { setMeshcoreContactOnRadio } from './meshcoreContactOnRadio';
+import {
+  registerMeshcoreContactFlagsListener,
+  setMeshcoreContactOnRadio,
+} from './meshcoreContactOnRadio';
 
 const ID = 'meshcore-on-radio-test';
 const RADIO = 0x1001;
@@ -114,6 +117,37 @@ describe('setMeshcoreContactOnRadio', () => {
 
     const [, , flags, , , name] = radio.addOrUpdateContact.mock.calls[0] as unknown[];
     expect({ flags, name }).toEqual({ flags: c.flags, name: 'Hill 12' });
+  });
+
+  it.each([
+    // The next write to the radio must not give back the permission to run commands on it.
+    { title: 'the radio removed it', onRadio: false, onList: undefined, flags: 0x07 },
+    { title: 'the radio added it', onRadio: true, onList: undefined, flags: 0x07 },
+    { title: 'the radio already had it', onRadio: true, onList: 0x12, flags: 0x12 },
+  ])('tells the flags of a contact after $title', async ({ onRadio, onList, flags }) => {
+    const row = { public_key: bytesToHex(KEY), favorited: 1, contact_flags: 0x16 };
+    db.getMeshcoreContactById.mockResolvedValue(row);
+    if (onList !== undefined) listed = [{ ...CONTACT, flags: onList }];
+    const told = vi.fn();
+    registerMeshcoreContactFlagsListener(told);
+
+    await setOnRadio(onRadio);
+
+    expect(told.mock.calls).toEqual([[radio, NODE_ID, flags]]);
+    registerMeshcoreContactFlagsListener(null);
+  });
+
+  it('tells no flags when the radio refuses', async () => {
+    radio.addOrUpdateContact.mockRejectedValue(new Error('refused'));
+    radio.removeContact.mockRejectedValue(new Error('refused'));
+    const told = vi.fn();
+    registerMeshcoreContactFlagsListener(told);
+
+    await expect(setOnRadio(true)).rejects.toThrow();
+    await expect(setOnRadio(false)).rejects.toThrow();
+
+    expect(told).not.toHaveBeenCalled();
+    registerMeshcoreContactFlagsListener(null);
   });
 
   it('adds the shown name when no advertised name is saved', async () => {

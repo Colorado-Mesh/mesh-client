@@ -13,8 +13,10 @@ import {
   buildMeshcoreDeviceBackupEnvelope,
   serializeDeviceBackupEnvelope,
 } from '../lib/deviceBackup/buildDeviceBackup';
+import { connectionDriver } from '../lib/drivers/ConnectionDriver';
 import i18n from '../lib/i18n';
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
+import { setMeshcoreContactOnRadio } from '../lib/meshcore/meshcoreContactOnRadio';
 import { resetMeshcoreColdStoreHydratedForTests } from '../lib/meshcoreColdStoreHydration';
 import {
   checkListedMeshcoreContact,
@@ -212,6 +214,9 @@ class ContactRows {
     const { db } = window.electronAPI;
     const all = () => [...this.rows.values()];
     vi.mocked(db.getMeshcoreContacts).mockImplementation(() => Promise.resolve(all() as never));
+    vi.mocked(db.getMeshcoreContactById).mockImplementation((_identityId, nodeId) =>
+      Promise.resolve((this.rows.get(nodeId) ?? null) as never),
+    );
     vi.mocked(db.getMeshcoreIdentityHydration).mockImplementation(() =>
       Promise.resolve({ contacts: all(), nodes: [], hopHistory: [], messages: [] } as never),
     );
@@ -730,5 +735,54 @@ describe('a contact that the user removes', () => {
     expect(isMeshcoreLocallyDeletedContact(HILL, 'travel')).toBe(true);
     const nextRadio = meshcoreContactListOrigin(pubkeyToNodeId(key(0x02)));
     expect(checkListedMeshcoreContact(HILL, nextRadio, 'travel')).toBe('remove');
+  });
+
+  describe('with the permission to run commands on the radio', () => {
+    /** Room logins write the route in the same way. */
+    async function writeRoute(): Promise<void> {
+      await act(async () => {
+        await expect(app.current.setContactPath(HILL, [1, 2])).resolves.toBe(true);
+      });
+    }
+
+    async function connectWithPermission(): Promise<Radio> {
+      const route = { outPathLen: 2, outPath: Uint8Array.from([1, 2]) };
+      const radio = new Radio(key(0x01), { ...hill(), ...route, flags: 0x16 }, valley());
+      await connect(radio);
+      return radio;
+    }
+
+    async function setOnRadio(...steps: boolean[]): Promise<void> {
+      const node = app.current.nodes.get(HILL)!;
+      const identityId = getIdentityIdForProtocol('meshcore')!;
+      for (const onRadio of steps) {
+        await act(() => setMeshcoreContactOnRadio(identityId, node, bytesToHex(HILL_KEY), onRadio));
+      }
+    }
+
+    const flagsOnRadio = (radio: Radio) => radio.contacts.find((c) => c.advName === 'Hill')?.flags;
+
+    it.each([
+      { title: 'Remove from Radio', steps: [false] },
+      { title: 'Remove from Radio and Add to Radio', steps: [false, true] },
+    ])('does not get it back with a route after $title', async ({ steps }) => {
+      const radio = await connectWithPermission();
+      await setOnRadio(...steps);
+
+      await writeRoute();
+
+      expect(flagsOnRadio(radio)).toBe(0x06);
+    });
+
+    it('keeps it when the contact is removed from another radio', async () => {
+      const radio = await connectWithPermission();
+      const other = { removeContact: () => Promise.resolve() };
+      vi.spyOn(connectionDriver, 'getHandle').mockReturnValue(other);
+      await setOnRadio(false);
+
+      await writeRoute();
+
+      expect(flagsOnRadio(radio)).toBe(0x16);
+    });
   });
 });
