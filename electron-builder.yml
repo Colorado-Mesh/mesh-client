@@ -35,6 +35,11 @@ extraResources:
       - '**/*'
       # beforePack selects the active binary; staging contains both architectures.
       - '!staged{,/**/*}'
+  - from: resources/quantlinks-sidecar
+    to: quantlinks-sidecar
+    filter:
+      - '**/*'
+      - '!staged{,/**/*}'
   - from: resources/icons/linux/256x256.png
     to: 256x256.png
   - from: resources/geo

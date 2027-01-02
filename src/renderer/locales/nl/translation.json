@@ -11679,5 +11679,218 @@
     "enterBody": "Uw bureaubladpositie kwam in de {{name}} geofence.",
     "exitTitle": "Linkerogpunt geofence: {{name}}",
     "exitBody": "Uw bureaubladpositie heeft de {{name}} geofence verlaten."
+  },
+  "quantlinks": {
+    "refresh": "Vernieuwe",
+    "cancel": "Annul",
+    "close": "Sluit",
+    "loading": "Laden...",
+    "access": {
+      "title": "Toegang",
+      "preset": "Toegangsniveau",
+      "mailboxHint": "Mailbox (laat leeg voor iedereen)",
+      "giveToOwner": "Geef deze opties aan de eigenaar van het knooppunt:",
+      "copy": "Kopieer eigenaar opties",
+      "pairLocal": "Combineer met een knooppunt op deze computer",
+      "pairRemote": "Combineer met een afgelegen knooppunt",
+      "remoteHint": "Kies voor een knooppunt op afstand het uitnodigingsbestand van de eigenaar.",
+      "waiting": "Wachten op goedkeuring van de eigenaar",
+      "compare": "Keer alleen als de eigenaar deze zelfde code ziet.",
+      "again": "Paar opnieuw",
+      "granted": "Toegekende toegang",
+      "expires": "Vervalt {{date}}",
+      "online": "Aangesloten",
+      "offline": "Niet verbonden",
+      "local": "Knooppunt op deze computer",
+      "remote": "Remote node bij {{address}}",
+      "revoked": "De eigenaar heeft deze toegang ingetrokken (intrekking {{epoch}}). Transfers en afspelen zijn gestopt. Koppel opnieuw om nieuwe toegang te krijgen.",
+      "expired": "Deze toegang is verlopen. Pair opnieuw om door te gaan.",
+      "request": "Vraag eigenaar naar deze toegang",
+      "requestHint": "De eigenaar dient het verzoek goed te keuren."
+    },
+    "rules": {
+      "everywhere": "Alles",
+      "entry": "{{capability}} op {{scope}}"
+    },
+    "presets": {
+      "observe": "Bekijk alleen",
+      "receive": "Ontvang alleen",
+      "messaging": "Verzenden en ontvangen",
+      "manage": "Beheer en bericht"
+    },
+    "identity": {
+      "title": "Persoonlijke identiteit",
+      "intro": "Schrijf deze computer in uw persoonlijke identiteit in om end-to-end versleutelde bestanden te ontvangen.",
+      "device": "Apparaatsnaam",
+      "create": "Aanmaken inschrijvingsverzoek",
+      "save": "Verzoek opslaan in een bestand",
+      "copy": "Kopieer inschrijvingsverzoek",
+      "steps": "Geef het verzoek aan het apparaat dat uw identiteit vasthoudt en voer daar device-enroll uit.",
+      "fingerprint": "Vingeerafdruk te vergelijken",
+      "target": "Mailbox of identiteit",
+      "check": "Check inschrijving",
+      "import": "Directory-bestand importeren",
+      "enrolled": "Ingeschreven als {{device}}",
+      "removed": "Dit apparaat is uit de identiteit gehaald. Het kan geen nieuwe bestanden openen.",
+      "forget": "Vergeet identiteit",
+      "submitted": "Verzonden naar de eigenaar van het knooppunt ter goedkeuring.",
+      "notPublished": "Hier gered. De eigenaar moet deze directory nog steeds op het knooppunt publiceren."
+    },
+    "directory": {
+      "identity": "Identiteit {{id}}",
+      "version": "Directory versie {{version}}",
+      "devices": "Apparaten: {{devices}}",
+      "host": "Verhuurd door node {{node}}",
+      "stale": "Deze directory is verlopen.",
+      "noDevices": "Geen enkel apparaat kan bestanden openen voor deze identiteit.",
+      "nodeDevices": "Knooppunten die ook deze bestanden kunnen openen: {{devices}}"
+    },
+    "resources": {
+      "title": "Knoppunt",
+      "path": "Routes",
+      "empty": "Niets is geconfigureerd.",
+      "enable": "Zet aan",
+      "disable": "uitschakelen",
+      "edit": "Een instelling wijzigen",
+      "field": "Instelling",
+      "value": "Nieuwe waarde",
+      "apply": "Aanbrengen wijziging",
+      "applied": "Wijziging toegepast."
+    },
+    "approvals": {
+      "title": "Eigenaar goedkeuringen",
+      "waiting": "Dit heeft de goedkeuring van de eigenaar nodig. Er verandert niets totdat ze het ondertekenen.",
+      "adopt": "Gebruik goedgekeurde toegang",
+      "cancelRequest": "Opnemen verzoek"
+    },
+    "kinds": {
+      "change": "Instellen wijzigen",
+      "enrollment": "Apparaat inschrijving",
+      "grant": "Nieuwe toegang",
+      "invitation": "Uitnodiging"
+    },
+    "stages": {
+      "pending": "Wachten op eigenaar",
+      "applied": "Goedgekeurd",
+      "denied": "Gesckend",
+      "cancelled": "Ingetrokken",
+      "expired": "Verlopen",
+      "failed": "Mislukt"
+    },
+    "protection": {
+      "personal": "End-to-end versleuteld. Alleen ingeschreven apparaten kunnen dit openen.",
+      "service": "Versleuteld naar het knooppunt alleen. Het knooppunt en de operator kunnen dit lezen."
+    },
+    "files": {
+      "title": "Bestanden",
+      "list": "Bestands weergeven",
+      "empty": "Geen bestanden in deze mailbox.",
+      "received": "Ontvangen {{date}}, {{size}}",
+      "details": "Details",
+      "sender": "van {{id}}",
+      "save": "Opslaan",
+      "open": "Voorvertoning"
+    },
+    "send": {
+      "title": "Stuur een bestand",
+      "to": "Ontvanger mailbox of identiteit",
+      "lookUp": "Zoek ontvanger op",
+      "via": "Zal worden geleverd via node {{node}}",
+      "choose": "Kies bestand en verzend",
+      "service": "Stuur in plaats daarvan naar een dienst",
+      "serviceHint": "Kies het openbare sleutelbestand van de service en vervolgens het bestand dat u wilt verzenden."
+    },
+    "transfers": {
+      "title": "Overschrijvingen",
+      "upload": "Verzenden {{name}}",
+      "download": "Downloaden {{name}}",
+      "progress": "{{done}} van {{total}}",
+      "resumed": "Hervat van {{size}}",
+      "savedTo": "Opgeslagen in {{path}}",
+      "pause": "Pauzeren",
+      "resume": "Hervatten",
+      "remove": "Verwijder",
+      "check": "Check levering"
+    },
+    "states": {
+      "queued": "Wachtrij",
+      "running": "In uitvoering",
+      "paused": "Onderbroken",
+      "failed": "Mislukt",
+      "done": "Gedaan"
+    },
+    "delivery": {
+      "queued": "Wachten op je knooppunt",
+      "sending": "Op weg",
+      "delivered": "Afgeleverd",
+      "unknown": "Leveringsstatus onbekend",
+      "refused": "Het ontvangende knooppunt weigert dit bestand ({{reason}})."
+    },
+    "media": {
+      "play": "Spelen",
+      "pause": "Playback pauzeren",
+      "position": "Afspeelpositie",
+      "fetched": "Geladen {{fetched}} van {{total}}",
+      "streamed": "Streamt alleen de onderdelen die je speelt.",
+      "buffered": "Dit formaat laadt volledig voordat het wordt geopend.",
+      "unsupported": "Geen voorbeeld voor dit bestand. Bewaar het om het te openen."
+    },
+    "path": {
+      "title": "Verbindingen en paden",
+      "check": "Controleer pad",
+      "to": "Mesh knooppunt (optioneel)",
+      "service": "Servicenaam",
+      "none": "Geen gedeelde diensten op dit knooppunt.",
+      "rtt": "{{ms}} ms rondreis",
+      "hops": "Route hop: {{hops}}",
+      "unknownHops": "Sommige hop op dit pad is onbekend.",
+      "incomplete": "Slechts een deel van deze weg kon worden waargenomen.",
+      "unusable": "Dit pad is op dit moment niet bruikbaar.",
+      "protected": "Verkeer is end-to-end versleuteld.",
+      "idle": "De dienst wordt niet uitgevoerd.",
+      "relays": "Relais: {{relays}}"
+    },
+    "scopes": {
+      "local": "Op deze computer",
+      "remote": "Direct naar een knooppunt op afstand",
+      "relayed": "Gerelaiseerd"
+    },
+    "legs": {
+      "application-data": "App naar knooppunt",
+      "headless-relay": "Door een relaying node",
+      "mesh": "Via het mesh-netwerk"
+    },
+    "carriers": {
+      "ipc": "Lokale verbinding",
+      "quic": "Versleutelde netwerkverbinding",
+      "mesh-link": "Direct mesh-koppeling",
+      "mesh-route": "Multi-hop mesh route",
+      "unknown": "Onbekend verband"
+    },
+    "fast": {
+      "absent": "Geen snelle weg",
+      "direct": "Direct snel pad",
+      "relayed": "Gerelaised snel pad"
+    },
+    "errors": {
+      "missing": "De quantlinks component is niet geïnstalleerd in deze build.",
+      "offline": "Het knooppunt is niet bereikbaar. Controleer of het draait en probeer het opnieuw.",
+      "stopped": "De quantlinks component stopte. Probeer het nog eens.",
+      "busy": "Te veel verzoeken tegelijk. Probeer het zo opnieuw.",
+      "denied": "Uw toegang staat dit niet toe.",
+      "revoked": "De eigenaar heeft uw toegang ingetrokken.",
+      "expired": "Dit is verlopen.",
+      "authentication": "Verificatie mislukt. Dit is misschien niet bedoeld voor dit apparaat, of het is gewijzigd.",
+      "invalid": "Dat verzoek was niet geldig of het artikel werd niet gevonden.",
+      "conflict": "Dit veranderde in de tussentijd. Vernieuw en probeer het opnieuw.",
+      "approval-required": "De eigenaar moet dit goedkeuren.",
+      "unsupported": "Dit knooppunt ondersteunt dat niet. Mogelijk moet de eigenaar dit bijwerken of inschakelen.",
+      "unavailable": "Die dienst is op dit moment niet beschikbaar.",
+      "storage": "Kon een lokaal dossier niet lezen of schrijven.",
+      "too-large": "Dat dossier is te groot.",
+      "bad-file": "Dat bestand is niet het verwachte quantlinks bestand.",
+      "not-enrolled": "Dit apparaat is nog niet ingeschreven in die identiteit.",
+      "internal": "Er ging iets mis. Probeer het nog eens."
+    }
   }
 }

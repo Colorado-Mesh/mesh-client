@@ -107,6 +107,7 @@ import type {
   ImportPmtilesRequest,
   SetAllowOfflineDownloadRequest,
 } from '../shared/offlineMaps/customMapSources';
+import type { QuantlinksApi, QuantlinksEvent } from '../shared/quantlinks-types';
 import type { LinkTestRun, RadioHealthSample } from '../shared/radioHealth';
 import type {
   ReachCheckResult,
@@ -2461,6 +2462,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
         unwrapReticulumProxy(ipcRenderer.invoke('reticulum:proxyGet', '/api/v1/remote/identity')),
     },
   },
+
+  // ─── Quantlinks integration ──────────────────────────────────────
+  quantlinks: {
+    call: ((method, params) =>
+      ipcRenderer.invoke('quantlinks:call', method, params)) as QuantlinksApi['call'],
+    onEvent: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, update: QuantlinksEvent): void => {
+        listener(update);
+      };
+      ipcRenderer.on('quantlinks:event', handler);
+      return () => {
+        ipcRenderer.removeListener('quantlinks:event', handler);
+      };
+    },
+  } satisfies QuantlinksApi,
 
   // ─── Reticulum identity vault ────────────────────────────────────
   vault: {

@@ -905,6 +905,10 @@ export function createElectronAPIMock(): ElectronAPI {
         nobleYieldDecisionPending: false,
       }),
     },
+    quantlinks: {
+      call: vi.fn().mockResolvedValue({ ok: false, code: 'missing' }),
+      onEvent: vi.fn().mockReturnValue(() => {}),
+    },
     reticulum: {
       start: vi.fn().mockResolvedValue({ running: true, port: 19437, pid: 1 }),
       stop: vi.fn().mockResolvedValue(undefined),

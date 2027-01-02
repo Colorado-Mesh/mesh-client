@@ -11698,5 +11698,218 @@
     "enterBody": "Votre position de bureau a entré la géofense {{name}}.",
     "exitTitle": "Géofense de point de passage gauche: {{name}}",
     "exitBody": "Votre position de bureau a quitté la géofense {{name}}."
+  },
+  "quantlinks": {
+    "refresh": "Rafraîchissement",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "loading": "Chargement...",
+    "access": {
+      "title": "Accès",
+      "preset": "Niveau d'accès",
+      "mailboxHint": "Boîte aux lettres (laisser vide pour tous)",
+      "giveToOwner": "Donnez ces options au propriétaire du nœud:",
+      "copy": "Copie des options de propriétaire",
+      "pairLocal": "Paire avec un noeud sur cet ordinateur",
+      "pairRemote": "Paire avec un noeud distant",
+      "remoteHint": "Pour un nœud distant, choisissez le fichier d'invitation de son propriétaire.",
+      "waiting": "Attendre l'approbation du propriétaire",
+      "compare": "Approuver seulement si le propriétaire voit ce même code.",
+      "again": "Paire à nouveau",
+      "granted": "Accès accordé",
+      "expires": "Expire {{date}}",
+      "online": "Connecté",
+      "offline": "Pas connecté",
+      "local": "Noeude sur cet ordinateur",
+      "remote": "Noeud distant à {{address}}",
+      "revoked": "Le propriétaire a révoqué cet accès (révocation {{epoch}}). Les transferts et la lecture ont cessé. Paire à nouveau pour obtenir un nouvel accès.",
+      "expired": "Cet accès a expiré. Paire à nouveau pour continuer.",
+      "request": "Demandez à ce propriétaire cet accès",
+      "requestHint": "Le propriétaire doit approuver la demande."
+    },
+    "rules": {
+      "everywhere": "Tous",
+      "entry": "{{capability}} sur {{scope}}"
+    },
+    "presets": {
+      "observe": "Vue seulement",
+      "receive": "Recevez seulement",
+      "messaging": "Envoyer et recevoir",
+      "manage": "Gérer et message"
+    },
+    "identity": {
+      "title": "Identitaire personnelle",
+      "intro": "Inscrivez cet ordinateur à votre identité personnelle pour recevoir des fichiers chiffrés de bout en bout.",
+      "device": "Nom de dispositif",
+      "create": "Créer une demande d'inscription",
+      "save": "Enregistrer la requête dans un fichier",
+      "copy": "Copie de la demande d'inscription",
+      "steps": "Donnez la demande à l'appareil qui détient votre identité et exécutez l'appareil-enroulez-vous là.",
+      "fingerprint": "Empreinte digitale à comparer",
+      "target": "Boîte aux lettres ou identité",
+      "check": "Vérifier l'inscription",
+      "import": "Importer le fichier de répertoire",
+      "enrolled": "Inscrit comme {{device}}",
+      "removed": "Cet appareil a été retiré de l'identité. Il ne peut pas ouvrir de nouveaux fichiers.",
+      "forget": "Oubliez l'identité",
+      "submitted": "envoyé au propriétaire du nœud pour approbation.",
+      "notPublished": "Sauvé ici. Le propriétaire doit encore publier ce répertoire sur le nœud."
+    },
+    "directory": {
+      "identity": "Identité {{id}}",
+      "version": "Version du répertoire {{version}}",
+      "devices": "Appareils: {{devices}}",
+      "host": "Hébergé par le noeud {{node}}",
+      "stale": "Ce répertoire a expiré.",
+      "noDevices": "Aucun appareil ne peut ouvrir des fichiers pour cette identité.",
+      "nodeDevices": "Les nœuds qui peuvent aussi ouvrir ces fichiers: {{devices}}"
+    },
+    "resources": {
+      "title": "Node",
+      "path": "Routes",
+      "empty": "Rien n'est configuré.",
+      "enable": "Allumez",
+      "disable": "Éteignez",
+      "edit": "Modifier un paramètre",
+      "field": "Mise En place",
+      "value": "Nouvelle valeur",
+      "apply": "Applique de changement",
+      "applied": "Changement appliqué."
+    },
+    "approvals": {
+      "title": "Approbations du propriétaire",
+      "waiting": "Cela nécessite l'approbation du propriétaire. Rien ne change tant qu'ils ne le signent pas.",
+      "adopt": "Utiliser l'accès approuvé",
+      "cancelRequest": "Retirer demande"
+    },
+    "kinds": {
+      "change": "Réglage de changement",
+      "enrollment": "Inscription de dispositif",
+      "grant": "Nouvel accès",
+      "invitation": "Invitation"
+    },
+    "stages": {
+      "pending": "Attendre le propriétaire",
+      "applied": "Approuvé",
+      "denied": "Refusé",
+      "cancelled": "Retiré",
+      "expired": "Expiré",
+      "failed": "Échoué"
+    },
+    "protection": {
+      "personal": "crypté de bout en bout. Seuls les appareils inscrits peuvent ouvrir cela.",
+      "service": "Crypté uniquement au noeud. Le noeud et son opérateur peuvent lire ceci."
+    },
+    "files": {
+      "title": "Fichiers",
+      "list": "Afficher les fichiers",
+      "empty": "Aucun fichier dans cette boîte aux lettres.",
+      "received": "Reçu {{date}}, {{size}}",
+      "details": "Détails",
+      "sender": "À partir de {{id}}",
+      "save": "Enregistrer",
+      "open": "Aperçu"
+    },
+    "send": {
+      "title": "Envoyer un fichier",
+      "to": "Boîte aux lettres ou identité des destinataires",
+      "lookUp": "Chercher destinataire",
+      "via": "Il sera livré par nœud {{node}}",
+      "choose": "Choisissez le fichier et envoyez",
+      "service": "Envoyer à un service à la place",
+      "serviceHint": "Choisissez le fichier de clé publique du service, puis le fichier à envoyer."
+    },
+    "transfers": {
+      "title": "Transferts",
+      "upload": "Envoi {{name}}",
+      "download": "Téléchargement {{name}}",
+      "progress": "{{done}} de {{total}}",
+      "resumed": "Reprise de {{size}}",
+      "savedTo": "Enregistré sur {{path}}",
+      "pause": "Pause",
+      "resume": "CV",
+      "remove": "Supprimer",
+      "check": "Vérifier livraison"
+    },
+    "states": {
+      "queued": "Files en files",
+      "running": "En cours",
+      "paused": "Pesée",
+      "failed": "Échoué",
+      "done": "Fait"
+    },
+    "delivery": {
+      "queued": "Attendre sur votre noeud",
+      "sending": "Sur son chemin",
+      "delivered": "Livré",
+      "unknown": "Statut de livraison inconnu",
+      "refused": "Le noeud récepteur refuse ce fichier ({{reason}})."
+    },
+    "media": {
+      "play": "Jouer",
+      "pause": "Pause playback",
+      "position": "Position de lecture",
+      "fetched": "Chargement {{fetched}} de {{total}}",
+      "streamed": "Ne diffuse que les parties que vous jouez.",
+      "buffered": "Ce format se charge en totalité avant qu'il ne s'ouvre.",
+      "unsupported": "Pas d'aperçu pour ce fichier. Sauvez-le pour l'ouvrir."
+    },
+    "path": {
+      "title": "Connexions et chemins",
+      "check": "Vérifier chemin",
+      "to": "Noeud de maillage (facultatif)",
+      "service": "Nom de service",
+      "none": "Aucun service partagé sur ce nœud.",
+      "rtt": "{{ms}} ms aller-retour",
+      "unknownHops": "Certains sauts sur ce chemin sont inconnus.",
+      "incomplete": "Seule une partie de ce chemin a pu être observée.",
+      "unusable": "Ce chemin n'est pas utilisable pour le moment.",
+      "protected": "Le trafic est chiffré de bout en bout.",
+      "idle": "Le service ne fonctionne pas.",
+      "relays": "Relais: {{relays}}",
+      "hops": "Sauts de la route : {{hops}}"
+    },
+    "scopes": {
+      "local": "Sur cet ordinateur",
+      "remote": "Directe vers un nœud distant",
+      "relayed": "Relayé"
+    },
+    "legs": {
+      "application-data": "App à noeud",
+      "headless-relay": "Par un noeud relais",
+      "mesh": "À travers le maillage"
+    },
+    "carriers": {
+      "ipc": "Connexion locale",
+      "quic": "Connexion réseau cryptée",
+      "mesh-link": "Liaison de maille directe",
+      "mesh-route": "Route de maillage multi-sauts",
+      "unknown": "Connexion inconnue"
+    },
+    "fast": {
+      "absent": "Pas de chemin rapide",
+      "direct": "Direct rapide chemin",
+      "relayed": "Chemin rapide relayé"
+    },
+    "errors": {
+      "missing": "Le composant quantlinks n'est pas installé dans cette construction.",
+      "offline": "Le noeud n'est pas accessible. Vérifiez qu'il fonctionne et essayez à nouveau.",
+      "stopped": "Le composant quantlinks s'est arrêté. Essaie encore.",
+      "busy": "Trop de demandes à la fois. Réessayez dans un instant.",
+      "denied": "Votre accès ne permet pas cela.",
+      "revoked": "Le propriétaire a révoqué votre accès.",
+      "expired": "Cela a expiré.",
+      "authentication": "La vérification a échoué. Cela peut ne pas être destiné à ce dispositif, ou il a été modifié.",
+      "invalid": "Cette demande n'était pas valide ou l'article n'a pas été trouvé.",
+      "conflict": "Cela a changé entre-temps. Rafraîchissement et réessaye.",
+      "approval-required": "Le propriétaire doit approuver cela.",
+      "unsupported": "Ce noeud ne supporte pas cela. Le propriétaire peut avoir besoin de le mettre à jour ou de l'activer.",
+      "unavailable": "Ce service n'est pas disponible pour le moment.",
+      "storage": "Je ne pouvais pas lire ou écrire un fichier local.",
+      "too-large": "Ce dossier est trop grand.",
+      "bad-file": "Ce fichier n'est pas le fichier quantlinks attendu.",
+      "not-enrolled": "Cet appareil n'est pas encore inscrit dans cette identité.",
+      "internal": "Quelque chose s'est mal passé. Essaie encore."
+    }
   }
 }

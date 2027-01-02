@@ -11699,5 +11699,218 @@
     "enterBody": "Posisi desktop Anda memasuki geofence {{name}}.",
     "exitTitle": "Geografi waypoint kiri: {{name}}",
     "exitBody": "Posisi desktop Anda meninggalkan geofence {{name}}."
+  },
+  "quantlinks": {
+    "refresh": "Penyegaruan",
+    "cancel": "Batalkan",
+    "close": "Tutup",
+    "loading": "Memuat ...",
+    "access": {
+      "title": "Akses",
+      "preset": "Tingkat akses",
+      "mailboxHint": "Kotak surat (dave kosong untuk semua)",
+      "giveToOwner": "Berikan opsi ini kepada pemilik node:",
+      "copy": "Salinan pilihan pemilik",
+      "pairLocal": "Pair dengan node di komputer ini",
+      "pairRemote": "Pair dengan node remote",
+      "remoteHint": "Untuk node jarak jauh, pilih file undangan dari pemiliknya.",
+      "waiting": "Menunggu persetujuan pemilik",
+      "compare": "Persetujuan hanya jika pemilik melihat kode yang sama ini.",
+      "again": "Pair lagi",
+      "granted": "Diberikan akses",
+      "expires": "Luda {{date}}",
+      "online": "Terhubung",
+      "offline": "Tidak terhubung",
+      "local": "Node pada komputer ini",
+      "remote": "Node jarak jauh pada {{address}}",
+      "revoked": "Pemilik mencabut akses ini (pencabutan {{epoch}}). Transfer dan pemutaran telah berhenti. Pasangkan lagi untuk mendapatkan akses baru.",
+      "expired": "Akses ini sudah kedaluwarsa. Pasangkan lagi untuk melanjutkan.",
+      "request": "Mintalah pemilik untuk akses ini",
+      "requestHint": "Pemilik harus menyetujui permintaan tersebut."
+    },
+    "rules": {
+      "everywhere": "Semua",
+      "entry": "{{capability}} pada {{scope}}"
+    },
+    "presets": {
+      "observe": "Hanya melihat",
+      "receive": "Hanya menerima",
+      "messaging": "Kirim dan terima",
+      "manage": "Mengelola dan pesan"
+    },
+    "identity": {
+      "title": "Identitas pribadi",
+      "intro": "Mendaftarkan komputer ini dalam identitas pribadi Anda untuk menerima file terenkripsi end-to-end.",
+      "device": "Nama perangkat",
+      "create": "Membuat permintaan pendaftaran",
+      "save": "Simpan permintaan ke file",
+      "copy": "Salin permintaan pendaftaran",
+      "steps": "Berikan permintaan ke perangkat yang memegang identitas Anda dan menjalankan perangkat-enroll di sana.",
+      "fingerprint": "Sidik jari untuk membandingkan",
+      "target": "Kotak surat atau identitas",
+      "check": "Periksa pendaftaran",
+      "import": "File direktori impor",
+      "enrolled": "Terdaftar sebagai {{device}}",
+      "removed": "Perangkat ini dihapus dari identitas. Tidak bisa membuka file baru.",
+      "forget": "Lupakan identitas",
+      "submitted": "Dikirim ke pemilik node untuk persetujuan.",
+      "notPublished": "Disimpan di sini. Pemilik masih perlu mempublikasikan direktori ini di node."
+    },
+    "directory": {
+      "identity": "Identitas {{id}}",
+      "version": "Versi direktori {{version}}",
+      "devices": "Perangkat: {{devices}}",
+      "host": "Dihosting oleh node {{node}}",
+      "stale": "Direktori ini sudah kadaluarsa.",
+      "noDevices": "Tidak ada perangkat yang dapat membuka file untuk identitas ini.",
+      "nodeDevices": "Node yang juga bisa membuka file-file ini: {{devices}}"
+    },
+    "resources": {
+      "title": "Node",
+      "path": "Rute",
+      "empty": "Tidak ada yang dikonfigurasi.",
+      "enable": "Hidupkan",
+      "disable": "Matikan",
+      "edit": "Mengubah pengaturan",
+      "field": "Pengaturan",
+      "value": "Nilai baru",
+      "apply": "Terapkan perubahan",
+      "applied": "Perubahan diterapkan."
+    },
+    "approvals": {
+      "title": "Persetujuan pemilik",
+      "waiting": "Ini membutuhkan persetujuan pemilik. Tidak ada yang berubah sampai mereka menandatanganinya.",
+      "adopt": "Gunakan akses yang disetujui",
+      "cancelRequest": "Menari permintaan"
+    },
+    "kinds": {
+      "change": "Pengaturan perubahan",
+      "enrollment": "Pendaftaran perangkat",
+      "grant": "Akses baru",
+      "invitation": "Undangan"
+    },
+    "stages": {
+      "pending": "Menunggu pemilik",
+      "applied": "Disetujui",
+      "denied": "Ditolak",
+      "cancelled": "Ditarik",
+      "expired": "Berakhir",
+      "failed": "Gagal"
+    },
+    "protection": {
+      "personal": "Dienkripsi end-to-end. Hanya perangkat yang terdaftar yang dapat membuka ini.",
+      "service": "Dienkripsi ke node saja. Simpul dan operatornya dapat membaca ini."
+    },
+    "files": {
+      "title": "Berkas",
+      "list": "Tampilkan file",
+      "empty": "Tidak ada file di kotak surat ini.",
+      "received": "Diterima {{date}}, {{size}}",
+      "details": "Detail",
+      "sender": "Untuk {{id}}",
+      "save": "Simpan",
+      "open": "Pratinjau"
+    },
+    "send": {
+      "title": "Kirim file",
+      "to": "Kotak surat atau identitas penerima",
+      "lookUp": "Cari penerima",
+      "via": "Akan dikirimkan melalui node {{node}}",
+      "choose": "Pilih file dan kirim",
+      "service": "Kirim ke layanan sebagai gantinya",
+      "serviceHint": "Pilih file kunci publik layanan, lalu file untuk dikirim."
+    },
+    "transfers": {
+      "title": "Transfer",
+      "upload": "Mengirim {{name}}",
+      "download": "Mengunduh {{name}}",
+      "progress": "{{done}} dari {{total}}",
+      "resumed": "Dilanjutkan dari {{size}}",
+      "savedTo": "Disimpan ke {{path}}",
+      "pause": "Jeda",
+      "resume": "Resume",
+      "remove": "Hapus",
+      "check": "Periksa pengiriman"
+    },
+    "states": {
+      "queued": "Antri",
+      "running": "Dalam proses",
+      "paused": "Jeda",
+      "failed": "Gagal",
+      "done": "Dilakukan"
+    },
+    "delivery": {
+      "queued": "Menunggu pada node Anda",
+      "sending": "Dalam perjalanannya",
+      "delivered": "Disampaikan",
+      "unknown": "Status pengiriman tidak diketahui",
+      "refused": "Simpul penerima menolak file ini ({{reason}})."
+    },
+    "media": {
+      "play": "Bermain",
+      "pause": "Jeda playback",
+      "position": "Posisi pemutar",
+      "fetched": "Dimuat {{fetched}} dari {{total}}",
+      "streamed": "Streaming hanya bagian-bagian yang Anda mainkan.",
+      "buffered": "Format ini memuat secara penuh sebelum dibuka.",
+      "unsupported": "Tidak ada preview untuk file ini. Simpan untuk membukanya."
+    },
+    "path": {
+      "title": "Koneksi dan jalur",
+      "check": "Periksa jalur",
+      "to": "Mesh node (opsional)",
+      "service": "Nama layanan",
+      "none": "Tidak ada layanan bersama di node ini.",
+      "rtt": "{{ms}} ms perjalanan pulang pergi",
+      "hops": "Rute hop: {{hops}}",
+      "unknownHops": "Beberapa hop di jalan ini tidak diketahui.",
+      "incomplete": "Hanya sebagian dari jalan ini yang bisa diamati.",
+      "unusable": "Jalan ini tidak dapat digunakan saat ini.",
+      "protected": "Lalu lintas adalah end-to-end dienkripsi.",
+      "idle": "Layanan ini tidak berjalan.",
+      "relays": "Relay: {{relays}}"
+    },
+    "scopes": {
+      "local": "Pada komputer ini",
+      "remote": "Langsung ke node remote",
+      "relayed": "Direlai"
+    },
+    "legs": {
+      "application-data": "Aplikasi ke node",
+      "headless-relay": "Melalui simpul relay",
+      "mesh": "Di seberang mesh"
+    },
+    "carriers": {
+      "ipc": "Koneksi lokal",
+      "quic": "Koneksi jaringan terenkripsi",
+      "mesh-link": "Tautan mesh langsung",
+      "mesh-route": "Rute mesh multi-hop",
+      "unknown": "Koneksi yang tidak diketahui"
+    },
+    "fast": {
+      "absent": "Tidak ada jalan cepat",
+      "direct": "Jalur cepat langsung",
+      "relayed": "Jalan cepat yang terlayeks"
+    },
+    "errors": {
+      "missing": "Komponen quantlinks tidak diinstal dalam build ini.",
+      "offline": "Node tidak dapat dijangkau. Periksa apakah itu berjalan dan coba lagi.",
+      "stopped": "Komponen quantlinks berhenti. Coba lagi.",
+      "busy": "Terlalu banyak permintaan sekaligus. Coba lagi dalam sekejap.",
+      "denied": "Akses Anda tidak mengizinkan hal ini.",
+      "revoked": "Pemiliknya mencabut akses Anda.",
+      "expired": "Ini sudah kedaluwarsa.",
+      "authentication": "Verifikasi gagal. Ini mungkin tidak dimaksudkan untuk perangkat ini, atau diubah.",
+      "invalid": "Permintaan itu tidak valid atau barang itu tidak ditemukan.",
+      "conflict": "Ini berubah sementara itu. Menyegarkan dan coba lagi.",
+      "approval-required": "Pemilik harus menyetujui hal ini.",
+      "unsupported": "Node ini tidak mendukung itu. Pemilik mungkin perlu memperbarui atau mengaktifkannya.",
+      "unavailable": "Layanan ini tidak tersedia saat ini.",
+      "storage": "Tidak bisa membaca atau menulis file lokal.",
+      "too-large": "File ini terlalu besar.",
+      "bad-file": "File tersebut bukan file quantlinks yang diharapkan.",
+      "not-enrolled": "Perangkat ini belum terdaftar dalam identitas itu.",
+      "internal": "Ada yang tidak beres. Coba lagi."
+    }
   }
 }

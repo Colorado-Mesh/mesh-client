@@ -11696,5 +11696,218 @@
     "enterBody": "Sua posição de desktop entrou na geofence {{name}}.",
     "exitTitle": "Geofence do ponto de passagem esquerdo: {{name}}",
     "exitBody": "Sua posição na área de trabalho deixou a {{name}} geofence."
+  },
+  "quantlinks": {
+    "refresh": "Refresquir",
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "loading": "Carregando...",
+    "access": {
+      "title": "Acesso",
+      "preset": "Nível de acesso",
+      "mailboxHint": "Caixa de correio (saia vazia para todos)",
+      "giveToOwner": "Dê essas opções ao proprietário do nó:",
+      "copy": "Opções de cópia do proprietário",
+      "pairLocal": "Emparelhe com um nó neste computador",
+      "pairRemote": "Emparelhar com um nó remoto",
+      "remoteHint": "Para um nó remoto, escolha o arquivo de convite do proprietário.",
+      "waiting": "Esperando a aprovação do proprietário",
+      "compare": "Aprovar somente se o proprietário vir esse mesmo código.",
+      "again": "Empares novamente",
+      "granted": "Concedido acesso",
+      "expires": "Expira {{date}}",
+      "online": "Conectado",
+      "offline": "Não conectado",
+      "local": "Node neste computador",
+      "remote": "Únceo remoto em {{address}}",
+      "revoked": "O proprietário revogou este acesso (revogação {{epoch}}). Transferências e reprodução pararam. Empareste novamente para obter novos acessos.",
+      "expired": "Esse acesso expirou. Empares novamente para continuar.",
+      "request": "Peça ao proprietário para este acesso",
+      "requestHint": "O proprietário deve aprovar o pedido."
+    },
+    "rules": {
+      "everywhere": "Tudo",
+      "entry": "{{capability}} em {{scope}}"
+    },
+    "presets": {
+      "observe": "Vista apenas",
+      "receive": "Receba apenas",
+      "messaging": "Enviar e receber",
+      "manage": "Gerenciando e mensagem"
+    },
+    "identity": {
+      "title": "Identidade pessoal",
+      "intro": "Inscreva este computador em sua identidade pessoal para receber arquivos criptografados de ponta a ponta.",
+      "device": "Nome do dispositivo",
+      "create": "Criar solicitação de inscrição",
+      "save": "Salvar solicitação em um arquivo",
+      "copy": "Copy solicitação de inscrição",
+      "steps": "Dê a solicitação ao dispositivo que mantém sua identidade e execute o dispositivo-inscrito lá.",
+      "fingerprint": "Impressão digital para comparar",
+      "target": "Caixa de correio ou identidade",
+      "check": "Verifique a matrícula",
+      "import": "Importação de arquivo de diretório",
+      "enrolled": "Inscrito como {{device}}",
+      "removed": "Este dispositivo foi removido da identidade. Não pode abrir novos arquivos.",
+      "forget": "Esqueça a identidade",
+      "submitted": "enviado ao proprietário do nó para aprovação.",
+      "notPublished": "Salva aqui. O proprietário ainda precisa publicar este diretório no nó."
+    },
+    "directory": {
+      "identity": "Identidade {{id}}",
+      "version": "Versão de diretório {{version}}",
+      "devices": "Dispositivos: {{devices}}",
+      "host": "Hospedado por nó {{node}}",
+      "stale": "Este diretório expirou.",
+      "noDevices": "Nenhum dispositivo pode abrir arquivos para essa identidade.",
+      "nodeDevices": "Nós que também podem abrir esses arquivos: {{devices}}"
+    },
+    "resources": {
+      "title": "Node",
+      "path": "Rotas",
+      "empty": "Nada está configurado.",
+      "enable": "Liga-s",
+      "disable": "Desliga-mem",
+      "edit": "Altera uma configuração",
+      "field": "Configuração",
+      "value": "Novo valor",
+      "apply": "Aplica mudança",
+      "applied": "Mudança aplicada."
+    },
+    "approvals": {
+      "title": "Aprovações de proprietários",
+      "waiting": "Isto precisa da aprovação do proprietário. Nada muda até que o assinem.",
+      "adopt": "Usar acesso aprovado",
+      "cancelRequest": "Retirar pedido"
+    },
+    "kinds": {
+      "change": "Definir mudança",
+      "enrollment": "Inscrição de dispositivo",
+      "grant": "Novo acesso",
+      "invitation": "Convite"
+    },
+    "stages": {
+      "pending": "Esperando pelo proprietário",
+      "applied": "Aprovado",
+      "denied": "Negado",
+      "cancelled": "Retirado",
+      "expired": "Expirou",
+      "failed": "Falha"
+    },
+    "protection": {
+      "personal": "Fina-a-fio criptografado. Somente dispositivos inscritos podem abrir isso.",
+      "service": "Criptografado apenas para o nó. O nó e seu operador podem ler isso."
+    },
+    "files": {
+      "title": "Arquivos",
+      "list": "Mostrar arquivos",
+      "empty": "Nenhum arquivo nesta caixa de correio.",
+      "received": "Recebeu {{date}}, {{size}}",
+      "details": "Detalhes",
+      "sender": "De {{id}}",
+      "save": "Salva",
+      "open": "Prévia"
+    },
+    "send": {
+      "title": "Enviar um arquivo",
+      "to": "Caixa de correio ou identidade de destinatário",
+      "lookUp": "Procure o destinatário",
+      "via": "Será entregue através de nó {{node}}",
+      "choose": "Escolha o arquivo e envie",
+      "service": "Envie para um serviço em vez disso",
+      "serviceHint": "Escolha o arquivo de chave pública do serviço e, em seguida, o arquivo a ser enviado."
+    },
+    "transfers": {
+      "title": "Transferências",
+      "upload": "Envio {{name}}",
+      "download": "Baixar {{name}}",
+      "progress": "{{done}} de {{total}}",
+      "resumed": "Retomado de {{size}}",
+      "savedTo": "Salva em {{path}}",
+      "pause": "Pausa",
+      "resume": "Currículo",
+      "remove": "Remover",
+      "check": "Verifica a entrega"
+    },
+    "states": {
+      "queued": "Fila",
+      "running": "Em andamento",
+      "paused": "Pausado",
+      "failed": "Falha",
+      "done": "Feito"
+    },
+    "delivery": {
+      "queued": "Esperando no seu nó",
+      "sending": "Em seu caminho",
+      "delivered": "Entregue",
+      "unknown": "Estado de entrega desconhecido",
+      "refused": "O nó receptor está recusando este arquivo ({{reason}})."
+    },
+    "media": {
+      "play": "Jogar",
+      "pause": "Retorno de pausa",
+      "position": "Posição de reprodução",
+      "fetched": "Carregado {{fetched}} de {{total}}",
+      "streamed": "Transmita apenas as partes que você desempenha.",
+      "buffered": "Este formato carrega na íntegra antes de abrir.",
+      "unsupported": "Nenhuma visualização para este arquivo. Salve-o para abri-lo."
+    },
+    "path": {
+      "title": "Conexões e caminhos",
+      "check": "Verifique caminho",
+      "to": "nodo de malha (opcional)",
+      "service": "Nome de serviço",
+      "none": "Sem serviços compartilhados neste nó.",
+      "rtt": "{{ms}} ms viagem de ida e volta",
+      "hops": "Rota hops: {{hops}}",
+      "unknownHops": "Alguns saltos neste caminho são desconhecidos.",
+      "incomplete": "Apenas parte desse caminho pôde ser observada.",
+      "unusable": "Este caminho não é utilizável neste momento.",
+      "protected": "O tráfego é criptografado de ponta a ponta.",
+      "idle": "O serviço não está em execução.",
+      "relays": "Relés: {{relays}}"
+    },
+    "scopes": {
+      "local": "Neste computador",
+      "remote": "Direto para um nó remoto",
+      "relayed": "Retransmitido"
+    },
+    "legs": {
+      "application-data": "App para nó",
+      "headless-relay": "Através de um nó de retransmissão",
+      "mesh": "Do outro lado da malha"
+    },
+    "carriers": {
+      "ipc": "Conexão local",
+      "quic": "Conexão de rede criptografada",
+      "mesh-link": "Link de malha direta",
+      "mesh-route": "Rota de malha multi-hop",
+      "unknown": "Conexão desconhecida"
+    },
+    "fast": {
+      "absent": "Sem caminho rápido",
+      "direct": "Caminho rápido direto",
+      "relayed": "Caminho rápido retransmitido"
+    },
+    "errors": {
+      "missing": "O componente quantlinks não está instalado nesta compilação.",
+      "offline": "O nó não é alcançável. Verifique se ele está correndo e tente novamente.",
+      "stopped": "O componente quantlinks parou. Tenta outra vez.",
+      "busy": "Muitos pedidos ao mesmo tempo. Tente novamente em um momento.",
+      "denied": "Seu acesso não permite isso.",
+      "revoked": "O proprietário revogou o seu acesso.",
+      "expired": "Isto expirou.",
+      "authentication": "A verificação falhou. Isso pode não ser feito para este dispositivo, ou foi alterado.",
+      "invalid": "Esse pedido não foi válido ou o item não foi encontrado.",
+      "conflict": "Isso mudou nesse meio tempo. Refresse e tente novamente.",
+      "approval-required": "O proprietário deve aprovar isso.",
+      "unsupported": "Este nó não suporta isso. O proprietário pode precisar atualizá-lo ou habilitá-lo.",
+      "unavailable": "Esse serviço não está disponível neste momento.",
+      "storage": "Não consegui ler ou escrever um arquivo local.",
+      "too-large": "Esse ficheiro é demasiado grande.",
+      "bad-file": "Esse arquivo não é o arquivo quantlinks esperado.",
+      "not-enrolled": "Este dispositivo ainda não está inscrito nessa identidade.",
+      "internal": "Alguma coisa correu mal. Tenta outra vez."
+    }
   }
 }

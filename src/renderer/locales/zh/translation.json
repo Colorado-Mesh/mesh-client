@@ -11713,5 +11713,218 @@
     "enterBody": "您的桌面位置输入了 {{name}} 地理标志。",
     "exitTitle": "左路点地理:{{name}}",
     "exitBody": "桌面位置留下了 {{name}} 地理标志。"
+  },
+  "quantlinks": {
+    "refresh": "刷新",
+    "cancel": "取消",
+    "close": "关闭",
+    "loading": "加载...",
+    "access": {
+      "title": "访问",
+      "preset": "访问级别",
+      "mailboxHint": "邮箱(空置)",
+      "giveToOwner": "将这些选项交给节点所有者:",
+      "copy": "复制所有者选项",
+      "pairLocal": "与这台计算机上的节点配对",
+      "pairRemote": "与远程节点配对",
+      "remoteHint": "对于远程节点,请从其所有者中选择邀请文件。",
+      "waiting": "等待业主批准",
+      "compare": "只有在所有者看到相同代码时才会批准。",
+      "again": "再次配对",
+      "granted": "可授权访问",
+      "expires": "过期 {{date}}",
+      "online": "连接",
+      "offline": "未连接",
+      "local": "这台计算机上的节点",
+      "remote": "远程节点在 {{address}}",
+      "revoked": "所有者撤销了此访问权限(取消 {{epoch}})。传输和播放已停止。再次配对以获得新的访问权限。",
+      "expired": "此访问权限已过期。再次配对以继续。",
+      "request": "向业主请求此访问权限",
+      "requestHint": "业主必须批准该请求。"
+    },
+    "rules": {
+      "everywhere": "全部",
+      "entry": "{{capability}} 在 {{scope}} 上"
+    },
+    "presets": {
+      "observe": "仅查看",
+      "receive": "仅接收",
+      "messaging": "发送并接收",
+      "manage": "管理和消息"
+    },
+    "identity": {
+      "title": "个人身份",
+      "intro": "将这台计算机以个人身份注册,以接收端到端加密文件。",
+      "device": "设备名称",
+      "create": "创建注册请求",
+      "save": "将请求保存到文件",
+      "copy": "复制注册请求",
+      "steps": "向保存您身份并运行设备注册的设备请求。",
+      "fingerprint": "指纹对比",
+      "target": "邮箱或身份",
+      "check": "查询注册",
+      "import": "导入目录文件",
+      "enrolled": "注册为 {{device}}",
+      "removed": "该设备已从身份中移除。它无法打开新文件。",
+      "forget": "忘记身份",
+      "submitted": "发送至节点所有者以获取批准。",
+      "notPublished": "保存在此。所有者仍需在节点上发布此目录。"
+    },
+    "directory": {
+      "identity": "身份 {{id}}",
+      "version": "目录版本 {{version}}",
+      "devices": "设备:{{devices}}",
+      "host": "由 Node {{node}} 托管",
+      "stale": "此目录已过期。",
+      "noDevices": "没有任何设备能够为此身份打开文件。",
+      "nodeDevices": "也可以打开这些文件的节点:{{devices}}"
+    },
+    "resources": {
+      "title": "节点",
+      "path": "路线",
+      "empty": "没有任何配置。",
+      "enable": "打开",
+      "disable": "关闭",
+      "edit": "更改设置",
+      "field": "设置",
+      "value": "新值",
+      "apply": "应用更改",
+      "applied": "应用了变更。"
+    },
+    "approvals": {
+      "title": "业主审批",
+      "waiting": "这需要业主的批准。在他们签字之前,什么都不会改变。",
+      "adopt": "使用已批准的访问权限",
+      "cancelRequest": "撤回请求"
+    },
+    "kinds": {
+      "change": "设置更改",
+      "enrollment": "设备注册",
+      "grant": "新访问",
+      "invitation": "邀请"
+    },
+    "stages": {
+      "pending": "等待主人",
+      "applied": "已批准",
+      "denied": "否认",
+      "cancelled": "撤回",
+      "expired": "过期",
+      "failed": "失败了"
+    },
+    "protection": {
+      "personal": "端到端加密。只有注册设备才能打开此设备。",
+      "service": "仅加密到该节点。节点及其操作符可以读取此内容。"
+    },
+    "files": {
+      "title": "文件",
+      "list": "显示文件",
+      "empty": "此邮箱中没有文件。",
+      "received": "收到了{{date}},{{size}}",
+      "details": "详细信息",
+      "sender": "来自 {{id}}",
+      "save": "保存",
+      "open": "预览"
+    },
+    "send": {
+      "title": "发送一个文件",
+      "to": "收件人邮箱或身份",
+      "lookUp": "查找收件人",
+      "via": "将通过节点 {{node}} 交付",
+      "choose": "选择文件并发送",
+      "service": "改为发送至服务",
+      "serviceHint": "选择服务的公钥文件,然后选择要发送的文件。"
+    },
+    "transfers": {
+      "title": "转账",
+      "upload": "发送 {{name}}",
+      "download": "下载 {{name}}",
+      "resumed": "从 {{size}} 恢复",
+      "savedTo": "保存到{{path}}",
+      "pause": "暂停",
+      "resume": "简历",
+      "remove": "删除",
+      "check": "检查配送",
+      "progress": "{{done}} / {{total}}"
+    },
+    "states": {
+      "queued": "排队",
+      "running": "正在进行中",
+      "paused": "停顿了",
+      "failed": "失败了",
+      "done": "完成"
+    },
+    "delivery": {
+      "queued": "等待你的节点",
+      "sending": "在路上",
+      "delivered": "交付",
+      "unknown": "交付状态未知",
+      "refused": "接收节点正在拒绝此文件({{reason}})。"
+    },
+    "media": {
+      "play": "玩",
+      "pause": "暂停播放",
+      "position": "回玩位置",
+      "streamed": "只播放你玩的零件。",
+      "buffered": "此格式在打开前全加载。",
+      "unsupported": "此文件没有预览。保存以打开它。",
+      "fetched": "已加载 {{fetched}} / {{total}}"
+    },
+    "path": {
+      "title": "连接与路径",
+      "check": "检查路径",
+      "to": "网状节点(可选)",
+      "service": "服务名称",
+      "none": "此节点上没有共享服务。",
+      "rtt": "{{ms}} 轮程行程",
+      "hops": "路线跳槽:{{hops}}",
+      "unknownHops": "这条道路上的一些跳跃是未知的。",
+      "incomplete": "只能观察到这条路径的一部分。",
+      "unusable": "这条路径目前无法使用。",
+      "protected": "流量是端到端加密的。",
+      "idle": "服务没有运行。",
+      "relays": "接力:{{relays}}"
+    },
+    "scopes": {
+      "local": "在这台电脑上",
+      "remote": "直接指向一个远程节点",
+      "relayed": "继电器"
+    },
+    "legs": {
+      "application-data": "应用到节点",
+      "headless-relay": "通过一个中继节点",
+      "mesh": "横在网格上"
+    },
+    "carriers": {
+      "ipc": "本地连接",
+      "quic": "加密网络连接",
+      "mesh-link": "直接网状链接",
+      "mesh-route": "多跳网路路线",
+      "unknown": "未知连接"
+    },
+    "fast": {
+      "absent": "没有快速的路径",
+      "direct": "直达快速路径",
+      "relayed": "快速传递路径"
+    },
+    "errors": {
+      "missing": "量子链组件未安装在此版本中。",
+      "offline": "节点无法到达。检查它是否正在运行,然后再试一次。",
+      "stopped": "量子链接组件停止了。再试一次。",
+      "busy": "一次请求太多。一会儿再试一次。",
+      "denied": "您的访问不允许此。",
+      "revoked": "所有者撤销了您的访问权限。",
+      "expired": "这已经过期了。",
+      "authentication": "验证失败。这可能并非用于此设备,或已更改。",
+      "invalid": "该请求无效,或未找到该物品。",
+      "conflict": "这在此期间发生了变化。刷新并重试。",
+      "approval-required": "业主必须批准此。",
+      "unsupported": "此节点不支持此节点。所有者可能需要更新或启用它。",
+      "unavailable": "该服务目前不可用。",
+      "storage": "无法读取或写入本地文件。",
+      "too-large": "那个文件太大了。",
+      "bad-file": "该文件并非预期的量子链接文件。",
+      "not-enrolled": "此设备尚未注册该身份。",
+      "internal": "出了问题。再试一次。"
+    }
   }
 }

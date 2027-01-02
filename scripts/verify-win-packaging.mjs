@@ -21,6 +21,7 @@ import { tmpdir } from 'os';
 import { fileURLToPath, pathToFileURL } from 'url';
 import path from 'path';
 import { assertBundledReticulumSidecarInBundle } from './assert-bundled-reticulum-sidecar.mjs';
+import { assertBundledQuantlinksSidecarInBundle } from './assert-bundled-quantlinks-sidecar.mjs';
 import { assertUpdateYmlArtifacts } from './assert-update-yml-artifacts.mjs';
 import { joinUnderRoot } from './lib/path-under-root.mjs';
 import { findWinZip } from './rename-win-zip-artifacts.mjs';
@@ -142,6 +143,20 @@ function main() {
   });
   assertBundledReticulumSidecarInBundle({
     label: 'arm64 bundled Reticulum sidecar',
+    platform: 'win32',
+    bundleRoot: path.join(releaseDir, 'win-arm64-unpacked'),
+    fail,
+    expectedArch: 'arm64',
+  });
+  assertBundledQuantlinksSidecarInBundle({
+    label: 'x64 bundled quantlinks sidecar',
+    platform: 'win32',
+    bundleRoot: path.join(releaseDir, 'win-unpacked'),
+    fail,
+    expectedArch: 'x64',
+  });
+  assertBundledQuantlinksSidecarInBundle({
+    label: 'arm64 bundled quantlinks sidecar',
     platform: 'win32',
     bundleRoot: path.join(releaseDir, 'win-arm64-unpacked'),
     fail,

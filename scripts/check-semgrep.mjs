@@ -103,6 +103,8 @@ export const FULL_SCAN_EXCLUDES = [
   'reticulum-sidecar/target',
   'reticulum-sidecar/vendor',
   '.rsstack',
+  '.quantlinks',
+  'quantlinks-sidecar/target',
   'test-results',
   'docs',
   '*.min.js',

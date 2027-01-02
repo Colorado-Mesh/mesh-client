@@ -244,6 +244,18 @@ export async function buildMainProcess(opts = {}) {
     minify,
     logLevel: 'info',
   });
+  // Quantlinks integration — keep sidecar manager and handlers out of measured main `index.js`.
+  await esbuild.build({
+    absWorkingDir,
+    entryPoints: ['src/main/ipc/quantlinks-handlers.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: path.join(path.dirname(outfile), 'quantlinks-handlers.js'),
+    external: ['electron'],
+    minify,
+    logLevel: 'info',
+  });
   // Environment telemetry IPC — keep out of measured main `index.js`.
   await esbuild.build({
     absWorkingDir,

@@ -9,6 +9,11 @@ import {
   resolveStagedSidecarPathForPackContext,
   stagedSidecarPath,
 } from './reticulum-sidecar-staging.mjs';
+import {
+  packQuantlinksSidecarResourcePath,
+  resolveStagedQuantlinksSidecarPathForPackContext,
+  stagedQuantlinksSidecarPath,
+} from './quantlinks-sidecar-staging.mjs';
 
 const projectRoot = '/repo/mesh-client';
 
@@ -60,6 +65,21 @@ describe('reticulum-sidecar-staging', () => {
       path.join(projectRoot, 'resources/reticulum-sidecar/mesh-client-reticulum'),
     );
   });
+
+  it('resolves staged quantlinks sidecar paths per platform and arch', () => {
+    expect(stagedQuantlinksSidecarPath(projectRoot, 'linux', 'arm64')).toBe(
+      path.join(
+        projectRoot,
+        'resources/quantlinks-sidecar/staged/linux-arm64/mesh-client-quantlinks',
+      ),
+    );
+    expect(resolveStagedQuantlinksSidecarPathForPackContext(projectRoot, 'win32', 3)).toBe(
+      stagedQuantlinksSidecarPath(projectRoot, 'win32', 'arm64'),
+    );
+    expect(packQuantlinksSidecarResourcePath(projectRoot, 'darwin')).toBe(
+      path.join(projectRoot, 'resources/quantlinks-sidecar/mesh-client-quantlinks'),
+    );
+  });
 });
 
 describe('packaged sidecar resources', () => {
@@ -68,6 +88,11 @@ describe('packaged sidecar resources', () => {
     const resource = config.extraResources.find(
       (entry) => entry.from === 'resources/reticulum-sidecar',
     );
+    const quantlinks = config.extraResources.find(
+      (entry) => entry.from === 'resources/quantlinks-sidecar',
+    );
+    expect(quantlinks?.to).toBe('quantlinks-sidecar');
+    expect(quantlinks?.filter).toContain('!staged{,/**/*}');
     const source = path.join(projectRoot, resource.from);
     const matcher = new FileMatcher(
       source,

@@ -90,6 +90,7 @@ describe('vite build config', () => {
       'protocol-runtimes',
       'advert-scope',
       'trace-path',
+      'default-locale',
       'protocol-runtimes-config',
       'ai-summary',
       'chat-runtime',

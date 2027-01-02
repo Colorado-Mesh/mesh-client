@@ -243,6 +243,17 @@ describe('always-on bundle workflow', () => {
               '',
             ].join('\n'),
           );
+          const quantlinksPad = 'x'.repeat(400);
+          fs.writeFileSync(
+            path.join(fixture, 'src/main/ipc/quantlinks-handlers.ts'),
+            [
+              'export function registerQuantlinksIpcHandlers() {',
+              `  return 'quantlinks:call ${quantlinksPad}';`,
+              '}',
+              'export async function stopQuantlinksSidecarManager() {}',
+              '',
+            ].join('\n'),
+          );
           const meshProfilePad = 'x'.repeat(400);
           fs.writeFileSync(
             path.join(fixture, 'src/main/ipc/mesh-profile-handlers.ts'),

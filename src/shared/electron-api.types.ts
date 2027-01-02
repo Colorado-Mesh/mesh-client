@@ -83,6 +83,7 @@ import type {
   PmtilesPickResult,
   SetAllowOfflineDownloadRequest,
 } from './offlineMaps/customMapSources';
+import type { QuantlinksApi } from './quantlinks-types';
 import type { LinkTestRun, RadioHealthSample } from './radioHealth';
 import type { ReachCheckApi } from './reachCheck';
 import type {
@@ -2444,6 +2445,9 @@ export interface ElectronAPI {
       getIdentity: () => Promise<RemoteIdentityResponse>;
     };
   };
+
+  // ─── Quantlinks integration ────────────────────────────────────────────────
+  quantlinks: QuantlinksApi;
 
   // ─── Reticulum identity vault ────────────────────────────────────────────────
   vault: {

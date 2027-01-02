@@ -20,5 +20,7 @@ languageGlobs:
     - '*.rs'
 ignores:
   - '.rsstack/**'
+  - '.quantlinks/**'
+  - 'quantlinks-sidecar/target/**'
   - 'reticulum-sidecar/target/**'
   - 'reticulum-sidecar/vendor/**'

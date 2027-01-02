@@ -11717,5 +11717,218 @@
     "enterBody": "바탕 화면 위치가 {{name}} geofence에 입력했습니다.",
     "exitTitle": "왼쪽 방법 지점 지오 펜스: {{name}}",
     "exitBody": "바탕 화면 위치가 {{name}} geofence를 남겼습니다."
+  },
+  "quantlinks": {
+    "refresh": "새로 고침",
+    "cancel": "취소",
+    "close": "닫기",
+    "loading": "로드 중...",
+    "access": {
+      "title": "액세스",
+      "preset": "액세스 레벨",
+      "mailboxHint": "우편함 (모두를 위해 비워 두십시오)",
+      "giveToOwner": "노드 소유자에게 이러한 옵션을 제공합니다.",
+      "copy": "소유자 옵션 복사",
+      "pairLocal": "이 컴퓨터의 노드와 페어링",
+      "pairRemote": "원격 노드와 페어링",
+      "remoteHint": "원격 노드의 경우 소유자로부터 초대 파일을 선택합니다.",
+      "waiting": "소유자 승인 대기",
+      "compare": "소유자가 동일한 코드를 볼 때만 승인합니다.",
+      "again": "다시 한 쌍",
+      "granted": "부여된 액세스",
+      "expires": "만료 {{date}}",
+      "online": "연결",
+      "offline": "연결되지 않음",
+      "local": "이 컴퓨터의 노드",
+      "remote": "{{address}}의 원격 노드",
+      "revoked": "소유자는 이 액세스 권한을 취소했습니다(revocation {{epoch}}). 전송 및 재생이 중지되었습니다. 다시 짝을 지어 새로운 액세스 권한을 얻으십시오.",
+      "expired": "이 액세스가 만료되었습니다. 계속하기 위해 다시 짝을 지어.",
+      "request": "이 액세스 권한을 소유자에게 요청하십시오.",
+      "requestHint": "소유자는 요청을 승인해야합니다."
+    },
+    "rules": {
+      "everywhere": "모두",
+      "entry": "{{capability}}에 {{scope}}"
+    },
+    "presets": {
+      "observe": "보기만",
+      "receive": "받기만",
+      "messaging": "보내기 및 받기",
+      "manage": "관리 및 메시지"
+    },
+    "identity": {
+      "title": "개인 정체성",
+      "intro": "이 컴퓨터를 개인 신분으로 등록하여 종단 간 암호화 파일을 수신합니다.",
+      "device": "장치 이름",
+      "create": "등록 요청 만들기",
+      "save": "파일에 요청 저장",
+      "copy": "등록 요청 복사",
+      "steps": "귀하의 신원을 유지하고 장치를 실행하는 장치에 요청을 제공하십시오.",
+      "fingerprint": "비교할 지문",
+      "target": "사서함 또는 ID",
+      "check": "등록 확인",
+      "import": "디렉터리 파일 가져오기",
+      "enrolled": "{{device}}로 등록",
+      "removed": "이 장치는 ID에서 제거되었습니다. 새 파일을 열 수 없습니다.",
+      "forget": "신분을 잊어라",
+      "submitted": "승인을 위해 노드 소유자에게 전송했습니다.",
+      "notPublished": "여기서 저장. 소유자는 여전히 노드에 이 디렉토리를 게시해야 합니다."
+    },
+    "directory": {
+      "identity": "정체성 {{id}}",
+      "version": "디렉토리 버전 {{version}}",
+      "devices": "장치: {{devices}}",
+      "host": "노드에 의해 호스팅 {{node}}",
+      "stale": "이 디렉토리가 만료되었습니다.",
+      "noDevices": "어떤 장치도 이 ID에 대한 파일을 열 수 없습니다.",
+      "nodeDevices": "또한 이 파일을 열 수 있는 노드: {{devices}}"
+    },
+    "resources": {
+      "title": "노드",
+      "path": "경로",
+      "empty": "구성되지 않습니다.",
+      "enable": "켜",
+      "disable": "끄기",
+      "edit": "설정 변경",
+      "field": "설정",
+      "value": "새로운 값",
+      "apply": "변경 적용",
+      "applied": "Change applied."
+    },
+    "approvals": {
+      "title": "소유자 승인",
+      "waiting": "이것은 소유자의 승인이 필요합니다. 그들이 서명 할 때까지 아무것도 변하지 않습니다.",
+      "adopt": "승인된 액세스 사용",
+      "cancelRequest": "철회 요청"
+    },
+    "kinds": {
+      "change": "변경 설정",
+      "enrollment": "장치 등록",
+      "grant": "새로운 접속",
+      "invitation": "초대"
+    },
+    "stages": {
+      "pending": "소유자를 기다리기",
+      "applied": "승인",
+      "denied": "부정",
+      "cancelled": "철회",
+      "expired": "만료",
+      "failed": "실패"
+    },
+    "protection": {
+      "personal": "End-to-end 암호화 등록 된 장치 만이이를 열 수 있습니다.",
+      "service": "노드에만 암호화합니다.Encrypted to the node only. 노드와 그 연산자는 이것을 읽을 수 있습니다."
+    },
+    "files": {
+      "title": "파일",
+      "list": "파일 표시",
+      "empty": "이 사서함에 파일이 없습니다.",
+      "received": "{{date}}, {{size}}를 받았습니다",
+      "details": "세부 사항",
+      "sender": "에서 {{id}}",
+      "save": "저장",
+      "open": "미리보기"
+    },
+    "send": {
+      "title": "파일 보내기",
+      "to": "수신자 사서함 또는 ID",
+      "lookUp": "수신자 찾기",
+      "via": "노드를 통해 전달됩니다 {{node}}",
+      "choose": "파일을 선택하고 보내기",
+      "service": "대신 서비스로 보내기",
+      "serviceHint": "서비스의 공개 키 파일을 선택한 다음 보낼 파일을 선택하십시오."
+    },
+    "transfers": {
+      "title": "전송",
+      "upload": "보내기 {{name}}",
+      "download": "다운로드 {{name}}",
+      "progress": "{{done}}의 {{total}}",
+      "resumed": "{{size}}에서 다시",
+      "savedTo": "{{path}}로 저장",
+      "pause": "일시 마사용",
+      "resume": "이력서",
+      "remove": "제거",
+      "check": "배달 확인"
+    },
+    "states": {
+      "queued": "대기열",
+      "running": "진행 중인",
+      "paused": "일시 중지",
+      "failed": "실패",
+      "done": "완료"
+    },
+    "delivery": {
+      "queued": "노드에서 대기",
+      "sending": "그 길에",
+      "delivered": "배달",
+      "unknown": "배달 상태 알 수 없음",
+      "refused": "수신 노드가 이 파일을 거부하고 있다({{reason}})."
+    },
+    "media": {
+      "play": "플레이",
+      "pause": "일시 중지 재생",
+      "position": "플레이백 위치",
+      "streamed": "당신이 연주하는 부분만 스트리밍합니다.",
+      "buffered": "이 형식은 열리기 전에 전체로 로드됩니다.",
+      "unsupported": "이 파일에 대한 미리보기가 없습니다. 그것을 열어보기 위해 저장하십시오.",
+      "fetched": "{{total}} 중 {{fetched}} 불러옴"
+    },
+    "path": {
+      "title": "연결 및 경로",
+      "check": "경로 확인",
+      "to": "메쉬 노드 (선택 사항)",
+      "service": "서비스 이름",
+      "none": "이 노드에 공유된 서비스가 없습니다.",
+      "rtt": "{{ms}}ms 왕복",
+      "hops": "노선 홉: {{hops}}",
+      "unknownHops": "이 길의 일부 홉은 알려지지 않았습니다.",
+      "incomplete": "이 길의 일부만 관찰할 수 있었다.",
+      "unusable": "이 길은 지금 당장 사용할 수 없습니다.",
+      "protected": "트래픽은 종단 간 암호화됩니다.",
+      "idle": "서비스가 실행되지 않습니다.",
+      "relays": "릴레이: {{relays}}"
+    },
+    "scopes": {
+      "local": "이 컴퓨터에서",
+      "remote": "원격 노드로 직접",
+      "relayed": "릴레이"
+    },
+    "legs": {
+      "application-data": "앱 to node",
+      "headless-relay": "중계 노드를 통해",
+      "mesh": "메쉬를 가로질러"
+    },
+    "carriers": {
+      "ipc": "로컬 연결",
+      "quic": "암호화된 네트워크 연결",
+      "mesh-link": "직접 메쉬 링크",
+      "mesh-route": "멀티 홉 메쉬 경로",
+      "unknown": "알 수 없는 연결"
+    },
+    "fast": {
+      "absent": "빠른 경로 없음",
+      "direct": "빠른 경로 지시",
+      "relayed": "릴레이 빠른 경로"
+    },
+    "errors": {
+      "missing": "퀀트링크 구성 요소는 이 빌드에 설치되지 않습니다.",
+      "offline": "노드는 연결할 수 없습니다. 실행되고 있는지 확인하고 다시 시도하십시오.",
+      "stopped": "퀀트링크 컴포넌트가 멈췄다. 다시 시도하십시오.",
+      "busy": "한 번에 너무 많은 요청. 잠시 후에 다시 시도하십시오.",
+      "denied": "당신의 접근은 이것을 허용하지 않습니다.",
+      "revoked": "소유자가 귀하의 액세스 권한을 취소했습니다.",
+      "expired": "이것은 만료되었습니다.",
+      "authentication": "검증이 실패했다. 이것은이 장치에 대한 의미가 아닐 수도 있고 변경되었을 수도 있습니다.",
+      "invalid": "그 요청은 유효하지 않거나 항목이 발견되지 않았습니다.",
+      "conflict": "그 동안 이것은 변했다. 새로 고침하고 다시 시도하십시오.",
+      "approval-required": "주인은 이것을 승인해야합니다.",
+      "unsupported": "이 노드는 이를 지원하지 않습니다. 소유자는 업데이트하거나 활성화해야 할 수 있습니다.",
+      "unavailable": "현재 해당 서비스를 사용할 수 없습니다.",
+      "storage": "로컬 파일을 읽거나 쓸 수 없습니다.",
+      "too-large": "그 파일이 너무 큽니다.",
+      "bad-file": "이 파일은 예상 퀀트링크 파일이 아닙니다.",
+      "not-enrolled": "이 장치는 아직 해당 ID에 등록되지 않았습니다.",
+      "internal": "뭔가 잘못됐다. 다시 시도하십시오."
+    }
   }
 }

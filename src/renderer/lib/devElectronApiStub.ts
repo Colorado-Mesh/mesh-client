@@ -816,6 +816,10 @@ export function createDevElectronApiStub(): ElectronAPI {
         nobleYieldDecisionPending: false,
       }),
     },
+    quantlinks: {
+      call: async () => ({ ok: false, code: 'missing' }),
+      onEvent: () => () => {},
+    },
     reticulum: {
       start: async () => ({ running: false, port: 0, pid: null }),
       stop: noopAsync,

@@ -14,6 +14,9 @@ on:
       - pnpm-lock.yaml
       - reticulum-sidecar/Cargo.lock
       - reticulum-sidecar/Cargo.toml
+      - quantlinks-sidecar/Cargo.lock
+      - quantlinks-sidecar/Cargo.toml
+      - scripts/quantlinks-sidecar.mjs
       - reticulum-sidecar/ratspeak-stack-pins.env
       - scripts/generate-third-party-licenses.mjs
       - .github/workflows/third-party-licenses.yaml

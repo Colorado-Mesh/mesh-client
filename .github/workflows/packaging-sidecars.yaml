@@ -66,6 +66,7 @@ jobs:
           version: 0.15.1
       - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
         with:
+          toolchain: 1.100.1
           targets: ${{ matrix.target }}
       - name: Install cargo-zigbuild
         if: matrix.platform == 'linux'
@@ -74,7 +75,9 @@ jobs:
       # Swatinem/rust-cache v2.9.2; isolate packaging from the validation workflow.
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
         with:
-          workspaces: reticulum-sidecar -> target
+          workspaces: |
+            reticulum-sidecar -> target
+            quantlinks-sidecar -> target
           key: packaging-${{ matrix.target }}
           cache-bin: false
           cache-workspace-crates: false
@@ -114,5 +117,34 @@ jobs:
         with:
           name: ci-reticulum-staged-${{ matrix.platform }}-${{ matrix.arch }}
           path: sidecar-${{ matrix.platform }}-${{ matrix.arch }}.tar
+          if-no-files-found: error
+          retention-days: 7
+      - name: Build and stage quantlinks sidecar
+        run: >-
+          node scripts/build-quantlinks-sidecar-release.mjs
+          --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
+          ${{ !matrix.run_tests && '--skip-tests' || '' }}
+      - name: Assert Linux quantlinks sidecar glibc floor
+        if: matrix.platform == 'linux'
+        env:
+          SIDECAR_DIR: resources/quantlinks-sidecar/staged/${{ matrix.platform }}-${{ matrix.arch }}
+        run: node scripts/check-reticulum-sidecar-glibc.mjs "$SIDECAR_DIR/mesh-client-quantlinks"
+      - name: Smoke-test staged quantlinks sidecar
+        if: matrix.run_tests
+        shell: bash
+        env:
+          SIDECAR_DIR: resources/quantlinks-sidecar/staged/${{ matrix.platform }}-${{ matrix.arch }}
+          SIDECAR_BIN: ${{ matrix.platform == 'win32' && 'mesh-client-quantlinks.exe' || 'mesh-client-quantlinks' }}
+        run: '"$SIDECAR_DIR/$SIDECAR_BIN" --version'
+      - name: Archive quantlinks sidecar
+        shell: bash
+        env:
+          SIDECAR: ${{ matrix.platform }}-${{ matrix.arch }}
+        run: tar -cf "quantlinks-sidecar-$SIDECAR.tar" -C resources/quantlinks-sidecar/staged "$SIDECAR"
+      - name: Upload staged quantlinks sidecar
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ci-quantlinks-staged-${{ matrix.platform }}-${{ matrix.arch }}
+          path: quantlinks-sidecar-${{ matrix.platform }}-${{ matrix.arch }}.tar
           if-no-files-found: error
           retention-days: 7

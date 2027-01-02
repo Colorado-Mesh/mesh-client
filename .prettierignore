@@ -10,6 +10,7 @@ node_modules
 
 # Repo-local Ratspeak overlay workspace (cloned upstream repos; gitignored)
 .rsstack
+.quantlinks
 
 # Logs & temp
 *.log
@@ -34,6 +35,7 @@ src/main/fixtures/reticulum-ble-rnode-config/
 
 # Rust sidecar (no Prettier TOML parser)
 reticulum-sidecar/
+quantlinks-sidecar/target
 
 # Generated MeshCore MQTT IATA catalog (compact JSON from docs:iata-airports)
 src/renderer/lib/meshcoreMqttIataAirports.json

@@ -11726,5 +11726,218 @@
     "enterBody": "Masaüstü konumunun {{name}} geofence'a girdi.",
     "exitTitle": "Sol yol noktası jeofes: {{name}}",
     "exitBody": "Masaüstü pozisyonunuz {{name}} geofensi bıraktı."
+  },
+  "quantlinks": {
+    "refresh": "Refresh",
+    "cancel": "İptal",
+    "close": "Yakın",
+    "loading": "Yükleme...",
+    "access": {
+      "title": "Erişim",
+      "preset": "Erişim seviyesi",
+      "mailboxHint": "Posta kutusu (tüm herkes için boş)",
+      "giveToOwner": "Bu seçenekleri düğüm sahibine verin:",
+      "copy": "Kopya sahibi seçenekleri",
+      "pairLocal": "Bu bilgisayarda bir düğümle eşleştirin",
+      "pairRemote": "Uzak bir düğüm ile eşleştirin",
+      "remoteHint": "Uzak bir düğüm için, davetiye dosyasını sahibinden seçin.",
+      "waiting": "Sahibi onayı için beklemek",
+      "compare": "Sadece sahibi aynı kodu görürse onay.",
+      "again": "Yine eşleştirin",
+      "granted": "Erişim hakkı",
+      "expires": "Süresi {{date}}",
+      "online": "Bağlantılı",
+      "offline": "Bağ bağlantılı değil",
+      "local": "Bu bilgisayarda düğüm",
+      "remote": "{{address}}'de uzaktan düğüm",
+      "revoked": "Sahibi bu erişimi iptal etti (iyileme {{epoch}}). Transferler ve oynatma durdu. Yeni erişim elde etmek için tekrar eşleştirin.",
+      "expired": "Bu erişimin süresi doldu. Devam etmek için tekrar çift.",
+      "request": "Bu erişim için sahibi isteyin",
+      "requestHint": "Sahibinin talebi onaylamalıdır."
+    },
+    "rules": {
+      "entry": "{{capability}} üzerinde {{scope}}",
+      "everywhere": "Tümü"
+    },
+    "presets": {
+      "observe": "Yalnızca görüntüleyin",
+      "receive": "Sadece",
+      "messaging": "Gönder ve al",
+      "manage": "Yönetin ve mesaj"
+    },
+    "identity": {
+      "title": "Kişisel kimlik",
+      "intro": "Uç uçtaki şifreli dosyalar almak için bu bilgisayarı kişisel kimliğinize kaydırın.",
+      "device": "Cihaz adı",
+      "create": "Kayıt talebi oluşturun",
+      "save": "Bir dosyaya talep kaydetme",
+      "copy": "Kopya kayıt talebi",
+      "steps": "Kimliğinizi tutan ve orada cihaz-demli çalıştıren cihaza isteği ile verin.",
+      "fingerprint": "Karşılaştırmak için parmak izi",
+      "target": "Posta kutusu veya kimlik",
+      "check": "Kayıt kaydı kontrol edin",
+      "import": "İthal rehberi dosyası",
+      "enrolled": "{{device}} olarak kayıtlı",
+      "removed": "Bu cihaz kimlikten kaldırıldı. Yeni dosyalar açamaz.",
+      "forget": "Kimliği unutun",
+      "submitted": "Onay için düğüm sahibine gönderildi.",
+      "notPublished": "Buradan kurtarıldım. Sahibinin hala bu dizini düğümde yayınlamak zorunda."
+    },
+    "directory": {
+      "identity": "Kimlik {{id}}",
+      "version": "Yönetmen versiyonu {{version}}",
+      "devices": "Cihazlar: {{devices}}",
+      "host": "Node {{node}} tarafından barındırıldı",
+      "stale": "Bu dizinin süresi doldu.",
+      "noDevices": "Hiçbir cihaz bu kimlik için dosya açamaz.",
+      "nodeDevices": "Bu dosyaları da açabilen düğümler: {{devices}}"
+    },
+    "resources": {
+      "title": "Node",
+      "path": "Rotalar",
+      "empty": "Hiçbir şey yapılandırılmamış.",
+      "enable": "Kapada açın",
+      "disable": "Kapa'",
+      "edit": "Bir ayar değiştirin",
+      "field": "Ayar",
+      "value": "Yeni değer",
+      "apply": "Değişim başvurusunda bulunun",
+      "applied": "Değişim uygulan."
+    },
+    "approvals": {
+      "title": "Sahibi onayları",
+      "waiting": "Bunun sahibinin onayına ihtiyacı var. İmzayana kadar hiçbir şey değişmez.",
+      "adopt": "Onaylı erişim kullanın",
+      "cancelRequest": "Çekilme talebi"
+    },
+    "kinds": {
+      "change": "Ayar değişikliği",
+      "enrollment": "Cihaz kaydı",
+      "grant": "Yeni erişim",
+      "invitation": "Davet"
+    },
+    "stages": {
+      "pending": "Sahibi için beklemek",
+      "applied": "Onaylandı",
+      "denied": "Deklendi",
+      "cancelled": "Bir daha çekilme",
+      "expired": "Süresi Sildi",
+      "failed": "Başarısız"
+    },
+    "protection": {
+      "personal": "Uç uçlu şifreli. Bunu yalnızca kayıtlı cihazlar açabilir.",
+      "service": "Sadece düğüme şifrelenmiş. Node ve operatörü bunu okuyabilir."
+    },
+    "files": {
+      "title": "Dosyalar",
+      "list": "Dosya gösteri",
+      "empty": "Bu posta kutusunda dosya yok.",
+      "received": "Alar {{date}}, {{size}}",
+      "details": "Detaylar",
+      "sender": "{{id}}",
+      "save": "Tasarruf edin",
+      "open": "Önizleme"
+    },
+    "send": {
+      "title": "Bir dosya gönderin",
+      "to": "Alıcı posta kutusu veya kimlik",
+      "lookUp": "Yukarı alıcı bakın",
+      "via": "Node {{node}}",
+      "choose": "Dosya seçin ve gönder",
+      "service": "Bunun yerine bir hizmete gönderin",
+      "serviceHint": "Hizmetin halka aç anahtar dosyasını, ardından gönderilmesi gereken dosyayı seçin."
+    },
+    "transfers": {
+      "title": "Transferler",
+      "upload": "Göndermek {{name}}",
+      "download": "İndirme {{name}}",
+      "resumed": "{{size}}'dan itibaren",
+      "savedTo": "Saved to {{path}}",
+      "pause": "Dur duraklatma",
+      "remove": "Çıkarın",
+      "check": "Teslimat kontrol edin",
+      "progress": "{{done}} / {{total}}",
+      "resume": "Sürdür"
+    },
+    "states": {
+      "queued": "Kuyruk",
+      "running": "İlerlemede",
+      "paused": "Dur'lat",
+      "failed": "Başarısız",
+      "done": "Donma"
+    },
+    "delivery": {
+      "queued": "Node'unuzu beklemek",
+      "sending": "Yolda",
+      "delivered": "Teslim edildi",
+      "unknown": "Teslimat durumu bilinmiyor",
+      "refused": "Alıcı düğüm bu dosyayı reddediyor ({{reason}})."
+    },
+    "media": {
+      "play": "Oyun",
+      "pause": "Playback'i duraklat",
+      "position": "Playback pozisyonu",
+      "fetched": "Yüklü {{fetched}} {{total}}",
+      "streamed": "Sadece oynadığınız parçaları yayınlar.",
+      "buffered": "Bu format açılmadan önce tam olarak yükler.",
+      "unsupported": "Bu dosya için önizleme yok. Onu açmak için sakla."
+    },
+    "path": {
+      "title": "Bağlantılar ve yollar",
+      "check": "Yolu kontrol edin",
+      "to": "Mesh node (isteğe bağlı)",
+      "service": "Hizmet adı",
+      "none": "Bu düğümde paylaşılan hizmet yok.",
+      "rtt": "{{ms}} ms gidiş dönüş",
+      "hops": "Rota şerbetçiotları: {{hops}}",
+      "unknownHops": "Bu yol üzerindeki bazı şerbetçiotlar bilinmemektedir.",
+      "incomplete": "Bu yolun sadece bir kısmı gözlemlenebilir.",
+      "unusable": "Bu yol şu anda kullanılabilir değil.",
+      "protected": "Trafik uç uç şifrelenir.",
+      "idle": "Hizmet de işlemiyor.",
+      "relays": "Röleler: {{relays}}"
+    },
+    "scopes": {
+      "local": "Bu bilgisayarda",
+      "remote": "Doğrudan uzaktan düğüme",
+      "relayed": "Alay edildi"
+    },
+    "legs": {
+      "application-data": "Node için uygulama",
+      "headless-relay": "Bir röle düğüm yoluyla",
+      "mesh": "Mesh'in karşısında"
+    },
+    "carriers": {
+      "ipc": "Yerel bağlantı",
+      "quic": "Şifreli ağ bağlantısı",
+      "mesh-link": "Doğrudan örgü bağlantısı",
+      "mesh-route": "Çoklu-hop örgü rotası",
+      "unknown": "Bilinmeyen bağlantı"
+    },
+    "fast": {
+      "absent": "Hızlı yol yok",
+      "direct": "Doğrudan hızlı yol",
+      "relayed": "Hızlı yol ile akın etti"
+    },
+    "errors": {
+      "missing": "Quantlinks bileşeni bu yapıya kurulmadı.",
+      "offline": "Node'a ulaşılamaz. Ak olduğunu kontrol edin ve tekrar deneyin.",
+      "stopped": "Quantlinks bileşeni durdu. Tekrar dene.",
+      "busy": "Bir kerede çok fazla istek var. Bir an sonra tekrar deneyin.",
+      "denied": "Erişiminiz bu şekilde izin vermiyor.",
+      "revoked": "Sahibi erişiminizi iptal etti.",
+      "expired": "Bu süre doldu.",
+      "authentication": "Doğrulama başarısız oldu. Bu, bu cihaz için değil veya değiştirildi.",
+      "invalid": "Bu talep geçerli değildi ya da madde bulunamadı.",
+      "conflict": "Bu arada bu değişti. Yeniden yenin ve tekrar deneyin.",
+      "approval-required": "Sahibi bunu onaylamalı.",
+      "unsupported": "Bu düğüm bunu desteklemedi. Sahibinin güncellemesi veya etkinleştirmek gerekebilir.",
+      "unavailable": "Bu hizmet şu anda mevcut değil.",
+      "storage": "Yerel bir dosyayı okutamadı veya yazamadı.",
+      "too-large": "Bu dosya çok büyük.",
+      "bad-file": "Bu dosya beklenen quantlinks dosyası değildir.",
+      "not-enrolled": "Bu cihaz henüz bu kimliğe kayıtlı değil.",
+      "internal": "Bir şeyler ters gitti. Tekrar dene."
+    }
   }
 }

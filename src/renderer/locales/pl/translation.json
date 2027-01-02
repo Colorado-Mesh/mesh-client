@@ -11891,5 +11891,218 @@
     "enterBody": "Twoja pozycja pulpitu weszła w geofence {{name}}.",
     "exitTitle": "Geofence w lewo: {{name}}",
     "exitBody": "Twoja pozycja na pulpicie opuściła geofence {{name}}."
+  },
+  "quantlinks": {
+    "refresh": "Odśwież",
+    "cancel": "Anulowanie",
+    "close": "Blisko",
+    "loading": "Ładowanie...",
+    "access": {
+      "title": "Dostęp",
+      "preset": "Poziom dostępu",
+      "mailboxHint": "Skrzynka poczty (zostaw pusty dla wszystkich)",
+      "giveToOwner": "Daj te opcje właścicielowi węzła:",
+      "copy": "Skopiuj opcje właściciela",
+      "pairLocal": "Połącz z węzłem na tym komputerze",
+      "pairRemote": "Połącz z pilotem",
+      "remoteHint": "Aby uzyskać węzeł zdalny, wybierz plik zaproszenia od jego właściciela.",
+      "waiting": "Czekanie na zatwierdzenie przez właściciela",
+      "compare": "Zatwierdz tylko wtedy, gdy właściciel zobaczy ten sam kod.",
+      "again": "Znowu para",
+      "granted": "Przyznany dostęp",
+      "expires": "Wygasa {{date}}",
+      "online": "Połączone",
+      "offline": "Nie jest podłączony",
+      "local": "Węzeł na tym komputerze",
+      "remote": "Zdalnie węzł w {{address}}",
+      "revoked": "Właściciel cofnął ten dostęp (odwołanie {{epoch}}). Transfery i odtwarzanie zatrzymały się. Ponownie połącz się, aby uzyskać nowy dostęp.",
+      "expired": "Ten dostęp wygasł. Ponownie para, aby kontynuować.",
+      "request": "Zapytaj właściciela o ten dostęp",
+      "requestHint": "Właściciel musi zatwierdzić wniosek."
+    },
+    "rules": {
+      "everywhere": "Wszystkie",
+      "entry": "{{capability}} na {{scope}}"
+    },
+    "presets": {
+      "observe": "Tylko widok",
+      "receive": "Tylko odbieraj",
+      "messaging": "Wysyłać i odbierać",
+      "manage": "Zarządzanie i wysyłanie wiadomości"
+    },
+    "identity": {
+      "title": "Osobiste tożsamości",
+      "intro": "Zapisz ten komputer do swojej osobistej tożsamości, aby otrzymywać kompleksowe zaszyfrowane pliki.",
+      "device": "Nazwa urządzenia",
+      "create": "Utwórz żądanie rejestracji",
+      "save": "Zapisz prośbę do pliku",
+      "copy": "Skopiuj wniosek o rejestracie",
+      "steps": "Daj żądanie do urządzenia, które przechowuje Twoją tożsamość i uruchom tam narzędzie-zapisanie.",
+      "fingerprint": "Odcisk palca do porównania",
+      "target": "Skrzynka mailowa lub tożsamość",
+      "check": "Sprawdź zapisy",
+      "import": "Importuj plik katalogowy",
+      "enrolled": "Zarejestrowany jako {{device}}",
+      "removed": "To urządzenie zostało usunięte z tożsamości. Nie może otwierać nowych plików.",
+      "forget": "Zapomnij o tożsamości",
+      "submitted": "Wysłane do właściciela węzła do zatwierdzenia.",
+      "notPublished": "Zbawiony tutaj. Właściciel nadal musi opublikować ten katalog na węźłku."
+    },
+    "directory": {
+      "identity": "Tożsamość {{id}}",
+      "version": "Wersja katalogowa {{version}}",
+      "devices": "Urządzenia: {{devices}}",
+      "host": "Hostowane przez węzeł {{node}}",
+      "stale": "Ten katalog wygasł.",
+      "noDevices": "Żadne urządzenie nie może otwierać plików dla tej tożsamości.",
+      "nodeDevices": "Węzły, które mogą również otworzyć te pliki: {{devices}}"
+    },
+    "resources": {
+      "title": "łu",
+      "path": "Trasy",
+      "empty": "Nic nie jest skonfigurowane.",
+      "enable": "Włącz",
+      "disable": "Wyłącz się",
+      "edit": "Zmień ustawienie",
+      "field": "Ustawienie",
+      "value": "Nowa wartość",
+      "apply": "Stoplikuj zmianę",
+      "applied": "Zastosowana zmiana."
+    },
+    "approvals": {
+      "title": "Wchyńnianie właściciela",
+      "waiting": "To wymaga zgody właściciela. Nic się nie zmienia, dopóki go nie podpiszą.",
+      "adopt": "Użyj zatwierdzone dostęp",
+      "cancelRequest": "Wniosek o wycofanie"
+    },
+    "kinds": {
+      "change": "Ustawianie zmiany",
+      "enrollment": "Rejestracja urządzeń",
+      "grant": "Nowy dostęp",
+      "invitation": "Zaproszenie"
+    },
+    "stages": {
+      "pending": "Czeka na właściciela",
+      "applied": "Zatwierdzony",
+      "denied": "Odmówione",
+      "cancelled": "Wycofany",
+      "expired": "Wygasł",
+      "failed": "Nieudane"
+    },
+    "protection": {
+      "personal": "End-to-end zaszyfrowany. Tylko zapisane urządzenia mogą to otworzyć.",
+      "service": "Zaszyfrowany tylko do węzła. Węzeł i jego operator mogą to przeczytać."
+    },
+    "files": {
+      "title": "Pliki",
+      "list": "Pokaż pliki",
+      "empty": "Brak plików w tej skrzynce pocztowej.",
+      "received": "Otrzymane {{date}}, {{size}}",
+      "details": "Szczegóły",
+      "sender": "Od {{id}}",
+      "save": "Zapisz",
+      "open": "Podgląd"
+    },
+    "send": {
+      "title": "Wyślij plik",
+      "to": "Skrzynka mailbox lub tożsamość odbiorcy",
+      "lookUp": "Sprawdź odbiorcę",
+      "via": "Zostanie dostarczone przez węzeł {{node}}",
+      "choose": "Wybierz plik i wślij",
+      "service": "Zamiast tego wyślij do serwisu",
+      "serviceHint": "Wybierz plik klucza publicznego usługi, a następnie plik do wysłania."
+    },
+    "transfers": {
+      "title": "Przelewy",
+      "upload": "Wysyłanie {{name}}",
+      "download": "Pobieranie {{name}}",
+      "progress": "{{done}} z {{total}}",
+      "resumed": "Łatwo z {{size}}",
+      "savedTo": "Zapisane do {{path}}",
+      "pause": "Pędzę",
+      "resume": "CV",
+      "remove": "Usuń",
+      "check": "Sprawdź dostaw"
+    },
+    "states": {
+      "queued": "Kolejka",
+      "running": "W toku",
+      "paused": "Zatrzymany",
+      "failed": "Nieudane",
+      "done": "Gotowe"
+    },
+    "delivery": {
+      "queued": "Czekam na twój węzeł",
+      "sending": "W drodze",
+      "delivered": "Dostarczone",
+      "unknown": "Status dostawy nieznany",
+      "refused": "Węzeł odbiorczy odmawia tego pliku ({{reason}})."
+    },
+    "media": {
+      "play": "Gra",
+      "pause": "Pauza odtwarzania",
+      "position": "pozycja odtwarzania",
+      "fetched": "Załadowany {{fetched}} z {{total}}",
+      "streamed": "Streamuje tylko te części, które grasz.",
+      "buffered": "Format ten ładuje się w całości przed jego otwarciem.",
+      "unsupported": "Brak podglądu dla tego pliku. Zapisz, żeby go otworzyć."
+    },
+    "path": {
+      "title": "- łącza i ścieżki",
+      "check": "Sprawdź ścieżkę",
+      "to": "Węzeł z siatki (opcjonalnie)",
+      "service": "Nazwa usługi",
+      "none": "Brak usług wspólnych na tym węzłu.",
+      "rtt": "{{ms}} ms podróż w obie strony",
+      "incomplete": "Można było obserwować tylko część tej ścieżki.",
+      "unusable": "Ta droga nie jest teraz użytelna.",
+      "protected": "Ruch jest szyfrowany od końca do końca.",
+      "idle": "Serwis nie działa.",
+      "relays": "Przekaźniki: {{relays}}",
+      "hops": "Przeskoki trasy: {{hops}}",
+      "unknownHops": "Niektóre przeskoki na tej ścieżce są nieznane."
+    },
+    "scopes": {
+      "local": "Na tym komputerze",
+      "remote": "Bezpośrednio do zdalnego węzła",
+      "relayed": "Przekaźny"
+    },
+    "legs": {
+      "application-data": "Aplikacja do węzła",
+      "headless-relay": "Przez węzeł przekaźnik",
+      "mesh": "Po drugiej sie"
+    },
+    "carriers": {
+      "ipc": "Połączenie lokalne",
+      "quic": "Szyfrowane połączenie sieciowe",
+      "mesh-link": "Bezpośredni link z siatki",
+      "mesh-route": "Trasa siatki wielochmiennej",
+      "unknown": "Nieznane połączenie"
+    },
+    "fast": {
+      "absent": "Brak szybkiej ścieżki",
+      "direct": "Bezpośredni szyb szyb",
+      "relayed": "Przekaźna szybka ścieżka"
+    },
+    "errors": {
+      "missing": "Komponent łącza kwantowe nie jest zainstalowany w tej kompilacji.",
+      "offline": "Węzeł nie jest osiągalny. Sprawdź, czy działa i spróbuj ponownie.",
+      "stopped": "Składnik łączy kwantowych zatrzymał się. Spróbuj jeszcze raz.",
+      "busy": "Zbyt wiele próśb na raz. Spróbuj ponownie za chwilę.",
+      "denied": "Twój dostęp na to nie pozwala.",
+      "revoked": "Właściciel cofnął ci dostęp.",
+      "expired": "To wygasło.",
+      "authentication": "Weryfikacja nie powiodła się. Może to nie być przeznaczone dla tego urządzenia, lub zostało zmienione.",
+      "invalid": "Żądanie to nie było ważne lub przedmiot nie został znaleziony.",
+      "conflict": "W międzyczasie to się zmieniło. Odśwież i spróbuj jeszcze raz.",
+      "approval-required": "Właściciel musi to zatwierdzić.",
+      "unsupported": "Ten węzeł tego nie potwierdza. Właściciel może być konieczne jego aktualizację lub włączenie.",
+      "unavailable": "Ta usługa nie jest teraz dostępna.",
+      "storage": "Nie można odczytać ani napisać pliku lokalnego.",
+      "too-large": "Ten plik jest zbyt duży.",
+      "bad-file": "Ten plik nie jest oczekiwanym plikiem łączy kwantowych.",
+      "not-enrolled": "To urządzenie nie jest jeszcze zapisane w tej tożsamości.",
+      "internal": "Coś poszło nie tak. Spróbuj jeszcze raz."
+    }
   }
 }
