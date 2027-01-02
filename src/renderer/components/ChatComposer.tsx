@@ -275,8 +275,6 @@ export interface ChatComposerProps {
    * (RRC slash commands handled by the panel).
    */
   onInterceptSend?: (text: string) => Promise<boolean>;
-  /** Count approaching/warn using UTF-8 wire bytes (RRC hub body limits). */
-  useWireByteCount?: boolean;
   /** Hide split/overMax chrome for this draft (RRC slash bypass). */
   shouldSuppressLimits?: (text: string) => boolean;
   /**
@@ -368,7 +366,6 @@ export function ChatComposer({
   actionSlot,
   className,
   onInterceptSend,
-  useWireByteCount = false,
   shouldSuppressLimits,
   mentionAdapter,
   composeSeed,
@@ -651,7 +648,6 @@ export function ChatComposer({
         replyToSenderName,
         replyKey,
         useKeyedReplies: meshcoreOpenWireCompat,
-        useWireByteCount,
         suppressLimits,
       }),
     [
@@ -663,7 +659,6 @@ export function ChatComposer({
       replyToSenderName,
       replyKey,
       meshcoreOpenWireCompat,
-      useWireByteCount,
       suppressLimits,
     ],
   );
@@ -1934,7 +1929,7 @@ export function ChatComposer({
 
   const showCounter = limitStatus.phase !== 'ok';
   const counterAtLimit =
-    limitStatus.phase === 'warn' && limitStatus.charCount >= limitStatus.bodyLimit;
+    limitStatus.phase === 'warn' && limitStatus.byteCount >= limitStatus.bodyLimit;
 
   const counterMainText = (() => {
     if (limitStatus.phase === 'overMax') {
@@ -1955,7 +1950,7 @@ export function ChatComposer({
       });
     }
     return t('chatPanel.composeLimit.approaching', {
-      count: limitStatus.charCount,
+      count: limitStatus.byteCount,
       limit: limitStatus.bodyLimit,
     });
   })();
@@ -2781,7 +2776,6 @@ export function ChatComposer({
           payloadLimit={payloadLimit}
           composerContext={composerContext}
           senderDisplayName={senderDisplayName}
-          useWireByteCount={useWireByteCount}
           initialFocusIndex={macroDialogFocus}
           onClose={closeMacroDialog}
         />

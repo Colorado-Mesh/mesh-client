@@ -230,7 +230,6 @@ describe('computeComposerLimitStatus', () => {
 
     const ok = computeComposerLimitStatus('a'.repeat(155), 'meshcom', {
       meshcomWireDest: '260',
-      useWireByteCount: true,
     });
     expect(ok.singleMessageLimit).toBe(155);
     expect(ok.phase).not.toBe('overMax');
@@ -238,7 +237,6 @@ describe('computeComposerLimitStatus', () => {
     // MeshCom allows up to 9 `[i/N]` parts (unlike MeshCore single-packet).
     const split = computeComposerLimitStatus('a'.repeat(156), 'meshcom', {
       meshcomWireDest: '260',
-      useWireByteCount: true,
     });
     expect(split.phase).toBe('split');
     expect(split.chunkCount).toBe(2);
@@ -285,6 +283,26 @@ describe('computeComposerLimitStatus', () => {
       });
       expect(status.bodyLimit).toBe(0);
     });
+  });
+
+  it.each([
+    ['meshtastic', MESHTASTIC_PAYLOAD_LIMIT],
+    ['meshcore', 160],
+    ['meshcom', MESHCOM_PAYLOAD_LIMIT],
+    ['reticulum', RETICULUM_LXMF_PAYLOAD_LIMIT],
+  ] as const)('counts %s text in the bytes of its limit', (protocol, limit) => {
+    // Two bytes per letter: half as many letters fill the limit.
+    const full = computeComposerLimitStatus('ü'.repeat(limit / 2), protocol, {
+      composerContext: 'dm',
+    });
+    expect(full.bodyLimit).toBe(limit);
+    expect(full.byteCount).toBe(limit);
+    expect(full.charCount).toBe(limit / 2);
+    expect(full.phase).toBe('warn');
+    const over = computeComposerLimitStatus('ü'.repeat(limit / 2) + 'a', protocol, {
+      composerContext: 'dm',
+    });
+    expect(over.phase).toBe(protocol === 'meshcore' ? 'overMax' : 'split');
   });
 
   it('returns overMax when text exceeds total max chars', () => {

@@ -43,7 +43,10 @@ export type ComposerWireContext = 'channel' | 'dm' | 'room';
 export type ComposerLimitPhase = 'ok' | 'warn' | 'split' | 'overMax';
 
 export interface ComposerLimitStatus {
+  /** Codepoints, for texts that say "characters". */
   charCount: number;
+  /** UTF-8 bytes, the unit of every limit: compare with `bodyLimit`. */
+  byteCount: number;
   /** Limit for the whole message; `splitChatMessage` takes the reply overhead off itself. */
   singleMessageLimit: number;
   /** What is left of `singleMessageLimit` for typed text after the reply overhead. */
@@ -187,11 +190,6 @@ export function computeComposerLimitStatus(
     replyToSenderName?: string;
     replyKey?: number;
     useKeyedReplies?: boolean;
-    /**
-     * When true, UI count / warn threshold use UTF-8 wire bytes (RRC hub body limits).
-     * Split/overMax already use wire bytes via `splitChatMessage`.
-     */
-    useWireByteCount?: boolean;
     /** When true, skip limit chrome (RRC slash commands that bypass multi-part send). */
     suppressLimits?: boolean;
     meshcomWireDest?: string;
@@ -213,9 +211,8 @@ export function computeComposerLimitStatus(
     useKeyedReplies: opts?.useKeyedReplies,
   });
   const trimmed = text.trim();
-  const charCount = opts?.useWireByteCount
-    ? countMessageWireBytes(trimmed)
-    : countMessageChars(trimmed);
+  const charCount = countMessageChars(trimmed);
+  const byteCount = countMessageWireBytes(trimmed);
   const bodyLimit = Math.max(0, singleMessageLimit - wireOverheadFirstChunk);
   const showThreshold = Math.floor(bodyLimit * 0.8);
   const totalMaxChars = computeComposerTotalMaxChars(
@@ -227,6 +224,7 @@ export function computeComposerLimitStatus(
   if (opts?.suppressLimits) {
     return {
       charCount,
+      byteCount,
       singleMessageLimit,
       bodyLimit,
       chunkCount: 1,
@@ -247,12 +245,13 @@ export function computeComposerLimitStatus(
   } else if (chunks.length > 0) {
     phase = 'split';
     chunkCount = chunks.length;
-  } else if (charCount >= showThreshold) {
+  } else if (byteCount >= showThreshold) {
     phase = 'warn';
   }
 
   return {
     charCount,
+    byteCount,
     singleMessageLimit,
     bodyLimit,
     chunkCount,

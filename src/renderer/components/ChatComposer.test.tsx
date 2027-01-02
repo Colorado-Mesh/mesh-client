@@ -1386,6 +1386,37 @@ describe('ChatComposer', () => {
     expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
   });
 
+  it('counts umlauts and emoji by their bytes, so a full message shows N / N', () => {
+    render(
+      <ChatComposer
+        protocol="meshcore"
+        viewKey="dm:2"
+        isConnected
+        isDmMode
+        composerContext="dm"
+        allowOutbox={false}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'ü'.repeat(78) + '😀' } });
+    expect(screen.getByText('160 / 160').className).toContain('text-orange-400');
+  });
+
+  it('counts characters where the split text says "characters"', () => {
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="ch:0"
+        isConnected
+        allowOutbox={false}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ü'.repeat(120) } });
+    expect(screen.getAllByText('120 characters · 2 messages').length).toBeGreaterThanOrEqual(1);
+  });
+
   it('shows split counter and send parts label when message exceeds limit', () => {
     render(
       <ChatComposer
@@ -2267,7 +2298,6 @@ describe('ChatComposer', () => {
         isConnected
         allowOutbox
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         onSendChunk={onSendChunk}
@@ -2312,7 +2342,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2375,7 +2404,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2424,7 +2452,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2478,7 +2505,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2542,7 +2568,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2603,7 +2628,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2657,7 +2681,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2718,7 +2741,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2772,7 +2794,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2831,7 +2852,6 @@ describe('ChatComposer', () => {
       allowOutbox: true,
       allowScheduledSend: true,
       payloadLimit: 50,
-      useWireByteCount: true,
       shouldSuppressLimits: () => false,
       queueOutbox,
       outboxRows: rows,
@@ -2941,7 +2961,6 @@ describe('ChatComposer', () => {
           isConnected
           allowOutbox={false}
           payloadLimit={50}
-          useWireByteCount
           shouldSuppressLimits={() => false}
           onInterceptSend={onInterceptSend}
           onSendChunk={onSendChunk}
@@ -2968,7 +2987,6 @@ describe('ChatComposer', () => {
           isConnected
           allowOutbox={false}
           payloadLimit={350}
-          useWireByteCount
           shouldSuppressLimits={() => true}
           onInterceptSend={onInterceptSend}
           onSendChunk={onSendChunk}
