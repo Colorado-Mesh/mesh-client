@@ -249,7 +249,7 @@ describe('retryRadioRemoveDeletedContacts', () => {
 
   it.each([
     { title: 'of another radio', list: () => listNow(OTHER_RADIO) },
-    { title: 'requested before the Remove', list: () => ({ radioId: RADIO, requestedAt: 0 }) },
+    { title: 'requested before the Remove', list: () => ({ ...listNow(), requestedAt: 0 }) },
   ])('still asks after a list without the contact $title', async ({ list }) => {
     removeInApp(deletedId, RADIO);
     const conn = radioThatRemoves();

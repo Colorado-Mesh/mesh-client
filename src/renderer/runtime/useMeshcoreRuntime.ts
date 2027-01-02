@@ -2301,6 +2301,7 @@ export function useMeshcoreRuntime() {
   const buildNodesFromContactsRef = useRef<
     | ((
         contacts: MeshCoreContactRaw[],
+        profileId: MeshProfileId | null,
         opts?: {
           self?: MeshCoreSelfInfo | null;
           myNodeId?: number;
@@ -3100,6 +3101,8 @@ export function useMeshcoreRuntime() {
   const buildNodesFromContacts = useCallback(
     async (
       contacts: MeshCoreContactRaw[],
+      /** The mesh profile that requested the list. */
+      profileId: MeshProfileId | null,
       opts?: {
         self?: MeshCoreSelfInfo | null;
         myNodeId?: number;
@@ -3119,7 +3122,6 @@ export function useMeshcoreRuntime() {
     ): Promise<Map<number, MeshNode>> => {
       // Bind the batch to this sync's profile now: teardown nulls the live ref mid-sync.
       const persistIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
-      const { activeProfileId } = getMeshProfileState();
       const prevSnap = opts?.previousNodes ?? new Map<number, MeshNode>();
       const nextNodes = new Map<number, MeshNode>();
       // Persisted hop counts from `nodes` are the source of truth across app restarts and
@@ -3156,7 +3158,7 @@ export function useMeshcoreRuntime() {
       for (const contact of contacts) {
         // Removed by the user, maybe while the saved hops were read.
         const nodeId = pubkeyToNodeId(contact.publicKey);
-        if (isMeshcoreLocallyDeletedContact(nodeId, activeProfileId)) continue;
+        if (isMeshcoreLocallyDeletedContact(nodeId, profileId)) continue;
         const { node, mergedAdvName, slicedPath } = buildMeshcoreContactNode(
           contact,
           prevSnap,
@@ -4322,7 +4324,7 @@ export function useMeshcoreRuntime() {
           previousNodesBaseline = meshcorePreviousNodesBaselineForBuild();
           newNodes = await awaitUnlessMeshcoreSetupCancelled(
             setupGen,
-            buildNodesFromContacts(contacts, {
+            buildNodesFromContacts(contacts, contactList.profileId, {
               self: info,
               myNodeId,
               previousNodes: previousNodesBaseline,
@@ -6887,7 +6889,7 @@ export function useMeshcoreRuntime() {
         setMeshcoreRadioContactsLoaded(true);
         setMeshcorePubKeyHexByNodeId(mergeMeshcorePubKeyHexFromContacts(contacts, selfInfo));
         const previousNodesBaseline = meshcorePreviousNodesBaselineForBuild();
-        const newNodes = await buildNodesFromContacts(contacts, {
+        const newNodes = await buildNodesFromContacts(contacts, contactList.profileId, {
           self: selfInfo,
           myNodeId: myNodeNumRef.current,
           previousNodes: previousNodesBaseline,
@@ -6961,7 +6963,7 @@ export function useMeshcoreRuntime() {
         );
         assertCurrent();
         const previousNodes = meshcorePreviousNodesBaselineForBuild();
-        const merged = await buildNodesFromContacts(contacts, {
+        const merged = await buildNodesFromContacts(contacts, contactList.profileId, {
           self: selfInfo,
           myNodeId: myNodeNumRef.current,
           previousNodes,

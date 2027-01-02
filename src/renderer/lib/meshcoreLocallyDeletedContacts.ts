@@ -37,10 +37,12 @@ interface RadioRemoves {
 
 const radioRemovesByStorageKey = new Map<string, RadioRemoves>();
 
-/** A complete contact list: from which radio, and when it was requested. */
+/** A contact list: from which radio, when it was requested, and for which mesh profile. */
 export interface MeshcoreContactListOrigin {
   radioId: number;
   requestedAt: number;
+  /** Another profile can be active when the list arrives. */
+  profileId: MeshProfileId | null;
 }
 
 /** Counts contact list requests and Removes, to see which of them came first. */
@@ -202,7 +204,7 @@ export function showMeshcoreLocallyDeletedContact(
 
 /** Call it right before a contact list is requested from a radio. */
 export function meshcoreContactListOrigin(radioId: number): MeshcoreContactListOrigin {
-  return { radioId, requestedAt: ++eventCount };
+  return { radioId, requestedAt: ++eventCount, profileId: activeProfileId() };
 }
 
 /** Call it right before a radio is asked to remove a contact. */

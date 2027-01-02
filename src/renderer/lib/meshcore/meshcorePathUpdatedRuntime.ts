@@ -1,3 +1,5 @@
+import type { MeshProfileId } from '@/shared/hobbyistGapsContracts';
+
 import {
   meshcoreContactRawFromDevice,
   retryRadioRemoveDeletedContacts,
@@ -69,6 +71,7 @@ export interface MeshcoreContactsRebuildDeps {
   conn: MeshCoreConnection;
   buildNodesFromContacts: (
     contacts: MeshCoreContactRaw[],
+    profileId: MeshProfileId | null,
     opts?: {
       self?: MeshCoreSelfInfo | null;
       myNodeId?: number;
@@ -104,7 +107,7 @@ export async function rebuildMeshcoreContactsAfterPathUpdated(
     const contactsRaw = await getMeshcoreContacts(deps.conn);
     const contacts = await retryRadioRemoveDeletedContacts(deps.conn, contactsRaw, list);
     deps.onContacts(contacts);
-    const newNodes = await deps.buildNodesFromContacts(contacts, {
+    const newNodes = await deps.buildNodesFromContacts(contacts, list.profileId, {
       self: deps.self,
       myNodeId: deps.myNodeId,
       previousNodes: deps.previousNodes,

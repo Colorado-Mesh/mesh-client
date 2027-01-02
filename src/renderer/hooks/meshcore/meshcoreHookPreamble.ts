@@ -58,7 +58,6 @@ import {
   minimalMeshcoreChatNode,
   pubkeyToNodeId,
 } from '../../lib/meshcoreUtils';
-import { getMeshProfileState } from '../../lib/meshProfiles/meshProfileStore';
 import {
   effectiveMessageTimestampMs,
   mergeMeshcoreLastHeardFromAdvert,
@@ -1342,21 +1341,21 @@ export async function retryRadioRemoveDeletedContacts(
   contactsRaw: MeshCoreContactRaw[],
   list: MeshcoreContactListOrigin,
 ): Promise<MeshCoreContactRaw[]> {
-  const { activeProfileId } = getMeshProfileState();
+  const { radioId, profileId } = list;
   const kept: MeshCoreContactRaw[] = [];
   for (const c of contactsRaw.map(meshcoreContactRawFromDevice)) {
     const id = pubkeyToNodeId(c.publicKey);
-    const check = checkListedMeshcoreContact(id, list, activeProfileId);
+    const check = checkListedMeshcoreContact(id, list, profileId);
     if (check === 'stale') continue;
     if (check === 'remove') {
       try {
-        await removeMeshcoreContactFromRadio(conn, c.publicKey, list.radioId, activeProfileId);
+        await removeMeshcoreContactFromRadio(conn, c.publicKey, radioId, profileId);
         console.debug(
           `[meshcore] retry removeContact: dropped tombstoned contact 0x${id.toString(16)}`,
         );
         // It was heard again and is shown, but after the Remove the app only got its key.
-        if (!isMeshcoreLocallyDeletedContact(id, activeProfileId)) {
-          await saveRemovedMeshcoreContact(c, activeProfileId);
+        if (!isMeshcoreLocallyDeletedContact(id, profileId)) {
+          await saveRemovedMeshcoreContact(c, profileId);
         }
         continue;
       } catch (e) {
@@ -1366,10 +1365,10 @@ export async function retryRadioRemoveDeletedContacts(
         );
       }
     } else {
-      showMeshcoreLocallyDeletedContact(id, activeProfileId);
+      showMeshcoreLocallyDeletedContact(id, profileId);
     }
     kept.push(c);
   }
-  finishMeshcoreContactList(list, isCompleteMeshcoreContactList(contactsRaw), activeProfileId);
+  finishMeshcoreContactList(list, isCompleteMeshcoreContactList(contactsRaw), profileId);
   return kept;
 }

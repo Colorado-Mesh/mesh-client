@@ -17,7 +17,11 @@ import i18n from '../lib/i18n';
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { resetMeshcoreColdStoreHydratedForTests } from '../lib/meshcoreColdStoreHydration';
 import {
+  checkListedMeshcoreContact,
   isMeshcoreLocallyDeletedContact,
+  markMeshcoreLocallyDeletedContact,
+  meshcoreContactListOrigin,
+  requestMeshcoreRadioRemove,
   resetMeshcoreLocallyDeletedContactsForTests,
 } from '../lib/meshcoreLocallyDeletedContacts';
 import { pubkeyToNodeId } from '../lib/meshcoreUtils';
@@ -704,5 +708,27 @@ describe('a contact that the user removes', () => {
     await sync();
 
     expect(rows.rows.get(HILL)?.on_radio).toBe(1);
+  });
+
+  it.each(syncs)('in another profile is left alone by $way of this one', async ({ sync }) => {
+    openProfile('travel');
+    markMeshcoreLocallyDeletedContact(HILL);
+    requestMeshcoreRadioRemove(HILL);
+    openProfile('home');
+    const radio = new Radio(key(0x01), hill(), valley());
+    await connect(radio);
+    vi.spyOn(radio, 'getContacts').mockImplementationOnce(() => {
+      // The other profile is opened while the list is on its way.
+      setMeshProfileState({ activeProfileId: 'travel' });
+      return Promise.resolve([...radio.contacts]);
+    });
+
+    await sync();
+
+    expect(radio.removeRequests).toEqual([]);
+    expect(rows.rows.get(HILL)?.on_radio).toBe(1);
+    expect(isMeshcoreLocallyDeletedContact(HILL, 'travel')).toBe(true);
+    const nextRadio = meshcoreContactListOrigin(pubkeyToNodeId(key(0x02)));
+    expect(checkListedMeshcoreContact(HILL, nextRadio, 'travel')).toBe('remove');
   });
 });
