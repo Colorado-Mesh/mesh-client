@@ -241,7 +241,7 @@ The client deduplicates overlapping RF and MQTT hears within **5 minutes** (cros
 
 ## MeshCore: Trace Route or Ping trace times out
 
-**Cause**: Nodes you only **hear** on the mesh; but that do **not** have **your** node in **their** contact list; are sometimes called foreign or one-way contacts. MeshCore firmware may not answer **Trace Route** (node detail) or **Ping trace** (Repeaters panel) for those peers, so the app waits until the trace/ping timeout with no TraceData response. You may see **Trace route timed out** in the node detail modal or an error toast from **Ping trace**.
+**Cause**: Nodes you only **hear** on the mesh; but that do **not** have **your** node in **their** contact list; are sometimes called foreign or one-way contacts. MeshCore firmware may not answer **Trace Route** (node detail) or **Ping trace** (Repeaters panel) for those peers, so the app waits until the trace/ping timeout with no TraceData response. You may see **Request timed out** in the node detail modal or an error toast from **Ping trace**. Node detail shows **Tracing...** until the trace ends, which can take more than two minutes when the radio does not confirm the sends.
 
 **Parallel pings**: MeshCore does **not** allow parallel traceroutes on one radio. mesh-client queues them, but two back-to-back pings can take up to **56s** each (including 0-hop direct-retry). **Status/Neighbors/Telemetry** use receipt-derived waits (capped at 60s) and wait for the active trace (TraceData) and same-node ping wrapper to finish first. Prefer **one ping at a time** when troubleshooting. See [meshcore-meshtastic-parity.md — Serialized traceroutes](meshcore-meshtastic-parity.md#serialized-traceroutes-protocol-requirement).
 
