@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { isMeshtasticSendCutOff } from '@/renderer/lib/meshtastic/meshtasticApplyErrorMessage';
 import { isValidXmodemRemoteFilename } from '@/renderer/lib/meshtastic/xmodemFilename';
 import type { ConfigTargetContext } from '@/renderer/lib/types';
 
@@ -60,6 +61,7 @@ export function RadioXmodemSection({
                   addToast(t('radioPanel.xmodemUploadSuccess', { name: 'file' }), 'success');
                 })
                 .catch((err: unknown) => {
+                  if (isMeshtasticSendCutOff(err)) return;
                   addToast(
                     t('radioPanel.xmodemFailed', {
                       message: err instanceof Error ? err.message : String(err),
@@ -93,6 +95,7 @@ export function RadioXmodemSection({
                   addToast(t('radioPanel.xmodemDownloadSuccess', { name }), 'success');
                 })
                 .catch((err: unknown) => {
+                  if (isMeshtasticSendCutOff(err)) return;
                   addToast(
                     t('radioPanel.xmodemFailed', {
                       message: err instanceof Error ? err.message : String(err),

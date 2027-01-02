@@ -12,6 +12,7 @@ import {
   meshcoreIsUsableTraceStoredPath,
   meshcoreOutboundRelaysFromInboundRfPath,
   meshcoreRadioContactPathLenSaysMultiHop,
+  type MeshcoreResolvedTraceOutPath,
   meshcoreShouldAbortMultiHopPingNoRoute,
   meshcoreStoredPathLooksLikeFullPubKey,
   meshcoreSynthesizeMultiHopTracePath,
@@ -20,8 +21,11 @@ import {
   meshcoreTraceDirectRetryEligible,
   meshcoreTraceOutboundFromStoredPath,
   meshcoreTraceOutboundLegOfRoundTrip,
+  meshcoreTracePingHeldRoute,
   meshcoreTracePingHopsAway,
   meshcoreTracePingTriesDirectFirst,
+  meshcoreTraceRouteLearnedByRadio,
+  meshcoreTraceRouteWithoutLastRelay,
   meshcoreTraceStoredPathFromOutbound,
   meshcoreTraceZeroHopStoredPath,
   planMeshcoreRepeaterTraceRoute,
@@ -339,6 +343,64 @@ describe('meshcoreTracePingHopsAway', () => {
         }),
       ).toBe(0);
     }
+  });
+});
+
+describe('meshcoreTracePingHeldRoute', () => {
+  const pubKey = new Uint8Array(32).fill(0x5a);
+  pubKey.set([0x07, 0xc3, 0x13, 0x44]);
+  const base = {
+    displayedHopsAway: undefined,
+    historyRoute: null,
+    storedPath: undefined,
+    pubKey,
+    hashSizeBytes: 2 as const,
+  };
+  const route = [0x57, 0xa1, 0x21, 0xb2];
+
+  it('takes the history route with its own hop count, whatever the app shows', () => {
+    for (const displayedHopsAway of [undefined, 0, 1, 3]) {
+      expect(
+        meshcoreTracePingHeldRoute({
+          ...base,
+          displayedHopsAway,
+          historyRoute: { pathBytes: route, hopCount: 2 },
+        }),
+      ).toEqual({ path: Uint8Array.from(route), hopCount: 2 });
+    }
+  });
+
+  it('skips a history record that is not a route over relays', () => {
+    for (const historyRoute of [
+      { pathBytes: route, hopCount: 0 },
+      { pathBytes: route, hopCount: 3 },
+      // The destination's own prefix: a direct reply saved with a wrong hop count.
+      { pathBytes: [0x07, 0xc3], hopCount: 1 },
+    ]) {
+      expect(meshcoreTracePingHeldRoute({ ...base, historyRoute })).toBeUndefined();
+    }
+  });
+
+  it('counts whole hashes left in the path buffer', () => {
+    const storedPath = Uint8Array.from(route);
+    for (const displayedHopsAway of [undefined, 0, 2, 3]) {
+      expect(meshcoreTracePingHeldRoute({ ...base, displayedHopsAway, storedPath })?.hopCount).toBe(
+        2,
+      );
+    }
+  });
+
+  it('leaves a path buffer alone that it cannot count', () => {
+    const storedPath = Uint8Array.from(route);
+    // Fewer displayed hops: the second hash may be from an older route.
+    expect(
+      meshcoreTracePingHeldRoute({ ...base, displayedHopsAway: 1, storedPath }),
+    ).toBeUndefined();
+    expect(
+      meshcoreTracePingHeldRoute({ ...base, storedPath: storedPath.slice(0, 3) }),
+    ).toBeUndefined();
+    expect(meshcoreTracePingHeldRoute({ ...base, storedPath: pubKey.slice(0, 2) })).toBeUndefined();
+    expect(meshcoreTracePingHeldRoute({ ...base, hashSizeBytes: 1, storedPath })).toBeUndefined();
   });
 });
 
@@ -804,6 +866,81 @@ describe('resolveMeshcoreTraceOutPathSeed', () => {
     expect(resolved.autoReturn).toBe(true);
     expect(resolved.outboundPath).toEqual(new Uint8Array([0x57, 0xaa]));
     expect(resolved.outPath).toEqual(new Uint8Array([0x57, 0xaa, 0x07, 0xbb, 0x57, 0xaa]));
+  });
+});
+
+describe('meshcoreTraceRouteWithoutLastRelay', () => {
+  const dest = makePubKey(0x07);
+  const route: MeshcoreResolvedTraceOutPath = {
+    outPath: Uint8Array.of(0x57, 0x07, 0x57),
+    outboundPath: Uint8Array.of(0x57),
+    hashSizeBytes: 1,
+    storedPath: Uint8Array.of(0x57, 0x07),
+    composed: false,
+    autoReturn: true,
+  };
+
+  it('has nothing to try after a guessed route', () => {
+    expect(meshcoreTraceRouteWithoutLastRelay(route, dest, 1, false)).toEqual({
+      outPath: dest,
+      outboundPath: new Uint8Array(0),
+      hashSizeBytes: 1,
+      storedPath: undefined,
+      composed: false,
+      autoReturn: false,
+    });
+    expect(
+      meshcoreTraceRouteWithoutLastRelay({ ...route, composed: true }, dest, 1, false),
+    ).toBeUndefined();
+  });
+
+  it('has nothing to try after a zero-hop trace with the full key', () => {
+    const direct = { outPath: dest, outboundPath: dest, storedPath: dest };
+    expect(
+      meshcoreTraceRouteWithoutLastRelay(
+        { ...direct, hashSizeBytes: 1, composed: false, autoReturn: false },
+        dest,
+        1,
+        false,
+      ),
+    ).toBeUndefined();
+  });
+});
+
+describe('meshcoreTraceRouteLearnedByRadio', () => {
+  const pubKey = makePubKey(0x07);
+  const relays = [0x57, 0x21];
+  // The same two bytes are one relay with a 2-byte hash or two relays with 1-byte hashes.
+  const oneRelay = { radioContactPathLen: 0x41, hopsAway: 1, storedPath: Uint8Array.from(relays) };
+  const twoRelays = {
+    radioContactPathLen: 0x02,
+    hopsAway: 2,
+    storedPath: Uint8Array.of(...relays, 0x07),
+  };
+
+  const seedOver = (route: typeof oneRelay) => ({
+    tracePlan: planMeshcoreRepeaterTraceRoute({ ...route, pubKey }),
+    pubKey,
+    hopsAway: route.hopsAway,
+    nodeId: 7,
+    nodes: new Map<number, { hops_away?: number }>(),
+    pubKeyByNodeId: new Map<number, Uint8Array>(),
+    pathByNodeId: new Map<number, Uint8Array>(),
+  });
+
+  it.each([
+    { title: 'two relays after one relay', failed: oneRelay, learned: twoRelays },
+    { title: 'one relay after two relays', failed: twoRelays, learned: oneRelay },
+  ])('tries $title with the same bytes', ({ failed, learned }) => {
+    const seed = seedOver(failed);
+    const failedRoute = resolveMeshcoreTraceOutPathSeed(seed);
+    const learn = ({ storedPath, radioContactPathLen }: typeof oneRelay) =>
+      meshcoreTraceRouteLearnedByRadio(seed, storedPath, radioContactPathLen, [failedRoute]);
+
+    expect(learn(failed)).toBeUndefined();
+    const route = learn(learned);
+    expect(Array.from(route?.outboundPath ?? [])).toEqual(relays);
+    expect(route).toEqual(resolveMeshcoreTraceOutPathSeed(seedOver(learned)));
   });
 });
 

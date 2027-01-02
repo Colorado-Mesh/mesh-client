@@ -783,6 +783,8 @@ export function useMeshtasticRuntime() {
   const [postConfigureSilence] = useState(createMeshtasticPostConfigureSilenceTracker);
   const watchdogRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const reconnectAttemptRef = useRef<number>(0);
+  /** Attempts of this reconnect before the radio last finished its setup. */
+  const earlierReconnectAttemptsRef = useRef<number>(0);
   const connectionParamsRef = useRef<{
     type: ConnectionType;
     httpAddress?: string;
@@ -1594,13 +1596,25 @@ export function useMeshtasticRuntime() {
           const device = deviceRef.current;
           if (!device) throw new Error('no device for post-wake probe');
           // Active ToRadio round-trip — configure-completion alone must not clear untrusted.
-          await device.heartbeat();
+          // Any packet counts as the answer, because nothing arrives through a dead port. The
+          // promise of the library is no answer: it can stay open for 60 s on a healthy radio.
+          await new Promise<void>((resolve, reject) => {
+            device.events.onFromRadio.one(() => {
+              resolve();
+            });
+            device.getMetadata(myNodeNumRef.current).catch(reject);
+          });
         },
         {
           isCurrent: () => reconnectGenerationRef.current === probeGeneration,
         },
       ).then((result) => {
         if (result === 'failed' && reconnectGenerationRef.current === probeGeneration) {
+          // Its setup does not count as finished, or the app would open a deaf port again for ever.
+          if (isReconnectingRef.current) {
+            reconnectAttemptRef.current += earlierReconnectAttemptsRef.current;
+            earlierReconnectAttemptsRef.current = 0;
+          }
           handleConnectionLostRef.current();
         }
       });
@@ -2636,6 +2650,13 @@ export function useMeshtasticRuntime() {
       virtualNodeIdRef,
       touchLastData,
       postConfigureSilence,
+      // A radio that finishes its setup gets all attempts again. The waits still grow until a link
+      // has held for about a minute: only then does the attempt that opened it end, because
+      // configure() waits 60 s.
+      onSetupFinished: () => {
+        earlierReconnectAttemptsRef.current += reconnectAttemptRef.current;
+        reconnectAttemptRef.current = 0;
+      },
       applyOwnNodeBatteryFromDeviceMetrics,
       getNodeName,
       updateNodes,
@@ -2787,6 +2808,7 @@ export function useMeshtasticRuntime() {
         console.warn('mcL1343 [useMeshtasticRuntime] Connection lost — initiating reconnect');
       }
       isReconnectingRef.current = true;
+      earlierReconnectAttemptsRef.current = 0;
     } else if (afterNobleYieldRelease) {
       console.debug(
         '[useMeshtasticRuntime] Noble BLE yield released during reconnect — restarting reconnect cycle',
@@ -2900,6 +2922,7 @@ export function useMeshtasticRuntime() {
           reconnectAttemptRef.current = v;
         },
       },
+      earlierAttempts: () => earlierReconnectAttemptsRef.current,
       deferredReconnect: {
         get: () => meshtasticDeferredReconnectRef.current,
         set: (v) => {
@@ -3009,6 +3032,7 @@ export function useMeshtasticRuntime() {
               }));
               isReconnectingRef.current = true;
               reconnectAttemptRef.current = 0;
+              earlierReconnectAttemptsRef.current = 0;
               // Re-enter through the controller after markExhausted (idle → owner).
               const linkLost = meshtasticRfReconnectRef.current.onLinkLost();
               reconnectGenerationRef.current += 1;
@@ -3102,7 +3126,7 @@ export function useMeshtasticRuntime() {
         // Success — configure() completed; force UI out of Connecting even if DeviceConfigured
         // status events were missed under dual-radio BLE load.
         console.debug(
-          `[useMeshtasticRuntime] Reconnect succeeded on attempt ${reconnectAttemptRef.current}`,
+          `[useMeshtasticRuntime] Reconnect succeeded on attempt ${meshtasticRfReconnectRef.current.attempt}`,
         );
         if (params.type === 'serial' && connectionParamsRef.current) {
           connectionParamsRef.current.serialPort = getSerialPortFromMeshTransport(device.transport);
@@ -3145,7 +3169,7 @@ export function useMeshtasticRuntime() {
         // the now-abandoned device until something else happens to tear them down.
         cleanupSubscriptions();
         console.warn(
-          `mcL1346 [useMeshtasticRuntime] Reconnect attempt ${reconnectAttemptRef.current} failed:` +
+          `mcL1346 [useMeshtasticRuntime] Reconnect attempt ${meshtasticRfReconnectRef.current.attempt} failed:` +
             ' ' +
             errLikeToLogString(err),
         );
@@ -3473,6 +3497,9 @@ export function useMeshtasticRuntime() {
     // The link was lost, and a reconnect has opened the radio again since.
     if (deviceRef.current) return;
     bleConnectInProgressRef.current = false;
+    // A disconnect by the user shows it itself, after it has let go of the identity. Node number 0
+    // before that keeps MQTT from taking over the identity, and the first text is refused.
+    if (meshtasticExplicitDisconnectRef.current) return;
     setState((s) => ({ ...s, status: 'disconnected', myNodeNum: 0, connectionType: null }));
   }, []);
 
@@ -3963,8 +3990,15 @@ export function useMeshtasticRuntime() {
   const handleTransportStatus = useCallback(
     (event: StatusUpdateEvent) => {
       const { tempId, transport, status, finalPacketId, error } = event;
-      const identityId = resolveMeshtasticStoreIdentityId();
       const tempIdStr = String(tempId);
+      const storeKeyNow = resolveMeshtasticOutboundStoreKey(tempId, tempIdStr);
+      const { messages: histories } = useMessageStore.getState();
+      const activeId = resolveMeshtasticStoreIdentityId();
+      // The user can have left the mesh profile of the message since.
+      const identityId =
+        [activeId, ...Object.keys(histories)].find((id) =>
+          Object.hasOwn(histories[id] ?? {}, storeKeyNow),
+        ) ?? activeId;
 
       const applyDeviceTransportAck = (): void => {
         const resolvedPid =
@@ -6027,6 +6061,8 @@ export function useMeshtasticRuntime() {
       finalizeDriverDisconnect,
       latchExplicitDisconnect,
       clearExplicitDisconnectLatch,
+      hasRadio: () => deviceRef.current != null,
+      isReconnecting: () => isReconnectingRef.current,
       connectAutomatic,
       sendChatMessage: sendMessage,
     });

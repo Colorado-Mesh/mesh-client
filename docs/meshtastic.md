@@ -126,7 +126,7 @@ Open a DM from **Nodes** (node detail → **Message**) or from a channel message
 | **Queued**              | Composed while disconnected; sent when the radio connects (durable outbox survives restart).                |
 | **Sending…**            | Handed to the radio.                                                                                        |
 | **Delivered**           | A delivery ACK came back.                                                                                   |
-| **no ACK** / **Failed** | No acknowledgement arrived. The message may still have been sent; no other node in range may have answered. |
+| **no ACK** / **Failed** | No acknowledgement came: no other node answered or the link to the radio closed. It may still have arrived. |
 | **Blocked**             | No encryption key available for the peer.                                                                   |
 
 - **Automatic resend**: a failed message is resent up to 3 times (after 15 seconds, 1 minute, then 3 minutes). The bubble shows a **Retrying (n/max)** countdown with **Cancel retry**.

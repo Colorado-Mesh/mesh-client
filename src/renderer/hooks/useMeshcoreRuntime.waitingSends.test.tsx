@@ -4,7 +4,16 @@
  */
 import { Connection } from '@liamcottle/meshcore.js';
 import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from 'vitest';
 
 import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 
@@ -341,6 +350,13 @@ describe('a MeshCore command that waits for its TCP link', () => {
   let spies: MockInstance[];
   let runtime: { current: ReturnType<typeof useMeshcoreRuntime> };
   let unmount: (() => void) | undefined;
+
+  beforeAll(async () => {
+    // A mesh profile switch loads them late. That takes real time, which the fake clock does not
+    // wait for, and the switch of the next test waits for it.
+    await import('../lib/meshcoreMqttConnect');
+    await import('../lib/meshcoreMqttFeeds');
+  });
 
   beforeEach(() => {
     resetMeshcoreRuntimeElectronMocks();

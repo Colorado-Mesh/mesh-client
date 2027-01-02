@@ -36,7 +36,10 @@ import type {
   MeshcoreRegionDiscoveryProgress,
   MeshcoreRegionDiscoveryRun,
 } from '@/renderer/lib/meshcoreRegionDiscovery';
-import { formatMeshtasticModuleApplyError } from '@/renderer/lib/meshtastic/meshtasticApplyErrorMessage';
+import {
+  formatMeshtasticModuleApplyError,
+  isMeshtasticSendCutOff,
+} from '@/renderer/lib/meshtastic/meshtasticApplyErrorMessage';
 import { clearMeshtasticClientNotification } from '@/renderer/lib/meshtastic/meshtasticClientNotification';
 import {
   mergeMeshtasticConfigApplyValue,
@@ -3519,6 +3522,7 @@ export default function RadioPanel({
                       'mcL0525 [RadioPanel] send position to device failed ' +
                         errLikeToLogString(err),
                     );
+                    if (isMeshtasticSendCutOff(err)) return;
                     addToast(
                       capabilities?.hasCompanionContactManagementConfig
                         ? t('radioPanel.meshcoreGpsFailed', {
