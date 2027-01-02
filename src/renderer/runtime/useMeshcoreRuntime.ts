@@ -4320,9 +4320,12 @@ export function useMeshcoreRuntime() {
             }
           }
           assertInitConnStillLive();
+          // At app start the mesh profiles can still be loading when the list is requested.
+          const profileId = contactList.profileId ?? getMeshProfileState().activeProfileId;
           const contacts = await retryRadioRemoveDeletedContacts(conn, contactsRaw, {
             ...contactList,
             radioId: myNodeId,
+            profileId,
           });
           assertInitConnStillLive();
           initOnRadioContactCount = contacts.length;
@@ -4332,7 +4335,7 @@ export function useMeshcoreRuntime() {
           previousNodesBaseline = meshcorePreviousNodesBaselineForBuild();
           newNodes = await awaitUnlessMeshcoreSetupCancelled(
             setupGen,
-            buildNodesFromContacts(contacts, contactList.profileId, {
+            buildNodesFromContacts(contacts, profileId, {
               self: info,
               myNodeId,
               previousNodes: previousNodesBaseline,

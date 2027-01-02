@@ -756,6 +756,24 @@ describe('a contact that the user removes', () => {
     expect(rows.rows.get(HILL)?.on_radio).toBe(1);
   });
 
+  it('at home stays on the radio of a profile that is loaded while it connects', async () => {
+    markMeshcoreLocallyDeletedContact(HILL);
+    requestMeshcoreRadioRemove(HILL);
+    setMeshProfileState({ activeProfileId: null });
+    const radio = new Radio(key(0x01), hill(), valley());
+    vi.spyOn(radio, 'getContacts').mockImplementationOnce(() => {
+      setMeshProfileState({ activeProfileId: 'travel' });
+      return Promise.resolve([...radio.contacts]);
+    });
+
+    await connect(radio);
+
+    expect(radio.removeRequests).toEqual([]);
+    expect(rows.rows.get(HILL)?.on_radio).toBe(1);
+    const nextRadio = meshcoreContactListOrigin(pubkeyToNodeId(key(0x02)));
+    expect(checkListedMeshcoreContact(HILL, nextRadio, 'home')).toBe('remove');
+  });
+
   it.each(syncs)('in another profile is left alone by $way of this one', async ({ sync }) => {
     openProfile('travel');
     markMeshcoreLocallyDeletedContact(HILL);

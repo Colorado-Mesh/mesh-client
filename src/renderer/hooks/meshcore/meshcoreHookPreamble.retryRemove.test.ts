@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MeshCoreContactRaw } from '../../lib/meshcore/meshcoreHookTypes';
 import { getMeshcoreContacts } from '../../lib/meshcore/meshcoreInitContacts';
 import {
+  checkListedMeshcoreContact,
   clearMeshcoreLocallyDeletedContact,
   isMeshcoreLocallyDeletedContact,
   markMeshcoreLocallyDeletedContact,
@@ -258,6 +259,19 @@ describe('retryRadioRemoveDeletedContacts', () => {
     await retryRadioRemoveDeletedContacts(conn, [deleted], listNow());
 
     expect(conn.removeContact).toHaveBeenCalledTimes(1);
+  });
+
+  it('is done for the profile of the list, not for the one that is open now', async () => {
+    setMeshProfileState({ activeProfileId: 'home' });
+    removeInApp(deletedId, RADIO);
+    const list = listNow();
+    setMeshProfileState({ activeProfileId: 'travel' });
+
+    const conn = radioThatRemoves();
+    await retryRadioRemoveDeletedContacts(conn, [deleted], list);
+
+    expect(conn.removeContact).toHaveBeenCalledTimes(1);
+    expect(checkListedMeshcoreContact(deletedId, listNow(), 'home')).toBe('keep');
   });
 
   describe('while a radio is asked to remove a contact', () => {
