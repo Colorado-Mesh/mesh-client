@@ -20,6 +20,10 @@ export async function openMeshCoreTransport(
     blePeripheralId?: string;
     host?: string;
     portSignature?: string | null;
+    /** See `TransportParams`. */
+    reopen?: boolean;
+    /** See `TransportParams`. */
+    retry?: boolean;
     /** OpenHop user-TX reopen: skip ConnectionDriver discoverSelf so user RPC is first. */
     skipDiscoverSelf?: boolean;
   },
@@ -28,6 +32,8 @@ export async function openMeshCoreTransport(
     peripheralId: opts.blePeripheralId,
     host: opts.host,
     portSignature: opts.portSignature ?? undefined,
+    reopen: opts.reopen,
+    retry: opts.retry,
   });
   const { identityId, transportId } = await connectionDriver.connect('meshcore', params, {
     skipDiscoverSelf: opts.skipDiscoverSelf === true,

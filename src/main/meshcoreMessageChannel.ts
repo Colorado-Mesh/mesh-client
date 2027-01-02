@@ -75,6 +75,75 @@ export interface MeshcoreMessageRowParams {
   received_at?: number | null;
 }
 
+/** What a later save of the same message changes in its row. */
+const MESHCORE_MESSAGE_RESAVE_SQL =
+  "identity_id = CASE WHEN identity_id = '' THEN @identity_id ELSE identity_id END, " +
+  'sender_name = COALESCE(@sender_name, sender_name), ' +
+  'local_order = COALESCE(local_order, @local_order), ' +
+  'status = CASE ' +
+  "WHEN @status IN ('acked', 'failed') THEN @status " +
+  "WHEN status = 'acked' THEN status " +
+  'ELSE @status END, ' +
+  'packet_id = COALESCE(@packet_id, packet_id), ' +
+  'emoji = COALESCE(@emoji, emoji), ' +
+  'reply_id = COALESCE(@reply_id, reply_id), ' +
+  'to_node = COALESCE(@to_node, to_node), ' +
+  'received_via = COALESCE(@received_via, received_via), ' +
+  'rx_packet_fingerprint = COALESCE(@rx_packet_fingerprint, rx_packet_fingerprint), ' +
+  'reply_preview_text = COALESCE(@reply_preview_text, reply_preview_text), ' +
+  'reply_preview_sender = COALESCE(@reply_preview_sender, reply_preview_sender), ' +
+  'rx_hops = COALESCE(@rx_hops, rx_hops), ' +
+  'rx_path_hash_bytes = COALESCE(@rx_path_hash_bytes, rx_path_hash_bytes), ' +
+  'room_server_id = COALESCE(@room_server_id, room_server_id), ' +
+  'channel_key = COALESCE(channel_key, @channel_key), ' +
+  'meshcore_wire_text = COALESCE(@meshcore_wire_text, meshcore_wire_text), ' +
+  'received_at = COALESCE(received_at, @received_at)';
+
+/**
+ * A channel message that came over MQTT first gets the radio's time once the radio has it too. Chat
+ * keeps one message then, with its first receipt. Save into the row with that receipt, and move the
+ * reactions and replies that name it by its time. When the MQTT copy is saved last, the row keeps
+ * its time. Undefined when there is no such row.
+ */
+function resaveMeshcoreRowWithOtherTime(
+  db: NodeSqliteDB,
+  rowParams: MeshcoreMessageRowParams & { offline_identity_id: string },
+) {
+  const inChannel = `WHERE ${mtMcIdentityMatchSql()} AND ${MESHCORE_MESSAGE_CHANNEL_SQL} = @channel_idx AND`;
+  // The expression of idx_mc_msgs_identity_recv. Rows without a receipt have their time there.
+  const receipt = 'COALESCE(received_at, timestamp)';
+  const saved = db
+    .prepareOnce(
+      `SELECT id, timestamp, received_via FROM meshcore_messages ${inChannel} ${receipt} = @received_at ` +
+        // Chat also joins equal texts that were sent minutes apart. Those keep their own rows.
+        'AND received_at = @received_at AND ABS(timestamp - @timestamp) BETWEEN 1 AND 30000 ' +
+        'AND sender_id IS @sender_id AND to_node IS @to_node AND reply_id IS @reply_id AND payload = @payload',
+    )
+    .get<{ id: number; timestamp: number; received_via: string | null }>(rowParams);
+  if (!saved) return undefined;
+
+  const keepsTime = rowParams.received_via === 'mqtt' && saved.received_via !== 'mqtt';
+  // OR IGNORE: another row can have that time already, and an error would undo the whole batch.
+  const resaved = db
+    .prepareOnce(
+      `UPDATE OR IGNORE meshcore_messages SET ${MESHCORE_MESSAGE_RESAVE_SQL}, ` +
+        'timestamp = @timestamp WHERE id = @id',
+    )
+    .run({
+      ...rowParams,
+      id: saved.id,
+      ...(keepsTime ? { timestamp: saved.timestamp, received_via: 'both' } : {}),
+    });
+  if (resaved.changes === 0) return undefined;
+  // A message that still has the old time can be the one that they name.
+  db.prepareOnce(
+    `UPDATE meshcore_messages SET reply_id = @timestamp ${inChannel} ` +
+      'reply_id = @saved_timestamp AND NOT EXISTS ' +
+      `(SELECT 1 FROM meshcore_messages ${inChannel} timestamp = @saved_timestamp)`,
+  ).run({ ...rowParams, saved_timestamp: saved.timestamp });
+  return resaved;
+}
+
 export function persistMeshcoreMessage(db: NodeSqliteDB, params: MeshcoreMessageRowParams) {
   const hashBytes = Number(params.rx_path_hash_bytes);
   const identity_id = clampMtMcIdentityId(params.identity_id) || OFFLINE_MESHCORE_IDENTITY_ID;
@@ -87,6 +156,8 @@ export function persistMeshcoreMessage(db: NodeSqliteDB, params: MeshcoreMessage
     meshcore_wire_text: params.meshcore_wire_text ?? null,
     rx_path_hash_bytes: hashBytes === 1 || hashBytes === 2 || hashBytes === 3 ? hashBytes : null,
   };
+  const resaved = resaveMeshcoreRowWithOtherTime(db, rowParams);
+  if (resaved) return resaved;
   // idx_mc_msg_dedup is a partial UNIQUE index (sender_id IS NOT NULL); SQLite cannot
   // target it with INSERT ON CONFLICT(columns). Update by natural key, then insert.
   const senderId = rowParams.sender_id;
@@ -99,27 +170,8 @@ export function persistMeshcoreMessage(db: NodeSqliteDB, params: MeshcoreMessage
     const updated = db
       .prepareOnce(
         'UPDATE meshcore_messages SET ' +
-          "identity_id = CASE WHEN identity_id = '' THEN @identity_id ELSE identity_id END, " +
-          'sender_name = COALESCE(@sender_name, sender_name), ' +
-          'local_order = COALESCE(local_order, @local_order), ' +
-          'status = CASE ' +
-          "WHEN @status IN ('acked', 'failed') THEN @status " +
-          "WHEN status = 'acked' THEN status " +
-          'ELSE @status END, ' +
-          'packet_id = COALESCE(@packet_id, packet_id), ' +
-          'emoji = COALESCE(@emoji, emoji), ' +
-          'reply_id = COALESCE(@reply_id, reply_id), ' +
-          'to_node = COALESCE(@to_node, to_node), ' +
-          'received_via = COALESCE(@received_via, received_via), ' +
-          'rx_packet_fingerprint = COALESCE(@rx_packet_fingerprint, rx_packet_fingerprint), ' +
-          'reply_preview_text = COALESCE(@reply_preview_text, reply_preview_text), ' +
-          'reply_preview_sender = COALESCE(@reply_preview_sender, reply_preview_sender), ' +
-          'rx_hops = COALESCE(@rx_hops, rx_hops), ' +
-          'rx_path_hash_bytes = COALESCE(@rx_path_hash_bytes, rx_path_hash_bytes), ' +
-          'room_server_id = COALESCE(@room_server_id, room_server_id), ' +
-          'channel_key = COALESCE(channel_key, @channel_key), ' +
-          'meshcore_wire_text = COALESCE(@meshcore_wire_text, meshcore_wire_text), ' +
-          'received_at = COALESCE(received_at, @received_at) ' +
+          MESHCORE_MESSAGE_RESAVE_SQL +
+          ' ' +
           // A missing recipient may be repaired only on that same DM observation.
           `WHERE ${mtMcIdentityMatchSql()} AND (sender_id = @sender_id OR (@sender_id IS NULL AND sender_id IS NULL AND ${sameObservationSql})) ` +
           `AND (to_node IS @to_node OR (@channel_idx = -1 AND (to_node IS NULL OR to_node = 0) ` +

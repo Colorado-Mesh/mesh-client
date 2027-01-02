@@ -2689,6 +2689,8 @@
     "title": "Něco se pokazilo",
     "unexpectedError": "Došlo k neočekávané chybě",
     "tryAgain": "Zkuste to znovu",
+    "staleChunk": "Některé soubory aplikace se od otevření tohoto okna změnily. Načtením znovu načtete nejnovější verzi.",
+    "reloadApp": "Načíst aplikaci znovu",
     "persistHint": "Pokud problém přetrvává, zkuste přepnout na jinou kartu nebo restartovat aplikaci."
   },
   "firmwareStatus": {

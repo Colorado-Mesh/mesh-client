@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  areDifferentDevices,
   getPortSignature,
   isAmbiguousSerialPortMatchError,
   isSerialNoMatchError,
@@ -115,6 +116,76 @@ describe('serialPortSignature', () => {
       serialNumber: 'right-sn',
     });
     expect(selectGrantedSerialPort([wrong, right], null)).toBe(right);
+  });
+
+  describe('selectGrantedSerialPort for a caller that had a port', () => {
+    const usb = { usbVendorId: 4292, usbProductId: 60000 };
+    // Saved by another protocol, which opened its own radio since.
+    const other = mockPort({ portId: 'other', usbVendorId: 1, usbProductId: 2 });
+
+    beforeEach(() => {
+      localStorage.setItem(
+        LAST_SERIAL_PORT_SIGNATURE_KEY,
+        JSON.stringify({ usbVendorId: 1, usbProductId: 2 }),
+      );
+      vi.spyOn(console, 'debug').mockImplementation(() => {});
+    });
+
+    it('takes that port, also when another one has the same USB signature', () => {
+      const own = mockPort(usb);
+      expect(selectGrantedSerialPort([other, mockPort(usb), own], 'other', own)).toBe(own);
+    });
+
+    it('finds the device by its own id after it got a new port', () => {
+      const own = mockPort({ portId: 'own', ...usb });
+      const again = mockPort({ portId: 'own', ...usb });
+      const twin = mockPort({ portId: 'twin', ...usb });
+      expect(selectGrantedSerialPort([other, twin, again], 'other', own)).toBe(again);
+    });
+
+    it('finds the device by its own USB signature after it got a new port', () => {
+      const own = mockPort(usb);
+      const again = mockPort(usb);
+      expect(selectGrantedSerialPort([other, again], 'other', own)).toBe(again);
+    });
+
+    it('does not take the radio of the other protocol when its own one is away', () => {
+      const own = mockPort(usb);
+      expect(() => selectGrantedSerialPort([other], 'other', own)).toThrow(SERIAL_NO_MATCH_ERROR);
+    });
+  });
+
+  describe('areDifferentDevices', () => {
+    const makePort = (connected?: boolean) => Object.assign(mockPort({}), { connected });
+
+    it('is not known of a port and the one that it may have got after it was plugged in again', () => {
+      const old = makePort(false);
+      expect(areDifferentDevices(old, makePort(true))).toBe(false);
+      expect(areDifferentDevices(makePort(true), old)).toBe(false);
+      expect(areDifferentDevices(makePort(), makePort())).toBe(false);
+    });
+
+    it('stays true of two that were plugged in at the same time', () => {
+      const a = makePort(true);
+      const b = makePort(true);
+      expect(areDifferentDevices(a, b)).toBe(true);
+      a.connected = false;
+      expect(areDifferentDevices(a, b)).toBe(true);
+      expect(areDifferentDevices(b, a)).toBe(true);
+    });
+
+    it('is known of all ports that the app has seen in one list', () => {
+      const ports = [makePort(true), makePort(true), makePort(true)];
+      expect(() => selectGrantedSerialPort(ports)).toThrow();
+      for (const port of ports) port.connected = false;
+      expect(areDifferentDevices(ports[0], ports[2])).toBe(true);
+      expect(areDifferentDevices(ports[2], ports[1])).toBe(true);
+    });
+
+    it('is not true of a port and itself', () => {
+      const port = makePort(true);
+      expect(areDifferentDevices(port, port)).toBe(false);
+    });
   });
 
   it('getPortSignature includes serialNumber when present', () => {

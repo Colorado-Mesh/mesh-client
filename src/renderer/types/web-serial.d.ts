@@ -9,6 +9,8 @@ interface SerialOutputSignals {
 }
 
 interface SerialPort extends EventTarget {
+  /** Whether the device is plugged in. */
+  readonly connected?: boolean;
   readonly readable: ReadableStream<Uint8Array> | null;
   readonly writable: WritableStream<Uint8Array> | null;
   open(options: { baudRate: number }): Promise<void>;

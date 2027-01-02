@@ -30,6 +30,7 @@ vi.mock('../../serialPortClaim', () => ({
   withExclusiveSerialPortClaim: vi.fn(
     async (_protocol: string, _port: SerialPort, open: () => Promise<unknown>) => open(),
   ),
+  getLastClaimedSerialPort: vi.fn(() => null),
   logLoraSerialConnectedSnapshot: vi.fn(),
 }));
 
@@ -211,12 +212,13 @@ describe('createMeshCoreConnection serial', () => {
       },
     });
 
-    await reconnectMeshcoreSerial(portId);
+    await reconnectMeshcoreSerial(portId, { reopen: true });
 
     expect(withExclusiveSerialPortClaim).toHaveBeenCalledWith(
       'meshcore',
       port,
       expect.any(Function),
+      { reopen: true },
     );
     expect(closeSerialPortIfOpen).toHaveBeenCalledWith(port);
     expect(port.open).toHaveBeenCalledWith({ baudRate: 115200 });

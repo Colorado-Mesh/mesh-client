@@ -717,16 +717,20 @@ import {
 } from '../lib/serialPortAutoRediscovery';
 import {
   bindSerialClaimAttemptEpoch,
+  forgetLostSerialPort,
   getSerialOpenHold,
   releasePublishedSerialOpenHold,
 } from '../lib/serialPortClaim';
 import {
   escalateSerialReconnectExhaustion,
-  forgetGrantedSerialPortBestEffort,
   SERIAL_STALE_THRESHOLD_MS,
   SERIAL_WATCHDOG_INTERVAL_MS,
 } from '../lib/serialPortRecovery';
-import { LAST_SERIAL_PORT_KEY, persistSerialPortIdentity } from '../lib/serialPortSignature';
+import {
+  isSerialPortTakenError,
+  LAST_SERIAL_PORT_KEY,
+  persistSerialPortIdentity,
+} from '../lib/serialPortSignature';
 import { registerMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import { afterStartupDbPrune } from '../lib/startupDbPrune';
 import { getStoredMeshProtocol } from '../lib/storedMeshProtocol';
@@ -5132,12 +5136,9 @@ export function useMeshcoreRuntime() {
       meshcoreConnEventListenersTeardownRef.current = setupEventListeners(conn);
       await initConn(conn, setupGen, { driverIdentityId });
       if (type === 'serial') {
-        const serialPort =
-          meshcoreConnectionParamsRef.current?.serialPort ??
-          (conn as { port?: SerialPort }).port ??
-          null;
         if (meshcoreConnectionParamsRef.current) {
-          meshcoreConnectionParamsRef.current.serialPort = serialPort;
+          meshcoreConnectionParamsRef.current.serialPort =
+            getSerialPortFromMeshcoreConnection(conn);
         }
         startMeshcoreSerialWatchdog(conn);
         if (isSerialPostWakeUntrusted()) {
@@ -5491,6 +5492,7 @@ export function useMeshcoreRuntime() {
           serialRediscoveryStopRef.current = startSerialRediscovery({
             signature: captured.signature,
             portId: captured.portId,
+            lostPort: exhaustedSerialPort,
             onFound: (port) => {
               serialRediscoveryStopRef.current = null;
               if (
@@ -5524,7 +5526,7 @@ export function useMeshcoreRuntime() {
               }
             },
             onTimeout: () => {
-              void forgetGrantedSerialPortBestEffort(exhaustedSerialPort);
+              void forgetLostSerialPort('meshcore', exhaustedSerialPort);
             },
           });
         }
@@ -5553,6 +5555,7 @@ export function useMeshcoreRuntime() {
           host: params.rfType === 'tcp' ? (params.httpAddress ?? 'localhost') : undefined,
           portSignature:
             params.rfType === 'serial' ? (params.serialPortId ?? undefined) : undefined,
+          reopen: true,
         });
         const { driverIdentityId, transportId } = opened;
         if (isSuperseded()) {
@@ -5684,7 +5687,8 @@ export function useMeshcoreRuntime() {
         );
         meshcoreIsReconnectingRef.current = false;
         meshcoreDeferredReconnectRef.current = false;
-        meshcoreRfReconnectRef.current.endAttempt();
+        // Without this, the next lost link would count as part of this cycle and start nothing.
+        meshcoreRfReconnectRef.current.endAttempt({ keepReconnecting: false });
         return;
       }
       if (!meshcoreIsReconnectingRef.current || meshcoreExplicitDisconnectRef.current) {
@@ -6052,6 +6056,9 @@ export function useMeshcoreRuntime() {
     meshcoreReconnectGenerationRef.current += 1;
     meshcoreIsReconnectingRef.current = false;
     meshcoreRfReconnectRef.current.cancel();
+    // The recovery after the wake looks for the radio itself.
+    serialRediscoveryStopRef.current?.();
+    serialRediscoveryStopRef.current = null;
   }, []);
 
   const onPowerResume = useCallback(() => {
@@ -6072,6 +6079,9 @@ export function useMeshcoreRuntime() {
       beginSerialPostWakeUntrustedWindow();
     }
     console.debug('[useMeshcoreRuntime] power resume — resetting reconnect budget');
+    // Also one that has started since the sleep.
+    serialRediscoveryStopRef.current?.();
+    serialRediscoveryStopRef.current = null;
     meshcoreReconnectAttemptRef.current = 0;
     meshcoreReconnectGenerationRef.current += 1;
     meshcoreIsReconnectingRef.current = false;
@@ -6159,7 +6169,7 @@ export function useMeshcoreRuntime() {
           httpAddress: type === 'tcp' ? tcpHost : undefined,
           blePeripheralId: type === 'ble' ? (bleId ?? undefined) : undefined,
           serialPortId: type === 'serial' ? localStorage.getItem(LAST_SERIAL_PORT_KEY) : undefined,
-          serialPort: null,
+          serialPort: getSerialPortFromMeshcoreConnection(connRef.current),
         };
         if (bleIdentityOpts) {
           commitConnectedMeshcoreBleSuppression(bleIdentityOpts);
@@ -6274,9 +6284,10 @@ export function useMeshcoreRuntime() {
           : undefined;
         bindSerialClaimAttemptEpoch('meshcore', serialAttemptEpoch);
         let opened: Awaited<ReturnType<typeof openMeshCoreTransport>> | undefined;
-        const attachSerialSession = async () => {
+        const attachSerialSession = async (retry = false) => {
           opened = await openMeshCoreTransport('serial', {
             portSignature: lastSerialPortId,
+            retry,
           });
           // A newer connect superseded this open: release it without touching its params.
           if (
@@ -6299,7 +6310,7 @@ export function useMeshcoreRuntime() {
           meshcoreConnectionParamsRef.current = {
             rfType: 'serial',
             serialPortId: lastSerialPortId ?? localStorage.getItem(LAST_SERIAL_PORT_KEY),
-            serialPort: null,
+            serialPort: getSerialPortFromMeshcoreConnection(connRef.current),
           };
           clearMeshcoreBleMacSuppression();
           meshcoreExplicitDisconnectRef.current = false;
@@ -6332,7 +6343,12 @@ export function useMeshcoreRuntime() {
               throw firstErr;
             }
             opened = undefined;
-            await attachSerialSession();
+            try {
+              await attachSerialSession(true);
+            } catch (e: unknown) {
+              // catch-no-log-ok: the caller reports it, or the first one.
+              throw isSerialPortTakenError(e) ? firstErr : e;
+            }
           }
         } catch (err) {
           // A newer connect owns the session (state, connRef, listeners, params): this stale
@@ -12936,6 +12952,9 @@ export function useMeshcoreRuntime() {
       },
       onDisconnected: () => handleMeshcoreConnectionLostRef.current(),
       releaseHold: () => releaseSerialHoldRef.current(),
+      keepsLastPort: () =>
+        meshcoreConnectionParamsRef.current?.rfType === 'serial' &&
+        !meshcoreExplicitDisconnectRef.current,
     });
     return () => registerMeshcoreSerialDisconnectTarget(null);
   }, []);

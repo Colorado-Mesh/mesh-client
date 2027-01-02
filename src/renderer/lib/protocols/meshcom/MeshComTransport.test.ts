@@ -107,6 +107,9 @@ describe('MeshComTransport', () => {
       portSignature: 'port-1',
       allowPortPicker: false,
     });
+    expect(
+      transportParamsToMeshCom({ type: 'serial', portSignature: 'port-1', reopen: true }),
+    ).toEqual({ transport: 'serial', portSignature: 'port-1', reopen: true });
     expect(transportParamsToMeshCom({ type: 'ble', peripheralId: 'aa:bb' })).toEqual({
       transport: 'ble',
       peripheralId: 'aa:bb',
@@ -256,6 +259,7 @@ describe('MeshComTransport', () => {
         'meshcom',
         port,
         expect.any(Function),
+        { reopen: false },
       );
     });
     expect(closeMock).not.toHaveBeenCalled();
@@ -384,6 +388,21 @@ describe('MeshComTransport', () => {
     ).rejects.toThrow(MESHCOM_SERIAL_NEEDS_RESELECT);
     expect(requestPort).not.toHaveBeenCalled();
     warn.mockRestore();
+  });
+
+  it('a reconnect claims its port as one, so that it can be refused', async () => {
+    const port = mockSerialPort({ portId: 'meshcom-acm0', usbVendorId: 0x303a });
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: { requestPort: vi.fn(), getPorts: vi.fn().mockResolvedValue([port]) },
+    });
+    const params = { transport: 'serial', portSignature: 'meshcom-acm0' } as const;
+    const claim = vi.mocked(withExclusiveSerialPortClaim);
+
+    await (await createMeshComConnection({ ...params, reopen: true })).close();
+    expect(claim).toHaveBeenLastCalledWith('meshcom', port, expect.anything(), { reopen: true });
+    await (await createMeshComConnection(params)).close();
+    expect(claim).toHaveBeenLastCalledWith('meshcom', port, expect.anything(), { reopen: false });
   });
 
   it('serial matches MeshCom portId and ignores another granted device', async () => {

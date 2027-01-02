@@ -352,6 +352,24 @@ function removeMeshcoreAlternateStoreIds(
   return removed;
 }
 
+/** Reactions and replies name a channel message by its time, so they move with it. */
+function moveMeshcoreRepliesToTime(
+  identityId: IdentityId,
+  channel: number,
+  from: number,
+  to: number,
+): void {
+  const records = Object.values(useMessageStore.getState().messages[identityId] ?? {}).filter(
+    (record) => record.channelIndex === channel,
+  );
+  // A message that still has the old time can be the one that they name.
+  if (records.some((record) => record.timestamp === from)) return;
+  for (const record of records) {
+    if (record.replyTo !== String(from)) continue;
+    upsertMessage(identityId, { ...record, replyTo: String(to) });
+  }
+}
+
 function applyRoomPostDuplicateMerge(
   identityId: IdentityId,
   roomDup: ChatMessage,
@@ -534,6 +552,9 @@ function upsertMeshcoreMessageWithDedupInStore(
       existingMessage: crossDup,
       incomingMessage: msg,
     });
+    if (adoptChannelTimestamp) {
+      moveMeshcoreRepliesToTime(identityId, msg.channel, crossDup.timestamp, msg.timestamp);
+    }
     return { inserted: false, storeUpdated: true, message: merged, canonicalId };
   }
 
