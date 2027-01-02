@@ -1755,6 +1755,28 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
         expect(radio2.state).toBe('closed');
       },
     );
+
+    it.each([
+      ['meshtastic', 'meshcore'],
+      ['meshcore', 'meshtastic'],
+      ['meshtastic', 'meshcom'],
+      ['meshcore', 'meshcom'],
+    ] as const)(
+      'a click on the saved radio of %s, which the app gave up on, leaves the one of %s alone',
+      async (gone, other) => {
+        await connectTo(gone, radio1);
+        await connectTo(other, radio2);
+        granted.delete(radio1);
+        pullCable(radio1);
+        await runUntil(() => app.current[gone].state.serialNeedsReselect === true, 6_000);
+
+        const row = await automatic(gone, radio1.name);
+        await runUntil(() => row() !== 'pending');
+
+        expect(row()).toContain('failed');
+        expect(getSerialOpenHold(other)).toBe(radio2);
+      },
+    );
   });
 
   it.each([

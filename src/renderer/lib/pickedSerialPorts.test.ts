@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  forgetAmbiguousSerialPortSignature,
   loadPickedSerialPortSignature,
   notePickedPortId,
   PICKED_SERIAL_PORTS_KEY,
@@ -9,17 +10,23 @@ import {
   removePickedSerialPort,
   savePickedSerialPort,
 } from './pickedSerialPorts';
-import { persistSerialPortIdentity } from './serialPortSignature';
+import {
+  LAST_SERIAL_PORT_SIGNATURE_KEY,
+  persistSerialPortIdentity,
+  saveLastSerialPortSignature,
+} from './serialPortSignature';
+import type { MeshProtocol } from './types';
 
 const portOf = (model: number) =>
   ({ getInfo: () => ({ usbVendorId: 1, usbProductId: model }) }) as unknown as SerialPort;
 
-function pick(portId: string, model: number): void {
+function pick(portId: string, model: number, protocol: MeshProtocol = 'meshcore'): void {
   notePickedPortId(portId);
-  savePickedSerialPort(portOf(model));
+  savePickedSerialPort(protocol, portOf(model));
 }
 
-const savedModel = (portId?: string | null) => loadPickedSerialPortSignature(portId)?.usbProductId;
+const savedModel = (portId?: string | null, protocol: MeshProtocol = 'meshcore') =>
+  loadPickedSerialPortSignature(protocol, portId)?.usbProductId;
 
 describe('pickedSerialPorts', () => {
   beforeEach(() => {
@@ -60,7 +67,7 @@ describe('pickedSerialPorts', () => {
   it('does not save a port that the panel has not picked', () => {
     pick('a', 1);
     const saved = localStorage.getItem(PICKED_SERIAL_PORTS_KEY);
-    savePickedSerialPort(portOf(2));
+    savePickedSerialPort('meshcore', portOf(2));
 
     expect(localStorage.getItem(PICKED_SERIAL_PORTS_KEY)).toBe(saved);
   });
@@ -75,25 +82,77 @@ describe('pickedSerialPorts', () => {
     expect(savedModel('id 0')).toBeUndefined();
   });
 
-  it('forgets a removed id only', () => {
+  it('forgets a removed id of one protocol only', () => {
     pick('a', 1);
     pick('b', 2);
-    removePickedSerialPort('a');
+    pick('a', 1, 'meshtastic');
+    removePickedSerialPort('meshcore', 'a');
 
     expect([savedModel('a'), savedModel('b')]).toEqual([undefined, 2]);
+    expect(savedModel('a', 'meshtastic')).toBe(1);
+  });
+
+  describe('when the app gives up on the radio of a protocol', () => {
+    const ownKey = (protocol: MeshProtocol) => `${LAST_SERIAL_PORT_SIGNATURE_KEY}:${protocol}`;
+
+    beforeEach(() => {
+      pick('old', 1);
+      pick('a', 1);
+      pick('b', 2);
+      pick('c', 1, 'meshtastic');
+    });
+
+    it('forgets that radio if it can also be the one of another protocol', () => {
+      saveLastSerialPortSignature(portOf(1), 'meshcore');
+      saveLastSerialPortSignature(portOf(1), 'meshcom');
+      forgetAmbiguousSerialPortSignature('meshcore');
+
+      expect(localStorage.getItem(ownKey('meshcore'))).toBeNull();
+      expect([savedModel('old'), savedModel('a'), savedModel('b')]).toEqual([
+        undefined,
+        undefined,
+        2,
+      ]);
+    });
+
+    it('keeps what is saved for the other protocols', () => {
+      saveLastSerialPortSignature(portOf(1), 'meshcore');
+      saveLastSerialPortSignature(portOf(1), 'meshtastic');
+      forgetAmbiguousSerialPortSignature('meshcore');
+
+      expect(localStorage.getItem(ownKey('meshtastic'))).not.toBeNull();
+      expect(savedModel('c', 'meshtastic')).toBe(1);
+    });
+
+    it('keeps a radio that no other protocol has', () => {
+      saveLastSerialPortSignature(portOf(1), 'meshcore');
+      saveLastSerialPortSignature(portOf(3), 'meshcom');
+      forgetAmbiguousSerialPortSignature('meshcore');
+
+      expect(localStorage.getItem(ownKey('meshcore'))).not.toBeNull();
+      expect([savedModel('a'), savedModel('b')]).toEqual([1, 2]);
+    });
+
+    it('forgets a radio that has never answered the protocol too', () => {
+      saveLastSerialPortSignature(portOf(1), 'meshcom');
+      forgetAmbiguousSerialPortSignature('meshcore');
+
+      expect([savedModel('a'), savedModel('b')]).toEqual([undefined, 2]);
+    });
   });
 
   it.each([
     '{',
     'null',
     '5',
-    '{"portId":"a"}',
+    '{"protocol":"meshcore","portId":"a"}',
     '[null]',
-    '[{"portId":"a"}]',
-    '[{"signature":{"usbProductId":1}}]',
-    '[{"portId":"a","signature":null}]',
-    '[{"portId":"a","signature":"x"}]',
-    '[{"portId":"a","signature":{"usbProductId":1,"serialNumber":5}}]',
+    '[{"protocol":"meshcore","portId":"a"}]',
+    '[{"protocol":"meshcore","signature":{"usbProductId":1}}]',
+    '[{"portId":"a","signature":{"usbProductId":1}}]',
+    '[{"protocol":"meshcore","portId":"a","signature":null}]',
+    '[{"protocol":"meshcore","portId":"a","signature":"x"}]',
+    '[{"protocol":"meshcore","portId":"a","signature":{"usbProductId":1,"serialNumber":5}}]',
   ])('ignores the damaged value %s, and saves over it', (damaged) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     persistSerialPortIdentity(portOf(3));

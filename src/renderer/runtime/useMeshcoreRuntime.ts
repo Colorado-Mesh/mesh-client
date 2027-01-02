@@ -675,6 +675,7 @@ import {
 import { claimLegacyMtMcIdentity } from '../lib/offlineProtocolIdentities';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
+import { forgetAmbiguousSerialPortSignature } from '../lib/pickedSerialPorts';
 import {
   consumeProtocolSerialAutoConnectOpenGuard,
   getProtocolSerialRfAutoConnectEpoch,
@@ -731,11 +732,7 @@ import {
   SERIAL_STALE_THRESHOLD_MS,
   SERIAL_WATCHDOG_INTERVAL_MS,
 } from '../lib/serialPortRecovery';
-import {
-  forgetAmbiguousSerialPortSignature,
-  isSerialPortTakenError,
-  LAST_SERIAL_PORT_KEY,
-} from '../lib/serialPortSignature';
+import { isSerialPortTakenError, LAST_SERIAL_PORT_KEY } from '../lib/serialPortSignature';
 import { registerMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import { afterStartupDbPrune } from '../lib/startupDbPrune';
 import { getStoredMeshProtocol } from '../lib/storedMeshProtocol';

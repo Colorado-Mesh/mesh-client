@@ -1,5 +1,4 @@
-import { removeRendererStorageItem, setRendererStorageItem } from '@/renderer/lib/rendererStorage';
-import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
+import { setRendererStorageItem } from '@/renderer/lib/rendererStorage';
 
 import type { MeshProtocol } from './types';
 /**
@@ -130,19 +129,6 @@ export function loadLastSerialPortSignature(protocol?: MeshProtocol): SerialPort
     console.debug('[renderer/lib/serialPortSignature] catch:', e);
 
     return null;
-  }
-}
-
-/**
- * `protocol` gave up on its device. If another protocol has saved the same signature, a device that
- * fits can be the one of that protocol, so `protocol` does not look for its own any more.
- */
-export function forgetAmbiguousSerialPortSignature(protocol: MeshProtocol): void {
-  const savedFor = (p: MeshProtocol) =>
-    localStorage.getItem(`${LAST_SERIAL_PORT_SIGNATURE_KEY}:${p}`);
-  const others = REGISTERED_MESH_PROTOCOLS.filter((p) => p !== protocol);
-  if (others.some((p) => savedFor(p) === savedFor(protocol))) {
-    removeRendererStorageItem(`${LAST_SERIAL_PORT_SIGNATURE_KEY}:${protocol}`);
   }
 }
 

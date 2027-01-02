@@ -3655,8 +3655,8 @@ describe('ConnectionPanel saved device history', () => {
       expect(window.electronAPI.selectSerialPort).toHaveBeenLastCalledWith('port-1');
 
       const port = { getInfo: () => ({ usbProductId: 1 }) };
-      savePickedSerialPort(port as Parameters<typeof savePickedSerialPort>[0]);
-      expect(loadPickedSerialPortSignature('port-1')?.usbProductId).toBe(1);
+      savePickedSerialPort('meshtastic', port as Parameters<typeof savePickedSerialPort>[1]);
+      expect(loadPickedSerialPortSignature('meshtastic', 'port-1')?.usbProductId).toBe(1);
     },
   );
 

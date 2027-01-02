@@ -545,7 +545,7 @@ async function openSerialPort(port: SerialPort): Promise<Connection> {
 async function connectSerial(): Promise<Connection> {
   if (!navigator.serial?.requestPort) throw new Error('Web Serial API not available');
   const port = await navigator.serial.requestPort();
-  savePickedSerialPort(port);
+  savePickedSerialPort('meshcore', port);
   return withExclusiveSerialPortClaim('meshcore', port, async () => {
     await closeSerialPortIfOpen(port);
     saveOpenedSerialPort('meshcore', port);
@@ -573,7 +573,7 @@ export async function reconnectMeshcoreSerial(
       opts?.reopen ? getLastClaimedSerialPort('meshcore') : null,
       isByTheApp
         ? loadLastSerialPortSignature('meshcore')
-        : loadPickedSerialPortSignature(lastPortId),
+        : loadPickedSerialPortSignature('meshcore', lastPortId),
     );
   } catch (err) {
     if (isAmbiguousSerialPortMatchError(err)) {

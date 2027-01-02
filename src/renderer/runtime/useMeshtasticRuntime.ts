@@ -294,6 +294,7 @@ import { mergeMeshtasticTraceRouteIntoResultsMap } from '../lib/meshtasticTraceR
 import { consumeMqttUserDisconnect } from '../lib/mqttDisconnectIntent';
 import { publishOurPositionReference } from '../lib/ourPositionReference';
 import { parseStoredJson } from '../lib/parseStoredJson';
+import { forgetAmbiguousSerialPortSignature } from '../lib/pickedSerialPorts';
 import {
   consumeProtocolSerialAutoConnectOpenGuard,
   isProtocolRfAutoConnectCancelled,
@@ -335,11 +336,7 @@ import {
   SERIAL_DEAD_THRESHOLD_MS,
   SERIAL_STALE_THRESHOLD_MS,
 } from '../lib/serialPortRecovery';
-import {
-  forgetAmbiguousSerialPortSignature,
-  isSerialPortTakenError,
-  loadLastSerialPortId,
-} from '../lib/serialPortSignature';
+import { isSerialPortTakenError, loadLastSerialPortId } from '../lib/serialPortSignature';
 import { MAX_OUTBOUND_TEMP_ID_ENTRIES, setWithMaxSize } from '../lib/sessionMemoryCaps';
 import {
   clearMeshtasticOutboundTempId,

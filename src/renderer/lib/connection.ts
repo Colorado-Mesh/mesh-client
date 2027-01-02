@@ -277,7 +277,7 @@ export async function createConnection(
       let serialClaimAbandoned = false;
       serialApi.requestPort = async (options?: { filters?: unknown[] }) => {
         const p = await origRequestPort(options);
-        savePickedSerialPort(p);
+        savePickedSerialPort('meshtastic', p);
         startSerialOpenDeadline();
         capturedSerialPort.port = p;
         const end = await beginExclusiveSerialClaim('meshtastic');
@@ -474,7 +474,7 @@ export async function reconnectSerial(
       opts?.reopen ? getLastClaimedSerialPort('meshtastic') : null,
       isByTheApp
         ? loadLastSerialPortSignature('meshtastic')
-        : loadPickedSerialPortSignature(lastPortId),
+        : loadPickedSerialPortSignature('meshtastic', lastPortId),
     );
   } catch (err) {
     // Dual CP2105 (Standard + Enhanced) share VID/PID — open the picker instead of
