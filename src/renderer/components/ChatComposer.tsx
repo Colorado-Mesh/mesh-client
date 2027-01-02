@@ -1958,7 +1958,13 @@ export function ChatComposer({
     });
   })();
 
-  const counterLiveText = counterIsSentence ? counterMainText : undefined;
+  // Read out on change, so no text with the count in it: that changes with every key press.
+  const counterLiveText = (() => {
+    if (limitStatus.phase === 'split') {
+      return t('chatPanel.composeLimit.sendParts', { count: limitStatus.chunkCount });
+    }
+    return limitStatus.phase === 'overMax' ? counterMainText : undefined;
+  })();
 
   // One composer look for channels, DMs and rooms (Option B); the placeholder says where it goes.
   const textareaClass =

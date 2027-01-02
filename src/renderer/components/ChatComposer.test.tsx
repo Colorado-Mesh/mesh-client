@@ -1373,6 +1373,26 @@ describe('ChatComposer', () => {
     expect(screen.getByLabelText(notice).closest('.invisible')).toBeNull();
   });
 
+  it('announces a split text again only when the number of parts changes', () => {
+    const { container } = render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="ch:0"
+        isConnected
+        allowOutbox={false}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    const announcedAt = (chars: number) => {
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(chars) } });
+      return container.querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent;
+    };
+    const twoParts = announcedAt(300);
+    expect(twoParts).toBeTruthy();
+    expect(announcedAt(301)).toBe(twoParts);
+    expect(announcedAt(500)).not.toBe(twoParts);
+  });
+
   it('shows no counter for a large LXMF limit until it is near', () => {
     render(
       <ChatComposer
