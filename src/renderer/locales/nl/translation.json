@@ -2393,7 +2393,7 @@
       "meshCongestion": "Mesh-congestie",
       "hiddenTerminalRisk": "Verborgen terminalrisico",
       "loraCollisionCorruption": "LoRa-botsing of corruptie",
-      "externalInterference": "Externe interferentie",
+      "externalInterference": "Mogelijke externe storing",
       "widebandNoiseFloor": "Breedbandruisvloer",
       "fringeWeakCoverage": "Rand / zwakke dekking",
       "meshcoreActivityDetected": "MeshCore-activiteit gedetecteerd",
@@ -2412,7 +2412,7 @@
       "meshCongestion": "Overmatige redundante herhaling van dezelfde pakketten.",
       "hiddenTerminalRisk": "Hoge kanaalbelasting met verhoogde decoderingsfouten - gelijktijdige zenders horen elkaar mogelijk niet, waardoor het aantal botsingen op uw knooppunt toeneemt.",
       "loraCollisionCorruption": "Preambule gedetecteerd, maar CRC/decodering mislukt (meestal niet-Meshtastic LoRa-verkeer).",
-      "externalInterference": "Een zender in de buurt die het kanaal domineert: uw knooppunt trekt zich terug om botsingen te voorkomen.",
+      "externalInterference": "De externe node meldt een druk kanaal en zendt zelf weinig uit.",
       "widebandNoiseFloor": "Breedbandinterferentie (defecte elektronica, ruis op het elektriciteitsnet, enz.) waardoor de ruisvloer hoger wordt.",
       "fringeWeakCoverage": "Het knooppunt is te ver weg of slecht verbonden met de rest van de mesh.",
       "elevatedNoiseFloor": "Radiogeluidsvloer is {{noiseFloor}} dBm — verhoogde interferentie die het effectieve bereik vermindert.",
@@ -2478,8 +2478,8 @@
         "description": "Niet-Meshtastic LoRa of botsingen: directionele antenne- of kanaalplanning kan helpen."
       },
       "externalInterference": {
-        "title": "Identificeer dominante zender",
-        "description": "Een andere zender trekt zich terug van uw knooppunt: zoek en verzacht de bron of verplaats deze."
+        "title": "Controleer het kanaalgebruik rond de externe node",
+        "description": "Vergelijk recente metingen van nabijgelegen nodes. Met alleen deze gegevens is de zender niet te identificeren."
       },
       "widebandNoiseFloor": {
         "title": "Verminder bronnen van breedbandruis",

@@ -153,7 +153,7 @@ Blocking a noisy node uses the normal Meshtastic/MeshCore blocklist (stable `lor
 
 RF diagnostics analyze signal-layer data from radio telemetry. There are two categories: **Connected Node** (your directly attached device, using LocalStats telemetry) and **Remote Nodes** (other mesh nodes, observed from their telemetry packets).
 
-RF rows expire after **1 hour** (fixed, not configurable).
+RF rows expire after **1 hour** (fixed, not configurable). For remote telemetry, the Detected column uses the last contact time as an estimate because individual metrics have no timestamp. Repeating the analysis does not reset the clock. Nodes with no known contact time or no contact in the past hour are excluded from remote RF analysis.
 
 ---
 
@@ -678,7 +678,7 @@ SNR-based findings (`Wideband Noise Floor`, `Fringe`) are only emitted when `snr
 
 **Trigger:** `channel_utilization > 25%` and `air_util_tx < 5%` on a remote node.
 
-**Mechanism:** Same CSMA backoff pattern as the connected-node "Utilization vs. TX" finding, but observed on a remote node via its `DeviceMetrics` telemetry. The remote node's radio is sensing a busy channel and reducing its own transmissions.
+**Interpretation:** The remote node reports a busy channel while using little airtime itself. Both measurements must be present. Ordinary mesh traffic can also produce this pattern. The readings alone cannot identify a transmitter or confirm interference at either radio.
 
 **Telemetry path:** The remote node reports `channel_utilization` and `air_util_tx` in its `NodeInfo` packet; your connected device receives this and forwards it to the app via the mesh. Because this is a remote observation, causes are specific to that node's physical location, not your environment.
 

@@ -2391,7 +2391,7 @@
       "meshCongestion": "メッシュの混雑",
       "hiddenTerminalRisk": "隠れターミナルのリスク",
       "loraCollisionCorruption": "LoRa の衝突または破損",
-      "externalInterference": "外部干渉",
+      "externalInterference": "外部干渉の可能性",
       "widebandNoiseFloor": "広帯域ノイズフロア",
       "fringeWeakCoverage": "フリンジ / カバー力が弱い",
       "meshcoreActivityDetected": "MeshCore アクティビティが検出されました",
@@ -2410,7 +2410,7 @@
       "meshCongestion": "同じパケットの過度の冗長な繰り返し。",
       "hiddenTerminalRisk": "デコード失敗の増加による高いチャネル負荷 - 同時送信機が相互に受信できない可能性があり、ノードでの衝突が増加します。",
       "loraCollisionCorruption": "プリアンブルは検出されましたが、CRC/デコードに失敗しました (ほとんどの場合、非Meshtastic LoRa トラフィック)。",
-      "externalInterference": "近くの送信機がチャネルを支配している - ノードは衝突を避けるために後退します。",
+      "externalInterference": "リモートノードの報告では、チャネルの使用率は高いものの、自身の送信時間は短くなっています。",
       "widebandNoiseFloor": "広帯域干渉 (電子機器の故障、電力線ノイズなど) によりノイズ フロアが上昇します。",
       "fringeWeakCoverage": "ノードが遠すぎるか、メッシュの残りの部分との接続が不十分です。",
       "elevatedNoiseFloor": "ラジオノイズフロアは{{noiseFloor}} dBm — 有効範囲を低下させる高レベルの干渉。",
@@ -2476,8 +2476,8 @@
         "description": "非Meshtastic LoRa または衝突 - 指向性アンテナまたはチャネル計画が役立つ場合があります。"
       },
       "externalInterference": {
-        "title": "主要な送信機を特定する",
-        "description": "別の送信機がノードから後退しています。送信元を見つけて軽減するか、再配置します。"
+        "title": "リモートノード周辺のチャネル使用状況を確認",
+        "description": "周辺ノードの最近の測定値を比較してください。これらの値だけでは送信機を特定できません。"
       },
       "widebandNoiseFloor": {
         "title": "広帯域ノイズ源を低減する",

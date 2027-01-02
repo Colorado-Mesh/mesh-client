@@ -2706,7 +2706,7 @@
       "meshCongestion": "Mesh Congestion",
       "hiddenTerminalRisk": "Hidden Terminal Risk",
       "loraCollisionCorruption": "LoRa Collision or Corruption",
-      "externalInterference": "External Interference",
+      "externalInterference": "Possible external interference",
       "widebandNoiseFloor": "Wideband Noise Floor",
       "fringeWeakCoverage": "Fringe / Weak Coverage",
       "meshcoreActivityDetected": "MeshCore Activity Detected",
@@ -2725,7 +2725,7 @@
       "meshCongestion": "Excessive redundant repeating of the same packets.",
       "hiddenTerminalRisk": "High channel load with elevated decode failures — concurrent transmitters may not hear each other, increasing collisions at your node.",
       "loraCollisionCorruption": "Preamble detected but CRC/decode failed (most often non-Meshtastic LoRa traffic).",
-      "externalInterference": "Nearby transmitter dominating the channel — your node backs off to avoid collisions.",
+      "externalInterference": "The remote node reports a busy channel and little airtime of its own.",
       "widebandNoiseFloor": "Broadband interference (faulty electronics, power-line noise, etc.) elevating the noise floor.",
       "fringeWeakCoverage": "Node is too far away or poorly connected to the rest of the mesh.",
       "elevatedNoiseFloor": "Radio noise floor is {{noiseFloor}} dBm — elevated interference reducing effective range.",
@@ -2791,8 +2791,8 @@
         "description": "Non-Meshtastic LoRa or collisions — directional antenna or channel planning may help."
       },
       "externalInterference": {
-        "title": "Identify dominant transmitter",
-        "description": "Another transmitter is backing off your node — find and mitigate the source or relocate."
+        "title": "Check channel use near the remote node",
+        "description": "Compare recent readings from nearby nodes. These metrics alone cannot identify a transmitter."
       },
       "widebandNoiseFloor": {
         "title": "Reduce broadband noise sources",

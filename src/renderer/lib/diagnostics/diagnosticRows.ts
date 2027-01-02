@@ -9,7 +9,7 @@ import type {
 } from '../types';
 import { nodeAnomalyToRoutingRow, rfRowId, routingRowToNodeAnomaly } from '../types';
 import { isReticulumDiagnosticRow } from './ReticulumDiagnosticEngine';
-import type { RFDiagnosis } from './RFDiagnosticEngine';
+import type { RemoteRfSnapshot, RFDiagnosis } from './RFDiagnosticEngine';
 
 /** Foreign LoRa RF row conditions — preserved when replacing telemetry-driven RF rows per node. */
 export const FOREIGN_LORA_RF_CONDITIONS = new Set([
@@ -33,8 +33,7 @@ export function filterRetiredRfDiagnosticRows(rows: DiagnosticRow[]): Diagnostic
 
 /** Align with hop/CU history windows in diagnosticsStore. */
 export const DEFAULT_ROUTING_DIAGNOSTIC_MAX_AGE_MS = 24 * MS_PER_HOUR;
-/** RF findings are telemetry snapshots — shorter TTL reduces stale Mesh Congestion etc. */
-export const DEFAULT_RF_DIAGNOSTIC_MAX_AGE_MS = MS_PER_HOUR;
+export { DEFAULT_RF_DIAGNOSTIC_MAX_AGE_MS } from './RFDiagnosticEngine';
 
 /**
  * Scope diagnostic rows to the active protocol tab.
@@ -107,8 +106,11 @@ export function meshHasRoutingAnomaliesFromRows(rows: DiagnosticRow[]): boolean 
   return false;
 }
 
-function rfDiagnosesToRows(nodeId: number, findings: RFDiagnosis[]): RfDiagnosticRow[] {
-  const now = Date.now();
+function rfDiagnosesToRows(
+  nodeId: number,
+  findings: RFDiagnosis[],
+  detectedAt = Date.now(),
+): RfDiagnosticRow[] {
   return findings.map((f) => ({
     kind: 'rf' as const,
     id: rfRowId(nodeId, f.condition),
@@ -116,7 +118,7 @@ function rfDiagnosesToRows(nodeId: number, findings: RFDiagnosis[]): RfDiagnosti
     condition: f.condition,
     cause: f.cause,
     severity: f.severity,
-    detectedAt: now,
+    detectedAt,
     isLastHop: f.isLastHop,
     causeI18n: f.causeI18n,
   }));
@@ -159,18 +161,18 @@ export function replaceRfRowsForNode(
  */
 export function replaceRfRowsForNodes(
   current: DiagnosticRow[],
-  findingsByNode: ReadonlyMap<number, RFDiagnosis[] | null>,
+  findingsByNode: ReadonlyMap<number, RemoteRfSnapshot | null>,
   preserveRestoredRf: boolean,
 ): DiagnosticRow[] {
   if (findingsByNode.size === 0) return current;
   const replaceNodeIds = new Set<number>();
   const appended: RfDiagnosticRow[] = [];
-  for (const [nodeId, findings] of findingsByNode) {
-    if (findings && findings.length > 0) {
-      replaceNodeIds.add(nodeId);
-      appended.push(...rfDiagnosesToRows(nodeId, findings));
-    } else if (!preserveRestoredRf) {
-      replaceNodeIds.add(nodeId);
+  for (const [nodeId, snapshot] of findingsByNode) {
+    // Preserve restored rows during hydration only for nodes with recent contact.
+    if (preserveRestoredRf && snapshot && !snapshot.findings?.length) continue;
+    replaceNodeIds.add(nodeId);
+    if (snapshot?.findings?.length) {
+      appended.push(...rfDiagnosesToRows(nodeId, snapshot.findings, snapshot.detectedAt));
     }
   }
   if (replaceNodeIds.size === 0) return current;

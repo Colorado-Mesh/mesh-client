@@ -1,5 +1,6 @@
-import { MS_PER_MINUTE } from '@/shared/timeConstants';
+import { MS_PER_HOUR, MS_PER_MINUTE, MS_PER_SECOND } from '@/shared/timeConstants';
 
+import { LAST_HEARD_MAX_FUTURE_SKEW_SEC, normalizeLastHeardMs } from '../nodeStatus';
 import type { ProtocolCapabilities } from '../radio/BaseRadioProvider';
 import { isPlausibleNoiseFloorDbm } from '../rfNoiseFloor';
 import { MAX_MESH_ENTITY_CAP, setWithMaxSize } from '../sessionMemoryCaps';
@@ -263,6 +264,26 @@ export function supportsNodeRfDiagnosticFindings(
   return false;
 }
 
+export const DEFAULT_RF_DIAGNOSTIC_MAX_AGE_MS = MS_PER_HOUR;
+
+export interface RemoteRfSnapshot {
+  detectedAt: number;
+  findings: RFDiagnosis[] | null;
+}
+
+/** Last contact bounds the age of cached metrics, which have no separate sample time. */
+export function diagnoseRemoteRfSnapshot(
+  node: MeshNode,
+  context?: OtherNodeDiagnosticContext,
+): RemoteRfSnapshot | null {
+  const now = Date.now();
+  const lastHeard = normalizeLastHeardMs(node.last_heard);
+  if (lastHeard > now + LAST_HEARD_MAX_FUTURE_SKEW_SEC * MS_PER_SECOND) return null;
+  const detectedAt = Math.min(lastHeard, now);
+  if (detectedAt <= 0 || now - detectedAt >= DEFAULT_RF_DIAGNOSTIC_MAX_AGE_MS) return null;
+  return { detectedAt, findings: diagnoseOtherNode(node, context) };
+}
+
 /**
  * Diagnose another node using observed telemetry (channel_utilization, air_util_tx, snr).
  * Returns null if no telemetry is available for the node.
@@ -289,16 +310,14 @@ export function diagnoseOtherNode(
 
   if (hasCuData) {
     const cu = cuValue ?? 0;
-    const tx = txValue ?? 0;
     const snrMeaningful = snrMeaningfulForNodeDiagnostics(node, context?.capabilities);
     const snr = node.snr;
     const snrFinite = typeof snr === 'number' && Number.isFinite(snr);
 
-    if (cu > HIGH_CU && tx < LOW_TX) {
+    if (cu > HIGH_CU && txValue !== null && txValue < LOW_TX) {
       findings.push({
         condition: 'External Interference',
-        cause:
-          'Nearby transmitter dominating the channel — your node backs off to avoid collisions.',
+        cause: 'The remote node reports a busy channel and little airtime of its own.',
         severity: 'warning',
         causeI18n: { key: 'diagnosticsPanel.rfCause.externalInterference' },
       });

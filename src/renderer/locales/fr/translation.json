@@ -2393,7 +2393,7 @@
       "meshCongestion": "Congestion du maillage",
       "hiddenTerminalRisk": "Terminal caché",
       "loraCollisionCorruption": "Collision ou corruption LoRa",
-      "externalInterference": "ingérence extérieure",
+      "externalInterference": "Interférence externe possible",
       "widebandNoiseFloor": "Plancher de bruit à large bande",
       "fringeWeakCoverage": "Fringe /Couverture faible",
       "meshcoreActivityDetected": "Activité MeshCore détectée",
@@ -2412,7 +2412,7 @@
       "meshCongestion": "Répétition redondante excessive des mêmes paquets.",
       "hiddenTerminalRisk": "Charge de canal élevée avec des pannes de décodage élevées — les émetteurs simultanés peuvent ne pas s'entendre, ce qui augmente les collisions au niveau de votre nœud.",
       "loraCollisionCorruption": "Préambule détecté mais CRC/décodage échoué (le plus souvent trafic LoRa non-Meshtastic).",
-      "externalInterference": "Émetteur à proximité dominant le canal — votre nœud recule pour éviter les collisions.",
+      "externalInterference": "Le nœud distant signale un canal très occupé alors qu’il émet peu.",
       "widebandNoiseFloor": "Interférence à large bande (électronique défectueuse, bruit de ligne électrique, etc.) élevant le plancher de bruit.",
       "fringeWeakCoverage": "Le nœud est trop éloigné ou mal connecté au reste du maillage.",
       "elevatedNoiseFloor": "Le plancher de bruit radio est de {{noiseFloor}} dBm — interférence élevée réduisant la portée effective.",
@@ -2478,8 +2478,8 @@
         "description": "LoRa non Meshtastic ou collisions — une antenne directionnelle ou une planification des canaux peut aider."
       },
       "externalInterference": {
-        "title": "Identifier l'émetteur dominant",
-        "description": "Un autre émetteur recule de votre nœud — trouvez et atténuez la source ou déménagez."
+        "title": "Vérifier l’utilisation du canal près du nœud distant",
+        "description": "Comparez les mesures récentes des nœuds voisins. Ces données seules ne permettent pas d’identifier un émetteur."
       },
       "widebandNoiseFloor": {
         "title": "Réduire les sources de bruit à large bande",

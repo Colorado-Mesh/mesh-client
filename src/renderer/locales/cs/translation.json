@@ -2421,7 +2421,7 @@
       "meshCongestion": "Přetížení sítě",
       "hiddenTerminalRisk": "Skryté terminální riziko",
       "loraCollisionCorruption": "LoRa kolize nebo korupce",
-      "externalInterference": "Vnější rušení",
+      "externalInterference": "Možné vnější rušení",
       "widebandNoiseFloor": "Širokopásmová hluková podlaha",
       "fringeWeakCoverage": "Fringe / Slabé krytí",
       "meshcoreActivityDetected": "Byla zjištěna aktivita MeshCore",
@@ -2440,7 +2440,7 @@
       "meshCongestion": "Nadměrné nadbytečné opakování stejných paketů.",
       "hiddenTerminalRisk": "Vysoké zatížení kanálu se zvýšenými chybami dekódování – souběžné vysílače se nemusí navzájem slyšet, což zvyšuje kolize ve vašem uzlu.",
       "loraCollisionCorruption": "Preambule byla zjištěna, ale CRC/dekódování se nezdařilo (nejčastěji non-Meshtastic LoRa provoz).",
-      "externalInterference": "Blízký vysílač dominující kanálu – váš uzel ustoupí, aby se vyhnul kolizím.",
+      "externalInterference": "Vzdálený uzel hlásí vysoké vytížení kanálu, ale sám vysílá málo.",
       "widebandNoiseFloor": "Širokopásmové rušení (vadná elektronika, šum ve vedení atd.) zvyšující hladinu hluku.",
       "fringeWeakCoverage": "Uzel je příliš daleko nebo je špatně připojen ke zbytku sítě.",
       "elevatedNoiseFloor": "Podlaha rádiového šumu je {{noiseFloor}} dBm — zvýšený efektivní rozsah snížení rušení.",
@@ -2504,8 +2504,8 @@
         "description": "Non-Meshtastic LoRa nebo kolize — může pomoci plánování směrové antény nebo kanálu."
       },
       "externalInterference": {
-        "title": "Identifikujte dominantní vysílač",
-        "description": "Jiný vysílač couvá z vašeho uzlu – najděte a zmírněte zdroj nebo jej přemístěte."
+        "title": "Zkontrolujte využití kanálu v okolí vzdáleného uzlu",
+        "description": "Porovnejte nedávná měření okolních uzlů. Samotné tyto údaje nestačí k určení vysílače."
       },
       "widebandNoiseFloor": {
         "title": "Snižte širokopásmové zdroje hluku",

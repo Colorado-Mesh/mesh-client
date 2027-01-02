@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_SETTINGS_STORAGE_KEY } from '../lib/appSettingsStorage';
 import { MESHCORE_NOISY_PORTS } from '../lib/diagnostics/RoutingDiagnosticEngine';
 import {
+  MESHCOM_CAPABILITIES,
   MESHCORE_CAPABILITIES,
   MESHTASTIC_CAPABILITIES,
   RETICULUM_CAPABILITIES,
@@ -252,6 +253,61 @@ describe('diagnosticsStore analysis timers', () => {
       ),
     ).toBe(true);
     expect(state.diagnosticRowsRestoredAt).toBeNull();
+  });
+
+  it.each([MESHTASTIC_CAPABILITIES, MESHCORE_CAPABILITIES, MESHCOM_CAPABILITIES])(
+    'ages remote RF warnings from last contact across repeated analyses ($protocol)',
+    (capabilities) => {
+      const store = useDiagnosticsStore.getState();
+      const heard = Math.floor(Date.now() / 1000) - 3500;
+      const remote = {
+        ...sampleNode(5),
+        last_heard: heard,
+        channel_utilization: 32,
+        air_util_tx: 4,
+      };
+      const analyze = () => {
+        store.runReanalysis(() => new Map([[5, remote]]), 1, capabilities);
+        vi.advanceTimersByTime(2000);
+        return useDiagnosticsStore.getState().diagnosticRows.filter((r) => r.kind === 'rf');
+      };
+
+      expect(analyze()).toMatchObject([
+        { condition: 'External Interference', detectedAt: heard * 1000 },
+      ]);
+      vi.advanceTimersByTime(30_000);
+      expect(analyze()).toMatchObject([{ detectedAt: heard * 1000 }]);
+      vi.advanceTimersByTime(70_000);
+      expect(analyze()).toEqual([]);
+      remote.last_heard = Date.now();
+      expect(analyze()).toMatchObject([{ detectedAt: remote.last_heard }]);
+    },
+  );
+
+  it('drops a restored warning when the remote node was last heard days ago', () => {
+    const remote = {
+      ...sampleNode(5),
+      last_heard: Date.now() - 5 * 86_400_000,
+      channel_utilization: 32,
+      air_util_tx: 4,
+    };
+    useDiagnosticsStore.setState({
+      diagnosticRows: [
+        {
+          kind: 'rf',
+          id: 'rf:5:external_interference',
+          nodeId: 5,
+          condition: 'External Interference',
+          cause: 'cached',
+          severity: 'warning',
+          detectedAt: Date.now(),
+        },
+      ],
+      diagnosticRowsRestoredAt: Date.now(),
+    });
+    useDiagnosticsStore.getState().runReanalysis(() => new Map([[5, remote]]), 1);
+    vi.advanceTimersByTime(2000);
+    expect(useDiagnosticsStore.getState().diagnosticRows).toEqual([]);
   });
 
   it('runReanalysis clears pending large-mesh timer when superseded', () => {

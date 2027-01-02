@@ -2394,7 +2394,7 @@
       "meshCongestion": "Kemacetan Jaring",
       "hiddenTerminalRisk": "Risiko Terminal Tersembunyi",
       "loraCollisionCorruption": "Tabrakan atau Korupsi LoRa",
-      "externalInterference": "Interferensi Eksternal",
+      "externalInterference": "Kemungkinan interferensi eksternal",
       "widebandNoiseFloor": "Lantai Kebisingan Pita Lebar",
       "fringeWeakCoverage": "Pinggiran / Cakupan Lemah",
       "meshcoreActivityDetected": "Aktivitas MeshCore Terdeteksi",
@@ -2413,7 +2413,7 @@
       "meshCongestion": "Pengulangan paket yang sama secara berlebihan dan berlebihan.",
       "hiddenTerminalRisk": "Beban saluran tinggi dengan kegagalan dekode yang tinggi — pemancar secara bersamaan mungkin tidak mendengar satu sama lain, sehingga meningkatkan tabrakan pada node Anda.",
       "loraCollisionCorruption": "Pembukaan terdeteksi tetapi CRC/dekode gagal (paling sering lalu lintas LoRa non-Meshtastic).",
-      "externalInterference": "Pemancar terdekat mendominasi saluran — node Anda mundur untuk menghindari tabrakan.",
+      "externalInterference": "Node jarak jauh melaporkan kanal yang sibuk meski hanya sesekali mengirim data.",
       "widebandNoiseFloor": "Interferensi broadband (kerusakan elektronik, gangguan saluran listrik, dll.) meningkatkan tingkat kebisingan.",
       "fringeWeakCoverage": "Node terlalu jauh atau tidak terhubung dengan baik ke seluruh mesh.",
       "elevatedNoiseFloor": "Lantai kebisingan radio adalah {{noiseFloor}} dBm — gangguan tinggi yang mengurangi rentang efektif.",
@@ -2479,8 +2479,8 @@
         "description": "LoRa Non-Meshtastic atau tabrakan — antena terarah atau perencanaan saluran dapat membantu."
       },
       "externalInterference": {
-        "title": "Identifikasi pemancar dominan",
-        "description": "Pemancar lain sedang mundur dari node Anda — temukan dan mitigasi sumbernya atau pindahkan."
+        "title": "Periksa penggunaan kanal di sekitar node jarak jauh",
+        "description": "Bandingkan hasil pengukuran terbaru dari node di sekitarnya. Data ini saja tidak cukup untuk mengidentifikasi pemancar."
       },
       "widebandNoiseFloor": {
         "title": "Mengurangi sumber kebisingan broadband",
