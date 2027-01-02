@@ -502,7 +502,7 @@ describe('ChatComposer', () => {
     });
   });
 
-  it('shows the Enter hint until the length counter takes its place, and the send icon with its label', () => {
+  it('shows the Enter hint until a long limit text takes its place, and the send icon with its label', () => {
     render(
       <ChatComposer
         protocol="meshcore"
@@ -520,6 +520,8 @@ describe('ChatComposer', () => {
     expect(send.querySelector('svg')).not.toBeNull();
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(140) } });
+    expect(screen.getByText('chatPanel.composeHint')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(200) } });
     expect(screen.queryByText('chatPanel.composeHint')).not.toBeInTheDocument();
   });
 
@@ -1330,19 +1332,62 @@ describe('ChatComposer', () => {
     },
   );
 
-  it('hides character counter below 80% threshold', () => {
+  it.each([
+    ['meshtastic', '0 / 228'],
+    ['meshcore', '0 / 158'],
+    ['meshcom', '0 / 160'],
+  ] as const)('shows the %s counter in an empty box, outside any live region', (protocol, text) => {
     render(
       <ChatComposer
-        protocol="meshtastic"
+        protocol={protocol}
         viewKey="ch:0"
         isConnected
         allowOutbox={false}
         onSendChunk={vi.fn()}
       />,
     );
-    const textarea = screen.getByRole('textbox');
-    fireEvent.change(textarea, { target: { value: 'a'.repeat(100) } });
-    expect(screen.queryByText(/\//)).not.toBeInTheDocument();
+    const counter = screen.getByText(text);
+    expect(counter.className).toContain('text-muted');
+    // A screen reader would read every key press out loud.
+    expect(counter.closest('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } });
+    expect(counter).toHaveTextContent(text.replace('0', '5'));
+  });
+
+  it('keeps the room for a full counter, so the row does not move while typing', () => {
+    render(
+      <ChatComposer
+        protocol="meshcore"
+        viewKey="ch:0"
+        isConnected
+        allowOutbox={false}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    const notice = 'MeshCore sends one packet per message; longer messages can’t be sent.';
+    expect(screen.getByText('0 / 158').style.minWidth).toBe('8ch');
+    // The info icon holds its place, but nobody can reach it before the limit is near.
+    expect(screen.getByLabelText(notice).closest('.invisible')).not.toBeNull();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(140) } });
+    expect(screen.getByText('140 / 158').style.minWidth).toBe('8ch');
+    expect(screen.getByLabelText(notice).closest('.invisible')).toBeNull();
+  });
+
+  it('shows no counter for a large LXMF limit until it is near', () => {
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="dm:2"
+        isConnected
+        isDmMode
+        allowOutbox={false}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(3000) } });
+    expect(screen.queryByText('3000 / 4096')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(4000) } });
+    expect(screen.getByText('4000 / 4096')).toBeInTheDocument();
   });
 
   it('shows approaching counter at 80%+ for meshtastic', () => {
@@ -2975,6 +3020,23 @@ describe('ChatComposer', () => {
         expect(onSendChunk.mock.calls.length).toBeGreaterThan(1);
       });
       expect(onInterceptSend).toHaveBeenCalled();
+    });
+
+    it('shows the hub limit at once, but not for a slash command that has none', () => {
+      render(
+        <ChatComposer
+          protocol="reticulum"
+          viewKey="rrc:hub:general"
+          isConnected
+          allowOutbox={false}
+          payloadLimit={350}
+          shouldSuppressLimits={(text) => text.startsWith('/')}
+          onSendChunk={vi.fn()}
+        />,
+      );
+      expect(screen.getByText('0 / 350')).toBeInTheDocument();
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: '/help' } });
+      expect(screen.queryByText('5 / 350')).not.toBeInTheDocument();
     });
 
     it('intercepts slash commands without calling onSendChunk', async () => {

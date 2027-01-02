@@ -1927,7 +1927,10 @@ export function ChatComposer({
     return isDmMode ? t('chatPanel.sendButtonDm') : t('chatPanel.sendButton');
   })();
 
-  const showCounter = limitStatus.phase !== 'ok';
+  // Split and over-limit texts are sentences: they need the room of the keyboard hint.
+  const counterIsSentence = limitStatus.phase === 'split' || limitStatus.phase === 'overMax';
+  // Room for "limit / limit", so the row does not move while the count grows.
+  const counterMinWidth = `${String(limitStatus.bodyLimit).length * 2 + 2}ch`;
   const counterAtLimit =
     limitStatus.phase === 'warn' && limitStatus.byteCount >= limitStatus.bodyLimit;
 
@@ -1955,8 +1958,7 @@ export function ChatComposer({
     });
   })();
 
-  const counterLiveText =
-    limitStatus.phase === 'split' || limitStatus.phase === 'overMax' ? counterMainText : undefined;
+  const counterLiveText = counterIsSentence ? counterMainText : undefined;
 
   // One composer look for channels, DMs and rooms (Option B); the placeholder says where it goes.
   const textareaClass =
@@ -2718,18 +2720,17 @@ export function ChatComposer({
           disabled={disabled || (!isConnected && !allowOutbox)}
         />
         {/* The inline Small toolbar takes the leftover width; the hint keeps only its text width. */}
-        <div className={macroToolbarInline ? 'min-w-0' : 'min-w-0 flex-1'}>
-          {!showCounter && (
+        <div className={`flex min-w-0 items-center gap-2 ${macroToolbarInline ? '' : 'flex-1'}`}>
+          {!counterIsSentence && (
             // Keyboard hint (Option B). Touch keyboards send with their own key, so it is hidden there.
-            <p
-              className={`text-label text-muted pointer-coarse:hidden ${macroToolbarInline ? 'truncate' : ''}`}
-            >
+            <p className="text-label text-muted min-w-0 truncate pointer-coarse:hidden">
               {t('chatPanel.composeHint')}
             </p>
           )}
-          {showCounter && (
-            <div className="flex items-center justify-end gap-1 text-right text-xs">
+          {limitStatus.showCounter && (
+            <div className="ml-auto flex items-center justify-end gap-1 text-right text-xs tabular-nums">
               <span
+                style={{ minWidth: counterMinWidth }}
                 className={
                   limitStatus.phase === 'overMax'
                     ? 'text-red-400'
@@ -2751,8 +2752,12 @@ export function ChatComposer({
                   </span>
                 </HelpTooltip>
               )}
-              {singlePacketProtocol && limitStatus.phase === 'warn' && (
-                <HelpTooltip text={t('chatPanel.composeLimit.meshcoreSingleNotice.hint')}>
+              {singlePacketProtocol && !counterIsSentence && (
+                <HelpTooltip
+                  text={t('chatPanel.composeLimit.meshcoreSingleNotice.hint')}
+                  // Holds its place until the limit is near.
+                  className={limitStatus.phase === 'ok' ? 'invisible' : undefined}
+                >
                   <span
                     role="img"
                     className="text-muted inline-flex cursor-help select-none"

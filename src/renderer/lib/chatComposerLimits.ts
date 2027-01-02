@@ -56,6 +56,8 @@ export interface ComposerLimitStatus {
   totalMaxChars: number;
   phase: ComposerLimitPhase;
   showThreshold: number;
+  /** False when no limit applies, or when it is too large to write towards and not near. */
+  showCounter: boolean;
 }
 
 export function getChatPayloadLimit(protocol: MeshProtocol, override?: number): number {
@@ -231,6 +233,7 @@ export function computeComposerLimitStatus(
       totalMaxChars: Number.MAX_SAFE_INTEGER,
       phase: 'ok',
       showThreshold,
+      showCounter: false,
     };
   }
 
@@ -258,6 +261,7 @@ export function computeComposerLimitStatus(
     totalMaxChars,
     phase,
     showThreshold,
+    showCounter: phase !== 'ok' || bodyLimit < RETICULUM_LXMF_PAYLOAD_LIMIT,
   };
 }
 

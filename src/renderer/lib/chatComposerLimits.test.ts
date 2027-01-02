@@ -305,6 +305,30 @@ describe('computeComposerLimitStatus', () => {
     expect(over.phase).toBe(protocol === 'meshcore' ? 'overMax' : 'split');
   });
 
+  describe('showCounter', () => {
+    it.each(['meshtastic', 'meshcore', 'meshcom'] as const)('is on for an empty %s box', (p) => {
+      expect(computeComposerLimitStatus('', p).showCounter).toBe(true);
+    });
+
+    it('waits for the last fifth of the LXMF limit, which is too large to write towards', () => {
+      const at = (chars: number) =>
+        computeComposerLimitStatus('a'.repeat(chars), 'reticulum').showCounter;
+      expect(at(0)).toBe(false);
+      expect(at(3275)).toBe(false);
+      expect(at(3276)).toBe(true);
+      expect(at(5000)).toBe(true);
+    });
+
+    it('is on for an RRC hub limit and off for a draft that has no limit', () => {
+      const rrc = { payloadLimitOverride: 335 };
+      expect(computeComposerLimitStatus('', 'reticulum', rrc).showCounter).toBe(true);
+      expect(
+        computeComposerLimitStatus('/help', 'reticulum', { ...rrc, suppressLimits: true })
+          .showCounter,
+      ).toBe(false);
+    });
+  });
+
   it('returns overMax when text exceeds total max chars', () => {
     const limit = MESHTASTIC_PAYLOAD_LIMIT;
     const totalMax = computeComposerTotalMaxChars(limit);
