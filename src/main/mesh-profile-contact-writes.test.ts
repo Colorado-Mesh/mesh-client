@@ -131,6 +131,19 @@ describe('MeshCore contact and message updates stay inside one mesh profile', ()
     expect(getMeshcoreContactByIdOn(db, null, NODE)?.public_key).toBe(pubkey(NODE));
   });
 
+  it('reads the type, name, flags and star of a contact', () => {
+    db.prepareOnce(
+      `UPDATE meshcore_contacts SET adv_name = 'Hill', contact_type = 2, contact_flags = 5, favorited = 1
+       WHERE identity_id = ?`,
+    ).run(TRAVEL);
+    expect(getMeshcoreContactByIdOn(db, TRAVEL, NODE)).toMatchObject({
+      adv_name: 'Hill',
+      contact_type: 2,
+      contact_flags: 5,
+      favorited: 1,
+    });
+  });
+
   it('deletes contacts without a public key in the given profile only, sparing chat stubs', () => {
     insertContact(HOME, 9, '');
     insertContact(TRAVEL, 9, '');

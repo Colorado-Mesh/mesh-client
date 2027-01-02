@@ -22,6 +22,7 @@ export interface MeshcoreDeviceBackupBridgeDeps {
   deleteChannel: (idx: number) => Promise<void>;
   getContactsFromRadio: () => Promise<MeshCoreContactRaw[]>;
   getChannelsFromRadio: () => Promise<MeshcoreChannelSlot[]>;
+  willWriteContact: (contact: MeshcoreContactSlot) => void;
   addOrUpdateContact: (contact: MeshcoreContactSlot) => Promise<void>;
   removeContact: (publicKey: Uint8Array) => Promise<void>;
   clearStoredContacts: () => Promise<void>;
@@ -78,6 +79,7 @@ export function createMeshcoreDeviceBackupBridge(deps: MeshcoreDeviceBackupBridg
         },
         setChannel: deps.setChannel,
         deleteChannel: deps.deleteChannel,
+        willWriteContact: deps.willWriteContact,
         addOrUpdateContact: deps.addOrUpdateContact,
         removeContact: deps.removeContact,
         clearStoredContacts: deps.clearStoredContacts,

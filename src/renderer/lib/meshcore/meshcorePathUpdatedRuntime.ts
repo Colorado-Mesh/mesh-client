@@ -1,3 +1,5 @@
+import type { MeshProfileId } from '@/shared/hobbyistGapsContracts';
+
 import {
   meshcoreContactRawFromDevice,
   retryRadioRemoveDeletedContacts,
@@ -9,6 +11,11 @@ import type {
   MeshCoreContactRaw,
   MeshCoreSelfInfo,
 } from '../meshcore/meshcoreHookTypes';
+import {
+  getMeshcoreContacts,
+  isCompleteMeshcoreContactList,
+} from '../meshcore/meshcoreInitContacts';
+import { meshcoreContactListOrigin } from '../meshcoreLocallyDeletedContacts';
 import { meshcoreContactOutPathBytesForTrace } from '../meshcoreRadioContactPath';
 import { meshcoreInferHopsFromOutPath, pubkeyToNodeId } from '../meshcoreUtils';
 import type { MeshNode } from '../types';
@@ -64,11 +71,13 @@ export interface MeshcoreContactsRebuildDeps {
   conn: MeshCoreConnection;
   buildNodesFromContacts: (
     contacts: MeshCoreContactRaw[],
+    profileId: MeshProfileId | null,
     opts?: {
       self?: MeshCoreSelfInfo | null;
       myNodeId?: number;
       previousNodes?: Map<number, MeshNode>;
       contactsFromRadio?: boolean;
+      radioSnapshotBefore?: string;
     },
   ) => Promise<Map<number, MeshNode>>;
   self: MeshCoreSelfInfo | null;
@@ -76,7 +85,8 @@ export interface MeshcoreContactsRebuildDeps {
   previousNodes: Map<number, MeshNode>;
   /** Node ids that saw path-updated (129) since the last rebuild; consumed by this call. */
   pendingPathUpdateNodeIds: Set<number>;
-  onContacts: (contacts: MeshCoreContactRaw[]) => void;
+  /** `complete`: no contact of the list was lost on the way. */
+  onContacts: (contacts: MeshCoreContactRaw[], complete: boolean) => void;
   onNodes: (nodes: Map<number, MeshNode>) => void;
   /** Re-queue pending ids when the rebuild throws so their path history isn't lost until the next 129. */
   onPendingRetained?: (nodeIds: Set<number>) => void;
@@ -93,19 +103,20 @@ export async function rebuildMeshcoreContactsAfterPathUpdated(
   deps: MeshcoreContactsRebuildDeps,
 ): Promise<void> {
   try {
-    const contactsRaw = await deps.conn.getContacts();
-    const contacts = await retryRadioRemoveDeletedContacts(
-      deps.conn,
-      contactsRaw.map(meshcoreContactRawFromDevice),
-    );
-    deps.onContacts(contacts);
-    const newNodes = await deps.buildNodesFromContacts(contacts, {
+    const list = meshcoreContactListOrigin(deps.myNodeId);
+    const radioSnapshotBefore = new Date().toISOString();
+    const contactsRaw = await getMeshcoreContacts(deps.conn);
+    const contacts = await retryRadioRemoveDeletedContacts(deps.conn, contactsRaw, list);
+    const complete = isCompleteMeshcoreContactList(contactsRaw);
+    deps.onContacts(contacts, complete);
+    const newNodes = await deps.buildNodesFromContacts(contacts, list.profileId, {
       self: deps.self,
       myNodeId: deps.myNodeId,
       previousNodes: deps.previousNodes,
       // These contacts come from a live `getContacts` dump; preserve `on_radio=1` so a
       // path-updated rebuild does not wipe on-radio state after a successful sync.
       contactsFromRadio: true,
+      radioSnapshotBefore: complete ? radioSnapshotBefore : undefined,
     });
     deps.onNodes(newNodes);
     for (const contact of contacts) {

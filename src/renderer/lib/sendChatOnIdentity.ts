@@ -45,13 +45,15 @@ import {
 } from './meshcore/meshcoreTcpInitBurst';
 import { resolveMeshcoreOutboundWireText } from './meshcoreChannelText';
 import { scheduleMeshcoreDmAckPending } from './meshcoreDmAckDelivery';
+import { cancelMeshcoreRadioRemoves } from './meshcoreLocallyDeletedContacts';
 import { nextMeshcoreMessageLocalOrder } from './meshcoreMessageOrder';
-import { isMeshcoreNotFoundError, isMeshcoreTableFullError } from './meshcoreRadioErr';
+import { isMeshcoreNotFoundError } from './meshcoreRadioErr';
 import {
   addMeshcoreNodeContactToRadio,
   type MeshcoreRoomLoginPathSyncConn,
 } from './meshcoreRoomLoginPathSync';
 import { listChatMessagesFromStore } from './meshcoreStoreDedup';
+import { getMeshProfileState } from './meshProfiles/meshProfileStore';
 import type { SendResult } from './protocols/Protocol';
 import { useRelayCoverageStore } from './relayCoverage/relayCoverageStore';
 import {
@@ -522,12 +524,8 @@ export function sendChatOnIdentity(
     try {
       return await identity.protocol.sendMessage(sendHandle, opts);
     } catch (e: unknown) {
-      if (!isMeshcoreNotFoundError(e) || destination == null) {
-        if (isMeshcoreTableFullError(e)) {
-          maybeRequestMeshcoreAutoOffloadForError(e);
-        }
-        throw e;
-      }
+      // ERR_CODE_TABLE_FULL here means that the radio had no free packet, not a full contact list.
+      if (!isMeshcoreNotFoundError(e) || destination == null) throw e;
       const storeRecord = nodesOf(identityId)?.[destination];
       const nodeForRadio = storeRecord
         ? nodeRecordToMeshNode(storeRecord)
@@ -555,12 +553,15 @@ export function sendChatOnIdentity(
     }
   };
 
+  // The key lookup of a DM takes a while: another profile can be active after it.
+  const { activeProfileId } = getMeshProfileState();
   const beginOutboundSend = (dmKey: Uint8Array | undefined): void => {
     if (isMeshcoreDm) {
       if (!dmKey) {
         failMeshcoreDmNoKey();
         return;
       }
+      cancelMeshcoreRadioRemoves(destination, activeProfileId);
       destinationPubKey = dmKey;
     }
 

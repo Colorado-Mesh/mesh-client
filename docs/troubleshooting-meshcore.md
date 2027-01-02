@@ -34,12 +34,12 @@ MeshCore-specific problems. For general connection, Bluetooth, USB serial, MQTT,
 
 **Symptoms**: Sending a DM fails; Log (or DevTools console) shows `[useSendMessage] send failed meshcore.errors.radioContactTableFull`. You may also see a toast that the radio contact list is full.
 
-**Cause**: The companion rejected a command with `RESP_ERR` **errCode 3** (`TABLE_FULL`). DMs need the peer in the radio contact table; if the contact is missing, mesh-client tries to add it once. That add (or the send itself) fails when the radio table is full (~350 slots).
+**Cause**: The companion rejected a command with `RESP_ERR` **errCode 3** (`TABLE_FULL`). DMs need the peer in the radio contact table; if the contact is missing, mesh-client tries to add it once. That add fails when the radio table is full (~350 slots). The radio also answers a DM with errCode 3 when it has no free packet to send it or when the text is too long; the contact table is then not full, and offloading does not help.
 
 **Fix**:
 
 1. On **Device → Radio**, use contact management / **offload** to free unused radio slots (rows stay in the app database). See [MeshCore — Contacts](meshcore.md#contacts).
-2. Enable **auto-offload when full** if you want the app to free slots automatically when the companion reports contacts-full.
+2. Enable **auto-offload when full** if you want the app to free slots automatically when the contact table is full or nearly full. Favorites stay on the radio.
 3. Retry the DM after the radio has free slots.
 
 DevTools can show the same console line as the Log panel, but not companion TCP frames — see [Electron DevTools](troubleshooting.md#electron-devtools-packaged-app).
@@ -48,7 +48,7 @@ DevTools can show the same console line as the Log panel, but not companion TCP 
 
 - Deleting a contact from Chat/Contacts removes the SQLite contact row **and** room BBS messages for that `room_server_id` (so Rooms unread cannot outlive the room server).
 - Local tombstones (`meshcoreLocallyDeletedContacts`, one set per mesh profile) suppress UI resurrection from MQTT/stub merges until a live radio `getContacts` re-adds the id.
-- If the radio still has the contact, it may reappear after the next contact dump — delete again on the radio or forget there too.
+- If the radio did not remove the contact, or was not connected, the next contact sync with that radio removes it, once, unless you star it, message it, add or import it again or restore it from a backup before. A contact that is added to the radio again later stays and is shown again.
 
 ## MeshCore contact age prune and favorites
 

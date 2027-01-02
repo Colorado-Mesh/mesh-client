@@ -1,10 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  cancelMeshcoreRadioRemoves,
+  checkListedMeshcoreContact,
   clearMeshcoreLocallyDeletedContact,
   filterOutMeshcoreLocallyDeletedContacts,
+  finishMeshcoreContactList,
+  finishMeshcoreRadioRemove,
   isMeshcoreLocallyDeletedContact,
   markMeshcoreLocallyDeletedContact,
+  meshcoreContactListOrigin,
+  requestMeshcoreRadioRemove,
   resetMeshcoreLocallyDeletedContactsForTests,
   restoreMeshcoreLocallyDeletedContactsFromStorage,
   shouldApplyMeshcoreContact,
@@ -44,7 +50,12 @@ function restart(): void {
 /** Which of the contacts 0x11, 0x22 and 0x33 count as deleted on a mesh profile. */
 function deletedOn(activeProfileId: string): number[] {
   setMeshProfileState({ activeProfileId });
-  return [0x11, 0x22, 0x33].filter(isMeshcoreLocallyDeletedContact);
+  return [0x11, 0x22, 0x33].filter((id) => isMeshcoreLocallyDeletedContact(id));
+}
+
+/** What happens to contact 0x11 when a radio lists it on a mesh profile. */
+function listedOn(profileId: string, radioId = 0x99): string {
+  return checkListedMeshcoreContact(0x11, meshcoreContactListOrigin(radioId), profileId);
 }
 
 describe('meshcoreLocallyDeletedContacts', () => {
@@ -76,9 +87,58 @@ describe('meshcoreLocallyDeletedContacts', () => {
     });
   });
 
+  it('remembers a Remove for the radio of its mesh profile across a restart, until it is done', () => {
+    setMeshProfileState({ activeProfileId: 'travel' });
+    finishMeshcoreContactList(meshcoreContactListOrigin(0x99), true, 'travel');
+    restart();
+    markMeshcoreLocallyDeletedContact(0x11);
+    requestMeshcoreRadioRemove(0x11);
+    restart();
+    expect({
+      home: listedOn('home'),
+      travel: listedOn('travel'),
+      otherRadio: listedOn('travel', 0x77),
+    }).toEqual({ home: 'keep', travel: 'remove', otherRadio: 'keep' });
+
+    finishMeshcoreRadioRemove(0x11, 0x99, 'travel');
+    restart();
+
+    expect({ listed: listedOn('travel'), deleted: deletedOn('travel') }).toEqual({
+      listed: 'keep',
+      deleted: [0x11],
+    });
+  });
+
+  it('forgets the Remove of one contact across a restart, and leaves it hidden', () => {
+    markMeshcoreLocallyDeletedContact(0x11);
+    requestMeshcoreRadioRemove(0x11, 0x99);
+    requestMeshcoreRadioRemove(0x22, 0x99);
+    cancelMeshcoreRadioRemoves(0x11);
+    restart();
+
+    const other = checkListedMeshcoreContact(0x22, meshcoreContactListOrigin(0x99), 'home');
+    expect({ listed: listedOn('home'), other, deleted: deletedOn('home') }).toEqual({
+      listed: 'keep',
+      other: 'remove',
+      deleted: [0x11],
+    });
+  });
+
+  it('removes nothing from a radio for a damaged record', () => {
+    localStorage.setItem('mesh-client:meshcoreRadioRemoves:home', '{"pending":');
+    expect(listedOn('home')).toBe('keep');
+  });
+
   describe('with the contacts deleted in a version that had one set for all profiles', () => {
     beforeEach(() => {
       localStorage.setItem('mesh-client:meshcoreLocallyDeletedContacts', JSON.stringify([0x11]));
+    });
+
+    it('leaves them on a radio that has them', () => {
+      expect({ deleted: deletedOn('home'), listed: listedOn('home') }).toEqual({
+        deleted: [0x11],
+        listed: 'keep',
+      });
     });
 
     it('keeps them deleted on every profile', () => {

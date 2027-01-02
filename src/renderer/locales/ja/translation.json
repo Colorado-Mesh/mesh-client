@@ -3513,7 +3513,7 @@
     "clearAllContactsButton": "すべての連絡先をクリアする",
     "autoOffloadWhenFull": "ラジオがいっぱいになると自動オフロード",
     "autoOffloadWhenFullLabel": "いっぱいになると自動オフロード",
-    "autoOffloadWhenFullDesc": "コンパニオンが連絡先のストレージがいっぱいであると報告すると、連絡先をアプリデータベースに自動的にオフロードします（オフロードと同じ）。",
+    "autoOffloadWhenFullDesc": "無線機の連絡先リストがいっぱい、またはほぼいっぱいになると、連絡先をアプリのデータベースに自動的にオフロードします。お気に入りは無線機に残ります。",
     "overwriteOldestEvictsNote": "古いものを上書きもオンになっています。ラジオは古い連絡先をアプリに保存せずに置き換えます。自動オフロードは最初に実行されますが、アプリが切断されている間に置き換えられた連絡先は失われます。",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "連絡先上限の固定アラートを非表示にします。手動オフロードと連絡先数バッジは引き続き利用できます。オフにするとリマインダーが復元されます。"

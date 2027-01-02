@@ -3514,7 +3514,7 @@
     "clearAllContactsButton": "Borrar todos los contactos",
     "autoOffloadWhenFull": "Descarga automática cuando la radio está llena",
     "autoOffloadWhenFullLabel": "Descarga automática cuando está lleno",
-    "autoOffloadWhenFullDesc": "Cuando el almacenamiento de contactos de los informes complementarios esté lleno, descargue automáticamente los contactos a la base de datos de la aplicación (igual que Descargar).",
+    "autoOffloadWhenFullDesc": "Cuando la lista de contactos de la radio está llena o casi llena, los contactos se descargan automáticamente a la base de datos de la aplicación. Los favoritos permanecen en la radio.",
     "overwriteOldestEvictsNote": "Sobrescribir más antiguo también está activado. La radio reemplaza los contactos antiguos sin guardarlos en la aplicación; la descarga automática intenta ejecutarse primero, pero los contactos reemplazados mientras la aplicación está desconectada se pierden.",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "Oculta el aviso persistente de contactos llenos. La descarga manual y la insignia del recuento de contactos siguen disponibles. Desactívalo para restaurar los recordatorios."

@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { usePathHistoryStore } from '../../stores/pathHistoryStore';
+import {
+  requestMeshcoreRadioRemove,
+  resetMeshcoreLocallyDeletedContactsForTests,
+} from '../meshcoreLocallyDeletedContacts';
 import { pubkeyToNodeId } from '../meshcoreUtils';
+import { setMeshProfileState } from '../meshProfiles/meshProfileStore';
 import type { MeshNode } from '../types';
 import type { MeshCoreConnection, MeshCoreContactRaw } from './meshcoreHookTypes';
 import {
@@ -29,6 +34,8 @@ function contact(
     ...overrides,
   };
 }
+
+const noListeners = { on: vi.fn(), off: vi.fn() };
 
 describe('meshcorePathUpdatedRuntime', () => {
   beforeEach(() => {
@@ -142,6 +149,7 @@ describe('meshcorePathUpdatedRuntime', () => {
     const outPath = Uint8Array.from([0x01, 0x02, 0x03]);
     const contacts = [contact({ publicKey, outPathLen: 3, outPath, advName: 'Relay' })];
     const conn = {
+      ...noListeners,
       getContacts: vi.fn().mockResolvedValue(contacts),
     } as unknown as MeshCoreConnection;
     const onContacts = vi.fn();
@@ -179,13 +187,119 @@ describe('meshcorePathUpdatedRuntime', () => {
 
     expect(onContacts).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ publicKey, flags: 0 })]),
+      false,
     );
     expect(onNodes).toHaveBeenCalledWith(nodeMap);
     expect(buildNodesFromContacts).toHaveBeenCalledWith(
       expect.any(Array),
+      null,
       expect.objectContaining({ contactsFromRadio: true }),
     );
     expect(usePathHistoryStore.getState().records.has(nodeId)).toBe(true);
+  });
+
+  it.each([
+    { title: 'a complete list', announced: 1, snapshot: expect.any(String) },
+    { title: 'a list that lacks a contact', announced: 2, snapshot: undefined },
+  ])(
+    'rebuildMeshcoreContactsAfterPathUpdated saves what is gone only after $title',
+    async ({ announced, snapshot }) => {
+      let start: (start: { count: number }) => void = () => {};
+      const conn = {
+        on: (_event: number, cb: typeof start) => {
+          start = cb;
+        },
+        off: vi.fn(),
+        getContacts: () => {
+          start({ count: announced });
+          return Promise.resolve([contact({ publicKey: makePubKey(23) })]);
+        },
+      } as unknown as MeshCoreConnection;
+      const buildNodesFromContacts = vi.fn().mockResolvedValue(new Map<number, MeshNode>());
+
+      await rebuildMeshcoreContactsAfterPathUpdated({
+        conn,
+        buildNodesFromContacts,
+        self: null,
+        myNodeId: 1,
+        previousNodes: new Map(),
+        pendingPathUpdateNodeIds: new Set(),
+        onContacts: vi.fn(),
+        onNodes: vi.fn(),
+      });
+
+      expect(buildNodesFromContacts).toHaveBeenCalledWith(
+        expect.any(Array),
+        null,
+        expect.objectContaining({ radioSnapshotBefore: snapshot }),
+      );
+    },
+  );
+
+  it('rebuildMeshcoreContactsAfterPathUpdated leaves out a contact removed while it read the list', async () => {
+    const publicKey = makePubKey(22);
+    const removeContact = vi.fn();
+    const conn = {
+      ...noListeners,
+      getContacts: () => {
+        requestMeshcoreRadioRemove(pubkeyToNodeId(publicKey), 1);
+        return Promise.resolve([contact({ publicKey })]);
+      },
+      removeContact,
+    } as unknown as MeshCoreConnection;
+    const onContacts = vi.fn();
+
+    await rebuildMeshcoreContactsAfterPathUpdated({
+      conn,
+      buildNodesFromContacts: vi.fn().mockResolvedValue(new Map<number, MeshNode>()),
+      self: null,
+      myNodeId: 1,
+      previousNodes: new Map(),
+      pendingPathUpdateNodeIds: new Set(),
+      onContacts,
+      onNodes: vi.fn(),
+    });
+
+    expect(onContacts).toHaveBeenCalledWith([], false);
+    expect(removeContact).not.toHaveBeenCalled();
+    resetMeshcoreLocallyDeletedContactsForTests();
+  });
+
+  it('rebuildMeshcoreContactsAfterPathUpdated keeps to the profile that requested the list', async () => {
+    const publicKey = makePubKey(24);
+    setMeshProfileState({ activeProfileId: 'travel' });
+    requestMeshcoreRadioRemove(pubkeyToNodeId(publicKey));
+    setMeshProfileState({ activeProfileId: 'home' });
+    const removeContact = vi.fn();
+    const conn = {
+      ...noListeners,
+      getContacts: () => {
+        setMeshProfileState({ activeProfileId: 'travel' });
+        return Promise.resolve([contact({ publicKey })]);
+      },
+      removeContact,
+    } as unknown as MeshCoreConnection;
+    const buildNodesFromContacts = vi.fn().mockResolvedValue(new Map<number, MeshNode>());
+
+    await rebuildMeshcoreContactsAfterPathUpdated({
+      conn,
+      buildNodesFromContacts,
+      self: null,
+      myNodeId: 1,
+      previousNodes: new Map(),
+      pendingPathUpdateNodeIds: new Set(),
+      onContacts: vi.fn(),
+      onNodes: vi.fn(),
+    });
+
+    expect(removeContact).not.toHaveBeenCalled();
+    expect(buildNodesFromContacts).toHaveBeenCalledWith(
+      [expect.objectContaining({ publicKey })],
+      'home',
+      expect.anything(),
+    );
+    setMeshProfileState({ activeProfileId: null });
+    resetMeshcoreLocallyDeletedContactsForTests();
   });
 
   it('rebuildMeshcoreContactsAfterPathUpdated marks contacts on-radio even with no pending ids', async () => {
@@ -195,6 +309,7 @@ describe('meshcorePathUpdatedRuntime', () => {
     const nodeId = pubkeyToNodeId(publicKey);
     const contacts = [contact({ publicKey, outPathLen: 0, advName: 'Direct' })];
     const conn = {
+      ...noListeners,
       getContacts: vi.fn().mockResolvedValue(contacts),
     } as unknown as MeshCoreConnection;
     const buildNodesFromContacts = vi.fn().mockResolvedValue(new Map<number, MeshNode>());
@@ -212,6 +327,7 @@ describe('meshcorePathUpdatedRuntime', () => {
 
     expect(buildNodesFromContacts).toHaveBeenCalledWith(
       expect.any(Array),
+      null,
       expect.objectContaining({ contactsFromRadio: true }),
     );
     // No pending ids and no outPath → no path-history rows written.
@@ -223,6 +339,7 @@ describe('meshcorePathUpdatedRuntime', () => {
     const onContacts = vi.fn();
     const onNodes = vi.fn();
     const conn = {
+      ...noListeners,
       getContacts: vi.fn().mockRejectedValue(new Error('radio busy')),
     } as unknown as MeshCoreConnection;
 

@@ -156,7 +156,11 @@ export function useMeshcoreContactCapacity(options: UseMeshcoreContactCapacityOp
         throwIfMeshcoreOffloadAborted(signal, removedFromRadioRef.current);
 
         setOffloadProgress({ phase: 'reconciling', current: 0, total: 0 });
-        const offloadedCount = await window.electronAPI.db.offloadAllMeshcoreContacts(dbIdentityId);
+        // The radio offload already marked the contacts that left. Marking all would also mark
+        // the ones the radio refused.
+        const offloadedCount =
+          offloadedFromRadioCount ??
+          (await window.electronAPI.db.offloadAllMeshcoreContacts(dbIdentityId));
 
         throwIfMeshcoreOffloadAborted(signal, removedFromRadioRef.current);
 

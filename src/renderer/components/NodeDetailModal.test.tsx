@@ -9,6 +9,7 @@ import { markDeleteActiveMqttIdentityError } from '@/shared/meshtasticDeleteNode
 
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import { mergeAppSettingsPartial } from '../lib/appSettingsStorage';
+import { connectionDriver } from '../lib/drivers/ConnectionDriver';
 import type { OurPositionReference } from '../lib/locationTrust';
 import { LORA_BLOCKLIST_SCOPE_ID } from '../lib/loraBlocklist';
 import { setMeshcoreRadioMaxContacts } from '../lib/meshcore/meshcoreContactCapacityPush';
@@ -815,6 +816,118 @@ describe('NodeDetailModal MeshCore actions', () => {
     expect(screen.getByText('motion detected')).toBeInTheDocument();
     expect(screen.getByText(/Range Test/)).toBeInTheDocument();
     expect(screen.getByLabelText('Range test packet log')).toBeInTheDocument();
+  });
+});
+
+describe('NodeDetailModal MeshCore contact on the radio', () => {
+  const BADGES = ['Synced', 'On Radio', 'Only in DB'];
+  const BUTTONS = ['Remove from Radio', 'Add to Radio'];
+  /** A radio without contacts. */
+  const radio = {
+    addOrUpdateContact: vi.fn(),
+    removeContact: vi.fn(),
+    on: (_event: number, cb: (start: { count: number }) => void) => {
+      cb({ count: 0 });
+    },
+    off: () => {},
+    getContacts: () => Promise.resolve([]),
+  };
+  const key = meshcoreKeyForNodeId(meshcoreRepeaterNode.node_id);
+  let row: { public_key: string; on_radio: number | null } | null;
+  const { db } = window.electronAPI;
+
+  beforeEach(() => {
+    ensureOfflineProtocolIdentities();
+    useNodeStore.setState({ nodes: {} });
+    vi.mocked(db.getNodeNote).mockResolvedValue(null);
+    vi.mocked(db.getMeshcoreContactCount).mockReset().mockResolvedValue(1);
+    vi.mocked(db.getMeshcoreContactById).mockImplementation(() => Promise.resolve(row as never));
+    vi.mocked(db.saveMeshcoreContact).mockImplementation((saved) => {
+      row = { public_key: saved.public_key, on_radio: saved.on_radio ?? row?.on_radio ?? null };
+      return Promise.resolve(undefined);
+    });
+    radio.addOrUpdateContact.mockReset().mockResolvedValue(undefined);
+    radio.removeContact.mockReset().mockResolvedValue(undefined);
+    vi.spyOn(connectionDriver, 'getHandle').mockReturnValue(radio);
+  });
+
+  afterEach(() => {
+    vi.mocked(connectionDriver.getHandle).mockRestore();
+    vi.mocked(db.saveMeshcoreContact).mockReset().mockResolvedValue(undefined);
+  });
+
+  const savedRow = (on_radio: number | null) => ({
+    public_key: meshcoreKeyHexForNodeId(meshcoreRepeaterNode.node_id),
+    on_radio,
+  });
+  const shown = (labels: string[]) => labels.filter((label) => screen.queryByText(label));
+
+  it.each([
+    { title: 'on the radio', saved: savedRow(1), badge: ['Synced'], button: ['Remove from Radio'] },
+    { title: 'off the radio', saved: savedRow(0), badge: ['Only in DB'], button: ['Add to Radio'] },
+    { title: 'not known yet', saved: savedRow(null), badge: [], button: [] },
+    { title: 'without a saved contact', saved: null, badge: [], button: [] },
+  ])('shows the saved state: $title', async ({ saved, badge, button }) => {
+    row = saved;
+    renderMeshcoreModal();
+    await waitFor(() => {
+      expect(db.getMeshcoreContactCount).toHaveBeenCalled();
+    });
+    await act(() => Promise.resolve());
+
+    expect(shown(BADGES)).toEqual(badge);
+    expect(shown(BUTTONS)).toEqual(button);
+  });
+
+  it('adds the contact to the radio', async () => {
+    row = savedRow(0);
+    const user = userEvent.setup();
+    renderMeshcoreModal();
+
+    await user.click(await screen.findByRole('button', { name: 'Add to Radio' }));
+
+    expect(await screen.findByText('Synced')).toBeInTheDocument();
+    expect(radio.addOrUpdateContact.mock.calls[0].slice(0, 2)).toEqual([key, 2]);
+  });
+
+  it('removes the contact from the radio', async () => {
+    row = savedRow(1);
+    const user = userEvent.setup();
+    renderMeshcoreModal();
+
+    await user.click(await screen.findByRole('button', { name: 'Remove from Radio' }));
+
+    expect(await screen.findByText('Only in DB')).toBeInTheDocument();
+    expect(radio.removeContact).toHaveBeenCalledWith(key);
+  });
+
+  it('says so when the connection is gone', async () => {
+    row = savedRow(1);
+    vi.mocked(connectionDriver.getHandle).mockReturnValue(null);
+    const user = userEvent.setup();
+    renderMeshcoreModal();
+
+    await user.click(await screen.findByRole('button', { name: 'Remove from Radio' }));
+
+    expect(await screen.findByText(/^Not connected/)).toBeInTheDocument();
+    expect(row.on_radio).toBe(1);
+  });
+
+  it.each([
+    { button: 'Add to Radio', before: 0, message: /contact list is full/i },
+    { button: 'Remove from Radio', before: 1, message: 'Remove from radio failed' },
+  ])('keeps the state when the radio refuses: $button', async ({ button, before, message }) => {
+    row = savedRow(before);
+    radio.addOrUpdateContact.mockRejectedValue({ errCode: 3 });
+    radio.removeContact.mockRejectedValue({ errCode: 1 });
+    const user = userEvent.setup();
+    renderMeshcoreModal();
+
+    await user.click(await screen.findByRole('button', { name: button }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
+    expect(row.on_radio).toBe(before);
   });
 });
 

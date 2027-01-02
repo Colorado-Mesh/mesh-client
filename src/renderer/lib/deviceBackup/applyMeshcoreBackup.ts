@@ -13,6 +13,8 @@ export interface MeshcoreBackupApplyHooks {
   getContacts: () => Promise<MeshcoreContactSlot[]>;
   setChannel: (index: number, name: string, secret: Uint8Array) => Promise<void>;
   deleteChannel: (index: number) => Promise<void>;
+  /** Called for every contact before the first one is written: the radio can refuse one of them. */
+  willWriteContact: (contact: MeshcoreContactSlot) => void;
   addOrUpdateContact: (contact: MeshcoreContactSlot) => Promise<void>;
   /** Drop one radio contact that the file's replace set does not keep. */
   removeContact?: (publicKey: Uint8Array) => Promise<void>;
@@ -120,6 +122,7 @@ export async function applyMeshcoreCompanionBackup(
   for (const idx of channelPlan.toDelete) {
     await hooks.deleteChannel(idx);
   }
+  for (const contact of contactPlan.toApply) hooks.willWriteContact(contact);
   for (const contact of contactPlan.toApply) {
     await hooks.addOrUpdateContact(contact);
     summary.contactsApplied++;

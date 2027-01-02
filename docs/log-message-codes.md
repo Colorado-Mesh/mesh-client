@@ -1660,3 +1660,4 @@ This page is **auto-generated** by `pnpm run generate:log-message-codes` from `s
 | `mcL1672` | src/renderer/components/ConnectionPanel.tsx:startLinuxPairing                       |
 | `mcL1673` | src/main/index.ts:registerGattPairingIpc                                            |
 | `mcL1674` | src/renderer/runtime/useMeshcoreRuntime.ts:useMeshcoreRuntime                       |
+| `mcL1675` | src/renderer/hooks/meshcore/meshcoreHookPreamble.ts:saveRemovedMeshcoreContact      |

@@ -246,12 +246,13 @@ export async function addMeshcoreNodeContactToRadio(
   pubKey: Uint8Array,
   node: Pick<MeshNode, 'long_name' | 'hw_model' | 'last_heard' | 'latitude' | 'longitude'>,
   runSerialized?: <T>(fn: () => Promise<T>) => Promise<T>,
+  flags?: number,
 ): Promise<void> {
   const addOrUpdate = conn.addOrUpdateContact;
   if (!addOrUpdate) {
     throw new Error(serializeMeshcoreUserMessage('meshcore.errors.radioContactMissing'));
   }
-  const contact = buildContactFromNode(pubKey, node);
+  const contact = buildContactFromNode(pubKey, node, { flags });
   const op = () =>
     addOrUpdate.call(
       conn,

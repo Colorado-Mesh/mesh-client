@@ -244,9 +244,10 @@ describe('importMeshcoreQr', () => {
         name: 'Bob',
         publicKeyHex: PUBKEY,
         contactType: 2,
-        onRadio: true,
       }),
     );
+    // The state in memory can be older than the saved one.
+    expect(saveContact.mock.calls[0]?.[0]).not.toHaveProperty('onRadio');
     expect(syncNodesMapToIdentityStore).toHaveBeenCalled();
   });
 

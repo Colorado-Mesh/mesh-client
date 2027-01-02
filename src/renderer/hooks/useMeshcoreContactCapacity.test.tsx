@@ -129,6 +129,32 @@ describe('useMeshcoreContactCapacity', () => {
     expect(result.current.contactCount).toBe(350);
   });
 
+  it('counts the contacts that left the radio and leaves the other rows alone', async () => {
+    // The radio refused 4 of 18: their rows are still marked as on the radio.
+    vi.mocked(window.electronAPI.db.offloadAllMeshcoreContacts).mockResolvedValue(4);
+    const { result } = renderHook(() => useMeshcoreContactCapacity());
+
+    let offloaded: Awaited<ReturnType<typeof result.current.offloadAndReconcile>> | undefined;
+    await act(async () => {
+      offloaded = await result.current.offloadAndReconcile(undefined, () => Promise.resolve(14));
+    });
+
+    expect(offloaded?.offloadedCount).toBe(14);
+    expect(window.electronAPI.db.offloadAllMeshcoreContacts).not.toHaveBeenCalled();
+  });
+
+  it('marks the saved contacts as off the radio when there is no radio offload', async () => {
+    const { result } = renderHook(() => useMeshcoreContactCapacity());
+
+    let offloaded: Awaited<ReturnType<typeof result.current.offloadAndReconcile>> | undefined;
+    await act(async () => {
+      offloaded = await result.current.offloadAndReconcile();
+    });
+
+    expect(offloaded?.offloadedCount).toBe(10);
+    expect(window.electronAPI.db.offloadAllMeshcoreContacts).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps previous count when reconciliation fetch fails', async () => {
     vi.mocked(window.electronAPI.db.getMeshcoreContactCount)
       .mockResolvedValueOnce(330)

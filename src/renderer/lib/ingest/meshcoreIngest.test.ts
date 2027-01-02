@@ -142,6 +142,50 @@ describe('attachMeshcoreIngest', () => {
     detach();
   });
 
+  it('saves what it heard of a new contact that the radio did not store', async () => {
+    const { db } = window.electronAPI;
+    vi.spyOn(db, 'getMeshcoreContactById').mockResolvedValue(null);
+    const saveMeshcoreContact = vi.spyOn(db, 'saveMeshcoreContact').mockResolvedValue(undefined);
+    const publicKey = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+    const nodeId = pubkeyToNodeId(publicKey);
+    const detach = attachMeshcoreIngest(ID);
+    packetRouter.dispatch(
+      {
+        type: 'node_info',
+        payload: {
+          nodeId,
+          longName: 'Newcomer',
+          lastHeardAt: 1_700_000_100,
+          publicKey,
+          onRadio: false,
+          contactType: 2,
+        },
+      },
+      ID,
+    );
+    packetRouter.dispatch(
+      {
+        type: 'position',
+        payload: { nodeId, latitude: 47.5, longitude: 8.5, timestamp: 1_700_000_100_000 },
+      },
+      ID,
+    );
+    await vi.waitFor(() => {
+      expect(saveMeshcoreContact).toHaveBeenCalledWith(
+        expect.objectContaining({
+          node_id: nodeId,
+          adv_name: 'Newcomer',
+          contact_type: 2,
+          last_advert: 1_700_000_100,
+          adv_lat: 47.5,
+          adv_lon: 8.5,
+          on_radio: 0,
+        }),
+      );
+    });
+    detach();
+  });
+
   it('meshcore_path_updated bumps nodeStore lastHeardAt', () => {
     const pk = new Uint8Array(32);
     pk[0] = 9;

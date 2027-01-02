@@ -6,24 +6,28 @@
  * Fallback: skip DB write; reconnect refreshContacts repairs rows.
  */
 import { bytesToHex } from '@/shared/hexBytes';
+import type { MeshProfileId } from '@/shared/hobbyistGapsContracts';
 
 import { useNodeStore } from '../../stores/nodeStore';
 import { usePositionHistoryStore } from '../../stores/positionHistoryStore';
 import { errLikeToLogString } from '../errLikeToLogString';
 import { shouldPreserveStaticGpsForSelfNode } from '../gpsSource';
+import { getIdentityNode } from '../identityStoreReads';
 import { loadPersistedMeshcoreSelfNodeId } from '../meshcoreLastSelfNodeId';
 import {
-  clearMeshcoreLocallyDeletedContact,
   shouldApplyMeshcoreContact,
+  showMeshcoreLocallyDeletedContact,
 } from '../meshcoreLocallyDeletedContacts';
 import {
   CONTACT_TYPE_LABELS,
   mergeHwModelOnContactUpdate,
   meshcoreContactTypeFromHwModel,
   meshcoreIsPlaceholderNodeLongName,
+  meshcoreIsSyntheticPlaceholderPubKeyHex,
   meshcoreMinimalNodeFromAdvertEvent,
   pubkeyToNodeId,
 } from '../meshcoreUtils';
+import { getMeshProfileState } from '../meshProfiles/meshProfileStore';
 import { mergeMeshcoreLastHeardFromAdvert } from '../nodeStatus';
 import type { NodeInfoEvent } from '../protocols/Protocol';
 import { MAX_MESH_ENTITY_CAP, setWithMaxSize } from '../sessionMemoryCaps';
@@ -83,6 +87,56 @@ export interface PersistMeshcoreNodeInfoOpts {
   longitudeDeg?: number | null;
 }
 
+/** Two keys can have the same node id. A placeholder is no key, the real one may replace it. */
+export function isOtherMeshcoreContactKey(
+  savedKeyHex: string | undefined,
+  publicKeyHex: string,
+): boolean {
+  return (
+    savedKeyHex?.length === 64 &&
+    !meshcoreIsSyntheticPlaceholderPubKeyHex(savedKeyHex) &&
+    savedKeyHex.toLowerCase() !== publicKeyHex.toLowerCase()
+  );
+}
+
+/**
+ * Saves whether the radio has a contact, unless it is removed in the profile of the radio. A new row
+ * gets what the app heard of the contact.
+ */
+export async function saveMeshcoreContactOnRadio(
+  identityId: IdentityId,
+  nodeId: number,
+  publicKeyHex: string,
+  hwModel: string | undefined,
+  onRadio: boolean,
+  profileId: MeshProfileId | null,
+): Promise<void> {
+  const on_radio = onRadio ? 1 : 0;
+  const row = await window.electronAPI.db.getMeshcoreContactById(identityId, nodeId);
+  if (isOtherMeshcoreContactKey(row?.public_key, publicKeyHex)) return;
+  if (row?.on_radio === on_radio || !shouldApplyMeshcoreContact(nodeId, profileId)) return;
+  const node = getIdentityNode(identityId, nodeId);
+  await window.electronAPI.db.saveMeshcoreContact({
+    identity_id: identityId,
+    node_id: nodeId,
+    public_key: publicKeyHex,
+    // The database then refuses another key too; it takes a placeholder for one.
+    create_only: !meshcoreIsSyntheticPlaceholderPubKeyHex(row?.public_key ?? ''),
+    // Without them the database saves 0 for both.
+    contact_type: row?.contact_type || meshcoreContactTypeFromHwModel(hwModel ?? ''),
+    contact_flags: row?.contact_flags,
+    ...(row
+      ? {}
+      : {
+          adv_name: rememberedMeshcoreLiveAdvertName(nodeId),
+          last_advert: node?.last_heard,
+          adv_lat: node?.latitude,
+          adv_lon: node?.longitude,
+        }),
+    on_radio,
+  });
+}
+
 /**
  * After PacketRouter `upsertNode`, mirror legacy event 128/138 SQLite + pubkey registry side effects.
  */
@@ -101,10 +155,11 @@ export function persistMeshcoreNodeInfoAfterAdvert(
 
   const nodeId = event.nodeId > 0 ? event.nodeId : pubkeyToNodeId(publicKey);
   if (nodeId === 0) return;
+  const { activeProfileId } = getMeshProfileState();
   const tombstoned = !shouldApplyMeshcoreContact(nodeId);
   if (tombstoned) {
     // Live radio advert (128/138 / RF) means the companion re-added the contact.
-    clearMeshcoreLocallyDeletedContact(nodeId);
+    showMeshcoreLocallyDeletedContact(nodeId);
   }
 
   registerMeshcorePubKey(nodeId, publicKey);
@@ -149,12 +204,13 @@ export function persistMeshcoreNodeInfoAfterAdvert(
     usePositionHistoryStore.getState().recordPosition(nodeId, latDeg, lonDeg);
   }
 
+  const contactType = opts?.contactType ?? event.contactType;
   const built = meshcoreMinimalNodeFromAdvertEvent(publicKey, {
     nowSec,
     advLat: latDeg != null && latDeg !== 0 ? Math.round(latDeg * MESHCORE_COORD_SCALE) : undefined,
     advLon: lonDeg != null && lonDeg !== 0 ? Math.round(lonDeg * MESHCORE_COORD_SCALE) : undefined,
     lastAdvert: rawAdvertSec,
-    contactType: opts?.contactType,
+    contactType,
     advName: event.longName,
   });
 
@@ -181,7 +237,7 @@ export function persistMeshcoreNodeInfoAfterAdvert(
           adv_lat: built.persistAdvLatDeg,
           adv_lon: built.persistAdvLonDeg,
           nickname: null,
-          on_radio: 1,
+          on_radio: event.onRadio === undefined ? null : Number(event.onRadio),
         })
         .catch((e: unknown) => {
           console.warn(
@@ -199,9 +255,11 @@ export function persistMeshcoreNodeInfoAfterAdvert(
   const persistAdvName = persistableMeshcoreAdvertName(event.longName, nodeId);
   rememberMeshcoreLiveAdvertName(nodeId, persistAdvName);
   const existingHw = existingRecord.hwModel;
-  if (opts?.contactType != null && Number.isFinite(opts.contactType)) {
-    const newHw = CONTACT_TYPE_LABELS[Math.floor(opts.contactType)] ?? 'Unknown';
+  let hwModel = existingHw;
+  if (contactType != null && Number.isFinite(contactType)) {
+    const newHw = CONTACT_TYPE_LABELS[Math.floor(contactType)] ?? 'Unknown';
     const merged = mergeHwModelOnContactUpdate(existingHw, newHw);
+    hwModel = merged;
     if (merged !== existingHw) {
       const mergedType = meshcoreContactTypeFromHwModel(merged);
       if (mergedType !== undefined) {
@@ -219,6 +277,17 @@ export function persistMeshcoreNodeInfoAfterAdvert(
 
   void window.electronAPI.db
     .updateMeshcoreContactAdvert(identityId, nodeId, lastAdvert, latDeg, lonDeg, persistAdvName)
+    .then(() => {
+      if (event.onRadio === undefined) return;
+      return saveMeshcoreContactOnRadio(
+        identityId,
+        nodeId,
+        bytesToHex(publicKey),
+        hwModel,
+        event.onRadio,
+        activeProfileId,
+      );
+    })
     .catch((e: unknown) => {
       console.warn(
         'mcL0894 [meshcoreLiveContactPersist] updateMeshcoreContactAdvert ' + errLikeToLogString(e),

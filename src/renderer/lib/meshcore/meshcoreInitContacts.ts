@@ -17,6 +17,8 @@ import {
   MESHCORE_INIT_CONTACTS_STALL_GRACE_MS,
 } from '@/renderer/lib/timeConstants';
 
+/** meshcore.js `Constants.ResponseCodes.ContactsStart`: how many contacts the radio will send. */
+export const MESHCORE_RESPONSE_CONTACTS_START = 2;
 /** meshcore.js `Constants.ResponseCodes.Contact`. */
 export const MESHCORE_RESPONSE_CONTACT = 3;
 
@@ -24,6 +26,39 @@ export interface MeshcoreInitContactsConn {
   on(event: string | number, cb: (...args: unknown[]) => void): void;
   off(event: string | number, cb: (...args: unknown[]) => void): void;
   getContacts(): Promise<MeshCoreContactRaw[]>;
+}
+
+const completeLists = new WeakSet<MeshCoreContactRaw[]>();
+
+/** Only a complete contact list shows which contacts are no longer on the radio. */
+export function isCompleteMeshcoreContactList(contacts: MeshCoreContactRaw[]): boolean {
+  return completeLists.has(contacts);
+}
+
+/**
+ * `getContacts()` ends at the next EndOfContacts. It also resolves when a frame got lost, or with
+ * the rest of a list that was already on its way. Such a list is not complete.
+ */
+export async function getMeshcoreContacts(
+  conn: MeshcoreInitContactsConn,
+): Promise<MeshCoreContactRaw[]> {
+  let announced = Infinity;
+  const onStart = (start: unknown): void => {
+    announced = (start as { count: number }).count;
+  };
+  conn.on(MESHCORE_RESPONSE_CONTACTS_START, onStart);
+  try {
+    const contacts = await conn.getContacts();
+    if (contacts.length >= announced) completeLists.add(contacts);
+    else {
+      console.debug(
+        `[meshcoreInitContacts] incomplete contact list: ${contacts.length} of ${announced}`,
+      );
+    }
+    return contacts;
+  } finally {
+    conn.off(MESHCORE_RESPONSE_CONTACTS_START, onStart);
+  }
 }
 
 export interface FetchMeshcoreContactsForInitOpts {
@@ -112,7 +147,7 @@ function runAttempt(
     }, remaining);
     armIdle();
 
-    conn.getContacts().then(
+    getMeshcoreContacts(conn).then(
       (contacts) => {
         markDumpSettled();
         if (settled) return;

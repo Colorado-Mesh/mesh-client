@@ -3,7 +3,12 @@ import { meshcoreMessageChannelIndex } from '@/shared/meshcoreMessageChannel';
 
 import { isChannelIdentityKey } from '../../../shared/channelIdentityKey';
 import { isValidLatLon } from '../../../shared/geoCoords';
+import type { MeshProfileId } from '../../../shared/hobbyistGapsContracts';
 import { meshcoreContactDisplayName } from '../../../shared/meshcoreContactSanitize';
+import {
+  MESH_PROFILE_DEFAULT_ID,
+  meshProfileMtMcIdentityIds,
+} from '../../../shared/meshProfileIdentityIds';
 import { withTimeout } from '../../../shared/withTimeout';
 import { resolveChannelKeyForPersist } from '../../lib/channelIdentity';
 import { observeSavedChatReceivedAt } from '../../lib/chatReceiveOrder';
@@ -14,6 +19,7 @@ import type {
   MeshcoreContactDbRow,
   MeshCoreContactRaw,
 } from '../../lib/meshcore/meshcoreHookTypes';
+import { isCompleteMeshcoreContactList } from '../../lib/meshcore/meshcoreInitContacts';
 import {
   getMeshcorePubKey,
   registerMeshcorePubKey,
@@ -26,11 +32,18 @@ import {
 } from '../../lib/meshcoreChannelText';
 import { loadPersistedMeshcoreSelfNodeId } from '../../lib/meshcoreLastSelfNodeId';
 import {
+  checkListedMeshcoreContact,
+  finishMeshcoreContactList,
+  finishMeshcoreRadioRemove,
   isMeshcoreLocallyDeletedContact,
+  type MeshcoreContactListOrigin,
   shouldApplyMeshcoreContact,
+  showMeshcoreLocallyDeletedContact,
+  startMeshcoreRadioRemove,
 } from '../../lib/meshcoreLocallyDeletedContacts';
 import { trimMeshcoreChatMessages } from '../../lib/meshcoreMessageMemoryWindow';
 import { observeMeshcoreMessageLocalOrder } from '../../lib/meshcoreMessageOrder';
+import { isMeshcoreNotFoundError } from '../../lib/meshcoreRadioErr';
 import {
   CONTACT_TYPE_LABELS,
   isMeshcoreTransportStatusChatLine,
@@ -1271,28 +1284,79 @@ export function mergeStubNodesFromMeshcoreMessages(
 }
 
 /**
- * Prune contacts that the user deleted locally but the radio still holds: re-request
- * `conn.removeContact(pubkey)` so an offline delete propagates on the next sync.
- * Returns the contacts minus ids whose radio removal succeeded; failed removals are kept
- * so the radio (authority) can revive them via the `fromRadio` apply path.
+ * Asks a radio to remove a contact that the user removed. Throws when the radio did not do it: the
+ * next contact list of this radio tries again.
+ */
+export async function removeMeshcoreContactFromRadio(
+  conn: Pick<MeshCoreConnection, 'removeContact'>,
+  publicKey: Uint8Array,
+  radioId: number,
+  profileId: MeshProfileId | null,
+): Promise<void> {
+  const nodeId = pubkeyToNodeId(publicKey);
+  startMeshcoreRadioRemove(nodeId, radioId);
+  try {
+    await withTimeout(
+      conn.removeContact(publicKey),
+      MESHCORE_REMOVE_CONTACT_TIMEOUT_MS,
+      'removeContact',
+    );
+  } catch (e: unknown) {
+    // catch-no-log-ok: the caller logs it. A radio without the contact has nothing left to do.
+    if (!isMeshcoreNotFoundError(e)) throw e;
+  }
+  finishMeshcoreRadioRemove(nodeId, radioId, profileId);
+}
+
+/**
+ * Saves a contact as not on the radio, with the name and type that the radio had for it.
+ * Failure point: the database refuses. It is logged; the next full advert brings both.
+ */
+async function saveRemovedMeshcoreContact(
+  contact: MeshCoreContactRaw,
+  profileId: MeshProfileId | null,
+): Promise<void> {
+  try {
+    await window.electronAPI.db.saveMeshcoreContact({
+      identity_id: meshProfileMtMcIdentityIds(profileId ?? MESH_PROFILE_DEFAULT_ID).meshcore,
+      ...contactToDbRow(contact),
+      create_only: true,
+    });
+  } catch (e: unknown) {
+    console.warn(
+      'mcL1675 [meshcore] saveMeshcoreContact (removed from the radio) failed ' +
+        errLikeToLogString(e),
+    );
+  }
+}
+
+/**
+ * Compares a contact list of a radio with the contacts that the user removed, and returns
+ * the contacts that are on the radio. A Remove that did not reach this radio yet is passed on, once
+ * it worked never again. A removed contact that the radio lists after that was added again: it is
+ * shown again.
  */
 export async function retryRadioRemoveDeletedContacts(
   conn: Pick<MeshCoreConnection, 'removeContact'>,
-  contacts: MeshCoreContactRaw[],
+  contactsRaw: MeshCoreContactRaw[],
+  list: MeshcoreContactListOrigin,
 ): Promise<MeshCoreContactRaw[]> {
+  const { radioId, profileId } = list;
   const kept: MeshCoreContactRaw[] = [];
-  for (const c of contacts) {
+  for (const c of contactsRaw.map(meshcoreContactRawFromDevice)) {
     const id = pubkeyToNodeId(c.publicKey);
-    if (id !== 0 && isMeshcoreLocallyDeletedContact(id)) {
+    const check = checkListedMeshcoreContact(id, list, profileId);
+    if (check === 'stale') continue;
+    if (check === 'remove') {
       try {
-        await withTimeout(
-          conn.removeContact(c.publicKey),
-          MESHCORE_REMOVE_CONTACT_TIMEOUT_MS,
-          'removeContact',
-        );
+        await removeMeshcoreContactFromRadio(conn, c.publicKey, radioId, profileId);
         console.debug(
           `[meshcore] retry removeContact: dropped tombstoned contact 0x${id.toString(16)}`,
         );
+        // It was heard again and is shown, but after the Remove the app only got its key.
+        if (!isMeshcoreLocallyDeletedContact(id, profileId)) {
+          await saveRemovedMeshcoreContact(c, profileId);
+        }
         continue;
       } catch (e) {
         console.warn(
@@ -1300,8 +1364,11 @@ export async function retryRadioRemoveDeletedContacts(
             errLikeToLogString(e),
         );
       }
+    } else {
+      showMeshcoreLocallyDeletedContact(id, profileId);
     }
     kept.push(c);
   }
+  finishMeshcoreContactList(list, isCompleteMeshcoreContactList(contactsRaw), profileId);
   return kept;
 }

@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MeshCoreContactRaw } from './meshcoreHookTypes';
 import {
   fetchMeshcoreContactsForInit,
+  isCompleteMeshcoreContactList,
   MESHCORE_RESPONSE_CONTACT,
+  MESHCORE_RESPONSE_CONTACTS_START,
   MeshcoreContactsTimeoutError,
   type MeshcoreInitContactsConn,
 } from './meshcoreInitContacts';
@@ -11,6 +13,7 @@ import {
 type Listener = (...args: unknown[]) => void;
 
 interface FakeDump {
+  announce: (count: number) => void;
   emitContact: () => void;
   finish: (contacts: MeshCoreContactRaw[]) => void;
 }
@@ -34,6 +37,9 @@ function makeConn() {
           inFlight += 1;
           maxInFlight = Math.max(maxInFlight, inFlight);
           dumps.push({
+            announce: (count) => {
+              for (const cb of listeners.get(MESHCORE_RESPONSE_CONTACTS_START) ?? []) cb({ count });
+            },
             emitContact: () => {
               for (const cb of listeners.get(MESHCORE_RESPONSE_CONTACT) ?? []) cb({});
             },
@@ -63,6 +69,23 @@ describe('fetchMeshcoreContactsForInit', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it.each([
+    { title: 'all announced contacts', announced: 2, complete: true },
+    { title: 'fewer contacts than announced', announced: 3, complete: false },
+    { title: 'the rest of a list that had begun before', announced: null, complete: false },
+  ])('knows whether the list is complete: $title', async ({ announced, complete }) => {
+    const { conn, dumps } = makeConn();
+    const fetched = fetchMeshcoreContactsForInit(conn, { totalTimeoutMs: 60_000 });
+    if (announced != null) dumps[0].announce(announced);
+    dumps[0].finish([contact('a'), contact('b')]);
+
+    const contacts = await fetched;
+
+    expect(contacts).toHaveLength(2);
+    expect(isCompleteMeshcoreContactList(contacts)).toBe(complete);
+    expect(conn.off).toHaveBeenCalledWith(MESHCORE_RESPONSE_CONTACTS_START, expect.any(Function));
   });
 
   it('resolves a slow dump that keeps making progress past the idle window', async () => {

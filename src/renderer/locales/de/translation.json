@@ -3515,7 +3515,7 @@
     "clearAllContactsButton": "Löschen Sie alle Kontakte",
     "autoOffloadWhenFull": "Automatisches Entladen, wenn das Radio voll ist",
     "autoOffloadWhenFullLabel": "Automatisches Entladen, wenn voll",
-    "autoOffloadWhenFullDesc": "Wenn der Begleiter meldet, dass der Kontaktspeicher voll ist, werden die Kontakte automatisch in die App-Datenbank ausgelagert (wie bei Offload).",
+    "autoOffloadWhenFullDesc": "Wenn die Kontaktliste des Funkgeräts voll oder fast voll ist, werden Kontakte automatisch in die App-Datenbank ausgelagert. Favoriten bleiben auf dem Funkgerät.",
     "overwriteOldestEvictsNote": "Die Option Älteste überschreiben ist ebenfalls aktiviert. Das Radio ersetzt alte Kontakte, ohne sie in der App zu speichern; das automatische Entladen versucht, zuerst auszuführen, aber Kontakte, die ersetzt werden, während die App getrennt wird, gehen verloren.",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "Blendet den dauerhaften Hinweis bei vollem Kontaktlimit aus. Manuelles Auslagern und das Kontaktzähler-Abzeichen bleiben verfügbar. Ausschalten stellt die Erinnerungen wieder her."

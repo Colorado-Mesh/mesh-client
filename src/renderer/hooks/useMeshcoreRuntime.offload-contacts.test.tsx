@@ -2,12 +2,27 @@
  * Regression: offload must persist radio contact pubkeys to SQLite before removeContact.
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { bytesToHex } from '@/shared/hexBytes';
 import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 import { touch } from '@/shared/touch';
 
+import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
+import { getIdentityNode } from '../lib/identityStoreReads';
+import { enqueueNodeWrite, flushNodeWrites } from '../lib/ingest/coalescedNodeWrites';
 import type * as CapacityPush from '../lib/meshcore/meshcoreContactCapacityPush';
+import {
+  handleMeshcoreContactsFullPush,
+  isMeshcoreAutoOffloadInFlight,
+  isMeshcoreFirmwareContactsFullActive,
+  maybeRequestMeshcoreAutoOffloadForError,
+  requestMeshcoreAutoOffload,
+  resetMeshcoreContactCapacityPushForTests,
+  writeMeshcoreAutoOffloadWhenFull,
+} from '../lib/meshcore/meshcoreContactCapacityPush';
+import type * as PathUpdated from '../lib/meshcore/meshcorePathUpdatedRuntime';
+import type * as RadioChatSync from '../lib/meshcore/meshcoreRadioChatSync';
 import { isMeshcoreOffloadAbortError } from '../lib/meshcoreOffload';
 import { pubkeyToNodeId } from '../lib/meshcoreUtils';
 import { ensureMeshProfileIdentitiesForProfile } from '../lib/meshProfiles/ensureMeshProfileIdentities';
@@ -16,6 +31,8 @@ import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 type OffloadRunner = CapacityPush.MeshcoreContactsFullOffloadRunner;
 
 const offloadRunners = vi.hoisted(() => [] as (OffloadRunner | null)[]);
+/** The contact lists that were checked for a full radio: number of contacts, complete. */
+const countChecks = vi.hoisted(() => [] as [number, boolean][]);
 
 vi.mock('../lib/meshcore/meshcoreContactCapacityPush', async (importOriginal) => {
   const actual = await importOriginal<typeof CapacityPush>();
@@ -25,8 +42,28 @@ vi.mock('../lib/meshcore/meshcoreContactCapacityPush', async (importOriginal) =>
       offloadRunners.push(runner);
       actual.registerMeshcoreContactsFullOffloadRunner(runner);
     },
+    maybeRequestMeshcoreAutoOffloadForCount: (count: number, complete: boolean) => {
+      countChecks.push([count, complete]);
+      return actual.maybeRequestMeshcoreAutoOffloadForCount(count, complete);
+    },
   };
 });
+
+vi.mock('../lib/meshcore/meshcorePathUpdatedRuntime', async (importOriginal) => ({
+  ...(await importOriginal<typeof PathUpdated>()),
+  MESHCORE_PATH_UPDATED_CONTACTS_REBUILD_DEBOUNCE_MS: 20,
+}));
+
+vi.mock('../lib/meshcore/meshcoreRadioChatSync', async (importOriginal) => ({
+  ...(await importOriginal<typeof RadioChatSync>()),
+  readRadioChannels: () =>
+    Promise.resolve([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]),
+}));
+
+vi.mock('../components/Toast', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  pushAppToast: vi.fn(),
+}));
 
 vi.spyOn(console, 'warn').mockImplementation(() => {});
 vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -50,6 +87,15 @@ const PEER_PUBKEY_2 = pubKeyBytesFromHex(PEER_PUBKEY_2_HEX);
 const PEER_NODE_ID = pubkeyToNodeId(PEER_PUBKEY);
 const MY_NODE_ID = pubkeyToNodeId(SELF_PUBKEY);
 
+/** Contact table size the radio reports; null on firmware that does not report it. */
+const radioMax = vi.hoisted(() => ({ contacts: null as number | null }));
+/** How many contacts of a list get lost on the way to the app. */
+const lost = vi.hoisted(() => ({ contacts: 0 }));
+/** Tells the app that the radio learned a route to a contact (code 0x81). */
+const pathUpdated = vi.hoisted((): { push: (contact: { publicKey: Uint8Array }) => void } => ({
+  push: () => {},
+}));
+
 const offloadCallOrder: string[] = [];
 const getContactsMock = vi.fn();
 const getSelfInfoMock = vi.fn();
@@ -60,8 +106,10 @@ vi.mock('@liamcottle/meshcore.js', () => {
     constructor(port: unknown) {
       touch(port);
     }
-    on() {
-      return undefined;
+    private listStart: (start: { count: number }) => void = () => {};
+    on(event: string | number, cb: (data: never) => void) {
+      if (event === 2) this.listStart = cb as typeof this.listStart;
+      if (event === 129) pathUpdated.push = cb as typeof pathUpdated.push;
     }
     off() {
       return undefined;
@@ -74,16 +122,23 @@ vi.mock('@liamcottle/meshcore.js', () => {
     }
     close = vi.fn().mockResolvedValue(undefined);
     getSelfInfo = getSelfInfoMock;
-    getContacts = getContactsMock;
+    getContacts = async () => {
+      const contacts = (await getContactsMock()) as unknown[];
+      this.listStart({ count: contacts.length });
+      return contacts.slice(lost.contacts);
+    };
     removeContact = removeContactMock;
     getChannels = vi
       .fn()
       .mockResolvedValue([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]);
-    deviceQuery = vi.fn().mockResolvedValue({
-      firmwareVer: 1,
-      firmware_build_date: 'test',
-      manufacturerModel: 'test',
-    });
+    deviceQuery = vi.fn().mockImplementation(() =>
+      Promise.resolve({
+        firmwareVer: 1,
+        firmware_build_date: 'test',
+        manufacturerModel: 'test',
+        maxContacts: radioMax.contacts,
+      }),
+    );
     syncDeviceTime = vi.fn().mockResolvedValue(undefined);
     getBatteryVoltage = vi.fn().mockResolvedValue({ batteryMilliVolts: 4200 });
     sendToRadioFrame = vi
@@ -169,7 +224,10 @@ vi.mock('@liamcottle/meshcore.js', () => {
   };
 });
 
+import { pushAppToast } from '../components/Toast';
+import i18n from '../lib/i18n';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
+import { upsertNode, useNodeStore } from '../stores/nodeStore';
 import { resetMeshcoreRuntimeElectronMocks } from '../vitestClearHelpers';
 
 function makeMockSerialPort() {
@@ -473,7 +531,7 @@ describe('useMeshcoreRuntime offloadContactsFromRadio', () => {
     if (!runner) throw new Error('runtime registered no contacts-full offload runner');
 
     await act(async () => {
-      await expect(runner()).resolves.toBe(0);
+      await expect(runner(() => true)).resolves.toBe(0);
     });
     expect(removeContactMock).toHaveBeenCalledWith(PEER_PUBKEY);
   });
@@ -515,5 +573,330 @@ describe('useMeshcoreRuntime offloadContactsFromRadio', () => {
     } finally {
       setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
     }
+  });
+});
+
+/** `count` contacts as the radio lists them, without the own node. */
+function radioContacts(count: number, flags: (index: number) => number = () => 0) {
+  return Array.from({ length: count }, (_, i) => {
+    const publicKey = new Uint8Array(32).fill(0x11);
+    publicKey[0] = i & 0xff;
+    publicKey[1] = (i >> 8) & 0xff;
+    return {
+      publicKey,
+      type: 2,
+      advName: `Repeater ${i}`,
+      lastAdvert: 1_700_000_000,
+      advLat: 0,
+      advLon: 0,
+      flags: flags(i),
+      outPathLen: 0,
+      outPath: new Uint8Array(0),
+    };
+  });
+}
+
+describe('automatic offload', () => {
+  /** What the radio holds: a removal takes the contact out of the next list. */
+  let onRadio: ReturnType<typeof radioContacts> = [];
+
+  async function connectWith(contacts: ReturnType<typeof radioContacts>, max: number | null) {
+    radioMax.contacts = max;
+    // The radio fills up after the connect: a full list at connect starts an offload by itself.
+    onRadio = [];
+    Object.defineProperty(navigator, 'serial', {
+      configurable: true,
+      value: { requestPort: vi.fn().mockResolvedValue(makeMockSerialPort()) },
+    });
+    const { result } = renderHook(() => useMeshcoreRuntime());
+    await act(async () => {
+      await result.current.connect('serial');
+    });
+    await waitFor(() => {
+      expect(result.current.state.status).toBe('configured');
+    });
+    onRadio = contacts;
+    removeContactMock.mockClear();
+    vi.mocked(pushAppToast).mockClear();
+    return result;
+  }
+
+  async function offloadDone(start: () => void) {
+    await act(async () => {
+      start();
+      await vi.waitFor(() => {
+        expect(isMeshcoreAutoOffloadInFlight()).toBe(false);
+      });
+    });
+  }
+
+  beforeEach(() => {
+    resetMeshcoreRuntimeElectronMocks();
+    resetMeshcoreContactCapacityPushForTests();
+    writeMeshcoreAutoOffloadWhenFull(true);
+    useNodeStore.setState({ nodes: {} });
+    getSelfInfoMock.mockResolvedValue({
+      name: 'SelfRadio',
+      publicKey: SELF_PUBKEY,
+      type: 1,
+      txPower: 22,
+      radioFreq: 902_000_000,
+    });
+    getContactsMock.mockReset();
+    getContactsMock.mockImplementation(() => Promise.resolve([...onRadio]));
+    removeContactMock.mockReset();
+    removeContactMock.mockImplementation((publicKey: Uint8Array) => {
+      onRadio = onRadio.filter((c) => pubkeyToNodeId(c.publicKey) !== pubkeyToNodeId(publicKey));
+      return Promise.resolve();
+    });
+    vi.mocked(window.electronAPI.db.saveMeshcoreContactsBatch).mockReset();
+    vi.mocked(window.electronAPI.db.saveMeshcoreContactsBatch).mockImplementation((rows) =>
+      Promise.resolve(rows.length),
+    );
+    vi.mocked(window.electronAPI.db.offloadAllMeshcoreContacts).mockClear();
+    vi.mocked(window.electronAPI.db.markMeshcoreContactOffRadio).mockReset();
+    vi.mocked(window.electronAPI.db.markMeshcoreContactOffRadio).mockResolvedValue({ changes: 1 });
+    vi.mocked(window.electronAPI.db.getNodes).mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    writeMeshcoreAutoOffloadWhenFull(false);
+    resetMeshcoreContactCapacityPushForTests();
+    radioMax.contacts = null;
+    lost.contacts = 0;
+  });
+
+  /** The user stars one contact while the rows are saved, another one while the radio removes. */
+  function starDuringOffload(app: Awaited<ReturnType<typeof connectWith>>, ids: number[]) {
+    for (const nodeId of ids) upsertNode(getIdentityIdForProtocol('meshcore')!, { nodeId });
+    const star = (nodeId: number) => app.current.setNodeFavorited(nodeId, true);
+    vi.mocked(window.electronAPI.db.saveMeshcoreContactsBatch).mockImplementationOnce(
+      async (rows) => {
+        await star(ids[0]);
+        return rows.length;
+      },
+    );
+    const removeFromRadio = removeContactMock.getMockImplementation()!;
+    removeContactMock.mockImplementationOnce(async (publicKey: Uint8Array) => {
+      await star(ids[1]);
+      await removeFromRadio(publicKey);
+    });
+  }
+
+  it('removes nothing when the radio answers "table full" with 33 of 350 contacts', async () => {
+    await connectWith(radioContacts(33), 350);
+
+    await offloadDone(() => {
+      maybeRequestMeshcoreAutoOffloadForError({ errCode: 3 });
+    });
+
+    expect(removeContactMock).not.toHaveBeenCalled();
+    expect(onRadio).toHaveLength(33);
+    // The list showed that the table is not full, so the panel must not say so.
+    expect(isMeshcoreFirmwareContactsFullActive()).toBe(false);
+    expect(pushAppToast).not.toHaveBeenCalled();
+  });
+
+  it('keeps favorites when the table is full, and marks only what left the radio', async () => {
+    const contacts = radioContacts(95, (i) => (i === 3 ? 0x01 : i === 4 ? 0x02 : 0));
+    const ids = contacts.map((c) => pubkeyToNodeId(c.publicKey));
+    const starredInApp = ids[5];
+    const refused = ids[6];
+    await connectWith(contacts, 100);
+    vi.mocked(window.electronAPI.db.getMeshcoreContacts).mockResolvedValue(
+      contacts.map((c, i) => ({
+        node_id: ids[i],
+        public_key: bytesToHex(c.publicKey),
+        adv_name: c.advName,
+        contact_type: c.type,
+        favorited: ids[i] === starredInApp ? 1 : 0,
+      })),
+    );
+    const removeFromRadio = removeContactMock.getMockImplementation()!;
+    removeContactMock.mockImplementation((publicKey: Uint8Array) =>
+      pubkeyToNodeId(publicKey) === refused
+        ? Promise.reject(new Error('refused'))
+        : removeFromRadio(publicKey),
+    );
+
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+
+    // Index 4 has another flag (telemetry), which does not make it a favorite.
+    expect(onRadio.map((c) => pubkeyToNodeId(c.publicKey))).toEqual([
+      ids[3],
+      starredInApp,
+      refused,
+    ]);
+    const marked = vi
+      .mocked(window.electronAPI.db.markMeshcoreContactOffRadio)
+      .mock.calls.map(([, hex]) => hex);
+    expect(marked).toHaveLength(92);
+    for (const kept of onRadio) expect(marked).not.toContain(bytesToHex(kept.publicKey));
+    // That call marks every row, also those of the contacts that stay.
+    expect(window.electronAPI.db.offloadAllMeshcoreContacts).not.toHaveBeenCalled();
+    expect(pushAppToast).toHaveBeenLastCalledWith(
+      i18n.t('radioPanel.offloadedContacts', { count: 92 }),
+      'success',
+    );
+  });
+
+  it('keeps a contact that is starred while the others are saved or removed', async () => {
+    const contacts = radioContacts(95);
+    const starred = [3, 4].map((i) => pubkeyToNodeId(contacts[i].publicKey));
+    starDuringOffload(await connectWith(contacts, 100), starred);
+
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+
+    expect(onRadio.map((c) => pubkeyToNodeId(c.publicKey))).toEqual(starred);
+    expect(pushAppToast).toHaveBeenLastCalledWith(
+      i18n.t('radioPanel.offloadedContacts', { count: 93 }),
+      'success',
+    );
+  });
+
+  it.each([
+    { when: 'before', flush: () => Promise.resolve() },
+    { when: 'after', flush: () => flushNodeWrites() },
+  ])('keeps a contact that is starred $when an older update of it is stored', async ({ flush }) => {
+    const contacts = radioContacts(95);
+    const [first, heard] = contacts.map((c) => pubkeyToNodeId(c.publicKey));
+    const app = await connectWith(contacts, 100);
+    const identityId = getIdentityIdForProtocol('meshcore')!;
+    upsertNode(identityId, { nodeId: heard });
+    const removeFromRadio = removeContactMock.getMockImplementation()!;
+    removeContactMock.mockImplementationOnce(async (publicKey: Uint8Array) => {
+      expect(pubkeyToNodeId(publicKey)).toBe(first);
+      // A packet of the contact waits to be stored when the user stars it.
+      enqueueNodeWrite(identityId, { nodeId: heard, favorited: false, snr: 5 });
+      await app.current.setNodeFavorited(heard, true);
+      await flush();
+      await removeFromRadio(publicKey);
+    });
+
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+    await flushNodeWrites();
+
+    expect(onRadio.map((c) => pubkeyToNodeId(c.publicKey))).toEqual([heard]);
+    expect(getIdentityNode(identityId, heard)?.favorited).toBe(true);
+  });
+
+  it('removes nothing and goes on reporting a full radio when contacts get lost', async () => {
+    await connectWith(radioContacts(95), 100);
+    lost.contacts = 60;
+
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+
+    expect(onRadio).toHaveLength(95);
+    expect(isMeshcoreFirmwareContactsFullActive()).toBe(true);
+    expect(pushAppToast).not.toHaveBeenCalled();
+  });
+
+  it('runs as soon as a complete list shows the full radio', async () => {
+    const app = await connectWith(radioContacts(95), 100);
+    lost.contacts = 60;
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+    lost.contacts = 0;
+
+    await act(() => app.current.refreshContacts());
+
+    await waitFor(() => {
+      expect(onRadio).toEqual([]);
+    });
+  });
+
+  it.each(
+    [
+      {
+        source: 'a refresh',
+        read: (app: Awaited<ReturnType<typeof connectWith>>) => app.current.refreshContacts(),
+      },
+      {
+        source: 'a chat sync',
+        read: (app: Awaited<ReturnType<typeof connectWith>>) => app.current.syncRadioChats(),
+      },
+      {
+        source: 'a new connection',
+        read: async (app: Awaited<ReturnType<typeof connectWith>>) => {
+          await app.current.disconnect();
+          await app.current.connect('serial');
+        },
+      },
+      {
+        source: 'a path update',
+        read: () => {
+          pathUpdated.push(onRadio[0]);
+          return Promise.resolve();
+        },
+      },
+    ].flatMap((list) => [
+      { ...list, missing: 0, full: false },
+      { ...list, missing: 1, full: true },
+    ]),
+  )(
+    'the list of $source without $missing of its contacts leaves the full flag $full',
+    async ({ read, missing, full }) => {
+      writeMeshcoreAutoOffloadWhenFull(false);
+      const app = await connectWith(radioContacts(33), 100);
+      handleMeshcoreContactsFullPush();
+      lost.contacts = missing;
+      countChecks.length = 0;
+
+      await act(() => read(app));
+
+      await waitFor(() => {
+        expect(countChecks).toEqual([[33 - missing, missing === 0]]);
+      });
+      expect(isMeshcoreFirmwareContactsFullActive()).toBe(full);
+    },
+  );
+
+  it('keeps reporting a full radio when only favorites are on it', async () => {
+    await connectWith(
+      radioContacts(95, () => 0x01),
+      100,
+    );
+
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+
+    expect(removeContactMock).not.toHaveBeenCalled();
+    expect(isMeshcoreFirmwareContactsFullActive()).toBe(true);
+  });
+
+  it('removes nothing when the favorites cannot be read', async () => {
+    await connectWith(radioContacts(95), 100);
+    vi.mocked(window.electronAPI.db.getMeshcoreContacts).mockRejectedValue(new Error('locked'));
+
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+
+    expect(removeContactMock).not.toHaveBeenCalled();
+  });
+
+  it('the Offload button still removes every contact, favorites too', async () => {
+    const contacts = radioContacts(5, () => 0x01);
+    const result = await connectWith(contacts, 350);
+    starDuringOffload(
+      result,
+      [3, 4].map((i) => pubkeyToNodeId(contacts[i].publicKey)),
+    );
+
+    await act(async () => {
+      await expect(result.current.offloadContactsFromRadio()).resolves.toBe(5);
+    });
+
+    expect(onRadio).toEqual([]);
   });
 });

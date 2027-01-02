@@ -3515,7 +3515,7 @@
     "clearAllContactsButton": "Wis alle contacten",
     "autoOffloadWhenFull": "Auto-offload wanneer de radio vol is",
     "autoOffloadWhenFullLabel": "Auto-offload wanneer vol",
-    "autoOffloadWhenFullDesc": "Wanneer de metgezel meldt dat de contactenopslag vol is, laadt u contacten automatisch af naar de app-database (hetzelfde als Offload).",
+    "autoOffloadWhenFullDesc": "Als de contactenlijst van de radio vol of bijna vol is, worden contacten automatisch naar de app-database verplaatst. Favorieten blijven op de radio.",
     "overwriteOldestEvictsNote": "Overschrijven oudste staat ook aan. De radio vervangt oude contacten zonder ze op te slaan in de app; auto-offload probeert eerst uit te voeren, maar contacten die zijn vervangen terwijl de app is losgekoppeld, gaan verloren.",
     "contactsFullAlarmDismissLabel": "Don't remind me about full contacts",
     "contactsFullAlarmDismissDesc": "Verbergt de blijvende melding bij volle contacten. Handmatig offloaden en de contacttellingsbadge blijven beschikbaar. Schakel dit uit om herinneringen te herstellen."

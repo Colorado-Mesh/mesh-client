@@ -12,6 +12,7 @@
 
 import {
   type NodeRecord,
+  patchNodeFavorited,
   upsertNodeRecordsForIdentity,
   useNodeStore,
 } from '../../stores/nodeStore';
@@ -172,6 +173,17 @@ export function commitNodeRecordNow(identityId: IdentityId, record: NodeRecord):
   if (peekPendingNodeRecord(identityId, record.nodeId)) {
     enqueueNodeWrite(identityId, record, { persist: false });
   }
+}
+
+/** Stars or unstars a node, also in a queued or in-flight snapshot that would bring back the old state. */
+export function commitNodeFavorited(
+  identityId: IdentityId,
+  nodeId: number,
+  favorited: boolean,
+): void {
+  patchNodeFavorited(identityId, nodeId, favorited);
+  const pending = peekPendingNodeRecord(identityId, nodeId);
+  if (pending) enqueueNodeWrite(identityId, { ...pending, favorited }, { persist: false });
 }
 
 /** True when a persist flush is queued or still applying for this node. */

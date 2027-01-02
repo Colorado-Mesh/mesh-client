@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { maxQueryableChatReceiptMs, SQL_CHAT_RECEIPT_ORDER_MS } from '../shared/chatReceiptDbOrder';
+import type { SavedMeshcoreContact } from '../shared/electron-api.types';
 import { normalizeLastHeardToUnixSec } from '../shared/lastHeardUnits';
 import {
   parseMeshBeaconMessageMeta,
@@ -1069,7 +1070,7 @@ export function countMeshcoreContactsOnRadioOn(d: NodeSqliteDB, identityId: stri
 }
 
 /**
- * One profile's row for a contact, with its on-radio flag (IPC `db:getMeshcoreContactById`).
+ * One profile's row for a contact (IPC `db:getMeshcoreContactById`).
  * `identityId` null reads any profile's row: for a public-key lookup, where the node id is
  * derived from the key, every profile's row carries the same key.
  */
@@ -1077,14 +1078,12 @@ export function getMeshcoreContactByIdOn(
   d: NodeSqliteDB,
   identityId: string | null,
   nodeId: number,
-): { node_id: number; public_key: string; on_radio: number } | undefined {
+): SavedMeshcoreContact | undefined {
   const scope =
     identityId === null ? { sql: '1 = 1', binds: [] } : meshcoreContactScope(identityId);
   return d
-    .prepareOnce(
-      `SELECT node_id, public_key, on_radio FROM meshcore_contacts WHERE ${scope.sql} AND node_id = ?`,
-    )
-    .get<{ node_id: number; public_key: string; on_radio: number }>(...scope.binds, nodeId);
+    .prepareOnce(`SELECT * FROM meshcore_contacts WHERE ${scope.sql} AND node_id = ?`)
+    .get<SavedMeshcoreContact>(...scope.binds, nodeId);
 }
 
 /**

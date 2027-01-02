@@ -65,6 +65,9 @@ function fakeRadio(
       calls.push(`deleteChannel:${index}`);
       return Promise.resolve();
     },
+    willWriteContact: (contact) => {
+      calls.push(`willWriteContact:${contact.advName}`);
+    },
     addOrUpdateContact: (contact) => {
       calls.push('addOrUpdateContact');
       written.push(contact);
@@ -160,6 +163,38 @@ describe('applyMeshcoreCompanionBackup replace', () => {
     ).rejects.toThrow('radio write failed');
     expect(radio.calls).not.toContain('removeContact');
     expect(radio.calls).not.toContain('clearStoredContacts');
+  });
+
+  it('names all contacts that it writes before the first one', async () => {
+    const radio = fakeRadio();
+    const contacts = [
+      { public_key: Array.from(pubA), adv_name: 'Hill' },
+      { public_key: Array.from(pubB), adv_name: 'Valley' },
+    ];
+
+    await applyMeshcoreCompanionBackup({ contacts }, 'merge', radio.hooks);
+
+    expect(radio.writes()).toEqual([
+      'willWriteContact:Hill',
+      'willWriteContact:Valley',
+      'addOrUpdateContact',
+      'addOrUpdateContact',
+    ]);
+  });
+
+  it('names no contacts when a channel write fails', async () => {
+    const radio = fakeRadio();
+    radio.hooks.setChannel = () => Promise.reject(new Error('channel write failed'));
+    const file = {
+      channels: [{ index: 0, name: 'Public', secret: Array.from(secretA) }],
+      contacts: [{ public_key: Array.from(pubB), adv_name: 'Valley' }],
+    };
+
+    await expect(applyMeshcoreCompanionBackup(file, 'replace', radio.hooks)).rejects.toThrow(
+      'channel write failed',
+    );
+
+    expect(radio.writes()).toEqual([]);
   });
 
   it('refuses a file with a bad contact entry before any write', async () => {

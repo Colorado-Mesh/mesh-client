@@ -8,6 +8,12 @@ import { packetRouter } from '../lib/drivers/PacketRouter';
 import { resetCoalescedMeshcoreMessageWritesForTests } from '../lib/ingest/coalescedMeshcoreMessageWrites';
 import { attachMeshcoreIngest } from '../lib/ingest/meshcoreIngest';
 import { resetHeardRepeatWindowsForTests } from '../lib/meshcore/heardRepeatTracker';
+import {
+  isMeshcoreFirmwareContactsFullActive,
+  registerMeshcoreContactsFullOffloadRunner,
+  resetMeshcoreContactCapacityPushForTests,
+  writeMeshcoreAutoOffloadWhenFull,
+} from '../lib/meshcore/meshcoreContactCapacityPush';
 import { armMeshcoreDmAckPending } from '../lib/meshcore/meshcoreDmAckRuntime';
 import type { MeshCoreConnection } from '../lib/meshcore/meshcoreHookTypes';
 import { setMeshcoreTcpOpenHopDeadAccepted } from '../lib/meshcore/meshcoreTcpInitBurst';
@@ -17,10 +23,18 @@ import {
 } from '../lib/meshcoreChannelText';
 import { setMeshcoreDmAckPendingImpl } from '../lib/meshcoreDmAckDelivery';
 import {
+  checkListedMeshcoreContact,
+  meshcoreContactListOrigin,
+  requestMeshcoreRadioRemove,
+  resetMeshcoreLocallyDeletedContactsForTests,
+} from '../lib/meshcoreLocallyDeletedContacts';
+import { MeshcoreRadioRejectedError } from '../lib/meshcoreRadioErr';
+import {
   ingestMeshcoreChannelMessage,
   listChatMessagesFromStore,
   upsertMeshcoreMessageWithDedup,
 } from '../lib/meshcoreStoreDedup';
+import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { meshcoreProtocol } from '../lib/protocols/MeshCoreProtocol';
 import { meshtasticProtocol } from '../lib/protocols/MeshtasticProtocol';
 import { reticulumProtocol } from '../lib/protocols/ReticulumProtocol';
@@ -667,6 +681,83 @@ describe('useSendMessage', () => {
     const msgId = rows[0].id;
     expect(useRelayCoverageStore.getState().coverageFor(ID_MC_DM, msgId)).toBeUndefined();
     sendSpy.mockRestore();
+  });
+
+  it('does not take a MeshCore DM the radio could not send for a full contact list', async () => {
+    const destination = 0x22;
+    vi.mocked(connectionDriver.getHandle).mockReturnValue({ kind: 'rf' });
+    addIdentity({
+      id: ID_MC_DM,
+      protocol: meshcoreProtocol,
+      signature: 'sig-mc-dm',
+      transports: [],
+      createdAt: 1,
+      lastSeenAt: 1,
+    });
+    setConnection(ID_MC_DM, { status: 'configured', myNodeNum: 7 });
+    upsertNode(ID_MC_DM, {
+      nodeId: destination,
+      longName: 'Peer',
+      publicKey: meshcoreKeyForNodeId(destination),
+    });
+    // The firmware answers a DM with this code when it has no free packet to send it.
+    const sendSpy = vi
+      .spyOn(meshcoreProtocol, 'sendMessage')
+      .mockRejectedValue(new MeshcoreRadioRejectedError('MeshCore sendTextMessage rejected', 3));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const runner = vi.fn().mockResolvedValue(0);
+    resetMeshcoreContactCapacityPushForTests();
+    writeMeshcoreAutoOffloadWhenFull(true);
+    registerMeshcoreContactsFullOffloadRunner(runner);
+    try {
+      const { result } = renderHook(() => useSendMessage(ID_MC_DM));
+      result.current('dm hello', -1, destination);
+      await vi.waitFor(() => {
+        const rows = Object.values(useMessageStore.getState().messages[ID_MC_DM] ?? {});
+        expect(rows.map((row) => row.status)).toEqual(['failed']);
+      });
+
+      expect(runner).not.toHaveBeenCalled();
+      expect(isMeshcoreFirmwareContactsFullActive()).toBe(false);
+    } finally {
+      sendSpy.mockRestore();
+      writeMeshcoreAutoOffloadWhenFull(false);
+      resetMeshcoreContactCapacityPushForTests();
+    }
+  });
+
+  it('takes back the Remove of a DM contact in the profile that sent it', async () => {
+    const destination = 0x23;
+    const radio = 0x1001;
+    const askedToRemove = (profileId: string) =>
+      checkListedMeshcoreContact(destination, meshcoreContactListOrigin(radio), profileId);
+    const sendSpy = vi.spyOn(meshcoreProtocol, 'sendMessage').mockResolvedValue({ packetId: 1 });
+    // The app does not have the key, so it asks the radio. Another profile is opened meanwhile.
+    vi.mocked(connectionDriver.getHandle).mockReturnValue({
+      getContacts: () => {
+        setMeshProfileState({ activeProfileId: 'travel' });
+        return Promise.resolve([{ publicKey: meshcoreKeyForNodeId(destination) }]);
+      },
+    });
+    seedMeshcoreDmSender(ID_MC_DM, 10);
+    for (const profileId of ['travel', 'home']) {
+      setMeshProfileState({ activeProfileId: profileId });
+      requestMeshcoreRadioRemove(destination, radio);
+    }
+    try {
+      const { result } = renderHook(() => useSendMessage(ID_MC_DM));
+      result.current('dm hello', -1, destination);
+      await vi.waitFor(() => {
+        expect(sendSpy).toHaveBeenCalled();
+      });
+
+      expect(askedToRemove('home')).toBe('keep');
+      expect(askedToRemove('travel')).toBe('remove');
+    } finally {
+      sendSpy.mockRestore();
+      setMeshProfileState({ activeProfileId: null });
+      resetMeshcoreLocallyDeletedContactsForTests();
+    }
   });
 
   it('sends MeshCore GIF as g: wire when Open compat is enabled', async () => {
