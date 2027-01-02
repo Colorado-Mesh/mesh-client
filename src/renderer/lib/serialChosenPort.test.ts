@@ -65,4 +65,16 @@ describe('the port that is saved for all protocols', () => {
 
     expect(saved).toEqual([3, 2, 3]);
   });
+
+  it('stays after a wake when another protocol has taken the chosen one since', () => {
+    const port = portOf(1);
+    noteChosenPort('meshtastic', port);
+    saveOpenedSerialPort('meshcore', port);
+    saveOpenedSerialPort('meshcore', portOf(2));
+    noteWake('meshtastic');
+
+    saveOpenedSerialPort('meshtastic', port, { reopen: true });
+
+    expect(loadLastSerialPortSignature()?.usbProductId).toBe(2);
+  });
 });
