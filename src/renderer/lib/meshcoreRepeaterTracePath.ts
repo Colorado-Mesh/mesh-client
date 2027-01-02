@@ -291,6 +291,40 @@ export function meshcoreIsUsableTraceStoredPath(
   return path.length >= minBytes;
 }
 
+/**
+ * Route the app holds itself for a contact the radio gives no route to (0xFF, or not on the
+ * radio), with the hop count that belongs to it: displayed hops can be missing or come from
+ * another route. Path history, which the Repeaters panel shows, goes before the relay hashes left
+ * in the contact's path buffer, because an older route can follow those.
+ */
+export function meshcoreTracePingHeldRoute(opts: {
+  displayedHopsAway: number | null | undefined;
+  historyRoute: { pathBytes: readonly number[]; hopCount: number } | null;
+  storedPath: Uint8Array | undefined;
+  pubKey: Uint8Array;
+  hashSizeBytes: 1 | 2 | 3;
+}): { path: Uint8Array; hopCount: number } | undefined {
+  const { historyRoute, storedPath, pubKey, hashSizeBytes } = opts;
+  const relayRoute = (path: Uint8Array, hopCount: number) =>
+    hopCount >= 1 &&
+    // A direct reply is kept as the destination's own prefix.
+    !meshcorePathIsDestKeyPrefix(path, pubKey) &&
+    meshcoreIsUsableTraceStoredPath(path, hopCount, pubKey, hashSizeBytes)
+      ? { path, hopCount }
+      : undefined;
+  const fromHistory =
+    historyRoute && relayRoute(Uint8Array.from(historyRoute.pathBytes), historyRoute.hopCount);
+  if (fromHistory) return fromHistory;
+  // Displayed hops count 2- and 3-byte hashes as one hop per byte. 1-byte routes never fit here:
+  // they are stored with one more byte, and displayed hops count them right.
+  if (!storedPath) return undefined;
+  const hopCount = storedPath.length / hashSizeBytes;
+  const displayed = opts.displayedHopsAway ?? 0;
+  // With fewer displayed hops the last hashes may belong to an older route.
+  if (displayed >= 1 && displayed < hopCount) return undefined;
+  return relayRoute(storedPath, hopCount);
+}
+
 export interface MeshcoreRepeaterTraceRoutePlan {
   storedPath: Uint8Array | undefined;
   needsRoutePrime: boolean;

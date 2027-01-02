@@ -20,6 +20,7 @@ import {
   meshcoreTraceDirectRetryEligible,
   meshcoreTraceOutboundFromStoredPath,
   meshcoreTraceOutboundLegOfRoundTrip,
+  meshcoreTracePingHeldRoute,
   meshcoreTracePingHopsAway,
   meshcoreTracePingTriesDirectFirst,
   meshcoreTraceStoredPathFromOutbound,
@@ -339,6 +340,64 @@ describe('meshcoreTracePingHopsAway', () => {
         }),
       ).toBe(0);
     }
+  });
+});
+
+describe('meshcoreTracePingHeldRoute', () => {
+  const pubKey = new Uint8Array(32).fill(0x5a);
+  pubKey.set([0x07, 0xc3, 0x13, 0x44]);
+  const base = {
+    displayedHopsAway: undefined,
+    historyRoute: null,
+    storedPath: undefined,
+    pubKey,
+    hashSizeBytes: 2 as const,
+  };
+  const route = [0x57, 0xa1, 0x21, 0xb2];
+
+  it('takes the history route with its own hop count, whatever the app shows', () => {
+    for (const displayedHopsAway of [undefined, 0, 1, 3]) {
+      expect(
+        meshcoreTracePingHeldRoute({
+          ...base,
+          displayedHopsAway,
+          historyRoute: { pathBytes: route, hopCount: 2 },
+        }),
+      ).toEqual({ path: Uint8Array.from(route), hopCount: 2 });
+    }
+  });
+
+  it('skips a history record that is not a route over relays', () => {
+    for (const historyRoute of [
+      { pathBytes: route, hopCount: 0 },
+      { pathBytes: route, hopCount: 3 },
+      // The destination's own prefix: a direct reply saved with a wrong hop count.
+      { pathBytes: [0x07, 0xc3], hopCount: 1 },
+    ]) {
+      expect(meshcoreTracePingHeldRoute({ ...base, historyRoute })).toBeUndefined();
+    }
+  });
+
+  it('counts whole hashes left in the path buffer', () => {
+    const storedPath = Uint8Array.from(route);
+    for (const displayedHopsAway of [undefined, 0, 2, 3]) {
+      expect(meshcoreTracePingHeldRoute({ ...base, displayedHopsAway, storedPath })?.hopCount).toBe(
+        2,
+      );
+    }
+  });
+
+  it('leaves a path buffer alone that it cannot count', () => {
+    const storedPath = Uint8Array.from(route);
+    // Fewer displayed hops: the second hash may be from an older route.
+    expect(
+      meshcoreTracePingHeldRoute({ ...base, displayedHopsAway: 1, storedPath }),
+    ).toBeUndefined();
+    expect(
+      meshcoreTracePingHeldRoute({ ...base, storedPath: storedPath.slice(0, 3) }),
+    ).toBeUndefined();
+    expect(meshcoreTracePingHeldRoute({ ...base, storedPath: pubKey.slice(0, 2) })).toBeUndefined();
+    expect(meshcoreTracePingHeldRoute({ ...base, hashSizeBytes: 1, storedPath })).toBeUndefined();
   });
 });
 

@@ -492,6 +492,7 @@ import {
   meshcoreTraceDirectRetryEligible,
   meshcoreTraceOutboundLegOfRoundTrip,
   meshcoreTracePathMinByteLength,
+  meshcoreTracePingHeldRoute,
   meshcoreTracePingRadioHasNoRoute,
   meshcoreTracePingRadioSaysDirect,
   meshcoreTracePingTriesDirectFirst,
@@ -8186,6 +8187,25 @@ export function useMeshcoreRuntime() {
               radioContactPathLen,
               companionPathHashMode,
             );
+            // The radio has no route: plan from the one the app holds, unless a packet just heard
+            // from the node shows a path.
+            const heldRoute =
+              meshcoreRadioContactRoute(radioContactPathLen) == null &&
+              !meshcoreBestInboundRfOutboundPath(
+                nodeId,
+                rawPacketsRef.current,
+                synthHashSizeBytes,
+                hopsAway,
+              )
+                ? meshcoreTracePingHeldRoute({
+                    displayedHopsAway,
+                    historyRoute: usePathHistoryStore.getState().selectBestPath(nodeId),
+                    storedPath,
+                    pubKey,
+                    hashSizeBytes: synthHashSizeBytes,
+                  })
+                : undefined;
+            if (heldRoute) hopsAway = heldRoute.hopCount;
             minPathBytes = meshcoreTracePathMinByteLength(hopsAway, synthHashSizeBytes);
             // Radio 0xFF + displayed hops: try hash-sized dest prefix (then full key) direct
             // before planning a relay — in-range Rooms/repeaters often have no companion route.
@@ -8193,11 +8213,14 @@ export function useMeshcoreRuntime() {
               result: MeshcoreTracePathResult;
               wire: MeshcoreTraceWirePath;
             } | null = null;
-            const tryDirectFirst = meshcoreTracePingTriesDirectFirst({
-              hopsAway,
-              radioContactPathLen,
-              radioPathLeftover: contactSnap.radioPathLeftover,
-            });
+            const tryDirectFirst =
+              meshcoreTracePingTriesDirectFirst({
+                hopsAway,
+                radioContactPathLen,
+                radioPathLeftover: contactSnap.radioPathLeftover,
+              }) ||
+              // Last heard direct, so the route the app holds may be older.
+              (heldRoute != null && displayedHopsAway === 0);
             if (tryDirectFirst) {
               const directHashSizeBytes = meshcoreHashSizeForTraceSeed(
                 radioContactPathLen,
@@ -8265,6 +8288,7 @@ export function useMeshcoreRuntime() {
                 }
               }
             }
+            if (heldRoute) storedPath = heldRoute.path;
             synthHashSizeBytes = meshcoreHashSizeForTraceSeed(
               radioContactPathLen,
               companionPathHashMode,

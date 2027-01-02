@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { touch } from '@/shared/touch';
 
+import { mergeAppSetting } from '../lib/appSettingsStorage';
 import type { MeshcoreContactDbRow } from '../lib/meshcore/meshcoreHookTypes';
 import { clearMeshcorePubKeyRegistry } from '../lib/meshcore/meshcorePubKeyRegistry';
 import {
@@ -17,10 +18,19 @@ import { pubkeyToNodeId, resolveMeshcoreRoomLoginHopsAway } from '../lib/meshcor
 import { useNodeStore } from '../stores/nodeStore';
 import { usePathHistoryStore } from '../stores/pathHistoryStore';
 
-const { startMeshcoreTracePathMultiplexedMock, getContactsMock } = vi.hoisted(() => ({
-  startMeshcoreTracePathMultiplexedMock: vi.fn(),
-  getContactsMock: vi.fn().mockResolvedValue([]),
-}));
+interface RadioLink {
+  /** Delivers an event of the connected radio. */
+  emit?: (event: string | number, ...args: unknown[]) => void;
+}
+
+const { startMeshcoreTracePathMultiplexedMock, getContactsMock, radioLink } = vi.hoisted(() => {
+  const link: RadioLink = {};
+  return {
+    startMeshcoreTracePathMultiplexedMock: vi.fn(),
+    getContactsMock: vi.fn().mockResolvedValue([]),
+    radioLink: link,
+  };
+});
 vi.mock('../lib/meshcoreTracePathMultiplex', async (importOriginal) => {
   const actual = await importOriginal();
   return Object.assign({}, actual, {
@@ -121,6 +131,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
 
     constructor(port: unknown) {
       touch(port);
+      radioLink.emit = (event, ...args) => {
+        this.emit(event, ...args);
+      };
     }
     on(event: string | number, cb: (...args: unknown[]) => void) {
       const listeners = this.listeners.get(event) ?? new Set();
@@ -577,6 +590,7 @@ const TWO_RELAY_SCENARIOS = RADIO_ROUTE_SCENARIOS.filter(({ relays }) => relays.
 describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
   beforeEach(() => {
     resetMeshcoreRuntimeElectronMocks();
+    localStorage.clear();
     clearMeshcorePubKeyRegistry();
     useNodeStore.setState({ nodes: {}, traceRoutes: {}, waypoints: {}, neighborInfo: {} });
     getContactsMock.mockReset();
@@ -880,6 +894,222 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
       });
     });
   }
+
+  /** A route over both relays in the shape path history keeps it, and how a ping sends it. */
+  const HELD_ROUTES = [
+    { hashSize: 1, stored: [0x57, 0x21, 0x07], ownPrefix: [0x07] },
+    { hashSize: 2, stored: [0x57, 0xa1, 0x21, 0xb2], ownPrefix: [0x07, 0xc3] },
+    { hashSize: 3, stored: [0x57, 0xa1, 0x11, 0x21, 0xb2, 0x12], ownPrefix: [0x07, 0xc3] },
+  ].map((held, i) => ({ ...held, wirePath: TWO_RELAY_SCENARIOS[i].wirePath }));
+  const HELD_2_BYTE = HELD_ROUTES[1];
+  const FULL_KEY_ENTRY = Array.from(FAR.pubKey.subarray(0, 8));
+
+  function useHashSize(hashSize: number) {
+    mergeAppSetting('meshcorePathHashMode', hashSize - 1, 'ping test');
+  }
+
+  function rememberRoute(stored: number[], hopCount = 2) {
+    usePathHistoryStore.getState().recordPathUpdated(FAR_NODE_ID, stored, hopCount, false);
+  }
+
+  const IN_RANGE = {
+    companion: 'companion',
+    nodes: [{ name: FAR.name, pubKey: FAR.pubKey, forwards: true }],
+    links: [['companion', FAR.name]] as [string, string][],
+  };
+
+  // The radio lost its route (0xFF) or the contact, but path history still has a route over two
+  // relays, which the Repeaters panel shows. The saved hop count is missing or does not match.
+  it.each([
+    ...HELD_ROUTES.map((held) => ({ ...held, hops: null })),
+    { ...HELD_2_BYTE, hops: 0 },
+    { ...HELD_2_BYTE, hops: 1 },
+    { ...HELD_2_BYTE, hops: 3 },
+  ])(
+    'ping falls back to the known route when the radio has none: $hashSize-byte hashes, $hops hops saved',
+    async ({ hashSize, stored, ownPrefix, wirePath, hops }) => {
+      useHashSize(hashSize);
+      savedHops(hops);
+      rememberRoute(stored);
+      getContactsMock.mockResolvedValue([routeResetContact([])]);
+      answerTracesLikeFirmware([NEAR, MID]);
+      const result = await connectConfiguredRuntime();
+      expect(result.current.nodes.get(FAR_NODE_ID)?.hops_away).toBe(hops ?? undefined);
+
+      vi.useFakeTimers();
+      const ok = await pingFar(result);
+
+      expect(sentWirePaths()).toEqual([ownPrefix, FULL_KEY_ENTRY, wirePath]);
+      expect(ok).toBe(true);
+      expect(result.current.nodes.get(FAR_NODE_ID)?.hops_away).toBe(2);
+    },
+  );
+
+  it.each([null, 1, 3])(
+    'ping sends a contact that is not on the radio over the known route, %s hops saved',
+    async (hops) => {
+      useHashSize(2);
+      savedHops(hops);
+      rememberRoute(HELD_2_BYTE.stored);
+      getContactsMock.mockResolvedValue([]);
+      answerTracesLikeFirmware([NEAR, MID]);
+      const result = await connectConfiguredRuntime();
+
+      vi.useFakeTimers();
+      const ok = await pingFar(result);
+
+      expect(sentWirePaths()).toEqual([HELD_2_BYTE.wirePath]);
+      expect(ok).toBe(true);
+    },
+  );
+
+  it('a contact last heard direct that is not on the radio is tried direct before an old route', async () => {
+    useHashSize(2);
+    savedHops(0);
+    rememberRoute(HELD_2_BYTE.stored);
+    getContactsMock.mockResolvedValue([]);
+    answerTracesIn(IN_RANGE);
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    const ok = await pingFar(result);
+
+    expect(sentWirePaths()).toEqual([HELD_2_BYTE.ownPrefix]);
+    expect(ok).toBe(true);
+  });
+
+  it('a contact last heard direct that no longer answers direct is sent over the known route', async () => {
+    useHashSize(2);
+    savedHops(0);
+    rememberRoute(HELD_2_BYTE.stored);
+    getContactsMock.mockResolvedValue([]);
+    answerTracesLikeFirmware([NEAR, MID]);
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    const ok = await pingFar(result);
+
+    expect(sentWirePaths()).toEqual([HELD_2_BYTE.ownPrefix, FULL_KEY_ENTRY, HELD_2_BYTE.wirePath]);
+    expect(ok).toBe(true);
+  });
+
+  // After a route reset the contact's buffer still holds the relay hashes. Two- and three-byte
+  // hashes were counted as one hop per byte, so the route did not fit its own hop count.
+  it.each(HELD_ROUTES.filter(({ hashSize }) => hashSize > 1))(
+    'ping falls back to the $hashSize-byte route the radio left in its path buffer',
+    async ({ hashSize, stored, ownPrefix, wirePath }) => {
+      useHashSize(hashSize);
+      getContactsMock.mockResolvedValue([routeResetContact(stored)]);
+      answerTracesLikeFirmware([NEAR, MID]);
+      const result = await connectConfiguredRuntime();
+
+      vi.useFakeTimers();
+      const ok = await pingFar(result);
+
+      expect(sentWirePaths()).toEqual([ownPrefix, FULL_KEY_ENTRY, wirePath]);
+      expect(ok).toBe(true);
+    },
+  );
+
+  it('ping prefers the known route to a path buffer that still has a longer one behind it', async () => {
+    useHashSize(2);
+    rememberRoute(HELD_2_BYTE.stored);
+    getContactsMock.mockResolvedValue([routeResetContact([...HELD_2_BYTE.stored, 0x99, 0xee])]);
+    answerTracesLikeFirmware([NEAR, MID]);
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    const ok = await pingFar(result);
+
+    expect(sentWirePaths()).toEqual([HELD_2_BYTE.ownPrefix, FULL_KEY_ENTRY, HELD_2_BYTE.wirePath]);
+    expect(ok).toBe(true);
+  });
+
+  it('ping does not take its own direct answer for a route over a relay', async () => {
+    useHashSize(2);
+    getContactsMock.mockResolvedValue([routeResetContact([])]);
+    answerTracesIn(IN_RANGE);
+    const result = await connectConfiguredRuntime();
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(true);
+
+    // Out of range now, and no route is known.
+    startMeshcoreTracePathMultiplexedMock.mockReset();
+    answerTracesLikeFirmware([NEAR]);
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths()).toEqual([HELD_2_BYTE.ownPrefix, FULL_KEY_ENTRY]);
+  });
+
+  it('a contact the radio reaches direct is not sent over an older route', async () => {
+    useHashSize(2);
+    savedHops(2);
+    rememberRoute(HELD_2_BYTE.stored);
+    getContactsMock.mockResolvedValue([
+      makeRoutedRadioContact({
+        pubKey: FAR.pubKey,
+        advName: 'DEN-FAR-RC',
+        outPathLenByte: 0x40,
+        route: [],
+      }),
+    ]);
+    answerTracesLikeFirmware([NEAR, MID]);
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths()).toEqual([HELD_2_BYTE.ownPrefix, FULL_KEY_ENTRY]);
+  });
+
+  it('a direct answer does not count as a success of the known route', async () => {
+    useHashSize(2);
+    savedHops(2);
+    rememberRoute(HELD_2_BYTE.stored);
+    getContactsMock.mockResolvedValue([routeResetContact([])]);
+    answerTracesIn(IN_RANGE);
+    const result = await connectConfiguredRuntime();
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(true);
+
+    expect(sentWirePaths()).toEqual([HELD_2_BYTE.ownPrefix]);
+    const known = usePathHistoryStore
+      .getState()
+      .records.get(FAR_NODE_ID)
+      ?.find((record) => record.hopCount === 2);
+    expect(known).toMatchObject({ pathBytes: HELD_2_BYTE.stored, successCount: 0 });
+  });
+
+  it('a path just heard from the repeater wins over an older route', async () => {
+    useHashSize(2);
+    savedHops(1);
+    rememberRoute(HELD_2_BYTE.stored);
+    getContactsMock.mockResolvedValue([routeResetContact([])]);
+    answerTracesLikeFirmware([NEAR]);
+    const result = await connectConfiguredRuntime();
+    // An advert that came in over the near relay alone: flood route, one 2-byte hash.
+    const advert = new Uint8Array(2 + 2 + 32 + 4 + 64 + 1);
+    advert.set([(4 << 2) | 1, 0x41, 0x57, 0xa1]);
+    advert.set(FAR.pubKey, 4);
+    advert[104] = 0x02;
+    act(() => {
+      radioLink.emit?.(136, { lastSnr: 5, lastRssi: -60, raw: advert });
+    });
+    await waitFor(() => {
+      expect(result.current.rawPackets.some((p) => p.fromNodeId === FAR_NODE_ID)).toBe(true);
+    });
+
+    vi.useFakeTimers();
+    const ok = await pingFar(result);
+
+    expect(sentWirePaths()).toEqual([
+      HELD_2_BYTE.ownPrefix,
+      FULL_KEY_ENTRY,
+      [0x57, 0xa1, 0x07, 0xc3, 0x57, 0xa1],
+    ]);
+    expect(ok).toBe(true);
+  });
 
   it('a repeater in direct range whose route the radio reset is pinged by its own key', async () => {
     getContactsMock.mockResolvedValue([routeResetContact([0x57, 0x21])]);
