@@ -1295,7 +1295,7 @@ export async function removeMeshcoreContactFromRadio(
   profileId: MeshProfileId | null,
 ): Promise<void> {
   const nodeId = pubkeyToNodeId(publicKey);
-  setMeshcoreRadioRemoveRunning(nodeId, true);
+  setMeshcoreRadioRemoveRunning(nodeId, radioId, true);
   try {
     await withTimeout(
       conn.removeContact(publicKey),
@@ -1306,7 +1306,7 @@ export async function removeMeshcoreContactFromRadio(
     // catch-no-log-ok: the caller logs it. A radio without the contact has nothing left to do.
     if (!isMeshcoreNotFoundError(e)) throw e;
   } finally {
-    setMeshcoreRadioRemoveRunning(nodeId, false);
+    setMeshcoreRadioRemoveRunning(nodeId, radioId, false);
   }
   finishMeshcoreRadioRemove(nodeId, radioId, profileId);
 }

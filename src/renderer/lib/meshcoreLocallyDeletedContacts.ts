@@ -45,8 +45,11 @@ export interface MeshcoreContactListOrigin {
 
 /** Counts contact list requests and Removes, to see which of them came first. */
 let eventCount = 0;
-/** When a contact was removed last; Infinity while a radio is asked to remove it. */
-const removedAt = new Map<number, number>();
+/**
+ * When a contact was removed last from which radio, with the keys of `RadioRemoves.pending`;
+ * Infinity while the radio is asked to remove it.
+ */
+const removedAt = new Map<string, number>();
 
 function activeProfileId(): MeshProfileId | null {
   return getMeshProfileState().activeProfileId;
@@ -150,9 +153,10 @@ export function markMeshcoreLocallyDeletedContact(nodeId: number): void {
 export function requestMeshcoreRadioRemove(nodeId: number, radioId?: number): void {
   const profileId = activeProfileId();
   const removes = radioRemovesOf(profileId);
-  removes.pending.add(`${radioId ?? removes.lastRadio}:${nodeId}`);
+  const entry = `${radioId ?? removes.lastRadio}:${nodeId}`;
+  removes.pending.add(entry);
   saveRadioRemoves(profileId);
-  removedAt.set(nodeId, ++eventCount);
+  removedAt.set(entry, ++eventCount);
 }
 
 /**
@@ -165,7 +169,9 @@ export function clearMeshcoreLocallyDeletedContact(
 ): void {
   if (isValidMeshcoreTombstoneId(nodeId)) {
     showMeshcoreLocallyDeletedContact(nodeId, profileId);
-    removedAt.delete(nodeId);
+    for (const entry of removedAt.keys()) {
+      if (entry.endsWith(`:${nodeId}`)) removedAt.delete(entry);
+    }
     cancelMeshcoreRadioRemoves(nodeId, profileId);
   }
 }
@@ -199,8 +205,19 @@ export function meshcoreContactListOrigin(radioId: number): MeshcoreContactListO
 }
 
 /** Call it before (`true`) and after (`false`) a radio is asked to remove a contact. */
-export function setMeshcoreRadioRemoveRunning(nodeId: number, running: boolean): void {
-  removedAt.set(nodeId, running ? Infinity : ++eventCount);
+export function setMeshcoreRadioRemoveRunning(
+  nodeId: number,
+  radioId: number,
+  running: boolean,
+): void {
+  removedAt.set(`${radioId}:${nodeId}`, running ? Infinity : ++eventCount);
+}
+
+/** Whether a contact was removed from the radio of a list after the list was requested. */
+function isRemovedAfterList(nodeId: number, list: MeshcoreContactListOrigin): boolean {
+  return [list.radioId, 0].some(
+    (radioId) => (removedAt.get(`${radioId}:${nodeId}`) ?? 0) > list.requestedAt,
+  );
 }
 
 /**
@@ -215,7 +232,7 @@ export function checkListedMeshcoreContact(
   profileId: MeshProfileId | null,
 ): 'stale' | 'remove' | 'keep' {
   const { pending } = radioRemovesOf(profileId);
-  if ((removedAt.get(nodeId) ?? 0) > list.requestedAt) return 'stale';
+  if (isRemovedAfterList(nodeId, list)) return 'stale';
   return pending.has(`${list.radioId}:${nodeId}`) || pending.has(`0:${nodeId}`) ? 'remove' : 'keep';
 }
 
@@ -244,8 +261,7 @@ export function finishMeshcoreContactList(
   for (const entry of removes.pending) {
     const [radioId, nodeId] = entry.split(':').map(Number);
     const ofThisRadio = radioId === list.radioId || radioId === 0;
-    const removedLater = (removedAt.get(nodeId) ?? 0) > list.requestedAt;
-    if (complete && ofThisRadio && !removedLater) removes.pending.delete(entry);
+    if (complete && ofThisRadio && !isRemovedAfterList(nodeId, list)) removes.pending.delete(entry);
   }
   removes.lastRadio = list.radioId;
   saveRadioRemoves(profileId);
