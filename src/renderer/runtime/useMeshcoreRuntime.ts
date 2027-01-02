@@ -1526,13 +1526,22 @@ function buildMeshcoreContactNode(
   return { node, mergedAdvName, slicedPath };
 }
 
-function recordMeshcoreContactPathHistory(node: MeshNode, slicedPath: Uint8Array): void {
+function recordMeshcoreContactPathHistory(
+  node: MeshNode,
+  slicedPath: Uint8Array,
+  outPathLen: number | undefined,
+): void {
   if (slicedPath.length === 0) return;
   const contactPathBytes = Array.from(slicedPath);
   const pathHash = computePathHash(contactPathBytes);
+  // Displayed hops keep the lowest count ever seen, so a route of the radio brings its own, also
+  // to a record that was saved with the displayed one.
+  const routeHops = meshcoreRadioContactRoute(outPathLen)?.hopCount;
   const existing = usePathHistoryStore.getState().records.get(node.node_id) ?? [];
-  if (existing.some((r) => r.pathHash === pathHash)) return;
-  const hops = node.hops_away ?? Math.max(0, contactPathBytes.length - 1);
+  if (existing.some((r) => r.pathHash === pathHash && r.hopCount === (routeHops ?? r.hopCount))) {
+    return;
+  }
+  const hops = routeHops ?? node.hops_away ?? Math.max(0, contactPathBytes.length - 1);
   usePathHistoryStore.getState().recordPathUpdated(node.node_id, contactPathBytes, hops, false);
 }
 
@@ -3152,7 +3161,9 @@ export function useMeshcoreRuntime() {
         ) {
           buildFlags.set(node.node_id, contact.flags);
         }
-        if (!opts?.deferPathHistory) recordMeshcoreContactPathHistory(node, slicedPath);
+        if (!opts?.deferPathHistory) {
+          recordMeshcoreContactPathHistory(node, slicedPath, contact.outPathLen);
+        }
         buildPrefixes.set(meshcorePubKeyPrefixHex(contact.publicKey), node.node_id);
         pendingDbRows.push(
           buildMeshcoreContactDbRow(

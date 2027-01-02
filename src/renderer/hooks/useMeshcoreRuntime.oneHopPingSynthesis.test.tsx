@@ -2,7 +2,7 @@
  * MeshCore traceRoute: synthesize [relayPrefix, destPrefix] for UI-only 1-hop targets
  * when a direct 0-hop repeater neighbor is known.
  */
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { touch } from '@/shared/touch';
@@ -1039,6 +1039,73 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     expect(await pingFar(result)).toBe(false);
 
     expect(sentWirePaths()).toEqual([HELD_2_BYTE.ownPrefix, FULL_KEY_ENTRY]);
+  });
+
+  // The radio had the route in an earlier session, while the app showed fewer hops. The app
+  // writes path history when the radio reports a path, for that contact and for all others.
+  it.each([
+    { name: 'its own path update', updated: FAR, recordedBefore: false },
+    { name: 'the path update of another contact', updated: NEAR, recordedBefore: false },
+    { name: 'a record with the displayed hops', updated: NEAR, recordedBefore: true },
+  ])(
+    'a route of the radio is remembered with its own hop count: $name',
+    async ({ updated, recordedBefore }) => {
+      useHashSize(2);
+      savedHops(1);
+      if (recordedBefore) rememberRoute(HELD_2_BYTE.stored, 1);
+      getContactsMock.mockResolvedValue([
+        makeRoutedRadioContact({
+          pubKey: NEAR.pubKey,
+          advName: 'DEN-NEAR-RC',
+          outPathLenByte: 0x40,
+          route: [],
+        }),
+        makeRoutedRadioContact({
+          pubKey: FAR.pubKey,
+          advName: 'DEN-FAR-RC',
+          outPathLenByte: 0x42,
+          route: HELD_2_BYTE.stored,
+        }),
+      ]);
+      await connectConfiguredRuntime();
+      vi.useFakeTimers();
+      await act(async () => {
+        radioLink.emit?.(129, { publicKey: updated.pubKey });
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      vi.useRealTimers();
+      cleanup();
+
+      // Started again after the radio reset the route.
+      getContactsMock.mockResolvedValue([routeResetContact([])]);
+      answerTracesLikeFirmware([NEAR, MID]);
+      const result = await connectConfiguredRuntime();
+      vi.useFakeTimers();
+      const ok = await pingFar(result);
+
+      expect(sentWirePaths()).toEqual([
+        HELD_2_BYTE.ownPrefix,
+        FULL_KEY_ENTRY,
+        HELD_2_BYTE.wirePath,
+      ]);
+      expect(ok).toBe(true);
+    },
+  );
+
+  it('a route reset does not change the hop count of a remembered route', async () => {
+    useHashSize(2);
+    rememberRoute(HELD_2_BYTE.stored);
+    getContactsMock.mockResolvedValue([routeResetContact(HELD_2_BYTE.stored)]);
+    await connectConfiguredRuntime();
+    vi.useFakeTimers();
+    await act(async () => {
+      radioLink.emit?.(129, { publicKey: NEAR.pubKey });
+      await vi.advanceTimersByTimeAsync(5_000);
+    });
+
+    expect(usePathHistoryStore.getState().records.get(FAR_NODE_ID)).toMatchObject([
+      { pathBytes: HELD_2_BYTE.stored, hopCount: 2 },
+    ]);
   });
 
   it('a contact the radio reaches direct is not sent over an older route', async () => {

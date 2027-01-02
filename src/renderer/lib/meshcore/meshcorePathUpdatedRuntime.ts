@@ -1,3 +1,5 @@
+import { meshcoreRadioContactRoute } from '@/shared/meshcorePathHash';
+
 import {
   meshcoreContactRawFromDevice,
   retryRadioRemoveDeletedContacts,
@@ -113,9 +115,12 @@ export async function rebuildMeshcoreContactsAfterPathUpdated(
       if (!deps.pendingPathUpdateNodeIds.has(nodeId)) continue;
       const sliced = meshcoreContactOutPathBytesForTrace(contact);
       if (sliced.length === 0) continue;
-      usePathHistoryStore
-        .getState()
-        .recordPathUpdated(nodeId, Array.from(sliced), newNodes.get(nodeId)?.hops_away ?? 0, false);
+      // Displayed hops keep the lowest count ever seen, so a route brings its own.
+      const hops =
+        meshcoreRadioContactRoute(contact.outPathLen)?.hopCount ??
+        newNodes.get(nodeId)?.hops_away ??
+        0;
+      usePathHistoryStore.getState().recordPathUpdated(nodeId, Array.from(sliced), hops, false);
     }
   } catch (e) {
     console.warn(
