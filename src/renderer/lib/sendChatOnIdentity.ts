@@ -51,7 +51,11 @@ import {
   addMeshcoreNodeContactToRadio,
   type MeshcoreRoomLoginPathSyncConn,
 } from './meshcoreRoomLoginPathSync';
-import { currentMeshcoreReplyTo, listChatMessagesFromStore } from './meshcoreStoreDedup';
+import {
+  currentMeshcoreReplyTo,
+  listChatMessagesFromStore,
+  pickedMeshcoreMessages,
+} from './meshcoreStoreDedup';
 import type { SendResult } from './protocols/Protocol';
 import { useRelayCoverageStore } from './relayCoverage/relayCoverageStore';
 import {
@@ -299,11 +303,8 @@ export function sendChatOnIdentity(
   notices: ChatSendNotices = {},
 ): string | null | undefined {
   const { text, channelIndex, destination, destinationHash, retryOfStoreId } = request;
-  const replyTo = currentMeshcoreReplyTo(
-    identityId,
-    destination != null ? -1 : channelIndex,
-    request.replyTo,
-  );
+  const replyChannel = destination != null ? -1 : channelIndex;
+  const replyTo = currentMeshcoreReplyTo(identityId, replyChannel, request.replyTo);
   // A lookup by id can miss (identity removed mid-send), whatever the record type says.
   const identity = useIdentityStore.getState().identities[identityId] as IdentityRecord | undefined;
   if (!identity) {
@@ -433,7 +434,12 @@ export function sendChatOnIdentity(
         channelIndex,
         destination,
         myNodeNum,
-        messages: listChatMessagesFromStore(identityId),
+        messages: pickedMeshcoreMessages(
+          identityId,
+          replyChannel,
+          request.replyTo,
+          listChatMessagesFromStore(identityId),
+        ),
         openWireCompat,
       })
     : { wireText: text, displayPayload: text };

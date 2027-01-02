@@ -400,6 +400,31 @@ export function currentMeshcoreReplyTo(
     : String(moved.timestamp);
 }
 
+/**
+ * The `messages` that `replyTo` of a picked message can mean: those of its channel, and direct ones
+ * because the chat gives channel 0 for them. Only the picked one when it has the radio's time now.
+ * None when it can be another person's message than the first one of that second: a row with both
+ * copies has lost the MQTT time that told them apart.
+ */
+export function pickedMeshcoreMessages(
+  identityId: IdentityId,
+  channel: number,
+  replyTo: string | undefined,
+  messages: readonly ChatMessage[],
+): ChatMessage[] {
+  const possible = messages.filter((m) => m.to != null || m.channel === channel);
+  const sameTime = possible.filter((m) => String(m.timestamp) === replyTo);
+  if (sameTime.length === 0) {
+    const moved = findMeshcoreRecordByMqttTime(identityId, channel, replyTo ?? '');
+    return moved ? [messageRecordToChatMessage(moved)] : possible;
+  }
+  const [{ sender_name, to }] = sameTime;
+  const certain = sameTime.every(
+    (m) => (m.sender_name === sender_name && m.to === to) || m.receivedVia !== 'both',
+  );
+  return certain ? possible : [];
+}
+
 function applyRoomPostDuplicateMerge(
   identityId: IdentityId,
   roomDup: ChatMessage,

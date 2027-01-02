@@ -592,6 +592,7 @@ import {
   currentMeshcoreReplyTo,
   meshcoreMessageStoreId,
   meshcoreSortedStorePrior,
+  pickedMeshcoreMessages,
   upsertMeshcoreMessageWithDedup,
 } from '../lib/meshcoreStoreDedup';
 import {
@@ -12043,14 +12044,16 @@ export function useMeshcoreRuntime() {
         throw new Error('Invalid reaction emoji');
       }
       const storeId = resolveMeshcoreStoreIdentityId();
-      const messages = readMeshcoreMessages();
+      const picked = pickedMeshcoreMessages(
+        storeId ?? '',
+        channel,
+        String(replyId),
+        readMeshcoreMessages(),
+      );
       const movedTo = Number(currentMeshcoreReplyTo(storeId ?? '', channel, String(replyId)));
       const reactedTo =
-        messages.find((m) => m.packetId === replyId || m.timestamp === replyId) ??
-        // Other messages can have the radio's second too. The one that moved there has both copies.
-        messages.find(
-          (m) => m.channel === channel && m.timestamp === movedTo && m.receivedVia === 'both',
-        );
+        picked.find((m) => m.packetId === replyId || m.timestamp === replyId) ??
+        picked.find((m) => m.timestamp === movedTo);
       if (reactedTo == null) {
         throw new Error('Reaction target message not found');
       }

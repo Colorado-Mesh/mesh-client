@@ -31,7 +31,7 @@ import { resetTakDmStatus, startTakDmStatus } from '../lib/tak/takDmStatus';
 import { sendTakTextOnMesh } from '../lib/tak/takMeshSend';
 import { mockConsoleWarn } from '../lib/vitestConsoleMock';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
-import { addMessage, useMessageStore } from '../stores/messageStore';
+import { addMessage, clearMessageIdentity, useMessageStore } from '../stores/messageStore';
 import { resetMeshcoreRuntimeElectronMocks } from '../vitestClearHelpers';
 
 const u32 = (n: number) => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >>> 24) & 0xff];
@@ -1040,7 +1040,16 @@ describe('a MeshCore command that waits for its TCP link', () => {
     const RADIO_TIME = 1_700_000_010_000;
     const MQTT_TIME = RADIO_TIME + 347;
 
-    function hear(receivedVia: 'mqtt' | 'rf', sender = 'Alice', channel = 0): void {
+    beforeEach(() => {
+      clearMessageIdentity(HOME_ID);
+    });
+
+    function hear(
+      receivedVia: 'mqtt' | 'rf',
+      sender = 'Alice',
+      channel = 0,
+      mqttTime = MQTT_TIME,
+    ): void {
       act(() => {
         upsertMeshcoreMessageWithDedup(
           HOME_ID,
@@ -1049,11 +1058,17 @@ describe('a MeshCore command that waits for its TCP link', () => {
             senderId: sender === 'Alice' ? 0x11 : 0x22,
             displayName: sender,
             channel,
-            timestamp: receivedVia === 'rf' ? RADIO_TIME : MQTT_TIME,
+            timestamp: receivedVia === 'rf' ? RADIO_TIME : mqttTime,
             receivedVia,
           }),
         );
       });
+    }
+
+    async function react(picked: number, channel = 0): Promise<string> {
+      const ended = await start(() => runtime.current.sendReaction('👍', picked, channel));
+      await runUntil(() => ended() !== 'pending');
+      return ended();
     }
 
     const reaction = () => getIdentityChatMessages(HOME_ID).find((m) => m.payload === '👍');
@@ -1107,6 +1122,79 @@ describe('a MeshCore command that waits for its TCP link', () => {
       expect(got('radio-a')).toEqual(['channel:@[Alice] 👍']);
       expect(bridge.radios['radio-a'].channels).toEqual([0]);
       expect(reaction()).toMatchObject({ channel: 0, replyId: RADIO_TIME });
+    });
+
+    it('goes to that message when another one of its second has both copies too', async () => {
+      await connectTo('radio-a');
+      for (const sender of ['Robert', 'Alice']) {
+        const mqttTime = sender === 'Alice' ? MQTT_TIME : MQTT_TIME + 100;
+        hear('mqtt', sender, 0, mqttTime);
+        hear('rf', sender);
+      }
+
+      expect(await react(MQTT_TIME)).toBe('done');
+      expect(got('radio-a')).toEqual(['channel:@[Alice] 👍']);
+    });
+
+    it('does not go out when two people wrote at the picked time', async () => {
+      await connectTo('radio-a');
+      for (const sender of ['Robert', 'Alice']) hear('mqtt', sender);
+      for (const sender of ['Robert', 'Alice']) hear('rf', sender);
+
+      expect(await react(MQTT_TIME)).toBe('Reaction target message not found');
+      expect(got('radio-a')).toEqual([]);
+    });
+
+    it('goes out in the channel of that message when another channel has one of its time', async () => {
+      await connectTo('radio-a');
+      hear('rf', 'Robert', 1);
+      hear('rf');
+
+      expect(await react(RADIO_TIME)).toBe('done');
+      expect(got('radio-a')).toEqual(['channel:@[Alice] 👍']);
+      expect(bridge.radios['radio-a'].channels).toEqual([0]);
+    });
+
+    describe('picked after the radio copy', () => {
+      it('goes out', async () => {
+        await connectTo('radio-a');
+        hear('mqtt');
+        hear('rf');
+
+        expect(await react(RADIO_TIME)).toBe('done');
+        expect(got('radio-a')).toEqual(['channel:@[Alice] 👍']);
+      });
+
+      it('does not go out when another person wrote first in that second', async () => {
+        await connectTo('radio-a');
+        hear('rf', 'Robert');
+        hear('mqtt');
+        hear('rf');
+
+        expect(await react(RADIO_TIME)).toBe('Reaction target message not found');
+        expect(got('radio-a')).toEqual([]);
+      });
+
+      it('does not go out when that person wrote a direct message first in that second', async () => {
+        await connectTo('radio-a');
+        act(() => {
+          addMessage(HOME_ID, {
+            id: 'dm-1',
+            from: CONTACT,
+            senderName: 'Alice',
+            to: runtime.current.state.myNodeNum,
+            payload: 'psst',
+            channelIndex: -1,
+            timestamp: RADIO_TIME,
+            status: 'acked',
+          });
+        });
+        hear('mqtt');
+        hear('rf');
+
+        expect(await react(RADIO_TIME)).toBe('Reaction target message not found');
+        expect(got('radio-a')).toEqual([]);
+      });
     });
 
     it('does not take the place of one to a direct message from the same time', async () => {

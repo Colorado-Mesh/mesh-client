@@ -66,12 +66,10 @@ export function rememberMeshcoreMqttTime(
     bucket = new Map();
     mqttTimes.set(identityId, bucket);
   }
-  setWithMaxSize(
-    bucket,
-    `${channel}:${mqttTime}`,
-    messageId,
-    MAX_MESHCORE_DEDUPE_INDEX_PER_IDENTITY,
-  );
+  const key = `${channel}:${mqttTime}`;
+  // Of two messages with one time, nobody can tell which one is meant.
+  const id = (bucket.get(key) ?? messageId) === messageId ? messageId : '';
+  setWithMaxSize(bucket, key, id, MAX_MESHCORE_DEDUPE_INDEX_PER_IDENTITY);
 }
 
 export function lookupMeshcoreMessageIdByMqttTime(

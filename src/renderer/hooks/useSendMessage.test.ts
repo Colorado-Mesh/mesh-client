@@ -1577,7 +1577,12 @@ describe('a MeshCore reply whose parent took the time of the radio copy', () => 
     vi.mocked(connectionDriver.getHandle).mockReturnValue(null);
   });
 
-  function hear(receivedVia: 'mqtt' | 'rf', text = 'hello', sender = 'Alice'): void {
+  function hear(
+    receivedVia: 'mqtt' | 'rf',
+    text = 'hello',
+    sender = 'Alice',
+    mqttTime = MQTT_TIME,
+  ): void {
     upsertMeshcoreMessageWithDedup(
       ID_MC,
       buildMeshcoreChannelIncomingMessage([], {
@@ -1585,7 +1590,7 @@ describe('a MeshCore reply whose parent took the time of the radio copy', () => 
         senderId: sender.length,
         displayName: sender,
         channel: 0,
-        timestamp: receivedVia === 'rf' ? RADIO_TIME : MQTT_TIME,
+        timestamp: receivedVia === 'rf' ? RADIO_TIME : mqttTime,
         receivedVia,
       }),
     );
@@ -1665,6 +1670,53 @@ describe('a MeshCore reply whose parent took the time of the radio copy', () => 
     });
     expect(send.mock.calls.map(([, sent]) => sent.text)).toEqual(['@[Robert] hi back']);
     expect(ownReply()?.replyId).toBe(MQTT_TIME);
+  });
+
+  /** What the radio gets for a reply to the message picked at `picked`. */
+  async function replyTo(picked: number): Promise<string[]> {
+    const send = vi.spyOn(meshcoreProtocol, 'sendMessage').mockResolvedValue({});
+    sendChatOnIdentity(ID_MC, { text: 'hi back', channelIndex: 0, replyTo: String(picked) });
+    await vi.waitFor(() => {
+      expect(ownReply()?.status).toBe('acked');
+    });
+    return send.mock.calls.map(([, sent]) => sent.text);
+  }
+
+  it('names the author of its parent when another person wrote in that second', async () => {
+    hear('rf', 'bye', 'Robert');
+    hear('mqtt');
+    hear('rf');
+
+    expect(await replyTo(MQTT_TIME)).toEqual(['@[Alice] hi back']);
+  });
+
+  it('names nobody when two people wrote at the picked time', async () => {
+    for (const sender of ['Robert', 'Alice']) hear('mqtt', 'hello', sender);
+    for (const sender of ['Robert', 'Alice']) hear('rf', 'hello', sender);
+
+    expect(await replyTo(MQTT_TIME)).toEqual(['hi back']);
+  });
+
+  it.each([
+    ['its author when nobody else', 'Alice', '@[Alice] hi back'],
+    ['nobody when another person', 'Robert', 'hi back'],
+  ])(
+    'names %s wrote first in the second of a parent that was picked after that',
+    async (_who, other, sent) => {
+      hear('rf', 'bye', other);
+      hear('mqtt');
+      hear('rf');
+
+      expect(await replyTo(RADIO_TIME)).toEqual([sent]);
+    },
+  );
+
+  it('names the first one of that second when the others have one copy', async () => {
+    hear('mqtt');
+    hear('rf');
+    hear('rf', 'bye', 'Robert');
+
+    expect(await replyTo(RADIO_TIME)).toEqual(['@[Alice] hi back']);
   });
 
   it('keeps a direct message with that time as its parent', () => {
