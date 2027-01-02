@@ -8128,7 +8128,9 @@ export function useMeshcoreRuntime() {
             );
             let radioContactPathLen = radioContactPathLenByNodeRef.current.get(nodeId) ?? null;
             let storedPath = outPathMapRef.current.get(nodeId);
-            let hopsAway: number | null | undefined = displayedHopsAway;
+            // Judge the stored path by the radio's own hop count: the displayed one can be lower.
+            let hopsAway: number | null | undefined =
+              meshcoreRadioContactRoute(radioContactPathLen)?.hopCount ?? displayedHopsAway;
             // The radio lists this contact as direct, or has no route to it, but the app shows
             // hops: read the contact again to see whether those hops came from bytes an older
             // route left in its path buffer (the stored path alone cannot tell them from a route

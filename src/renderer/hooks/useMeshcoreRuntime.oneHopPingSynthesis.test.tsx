@@ -93,7 +93,7 @@ function makeRadioContact(pubKey: Uint8Array, advName: string) {
 function makeRepeaterContactRow(opts: {
   nodeId: number;
   pubKeyHex: string;
-  hopsAway: number;
+  hopsAway: number | null;
   advName: string;
 }): MeshcoreContactDbRow {
   return {
@@ -562,7 +562,17 @@ const RADIO_ROUTE_SCENARIOS: RadioRouteScenario[] = [
     wirePath: [0x57, 0xa1, 0x21, 0xb2, 0x07, 0xc3, 0x21, 0xb2, 0x57, 0xa1],
     wireFlags: 1,
   },
+  {
+    name: 'two relays, 3-byte hashes (sent as 2-byte entries)',
+    relays: [NEAR, MID],
+    outPathLenByte: 0x82,
+    route: [0x57, 0xa1, 0x11, 0x21, 0xb2, 0x12],
+    wirePath: [0x57, 0xa1, 0x21, 0xb2, 0x07, 0xc3, 0x21, 0xb2, 0x57, 0xa1],
+    wireFlags: 1,
+  },
 ];
+
+const TWO_RELAY_SCENARIOS = RADIO_ROUTE_SCENARIOS.filter(({ relays }) => relays.length === 2);
 
 describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
   beforeEach(() => {
@@ -667,6 +677,79 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
       );
     },
   );
+
+  /** The app saved a hop count for the far repeater in an earlier session. */
+  function savedHops(hopsAway: number | null) {
+    const row = makeRepeaterContactRow({
+      nodeId: FAR_NODE_ID,
+      pubKeyHex: keyHex(FAR.pubKey),
+      hopsAway,
+      advName: 'DEN-FAR-RC',
+    });
+    vi.mocked(window.electronAPI.db.getMeshcoreIdentityHydration).mockResolvedValue({
+      contacts: [row],
+      nodes: [],
+      hopHistory: [],
+      messages: [],
+    });
+    vi.mocked(window.electronAPI.db.getMeshcoreContacts).mockResolvedValue([row]);
+  }
+
+  function sentWirePaths(): number[][] {
+    return startMeshcoreTracePathMultiplexedMock.mock.calls.map((call) =>
+      Array.from(call[1] as Uint8Array),
+    );
+  }
+
+  // The app keeps the lowest hop count it ever saw, so a repeater once heard over one relay
+  // still shows one hop after the radio's route grew to two.
+  it.each(TWO_RELAY_SCENARIOS)(
+    'ping takes the whole route of the radio when the app shows fewer hops: $name',
+    async ({ relays, outPathLenByte, route, staleTail, wirePath }) => {
+      savedHops(1);
+      getContactsMock.mockResolvedValue([
+        makeRoutedRadioContact({
+          pubKey: FAR.pubKey,
+          advName: 'DEN-FAR-RC',
+          outPathLenByte,
+          route,
+          staleTail,
+        }),
+      ]);
+      answerTracesLikeFirmware(relays);
+      const result = await connectConfiguredRuntime();
+      expect(result.current.nodes.get(FAR_NODE_ID)?.hops_away).toBe(1);
+
+      vi.useFakeTimers();
+      const ok = await pingFar(result);
+
+      expect(sentWirePaths()).toEqual([wirePath]);
+      expect(ok).toBe(true);
+      expect(result.current.nodes.get(FAR_NODE_ID)?.hops_away).toBe(2);
+    },
+  );
+
+  it('ping keeps the route it read at connect when the radio does not list contacts again', async () => {
+    const scenario = TWO_RELAY_SCENARIOS[1];
+    savedHops(1);
+    getContactsMock.mockResolvedValue([
+      makeRoutedRadioContact({
+        pubKey: FAR.pubKey,
+        advName: 'DEN-FAR-RC',
+        outPathLenByte: scenario.outPathLenByte,
+        route: scenario.route,
+      }),
+    ]);
+    answerTracesLikeFirmware(scenario.relays);
+    const result = await connectConfiguredRuntime();
+    getContactsMock.mockRejectedValue(new Error('radio busy'));
+
+    vi.useFakeTimers();
+    const ok = await pingFar(result);
+
+    expect(sentWirePaths()).toEqual([scenario.wirePath]);
+    expect(ok).toBe(true);
+  });
 
   // The radio sends all 64 path bytes with every contact and only the length byte says how
   // many are the route. A repeater that was once reached through relays and is now heard
