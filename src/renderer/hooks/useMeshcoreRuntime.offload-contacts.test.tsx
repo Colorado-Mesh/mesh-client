@@ -9,6 +9,8 @@ import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 import { touch } from '@/shared/touch';
 
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
+import { getIdentityNode } from '../lib/identityStoreReads';
+import { enqueueNodeWrite, flushNodeWrites } from '../lib/ingest/coalescedNodeWrites';
 import type * as CapacityPush from '../lib/meshcore/meshcoreContactCapacityPush';
 import {
   handleMeshcoreContactsFullPush,
@@ -20,6 +22,7 @@ import {
   writeMeshcoreAutoOffloadWhenFull,
 } from '../lib/meshcore/meshcoreContactCapacityPush';
 import type * as PathUpdated from '../lib/meshcore/meshcorePathUpdatedRuntime';
+import type * as RadioChatSync from '../lib/meshcore/meshcoreRadioChatSync';
 import { isMeshcoreOffloadAbortError } from '../lib/meshcoreOffload';
 import { pubkeyToNodeId } from '../lib/meshcoreUtils';
 import { ensureMeshProfileIdentitiesForProfile } from '../lib/meshProfiles/ensureMeshProfileIdentities';
@@ -49,6 +52,12 @@ vi.mock('../lib/meshcore/meshcoreContactCapacityPush', async (importOriginal) =>
 vi.mock('../lib/meshcore/meshcorePathUpdatedRuntime', async (importOriginal) => ({
   ...(await importOriginal<typeof PathUpdated>()),
   MESHCORE_PATH_UPDATED_CONTACTS_REBUILD_DEBOUNCE_MS: 20,
+}));
+
+vi.mock('../lib/meshcore/meshcoreRadioChatSync', async (importOriginal) => ({
+  ...(await importOriginal<typeof RadioChatSync>()),
+  readRadioChannels: () =>
+    Promise.resolve([{ channelIdx: 0, name: 'Public', secret: new Uint8Array(16) }]),
 }));
 
 vi.mock('../components/Toast', async (importOriginal) => ({
@@ -749,6 +758,34 @@ describe('automatic offload', () => {
     );
   });
 
+  it.each([
+    { when: 'before', flush: () => Promise.resolve() },
+    { when: 'after', flush: () => flushNodeWrites() },
+  ])('keeps a contact that is starred $when an older update of it is stored', async ({ flush }) => {
+    const contacts = radioContacts(95);
+    const [first, heard] = contacts.map((c) => pubkeyToNodeId(c.publicKey));
+    const app = await connectWith(contacts, 100);
+    const identityId = getIdentityIdForProtocol('meshcore')!;
+    upsertNode(identityId, { nodeId: heard });
+    const removeFromRadio = removeContactMock.getMockImplementation()!;
+    removeContactMock.mockImplementationOnce(async (publicKey: Uint8Array) => {
+      expect(pubkeyToNodeId(publicKey)).toBe(first);
+      // A packet of the contact waits to be stored when the user stars it.
+      enqueueNodeWrite(identityId, { nodeId: heard, favorited: false, snr: 5 });
+      await app.current.setNodeFavorited(heard, true);
+      await flush();
+      await removeFromRadio(publicKey);
+    });
+
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+    await flushNodeWrites();
+
+    expect(onRadio.map((c) => pubkeyToNodeId(c.publicKey))).toEqual([heard]);
+    expect(getIdentityNode(identityId, heard)?.favorited).toBe(true);
+  });
+
   it('removes nothing and goes on reporting a full radio when contacts get lost', async () => {
     await connectWith(radioContacts(95), 100);
     lost.contacts = 60;
@@ -782,6 +819,10 @@ describe('automatic offload', () => {
       {
         source: 'a refresh',
         read: (app: Awaited<ReturnType<typeof connectWith>>) => app.current.refreshContacts(),
+      },
+      {
+        source: 'a chat sync',
+        read: (app: Awaited<ReturnType<typeof connectWith>>) => app.current.syncRadioChats(),
       },
       {
         source: 'a new connection',

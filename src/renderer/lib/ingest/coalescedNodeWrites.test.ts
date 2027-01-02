@@ -10,6 +10,7 @@ import {
 import { getIdentityNode } from '../identityStoreReads';
 import type { MeshNode } from '../types';
 import {
+  commitNodeFavorited,
   commitNodeRecordNow,
   discardNodeWrites,
   enqueueNodeWrite,
@@ -95,6 +96,31 @@ describe('coalescedNodeWrites', () => {
     await vi.advanceTimersByTimeAsync(NODE_WRITE_COALESCE_MS);
     await flushNodeWrites();
     expect(getIdentityNode(ID_A, 10)?.long_name).toBe('Bravo');
+  });
+
+  it.each([
+    { state: 'queued', drain: () => {} },
+    { state: 'flushing', drain: () => void flushNodeWrites() },
+  ])('saves a star with the packet of a $state older snapshot', async ({ drain }) => {
+    upsertNodeRecord(ID_A, record(15, { favorited: false }));
+    enqueueNodeWrite(ID_A, record(15, { favorited: false, snr: 5 }));
+    drain();
+    commitNodeFavorited(ID_A, 15, true);
+    expect(getIdentityNode(ID_A, 15)).toMatchObject({ favorited: true, snr: 5 });
+
+    await vi.advanceTimersByTimeAsync(NODE_WRITE_COALESCE_MS);
+    await flushNodeWrites();
+    expect(getIdentityNode(ID_A, 15)).toMatchObject({ favorited: true, snr: 5 });
+    expect(vi.mocked(window.electronAPI.db.saveNodes).mock.calls).toEqual([
+      [[expect.objectContaining({ node_id: 15, favorited: true, snr: 5 })]],
+    ]);
+  });
+
+  it('stars without queueing when nothing is pending for the node', () => {
+    upsertNodeRecord(ID_A, record(16));
+    commitNodeFavorited(ID_A, 16, true);
+    expect(peekPendingNodeRecord(ID_A, 16)).toBeUndefined();
+    expect(getIdentityNode(ID_A, 16)?.favorited).toBe(true);
   });
 
   it('commits directly without queueing when nothing is pending for the node', () => {

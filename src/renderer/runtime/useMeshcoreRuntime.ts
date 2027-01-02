@@ -157,7 +157,7 @@ import {
   getIdentityNode,
   getIdentityNodeMap,
 } from '../lib/identityStoreReads';
-import { discardNodeWrites } from '../lib/ingest/coalescedNodeWrites';
+import { commitNodeFavorited, discardNodeWrites } from '../lib/ingest/coalescedNodeWrites';
 import {
   attachMeshcoreIngest,
   relayInsertedMeshcoreMqttChannel,
@@ -805,12 +805,7 @@ import {
   useMessageStore,
 } from '../stores/messageStore';
 import { mirrorMqttStatusForProtocol } from '../stores/mqttConnectionMirror';
-import {
-  patchMeshcoreNodeLastHeardAt,
-  patchNodeFavorited,
-  removeNode,
-  useNodeStore,
-} from '../stores/nodeStore';
+import { patchMeshcoreNodeLastHeardAt, removeNode, useNodeStore } from '../stores/nodeStore';
 import { useNoiseFloorHistoryStore } from '../stores/noiseFloorHistoryStore';
 import { computePathHash, usePathHistoryStore } from '../stores/pathHistoryStore';
 import { useRepeaterSignalStore } from '../stores/repeaterSignalStore';
@@ -7008,6 +7003,10 @@ export function useMeshcoreRuntime() {
         setMeshcoreRadioContactsLoaded(true);
         setMeshcorePubKeyHexByNodeId(mergeMeshcorePubKeyHexFromContacts(contacts, selfInfo));
         await deferMeshcoreDbContactMerge(merged, previousNodes, assertCurrent);
+        maybeRequestMeshcoreAutoOffloadForCount(
+          contacts.length,
+          isCompleteMeshcoreContactList(snapshot.contacts),
+        );
       });
     })();
     radioChatSyncInFlightRef.current = work;
@@ -12078,7 +12077,7 @@ export function useMeshcoreRuntime() {
 
       const prevFav = storeRecord?.favorited ?? localNode?.favorited ?? false;
       if (storeId) {
-        patchNodeFavorited(storeId, nodeId, favorited);
+        commitNodeFavorited(storeId, nodeId, favorited);
       }
       setNodes((prev) => patchNodeFavoritedInMap(prev, nodeId, favorited, localNode));
       const hex = meshcorePubKeyHexForNode(
@@ -12099,7 +12098,7 @@ export function useMeshcoreRuntime() {
             errLikeToLogString(e),
         );
         if (storeId) {
-          patchNodeFavorited(storeId, nodeId, prevFav);
+          commitNodeFavorited(storeId, nodeId, prevFav);
         }
         setNodes((prev) => patchNodeFavoritedInMap(prev, nodeId, prevFav, localNode));
       }
