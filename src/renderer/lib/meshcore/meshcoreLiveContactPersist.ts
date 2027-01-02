@@ -13,8 +13,8 @@ import { errLikeToLogString } from '../errLikeToLogString';
 import { shouldPreserveStaticGpsForSelfNode } from '../gpsSource';
 import { loadPersistedMeshcoreSelfNodeId } from '../meshcoreLastSelfNodeId';
 import {
-  clearMeshcoreLocallyDeletedContact,
   shouldApplyMeshcoreContact,
+  showMeshcoreLocallyDeletedContact,
 } from '../meshcoreLocallyDeletedContacts';
 import {
   CONTACT_TYPE_LABELS,
@@ -104,7 +104,7 @@ export function persistMeshcoreNodeInfoAfterAdvert(
   const tombstoned = !shouldApplyMeshcoreContact(nodeId);
   if (tombstoned) {
     // Live radio advert (128/138 / RF) means the companion re-added the contact.
-    clearMeshcoreLocallyDeletedContact(nodeId);
+    showMeshcoreLocallyDeletedContact(nodeId);
   }
 
   registerMeshcorePubKey(nodeId, publicKey);

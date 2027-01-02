@@ -1,12 +1,25 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MeshCoreContactRaw } from '../../lib/meshcore/meshcoreHookTypes';
 import {
+  clearMeshcoreLocallyDeletedContact,
+  isMeshcoreLocallyDeletedContact,
   markMeshcoreLocallyDeletedContact,
+  meshcoreContactListOrigin,
+  requestMeshcoreRadioRemove,
   resetMeshcoreLocallyDeletedContactsForTests,
+  showMeshcoreLocallyDeletedContact,
 } from '../../lib/meshcoreLocallyDeletedContacts';
 import { pubkeyToNodeId } from '../../lib/meshcoreUtils';
-import { retryRadioRemoveDeletedContacts } from './meshcoreHookPreamble';
+import { setMeshProfileState } from '../../lib/meshProfiles/meshProfileStore';
+import {
+  removeMeshcoreContactFromRadio,
+  retryRadioRemoveDeletedContacts,
+} from './meshcoreHookPreamble';
+
+const RADIO = 0x1001;
+const OTHER_RADIO = 0x2002;
+const listNow = (radioId = RADIO) => meshcoreContactListOrigin(radioId);
 
 function contact(seed: number): MeshCoreContactRaw {
   const publicKey = new Uint8Array(32);
@@ -22,18 +35,34 @@ function contact(seed: number): MeshCoreContactRaw {
   };
 }
 
+/** What the app does when the user removes a contact. */
+function removeInApp(nodeId: number, radioId?: number): void {
+  markMeshcoreLocallyDeletedContact(nodeId);
+  requestMeshcoreRadioRemove(nodeId, radioId);
+}
+
 describe('retryRadioRemoveDeletedContacts', () => {
   beforeEach(() => {
+    resetMeshcoreLocallyDeletedContactsForTests();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    setMeshProfileState({ activeProfileId: null });
     resetMeshcoreLocallyDeletedContactsForTests();
   });
 
   it('drops a tombstoned contact when radio removal succeeds', async () => {
     const kept = contact(0x11);
     const deleted = contact(0x22);
-    markMeshcoreLocallyDeletedContact(pubkeyToNodeId(deleted.publicKey));
+    removeInApp(pubkeyToNodeId(deleted.publicKey));
     const removeContact = vi.fn().mockResolvedValue(undefined);
 
-    const result = await retryRadioRemoveDeletedContacts({ removeContact }, [kept, deleted]);
+    const result = await retryRadioRemoveDeletedContacts(
+      { removeContact },
+      [kept, deleted],
+      listNow(),
+    );
 
     expect(removeContact).toHaveBeenCalledTimes(1);
     expect(removeContact).toHaveBeenCalledWith(deleted.publicKey);
@@ -42,11 +71,11 @@ describe('retryRadioRemoveDeletedContacts', () => {
 
   it('keeps a tombstoned contact when radio removal fails (radio stays authority)', async () => {
     const deleted = contact(0x33);
-    markMeshcoreLocallyDeletedContact(pubkeyToNodeId(deleted.publicKey));
+    removeInApp(pubkeyToNodeId(deleted.publicKey));
     const removeContact = vi.fn().mockRejectedValue(new Error('offline'));
     vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const result = await retryRadioRemoveDeletedContacts({ removeContact }, [deleted]);
+    const result = await retryRadioRemoveDeletedContacts({ removeContact }, [deleted], listNow());
 
     expect(removeContact).toHaveBeenCalledTimes(1);
     expect(result).toEqual([deleted]);
@@ -56,9 +85,169 @@ describe('retryRadioRemoveDeletedContacts', () => {
     const removeContact = vi.fn().mockResolvedValue(undefined);
     const contacts = [contact(0x44), contact(0x55)];
 
-    const result = await retryRadioRemoveDeletedContacts({ removeContact }, contacts);
+    const result = await retryRadioRemoveDeletedContacts({ removeContact }, contacts, listNow());
 
     expect(removeContact).not.toHaveBeenCalled();
     expect(result).toEqual(contacts);
+  });
+
+  const deleted = contact(0x22);
+  const deletedId = pubkeyToNodeId(deleted.publicKey);
+  const radioThatRemoves = () => ({ removeContact: vi.fn(() => Promise.resolve()) });
+
+  it.each([
+    { title: 'this radio', radioId: RADIO },
+    { title: 'any radio', radioId: undefined },
+  ])(
+    'removes a contact from $title once; listed later, it was added again',
+    async ({ radioId }) => {
+      removeInApp(deletedId, radioId);
+      const conn = radioThatRemoves();
+      await retryRadioRemoveDeletedContacts(conn, [deleted], listNow());
+      expect(isMeshcoreLocallyDeletedContact(deletedId)).toBe(true);
+
+      const result = await retryRadioRemoveDeletedContacts(conn, [deleted], listNow());
+
+      expect(result).toEqual([deleted]);
+      expect(conn.removeContact).toHaveBeenCalledTimes(1);
+      expect(isMeshcoreLocallyDeletedContact(deletedId)).toBe(false);
+    },
+  );
+
+  it('tries again at the next list when the radio did not answer', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    removeInApp(deletedId, RADIO);
+    const silent = { removeContact: () => new Promise<void>(() => {}) };
+    const failed = retryRadioRemoveDeletedContacts(silent, [deleted], listNow());
+    await vi.advanceTimersByTimeAsync(25_000);
+    await expect(failed).resolves.toEqual([deleted]);
+    expect(isMeshcoreLocallyDeletedContact(deletedId)).toBe(true);
+
+    const conn = radioThatRemoves();
+    await expect(retryRadioRemoveDeletedContacts(conn, [deleted], listNow())).resolves.toEqual([]);
+    expect(conn.removeContact).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the contact on another radio, and still removes it from the right one', async () => {
+    removeInApp(deletedId, RADIO);
+    const other = radioThatRemoves();
+    await expect(
+      retryRadioRemoveDeletedContacts(other, [deleted], listNow(OTHER_RADIO)),
+    ).resolves.toEqual([deleted]);
+    expect(other.removeContact).not.toHaveBeenCalled();
+    expect(isMeshcoreLocallyDeletedContact(deletedId)).toBe(false);
+
+    const conn = radioThatRemoves();
+    await expect(retryRadioRemoveDeletedContacts(conn, [deleted], listNow())).resolves.toEqual([]);
+    expect(conn.removeContact).toHaveBeenCalledTimes(1);
+  });
+
+  it('means the radio that synced last when none is connected', async () => {
+    const conn = radioThatRemoves();
+    await retryRadioRemoveDeletedContacts(conn, [], listNow());
+    removeInApp(deletedId);
+
+    await retryRadioRemoveDeletedContacts(conn, [deleted], listNow(OTHER_RADIO));
+    expect(conn.removeContact).not.toHaveBeenCalled();
+    await retryRadioRemoveDeletedContacts(conn, [deleted], listNow());
+    expect(conn.removeContact).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { title: 'of a known radio', radioId: RADIO },
+    { title: 'from before any radio synced', radioId: undefined },
+  ])('asks for nothing when a list no longer has the contact ($title)', async ({ radioId }) => {
+    removeInApp(deletedId, radioId);
+    const conn = radioThatRemoves();
+
+    await retryRadioRemoveDeletedContacts(conn, [], listNow());
+    await retryRadioRemoveDeletedContacts(conn, [deleted], listNow());
+
+    expect(conn.removeContact).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { title: 'of another radio', list: () => listNow(OTHER_RADIO) },
+    { title: 'requested before the Remove', list: () => ({ radioId: RADIO, requestedAt: 0 }) },
+  ])('still asks after a list without the contact $title', async ({ list }) => {
+    removeInApp(deletedId, RADIO);
+    const conn = radioThatRemoves();
+
+    await retryRadioRemoveDeletedContacts(conn, [], list());
+    await retryRadioRemoveDeletedContacts(conn, [deleted], listNow());
+
+    expect(conn.removeContact).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores the contact in a list that was requested before the Remove ended', async () => {
+    let answer: () => void = () => {};
+    const removeContact = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    removeInApp(deletedId, RADIO);
+    const removing = removeMeshcoreContactFromRadio(
+      { removeContact },
+      deleted.publicKey,
+      RADIO,
+      null,
+    );
+    const list = listNow();
+    const check = () => retryRadioRemoveDeletedContacts({ removeContact }, [deleted], list);
+    await expect(check()).resolves.toEqual([]);
+    expect(isMeshcoreLocallyDeletedContact(deletedId)).toBe(true);
+    // Heard again meanwhile: shown, but the list still says nothing about the radio.
+    showMeshcoreLocallyDeletedContact(deletedId);
+    answer();
+    await removing;
+    await expect(check()).resolves.toEqual([]);
+
+    expect(removeContact).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for nothing after the Remove was taken back', async () => {
+    const list = listNow();
+    const alsoDeleted = contact(0x33);
+    removeInApp(deletedId, RADIO);
+    removeInApp(pubkeyToNodeId(alsoDeleted.publicKey), RADIO);
+    clearMeshcoreLocallyDeletedContact(deletedId);
+    const conn = radioThatRemoves();
+
+    // Also in a list from before the Remove.
+    await expect(retryRadioRemoveDeletedContacts(conn, [deleted], list)).resolves.toEqual([
+      deleted,
+    ]);
+    const result = await retryRadioRemoveDeletedContacts(conn, [deleted, alsoDeleted], listNow());
+
+    expect(result).toEqual([deleted]);
+    expect(conn.removeContact.mock.calls).toEqual([[alsoDeleted.publicKey]]);
+  });
+
+  it('still removes a contact that was only heard again', async () => {
+    removeInApp(deletedId, RADIO);
+    showMeshcoreLocallyDeletedContact(deletedId);
+    const conn = radioThatRemoves();
+
+    await expect(retryRadioRemoveDeletedContacts(conn, [deleted], listNow())).resolves.toEqual([]);
+    expect(conn.removeContact).toHaveBeenCalledTimes(1);
+  });
+
+  it('notes the result for the profile of the list when another one is opened meanwhile', async () => {
+    setMeshProfileState({ activeProfileId: 'travel' });
+    removeInApp(deletedId, RADIO);
+    const conn = radioThatRemoves();
+    conn.removeContact.mockImplementationOnce(() => {
+      setMeshProfileState({ activeProfileId: 'home' });
+      return Promise.resolve();
+    });
+    await retryRadioRemoveDeletedContacts(conn, [deleted], listNow());
+    expect(localStorage.getItem('mesh-client:meshcoreRadioRemoves:home')).toBeNull();
+
+    setMeshProfileState({ activeProfileId: 'travel' });
+    await retryRadioRemoveDeletedContacts(conn, [deleted], listNow());
+    expect(conn.removeContact).toHaveBeenCalledTimes(1);
   });
 });

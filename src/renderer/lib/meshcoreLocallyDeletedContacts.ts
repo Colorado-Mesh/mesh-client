@@ -6,8 +6,7 @@ import { getMeshProfileState } from './meshProfiles/meshProfileStore';
 /**
  * Node ids the user explicitly deleted from the MeshCore contact list.
  * Prevents `mergeMeshcoreChatStubNodes` / store upserts from resurrecting them until the
- * radio re-adds the contact (or the set is cleared via `clearMeshcoreLocallyDeletedContact`
- * when a live `getContacts` / `fromRadio` apply includes the id).
+ * contact is heard again or a radio lists it although it has nothing left to remove (`RadioRemoves`).
  *
  * Persisted in localStorage so tombstones survive renderer restart before hydration. Each mesh
  * profile has its own set: another profile can still have the contact.
@@ -21,6 +20,32 @@ const STORAGE_KEY = 'mesh-client:meshcoreLocallyDeletedContacts';
 const MAX_MESHCORE_NODE_ID = 0xffffffff;
 
 const locallyDeletedByStorageKey = new Map<string, Set<number>>();
+
+const RADIO_REMOVES_KEY = 'mesh-client:meshcoreRadioRemoves';
+
+/**
+ * The Removes of a mesh profile that a radio still has to carry out. They are kept apart from the
+ * marks: a mark alone, such as one from an older version, never deletes a contact from a radio.
+ */
+interface RadioRemoves {
+  /** `<node id of the radio>:<node id of the contact>`; radio 0 is the next one that syncs. */
+  pending: Set<string>;
+  /** The radio that synced last. */
+  lastRadio: number;
+}
+
+const radioRemovesByStorageKey = new Map<string, RadioRemoves>();
+
+/** A complete contact list: from which radio, and when it was requested. */
+export interface MeshcoreContactListOrigin {
+  radioId: number;
+  requestedAt: number;
+}
+
+/** Counts contact list requests and Removes, to see which of them came first. */
+let eventCount = 0;
+/** When a contact was removed last; Infinity while a radio is asked to remove it. */
+const removedAt = new Map<number, number>();
 
 function activeProfileId(): MeshProfileId | null {
   return getMeshProfileState().activeProfileId;
@@ -41,6 +66,41 @@ function persistLocallyDeleted(profileId: MeshProfileId | null): void {
     localStorage.setItem(profileStorageKey(profileId), JSON.stringify(ids));
   } catch (e) {
     console.debug('[meshcoreLocallyDeletedContacts] persist failed', e);
+  }
+}
+
+function radioRemovesStorageKey(profileId: MeshProfileId | null): string {
+  return `${RADIO_REMOVES_KEY}:${profileId ?? MESH_PROFILE_DEFAULT_ID}`;
+}
+
+function radioRemovesOf(profileId: MeshProfileId | null): RadioRemoves {
+  const key = radioRemovesStorageKey(profileId);
+  const known = radioRemovesByStorageKey.get(key);
+  if (known) return known;
+  const removes: RadioRemoves = { pending: new Set(), lastRadio: 0 };
+  radioRemovesByStorageKey.set(key, removes);
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{}') as {
+      pending?: string[];
+      lastRadio?: number;
+    };
+    removes.pending = new Set(saved.pending);
+    removes.lastRadio = saved.lastRadio ?? 0;
+  } catch (e: unknown) {
+    console.debug('[meshcoreLocallyDeletedContacts] restore radio removes failed', e);
+  }
+  return removes;
+}
+
+function saveRadioRemoves(profileId: MeshProfileId | null): void {
+  const { pending, lastRadio } = radioRemovesOf(profileId);
+  try {
+    localStorage.setItem(
+      radioRemovesStorageKey(profileId),
+      JSON.stringify({ pending: [...pending], lastRadio }),
+    );
+  } catch (e: unknown) {
+    console.debug('[meshcoreLocallyDeletedContacts] save radio removes failed', e);
   }
 }
 
@@ -76,15 +136,100 @@ export function markMeshcoreLocallyDeletedContact(nodeId: number): void {
   }
 }
 
-/** Pass the profile when the mark was made before an await: another one can be active by now. */
+/**
+ * `radioId` still has to remove this contact. Without a connected radio leave `radioId` out: then
+ * the radio that synced last is meant.
+ */
+export function requestMeshcoreRadioRemove(nodeId: number, radioId?: number): void {
+  const profileId = activeProfileId();
+  const removes = radioRemovesOf(profileId);
+  removes.pending.add(`${radioId ?? removes.lastRadio}:${nodeId}`);
+  saveRadioRemoves(profileId);
+  removedAt.set(nodeId, ++eventCount);
+}
+
+/**
+ * Takes a Remove back. Pass the profile when the mark was made before an await: another one can be
+ * active by now.
+ */
 export function clearMeshcoreLocallyDeletedContact(
   nodeId: number,
   profileId = activeProfileId(),
 ): void {
   if (isValidMeshcoreTombstoneId(nodeId)) {
-    restoreMeshcoreLocallyDeletedContactsFromStorage(profileId).delete(nodeId);
+    showMeshcoreLocallyDeletedContact(nodeId, profileId);
+    removedAt.delete(nodeId);
+    const { pending } = radioRemovesOf(profileId);
+    for (const entry of pending) if (entry.endsWith(`:${nodeId}`)) pending.delete(entry);
+    saveRadioRemoves(profileId);
+  }
+}
+
+/** Shows a removed contact again. A Remove that a radio still has to carry out stays. */
+export function showMeshcoreLocallyDeletedContact(
+  nodeId: number,
+  profileId = activeProfileId(),
+): void {
+  if (restoreMeshcoreLocallyDeletedContactsFromStorage(profileId).delete(nodeId)) {
     persistLocallyDeleted(profileId);
   }
+}
+
+/** Call it right before a contact list is requested from a radio. */
+export function meshcoreContactListOrigin(radioId: number): MeshcoreContactListOrigin {
+  return { radioId, requestedAt: ++eventCount };
+}
+
+/** Call it before (`true`) and after (`false`) a radio is asked to remove a contact. */
+export function setMeshcoreRadioRemoveRunning(nodeId: number, running: boolean): void {
+  removedAt.set(nodeId, running ? Infinity : ++eventCount);
+}
+
+/**
+ * What to do with a contact in the list of a radio:
+ * - `stale`: it was removed after the list was requested.
+ * - `remove`: the radio still has to remove it.
+ * - `keep`: it is on the radio. If it was removed before, somebody added it again.
+ */
+export function checkListedMeshcoreContact(
+  nodeId: number,
+  list: MeshcoreContactListOrigin,
+  profileId: MeshProfileId | null,
+): 'stale' | 'remove' | 'keep' {
+  const { pending } = radioRemovesOf(profileId);
+  if ((removedAt.get(nodeId) ?? 0) > list.requestedAt) return 'stale';
+  return pending.has(`${list.radioId}:${nodeId}`) || pending.has(`0:${nodeId}`) ? 'remove' : 'keep';
+}
+
+/** A radio has removed a contact, or did not have it. */
+export function finishMeshcoreRadioRemove(
+  nodeId: number,
+  radioId: number,
+  profileId: MeshProfileId | null,
+): void {
+  const { pending } = radioRemovesOf(profileId);
+  pending.delete(`${radioId}:${nodeId}`);
+  pending.delete(`0:${nodeId}`);
+  saveRadioRemoves(profileId);
+}
+
+/**
+ * Call it after the contacts of a list were checked. A Remove that is left from before the list is
+ * for a contact that this radio does not have.
+ */
+export function finishMeshcoreContactList(
+  list: MeshcoreContactListOrigin,
+  profileId: MeshProfileId | null,
+): void {
+  const removes = radioRemovesOf(profileId);
+  for (const entry of removes.pending) {
+    const [radioId, nodeId] = entry.split(':').map(Number);
+    const ofThisRadio = radioId === list.radioId || radioId === 0;
+    const removedLater = (removedAt.get(nodeId) ?? 0) > list.requestedAt;
+    if (ofThisRadio && !removedLater) removes.pending.delete(entry);
+  }
+  removes.lastRadio = list.radioId;
+  saveRadioRemoves(profileId);
 }
 
 export function isMeshcoreLocallyDeletedContact(nodeId: number): boolean {
@@ -119,8 +264,14 @@ export function filterOutMeshcoreLocallyDeletedContacts<T>(nodes: Map<number, T>
 
 /** Test helper — clears the in-memory deleted sets and their storage. */
 export function resetMeshcoreLocallyDeletedContactsForTests(): void {
-  const keys = [STORAGE_KEY, ...locallyDeletedByStorageKey.keys()];
+  const keys = [
+    STORAGE_KEY,
+    ...locallyDeletedByStorageKey.keys(),
+    ...radioRemovesByStorageKey.keys(),
+  ];
   locallyDeletedByStorageKey.clear();
+  radioRemovesByStorageKey.clear();
+  removedAt.clear();
   try {
     for (const key of keys) localStorage.removeItem(key);
   } catch (e: unknown) {

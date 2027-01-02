@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { upsertNode, useNodeStore } from '../../stores/nodeStore';
 import {
+  isMeshcoreLocallyDeletedContact,
   markMeshcoreLocallyDeletedContact,
   resetMeshcoreLocallyDeletedContactsForTests,
 } from '../meshcoreLocallyDeletedContacts';
@@ -177,6 +178,7 @@ describe('meshcoreLiveContactPersist', () => {
   it('clears a local delete tombstone and inserts when a live advert arrives', () => {
     markMeshcoreLocallyDeletedContact(NODE_ID);
     persistMeshcoreNodeInfoAfterAdvert(ID, advertEvent());
+    expect(isMeshcoreLocallyDeletedContact(NODE_ID)).toBe(false);
     expect(window.electronAPI.db.saveMeshcoreContact).toHaveBeenCalledWith(
       expect.objectContaining({
         node_id: NODE_ID,

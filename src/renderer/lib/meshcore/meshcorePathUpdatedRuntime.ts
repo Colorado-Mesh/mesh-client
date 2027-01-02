@@ -9,6 +9,7 @@ import type {
   MeshCoreContactRaw,
   MeshCoreSelfInfo,
 } from '../meshcore/meshcoreHookTypes';
+import { meshcoreContactListOrigin } from '../meshcoreLocallyDeletedContacts';
 import { meshcoreContactOutPathBytesForTrace } from '../meshcoreRadioContactPath';
 import { meshcoreInferHopsFromOutPath, pubkeyToNodeId } from '../meshcoreUtils';
 import type { MeshNode } from '../types';
@@ -93,10 +94,12 @@ export async function rebuildMeshcoreContactsAfterPathUpdated(
   deps: MeshcoreContactsRebuildDeps,
 ): Promise<void> {
   try {
+    const list = meshcoreContactListOrigin(deps.myNodeId);
     const contactsRaw = await deps.conn.getContacts();
     const contacts = await retryRadioRemoveDeletedContacts(
       deps.conn,
       contactsRaw.map(meshcoreContactRawFromDevice),
+      list,
     );
     deps.onContacts(contacts);
     const newNodes = await deps.buildNodesFromContacts(contacts, {
