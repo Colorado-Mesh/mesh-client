@@ -208,7 +208,8 @@ function MacroToolbar({
       ref={containerRef}
       role="toolbar"
       aria-label={t('chatMacros.toolbarAria')}
-      className={`flex min-w-0 items-center gap-1 ${fill ? 'mt-2 w-full' : 'flex-1 justify-end'}`}
+      // Inline: never narrower than the three controls, so a long hint gives way instead.
+      className={`flex items-center gap-1 ${fill ? 'mt-2 w-full min-w-0' : 'min-w-20 flex-1 justify-end'}`}
     >
       {visible.map((index) => (
         <MacroButton
