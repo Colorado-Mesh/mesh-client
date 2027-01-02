@@ -7208,7 +7208,9 @@
       "expired": "Die Update-Verifizierungsdaten sind abgelaufen. Die automatische Installation wurde blockiert.",
       "rollback": "Das angebotene Update ist älter als eines bereits verifiziert. Die automatische Installation wurde blockiert.",
       "blocked": "Das Update konnte nicht überprüft werden. Die automatische Installation wurde blockiert."
-    }
+    },
+    "portableDownloaded": "Update heruntergeladen",
+    "portableDownloadedTitle": "Aktualisieren Sie zip heruntergeladen und verifiziert — überprüfen Sie Ihren Dateimanager"
   },
   "reticulumMap": {
     "title": "Entdeckungskarte",

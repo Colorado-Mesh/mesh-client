@@ -1,6 +1,7 @@
 # Verify a release
 
 Official builds are published on [GitHub Releases](https://github.com/Colorado-Mesh/mesh-client/releases).
+Published releases are immutable: assets and tags cannot be replaced or moved after publication.
 This page explains what each verification layer proves and how to check it before installing.
 
 The examples use release `v6.18.0` for signatures that release already published; substitute the
@@ -12,13 +13,13 @@ not require Node.js or the project source unless you want to verify the signed u
 
 ## What is signed
 
-| Platform / artifact                          | Signature or provenance                             | What it proves                                                                                                                                                    |
-| -------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| macOS `.dmg` / `.zip`                        | Apple Developer ID signing and notarization         | The app and bundled sidecar were signed by the project's Apple Developer identity and accepted by Apple's notarization service                                    |
-| Windows `.exe` / `.zip`                      | GitHub build provenance                             | The installer or archive was produced by this repository's protected release workflow from the tagged source; **Windows Authenticode signing is not yet enabled** |
-| Linux `.zip` / `.AppImage` / `.deb` / `.rpm` | GitHub build provenance                             | The package was produced by this repository's protected release workflow from the tagged source                                                                   |
-| Linux Flatpak                                | Sigstore provenance with a custom builder predicate | The bundle was built by this repository's release workflow with the reviewed Flathub builder image                                                                |
-| `update-manifest.json` + `.sig`              | Ed25519 signature                                   | The in-app updater trusts this manifest; the app checks it automatically before downloading and installing                                                        |
+| Platform / artifact                          | Signature or provenance                             | What it proves                                                                                                                                                                             |
+| -------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| macOS `.dmg` / `.zip`                        | Apple Developer ID signing and notarization         | The app and bundled sidecar were signed by the project's Apple Developer identity and accepted by Apple's notarization service                                                             |
+| Windows `.exe` / `.zip`                      | GitHub build provenance                             | The installer or archive was produced by this repository's protected release workflow from the tagged source; **Windows Authenticode signing is not yet enabled**                          |
+| Linux `.zip` / `.AppImage` / `.deb` / `.rpm` | GitHub build provenance                             | The package was produced by this repository's protected release workflow from the tagged source                                                                                            |
+| Linux Flatpak                                | Sigstore provenance with a custom builder predicate | The bundle was built by this repository's release workflow with the reviewed Flathub builder image                                                                                         |
+| `update-manifest.json` + `.sig`              | Ed25519 signature                                   | The in-app updater trusts this manifest; the app checks it automatically before downloading and installing. It also lists portable Linux/Windows zip digests for in-app verified downloads |
 
 **Provenance is not the same as OS code signing.** GitHub build provenance proves which workflow
 and commit produced a file. macOS additionally has Apple code signing and notarization. Windows
@@ -93,8 +94,11 @@ rather than accepting provenance from another build or repository.
 
 Linux Electron packages are not separately GPG-signed. AppImage, deb, and rpm integrity for
 normal use comes from the HTTPS download, the provenance attestation, and the signed update
-manifest. Linux and Windows ZIP integrity can be checked with the provenance attestation; those archives
-are outside the signed update manifest.
+manifest. Linux and Windows portable ZIPs are listed in the signed update manifest with their
+size and SHA-256. On Windows zip copies, the in-app manual update path downloads and verifies the
+matching portable ZIP before showing it to the user; Linux manual updates open the release page
+without downloading or verifying the ZIP. Manual browser downloads are protected by immutable
+release assets and the provenance attestation.
 
 ## Flatpak
 

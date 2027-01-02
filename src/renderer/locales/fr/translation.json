@@ -7209,7 +7209,9 @@
       "expired": "Les données de vérification de mise à jour ont expiré. - l'installation automatique a été bloquée.",
       "rollback": "La mise à jour proposée est plus ancienne qu'une mise à jour déjà vérifiée. L'installation automatique a été bloquée.",
       "blocked": "La mise à jour n'a pas pu être vérifiée. L'installation automatique a été bloquée."
-    }
+    },
+    "portableDownloaded": "Mise à jour téléchargé",
+    "portableDownloadedTitle": "Mettre à jour le zip téléchargé et vérifié — vérifiez votre gestionnaire de fichiers"
   },
   "reticulumMap": {
     "title": "Carte de découverte",

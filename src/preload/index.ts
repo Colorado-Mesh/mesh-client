@@ -1634,6 +1634,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('update:downloaded', handler);
       return () => ipcRenderer.off('update:downloaded', handler);
     },
+    onPortableDownloaded: (cb: () => void) => {
+      const handler = () => {
+        cb();
+      };
+      ipcRenderer.on('update:portable-downloaded', handler);
+      return () => ipcRenderer.off('update:portable-downloaded', handler);
+    },
     onError: (cb: (info: UpdateErrorPayload) => void) => {
       const handler = (_: unknown, info: UpdateErrorPayload) => {
         cb(info);

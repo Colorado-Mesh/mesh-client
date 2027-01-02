@@ -547,6 +547,7 @@ export function createElectronAPIMock(): ElectronAPI {
       onChecking: vi.fn().mockReturnValue(() => {}),
       onProgress: vi.fn().mockReturnValue(() => {}),
       onDownloaded: vi.fn().mockReturnValue(() => {}),
+      onPortableDownloaded: vi.fn().mockReturnValue(() => {}),
       onError: vi.fn().mockReturnValue(() => {}),
       onOffline: vi.fn().mockReturnValue(() => {}),
     },

@@ -7209,7 +7209,9 @@
       "expired": "Güncelleme doğrulama verilerinin süresi doldu. Otomatik kurulum engellendi.",
       "rollback": "Tekliflenen güncelleme zaten doğrulanmış olandan daha eski. Otomatik kurulum engellendi.",
       "blocked": "Güncelleme doğrulamadı. Otomatik kurulum engellendi."
-    }
+    },
+    "portableDownloaded": "İndirilen güncelleme",
+    "portableDownloadedTitle": "İndirilen ve doğrulanmış güncelleme: Dosya yöneticinizi kontrol edin"
   },
   "reticulumMap": {
     "title": "Keşif haritası",

@@ -7208,7 +7208,9 @@
       "expired": "De verificatiegegevens van de actualisering zijn verlopen. De automatische installatie werd geblokkeerd.",
       "rollback": "De aangeboden update is ouder dan een reeds geverifieerd. De automatische installatie werd geblokkeerd.",
       "blocked": "De update kon niet worden geverifieerd. De automatische installatie werd geblokkeerd."
-    }
+    },
+    "portableDownloaded": "Update gedownload",
+    "portableDownloadedTitle": "Update zip gedownload en geverifieerd — controleer uw bestandsbeheerder"
   },
   "reticulumMap": {
     "title": "Ontdekkingskaart",

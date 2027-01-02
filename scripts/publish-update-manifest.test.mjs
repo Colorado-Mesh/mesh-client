@@ -11,6 +11,7 @@ import {
   decodePrivateSigningKey,
   isAttestedReleaseArtifactFileName,
   serializeUpdateManifest,
+  selectSignedReleaseAssets,
   selectUpdateArtifactAssets,
   signUpdateManifestBytes,
   validateSigningKeyConfig,
@@ -46,6 +47,15 @@ function baseArtifactAssets() {
   }));
 }
 
+function basePortableZipAssets() {
+  return ['win-x64', 'win-arm64', 'linux-x64'].map((suffix, index) => ({
+    id: 200 + index,
+    name: `Mesh-client-${VERSION}-${suffix}.zip`,
+    size: 1,
+    url: RELEASE_ASSET_URL(200 + index),
+  }));
+}
+
 function makeRelease(extraAssets = []) {
   return {
     id: 77,
@@ -53,6 +63,7 @@ function makeRelease(extraAssets = []) {
     tag_name: TAG,
     assets: [
       ...baseArtifactAssets(),
+      ...basePortableZipAssets(),
       {
         id: 100,
         name: 'latest.yml',
@@ -156,11 +167,17 @@ describe('update manifest signing primitives', () => {
     ).toThrow(/not trusted/);
   });
 
-  it('selects only final Electron installers and requires every platform artifact', () => {
+  it('selects final Electron installers and signs portable zips too', () => {
     const release = makeRelease();
-    const selected = selectUpdateArtifactAssets(release.assets, VERSION);
-    expect(selected.map((entry) => entry.name)).toEqual(
+    const installers = selectUpdateArtifactAssets(release.assets, VERSION);
+    expect(installers.map((entry) => entry.name)).toEqual(
       baseArtifactAssets()
+        .map((asset) => asset.name)
+        .sort((a, b) => a.localeCompare(b)),
+    );
+    const signed = selectSignedReleaseAssets(release.assets, VERSION);
+    expect(signed.map((entry) => entry.name)).toEqual(
+      [...baseArtifactAssets(), ...basePortableZipAssets()]
         .map((asset) => asset.name)
         .sort((a, b) => a.localeCompare(b)),
     );
@@ -171,6 +188,12 @@ describe('update manifest signing primitives', () => {
         VERSION,
       ),
     ).toThrow(/missing update artifact type/);
+    expect(() =>
+      selectSignedReleaseAssets(
+        release.assets.filter((asset) => !/-(?:win|linux)-[a-z0-9]+\.zip$/.test(asset.name)),
+        VERSION,
+      ),
+    ).toThrow(/missing portable zip/);
   });
 });
 
@@ -206,14 +229,8 @@ describe('release asset hashing and manifest publishing', () => {
     const key = createEd25519SigningKey();
     const keyConfigPath = path.join(tempDir, 'keys.json');
     writeFileSync(keyConfigPath, JSON.stringify({ schemaVersion: 1, keys: [key.publicKeyEntry] }));
-    // Smoke-tested portable zips are allowed on the draft but stay out of the manifest.
-    const portableZips = ['win-x64', 'win-arm64', 'linux-x64'].map((suffix, index) => ({
-      id: 200 + index,
-      name: `Mesh-client-${VERSION}-${suffix}.zip`,
-      size: 1,
-      url: RELEASE_ASSET_URL(200 + index),
-    }));
-    const release = makeRelease(portableZips);
+    const portableZips = basePortableZipAssets();
+    const release = makeRelease();
     const contentByUrl = new Map();
     seedContent(release.assets, contentByUrl);
     const smokeDigestsDir = path.join(tempDir, 'smoke-digests');
@@ -253,9 +270,9 @@ describe('release asset hashing and manifest publishing', () => {
       log: () => {},
     });
 
-    expect(result.artifactCount).toBe(baseArtifactAssets().length);
+    expect(result.artifactCount).toBe(baseArtifactAssets().length + portableZips.length);
     const signedNames = result.manifest.artifacts.map((entry) => entry.name);
-    for (const zip of portableZips) expect(signedNames).not.toContain(zip.name);
+    for (const zip of portableZips) expect(signedNames).toContain(zip.name);
     expect(result.keyId).toBe(key.publicKeyEntry.keyId);
     expect(result.manifest.releaseVersion).toBe(VERSION);
     expect(result.manifest.manifestRevision).toBe(4200);

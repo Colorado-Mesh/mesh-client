@@ -228,7 +228,7 @@ The client deduplicates overlapping RF and MQTT hears within **5 minutes** (cros
 
 **Windows packaged updater: `Cannot download … Mesh-client-Setup-….exe status:404` (crash dialog)**:
 
-- `latest.yml` asks for hyphenated Setup names. GitHub stored dotted names when CI uploaded spaced NSIS filenames (`Mesh-client Setup {version}.exe` → `Mesh-client.Setup.{version}.exe`). Download the installer from [GitHub Releases](https://github.com/Colorado-Mesh/mesh-client/releases) manually (dotted or hyphenated name). Repair steps for a published release: [release-process.md](release-process.md#repair-windows-updater-assets-on-an-already-published-release).
+- `latest.yml` asks for hyphenated Setup names. GitHub stored dotted names when CI uploaded spaced NSIS filenames (`Mesh-client Setup {version}.exe` → `Mesh-client.Setup.{version}.exe`). Download the installer from [GitHub Releases](https://github.com/Colorado-Mesh/mesh-client/releases) manually (dotted or hyphenated name). Published releases are immutable; CI normalizes hyphenated Setup names before publish.
 
 **Retest checklist (after upgrading from a known-good build)**:
 

@@ -9787,6 +9787,8 @@
     "download": "Download",
     "viewReleaseTitle": "View release",
     "downloadTitle": "Download update",
+    "portableDownloaded": "Update downloaded",
+    "portableDownloadedTitle": "Update zip downloaded and verified — check your file manager",
     "restart": "Restart",
     "restartTitle": "Restart and install",
     "retryCheck": "Retry update check",

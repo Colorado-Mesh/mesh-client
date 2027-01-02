@@ -25,7 +25,7 @@ import {
   publicKeyEntryForPrivateKey,
   readSigningKeyConfig,
   isPortableZipFileName,
-  selectUpdateArtifactAssets,
+  selectSignedReleaseAssets,
   serializeUpdateManifest,
   signUpdateManifestBytes,
   UPDATE_MANIFEST_DEFAULT_VALID_DAYS,
@@ -387,7 +387,7 @@ export async function verifyPublishedUpdateManifest(release, token, keyConfig, f
   ) {
     throw new Error('Published update manifest does not match the release');
   }
-  const expected = selectUpdateArtifactAssets(release.assets, releaseVersion);
+  const expected = selectSignedReleaseAssets(release.assets, releaseVersion);
   const listed = manifest.artifacts;
   if (listed.length !== expected.length) {
     throw new Error('Published update manifest does not cover the exact draft update artifacts');
@@ -450,7 +450,7 @@ export async function publishSignedUpdateManifest(options) {
   if (release.tag_name !== tag) {
     throw new Error(`Draft release tag_name (${String(release.tag_name)}) does not match ${tag}`);
   }
-  const selected = selectUpdateArtifactAssets(release.assets, packageVersion);
+  const selected = selectSignedReleaseAssets(release.assets, packageVersion);
   const assetByName = new Map(release.assets.map((asset) => [asset.name, asset]));
   const hashedArtifacts = await hashReleaseArtifacts(selected, assetByName, token, fetchImpl);
   const smokeDigests = readSmokeArtifactDigests(options.smokeDigestsDir);
@@ -466,12 +466,8 @@ export async function publishSignedUpdateManifest(options) {
   }
   for (const name of smokeDigests.keys()) {
     if (selectedNames.has(name)) continue;
-    // Portable zips are smoke-hashed and attested, but they are not updater artifacts.
     if (isPortableZipFileName(name)) {
-      if (!assetByName.has(name)) {
-        throw new Error(`Smoke-tested artifact ${name} is missing from the draft release`);
-      }
-      continue;
+      throw new Error(`Smoke-tested portable zip ${name} is missing from the signed manifest`);
     }
     throw new Error(`Smoke-tested artifact ${name} is missing from the draft release`);
   }

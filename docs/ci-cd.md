@@ -514,7 +514,7 @@ gh api "repos/Colorado-Mesh/mesh-client/rulesets/${RULESET_ID}" \
   --input .github/rulesets/release-tags.json
 ```
 
-Privileged workflows are additionally restricted by protected environments: `release` accepts only protected `v*` tags (the release tags ruleset limits tag creation to admins, so the approved cut is the human gate); `release-manifest` accepts only protected `v*` tags and requires reviewer approval before the post-smoke manifest-signing job can use `UPDATE_MANIFEST_SIGNING_KEY`; `release-cut` accepts `main`, requires maintainer approval, and contains `RELEASE_CUT_TOKEN`; `release-repair` gates **manual** `workflow_dispatch` repair on `main` (maintainer approval). Auto-repair on `release: published` uses job-scoped `GITHUB_TOKEN` only and does not enter that environment. Release credentials live only in these environments; none are repository-scoped.
+Privileged workflows are additionally restricted by protected environments: `release` accepts only protected `v*` tags (the release tags ruleset limits tag creation to admins, so the approved cut is the human gate); `release-manifest` accepts only protected `v*` tags and requires reviewer approval before the post-smoke manifest-signing job can use `UPDATE_MANIFEST_SIGNING_KEY`; `release-cut` accepts `main`, requires maintainer approval, and contains `RELEASE_CUT_TOKEN`; `release-publish` gates the manual `workflow_dispatch` publish job (maintainer approval) and uses job-scoped `GITHUB_TOKEN` with `contents: write`. Published releases are immutable; there is no post-publish repair path. Release credentials live only in these environments; none are repository-scoped.
 
 ---
 

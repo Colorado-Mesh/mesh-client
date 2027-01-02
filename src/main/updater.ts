@@ -1,4 +1,7 @@
+import { createHash } from 'node:crypto';
 import { statSync } from 'node:fs';
+import { mkdtemp, open, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
@@ -15,7 +18,12 @@ import {
 import { formatLogId, type LogMessageId } from '@/shared/logMessageIds';
 import { isNetworkClassFailure } from '@/shared/networkFailure';
 import {
+  UPDATE_PORTABLE_DOWNLOAD_IDLE_TIMEOUT_MS,
+  UPDATE_PORTABLE_DOWNLOAD_MAX_DURATION_MS,
+} from '@/shared/timeConstants';
+import {
   isUpdateManifestError,
+  UPDATE_MANIFEST_DOWNLOAD_BASE_URL,
   UPDATE_MANIFEST_STATE_SETTING_KEY,
   type UpdateErrorPayload,
   UpdateManifestError,
@@ -67,6 +75,9 @@ let offeredVersion: string | null = null;
 let verifiedDownload: VerifiedDownload | null = null;
 let activeDownload: ActiveDownload | null = null;
 let offeredVersionFromEvent: string | null = null;
+let manualVerifiedManifest: VerifiedUpdateManifest | null = null;
+let manualOfferedVersion: string | null = null;
+let portableDownloadInProgress = false;
 let downloadInProgress = false;
 /** Increments on every check; stale async manifest/download work checks ownership before emitting. */
 let updateCheckEpoch = 0;
@@ -83,6 +94,9 @@ export function resetUpdaterForTest(): void {
   verifiedDownload = null;
   activeDownload = null;
   offeredVersionFromEvent = null;
+  manualVerifiedManifest = null;
+  manualOfferedVersion = null;
+  portableDownloadInProgress = false;
   downloadInProgress = false;
   updateCheckEpoch += 1;
   runtimeDeps = null;
@@ -380,18 +394,211 @@ function isWindowsZipCopy(): boolean {
 
 /**
  * Release offered by the manual update path. Windows zip copies trust only the signed
- * manifest and link to its own tag, never to unsigned release metadata.
+ * manifest (and its own tag's asset URL), never unsigned release metadata.
  */
-async function findManualUpdateRelease(
-  requireSignedManifest: boolean,
-): Promise<{ version: string; releaseUrl: string } | null> {
+async function findManualUpdateRelease(requireSignedManifest: boolean): Promise<{
+  version: string;
+  releaseUrl: string;
+  verified: VerifiedUpdateManifest | null;
+} | null> {
   if (!requireSignedManifest) {
-    return pickLatestPublishedRelease(await fetchGithubReleases());
+    const latest = pickLatestPublishedRelease(await fetchGithubReleases());
+    return latest ? { ...latest, verified: null } : null;
   }
   const verified = await loadVerifiedUpdateManifestViaSibling();
   acceptVerifiedUpdateManifest(verified);
   const version = verified.manifest.releaseVersion;
-  return { version, releaseUrl: releaseUrlForVersion(version) };
+  return { version, releaseUrl: releaseUrlForVersion(version), verified };
+}
+
+/** Portable zip name this Windows build must download and verify for a manual update. */
+export function expectedWindowsPortableZipName(
+  version: string,
+  arch: string = process.arch,
+): string {
+  const normalizedArch = arch === 'arm64' ? 'arm64' : 'x64';
+  return `Mesh-client-${version}-win-${normalizedArch}.zip`;
+}
+
+/**
+ * Download the signed portable zip into a unique temp directory, streaming through
+ * size/SHA-256 verification before handing the file to the user.
+ */
+async function downloadVerifiedPortableZip(
+  verified: VerifiedUpdateManifest,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const { manifest } = verified;
+  const artifactName = expectedWindowsPortableZipName(manifest.releaseVersion);
+  const artifact = manifest.artifacts.find((entry) => entry.name === artifactName);
+  if (!artifact) {
+    throw new UpdateManifestError(
+      'DOWNLOADED_FILE_UNVERIFIED',
+      'Signed update manifest has no portable zip for this architecture',
+    );
+  }
+  const url = `${UPDATE_MANIFEST_DOWNLOAD_BASE_URL}/${encodeURIComponent(manifest.releaseTag)}/${encodeURIComponent(artifact.name)}`;
+  const dir = await mkdtemp(join(tmpdir(), 'mesh-portable-update-'));
+  const filePath = join(dir, artifact.name);
+  const controller = new AbortController();
+  let response: Response | null = null;
+  let handle: Awaited<ReturnType<typeof open>> | null = null;
+  let idleTimer: ReturnType<typeof setTimeout> | null = null;
+  let maxTimer: ReturnType<typeof setTimeout> | null = null;
+  let timeoutReason: 'idle' | 'total' | null = null;
+  let bodyClosed = false;
+
+  const clearTimers = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    if (maxTimer) clearTimeout(maxTimer);
+    idleTimer = null;
+    maxTimer = null;
+  };
+  const armIdleTimer = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      timeoutReason = 'idle';
+      controller.abort();
+    }, UPDATE_PORTABLE_DOWNLOAD_IDLE_TIMEOUT_MS);
+    idleTimer.unref?.();
+  };
+  maxTimer = setTimeout(() => {
+    timeoutReason = 'total';
+    controller.abort();
+  }, UPDATE_PORTABLE_DOWNLOAD_MAX_DURATION_MS);
+  maxTimer.unref?.();
+
+  const cancelBody = async (reason: string) => {
+    if (!response?.body || bodyClosed) return;
+    try {
+      await response.body.cancel();
+      bodyClosed = true;
+    } catch (error: unknown) {
+      console.debug(
+        `[updater] portable zip ${reason} cancel failed:`,
+        sanitizeLogMessage(error instanceof Error ? error.name : String(error)),
+      );
+    }
+  };
+
+  try {
+    armIdleTimer();
+    try {
+      response = await fetchImpl(url, {
+        headers: { 'Accept-Encoding': 'identity' },
+        signal: controller.signal,
+      });
+    } catch (error: unknown) {
+      throw new UpdateManifestError(
+        'MANIFEST_FETCH_FAILED',
+        timeoutReason ? 'Update zip download timed out' : 'Could not download update zip',
+        error,
+      );
+    }
+    if (!response.ok || !response.body) {
+      throw new UpdateManifestError(
+        'MANIFEST_FETCH_FAILED',
+        `Update zip request failed (HTTP ${String(response.status)})`,
+      );
+    }
+    const declared = response.headers.get('content-length');
+    if (declared != null) {
+      const parsed = Number(declared);
+      if (Number.isFinite(parsed) && parsed !== artifact.size) {
+        await cancelBody('size mismatch');
+        throw new UpdateManifestError(
+          'DOWNLOADED_FILE_UNVERIFIED',
+          'Update zip size does not match the signed release manifest',
+        );
+      }
+    }
+    handle = await open(filePath, 'wx', 0o600);
+    const hash = createHash('sha256');
+    const reader = response.body.getReader();
+    let total = 0;
+    try {
+      for (;;) {
+        armIdleTimer();
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        armIdleTimer();
+        total += value.byteLength;
+        if (total > artifact.size) {
+          await reader.cancel().catch((error: unknown) => {
+            console.debug(
+              '[updater] portable zip oversize cancel failed:',
+              sanitizeLogMessage(error instanceof Error ? error.name : String(error)),
+            );
+          });
+          bodyClosed = true;
+          throw new UpdateManifestError(
+            'DOWNLOADED_FILE_UNVERIFIED',
+            'Update zip exceeds the signed release manifest size',
+          );
+        }
+        hash.update(value);
+        await handle.write(value);
+      }
+      bodyClosed = true;
+    } catch (error: unknown) {
+      await reader.cancel().catch((cancelError: unknown) => {
+        console.debug(
+          '[updater] portable zip stream cancel failed:',
+          sanitizeLogMessage(cancelError instanceof Error ? cancelError.name : String(cancelError)),
+        );
+      });
+      bodyClosed = true;
+      throw error;
+    } finally {
+      reader.releaseLock();
+    }
+    if (total !== artifact.size || hash.digest('hex') !== artifact.sha256) {
+      throw new UpdateManifestError(
+        'DOWNLOADED_FILE_UNVERIFIED',
+        'Update zip digest does not match the signed release manifest',
+      );
+    }
+    await handle.close();
+    handle = null;
+    await verifyDownloadedUpdateForVersionViaSibling(
+      verified,
+      manifest.releaseVersion,
+      manifest.releaseVersion,
+      filePath,
+      Date.now(),
+    );
+    return filePath;
+  } catch (error: unknown) {
+    controller.abort();
+    await cancelBody('cleanup');
+    if (handle) {
+      await handle.close().catch((closeError: unknown) => {
+        console.debug(
+          '[updater] portable zip close failed:',
+          sanitizeLogMessage(closeError instanceof Error ? closeError.name : String(closeError)),
+        );
+      });
+    }
+    await rm(dir, { recursive: true, force: true }).catch((rmError: unknown) => {
+      console.debug(
+        '[updater] portable zip cleanup failed:',
+        sanitizeLogMessage(rmError instanceof Error ? rmError.message : String(rmError)),
+      );
+    });
+    if (timeoutReason && !isUpdateManifestError(error)) {
+      throw new UpdateManifestError(
+        'MANIFEST_FETCH_FAILED',
+        timeoutReason === 'total'
+          ? 'Update zip download exceeded the overall time limit'
+          : 'Update zip download timed out',
+        error,
+      );
+    }
+    throw error;
+  } finally {
+    clearTimers();
+  }
 }
 
 /**
@@ -411,12 +618,18 @@ function registerGithubReleaseApiHandlers(
     }
     const epoch = ++updateCheckEpoch;
     lastAppReleaseUrl = null;
+    manualVerifiedManifest = null;
+    manualOfferedVersion = null;
     try {
       const latest = await findManualUpdateRelease(requireSignedManifest);
       if (epoch !== updateCheckEpoch) return;
       const localVersion = app.getVersion();
       if (latest && semverGt(latest.version, localVersion)) {
         lastAppReleaseUrl = latest.releaseUrl;
+        if (requireSignedManifest) {
+          manualVerifiedManifest = latest.verified;
+          manualOfferedVersion = latest.version;
+        }
         send('update:available', {
           version: latest.version,
           releaseUrl: latest.releaseUrl,
@@ -462,7 +675,34 @@ function registerGithubReleaseApiHandlers(
   ipcMain.handle('update:download', async (event: IpcMainInvokeEvent) => {
     requireUpdaterRuntime().assertIpcSender(event, 'update:download');
     if (!uiReportsPackaged) return;
-    await openAppReleasePage(send);
+    if (!requireSignedManifest || process.platform !== 'win32') {
+      await openAppReleasePage(send);
+      return;
+    }
+    if (portableDownloadInProgress) return;
+    portableDownloadInProgress = true;
+    try {
+      const verified = requireManifestForDownloadViaSibling(
+        manualVerifiedManifest,
+        manualOfferedVersion,
+        Date.now(),
+      );
+      const filePath = await downloadVerifiedPortableZip(verified);
+      shell.showItemInFolder(filePath);
+      send('update:portable-downloaded');
+    } catch (e: unknown) {
+      if (isUpdateManifestError(e)) {
+        reportManifestFailure(send, e, e.code, 'mcL1645', '[updater] update download blocked:');
+        return;
+      }
+      console.debug(
+        '[main/updater] catch:',
+        sanitizeLogMessage(e instanceof Error ? e.message : String(e)),
+      );
+      reportCheckFailure(send, e, '[updater] update:download failed:');
+    } finally {
+      portableDownloadInProgress = false;
+    }
   });
 
   ipcMain.handle('update:install', (event: IpcMainInvokeEvent) => {
@@ -796,7 +1036,7 @@ export function initUpdater(winOrGetter: BrowserWindow | (() => BrowserWindow | 
   };
 
   if (app.isPackaged && isWindowsZipCopy()) {
-    registerGithubReleaseApiHandlers(send, false, true);
+    registerGithubReleaseApiHandlers(send, true, true);
   } else if (app.isPackaged) {
     const ok = registerElectronUpdaterHandlers(send);
     if (!ok) {
