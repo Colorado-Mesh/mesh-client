@@ -16,6 +16,7 @@ import {
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import { getIdentityChatMessages } from '../lib/identityStoreReads';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
+import { MESHTASTIC_MQTT_SECRET_KEY, setSecureSecret } from '../lib/secureSecretStorage';
 import { sendChatOnIdentity } from '../lib/sendChatOnIdentity';
 import { useMeshtasticRuntime } from '../runtime/useMeshtasticRuntime';
 import { useMessageStore } from '../stores/messageStore';
@@ -48,6 +49,8 @@ interface ToRadio {
 class MainTcpBridge {
   /** How long a radio takes until it says who it is. */
   setupMs = 1;
+  /** How long main takes to close the link. */
+  closeMs = 1;
   isReachable = true;
   readonly got: Record<string, string[]> = { 'radio-a': [], 'radio-b': [] };
   private host = '';
@@ -62,7 +65,7 @@ class MainTcpBridge {
       this.host = host;
     });
     vi.mocked(tcp.disconnect).mockImplementation(async () => {
-      await ipc(1);
+      await ipc(this.closeMs);
       this.host = '';
     });
     vi.mocked(tcp.write).mockImplementation(async (frame) => {
@@ -252,14 +255,18 @@ describe('a Meshtastic message that is resent automatically', () => {
   );
 
   it.each([
-    [200, 'off'],
-    [5_000, 'off'],
-    [12_000, 'off'],
-    [5_000, 'connected'],
+    [200, 'off', 1],
+    [5_000, 'off', 1],
+    [12_000, 'off', 1],
+    [5_000, 'connected', 1],
+    // It falls due while the lost link is still being closed.
+    [200, 'off', 3_000],
+    [200, 'connected', 3_000],
   ])(
-    'goes out once the radio is back when its link was lost %i ms before it falls due (MQTT %s)',
-    async (before, mqtt) => {
+    'goes out once the radio is back when its link was lost %i ms before it falls due (MQTT %s, closing takes %i ms)',
+    async (before, mqtt, closeMs) => {
       await failsOnRadioA();
+      bridge.closeMs = closeMs;
       if (mqtt === 'connected') await mqttConnects();
       const [{ nextAt }] = Object.values(useAutoResendStore.getState().entries);
       await advance(nextAt - before - 1 - Date.now());
@@ -276,6 +283,39 @@ describe('a Meshtastic message that is resent automatically', () => {
       await advanceInSteps(60);
       expect(runtime.current.state.status).toBe('configured');
       expect(bridge.got['radio-a'].slice(0, 2)).toEqual(['later', 'later']);
+    },
+  );
+
+  it.each(['the app has given up the radio', 'the user has disconnected'])(
+    'does not go out over MQTT when only that is left because %s',
+    async (why) => {
+      // Without the radio, channel 0 is this one.
+      await setSecureSecret(
+        MESHTASTIC_MQTT_SECRET_KEY,
+        JSON.stringify({ channelPsks: ['LongFast@0=AAAAAAAAAAAAAAAAAAAAAA=='] }),
+      );
+      await failsOnRadioA();
+      bridge.isReachable = false;
+      await start(async () => {
+        if (why === 'the user has disconnected') await runtime.current.disconnect();
+        else bridge.drop();
+      });
+      await advance(100);
+      await mqttConnects();
+      await advanceInSteps(100);
+      expect(runtime.current.state.status).toBe('disconnected');
+      const { publish } = window.electronAPI.mqtt;
+      expect(publish).not.toHaveBeenCalled();
+      expect(useAutoResendStore.getState().entries).toEqual({});
+      expect(dm()?.status).toBe('failed');
+
+      // MQTT takes a message that the user sends now.
+      sendChatOnIdentity(identityId(), { text: 'now', channelIndex: 0, destination: CONTACT });
+      await advance(1_000);
+      expect(publish).toHaveBeenCalledTimes(1);
+      expect(publish).toHaveBeenCalledWith(
+        expect.objectContaining({ text: 'now', channelName: 'LongFast' }),
+      );
     },
   );
 

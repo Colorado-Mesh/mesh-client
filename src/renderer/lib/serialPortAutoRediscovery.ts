@@ -7,6 +7,7 @@ import {
   type SerialPortSignature,
   signaturesEqual,
 } from './serialPortSignature';
+import { isSystemSuspended } from './systemPowerState';
 
 export const SERIAL_REDISCOVERY_TIMEOUT_MS = 60_000;
 export const SERIAL_REDISCOVERY_POLL_MS = 5 * MS_PER_SECOND;
@@ -51,6 +52,18 @@ export interface StartSerialRediscoveryOptions {
   pollIntervalMs?: number;
 }
 
+/** Each starts the time limit of a running search again. */
+const runningSearches = new Set<() => void>();
+
+/**
+ * At a wake. The recovery after it starts some seconds later, and a search that times out before
+ * that would give up the permission for the port. It goes on because MeshCom's recovery does not find
+ * a radio that came back with a new port id.
+ */
+export function extendSerialRediscoveries(): void {
+  for (const startTimeLimit of runningSearches) startTimeLimit();
+}
+
 /**
  * After serial reconnect exhaustion, poll granted Web Serial ports for a match
  * against a signature captured before escalate cleared localStorage.
@@ -87,6 +100,7 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
   const cleanup = () => {
     if (cleaned) return;
     cleaned = true;
+    runningSearches.delete(startTimeLimit);
     if (pollTimer != null) {
       clearInterval(pollTimer);
       pollTimer = null;
@@ -95,6 +109,17 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
       clearTimeout(timeoutTimer);
       timeoutTimer = null;
     }
+  };
+
+  const startTimeLimit = () => {
+    if (timeoutTimer != null) clearTimeout(timeoutTimer);
+    // The wake starts it.
+    if (isSystemSuspended()) return;
+    timeoutTimer = setTimeout(() => {
+      if (cleaned) return;
+      cleanup();
+      onTimeout?.();
+    }, timeoutMs);
   };
 
   const tryFind = async () => {
@@ -136,15 +161,12 @@ export function startSerialRediscovery(opts: StartSerialRediscoveryOptions): () 
     }
   };
 
+  runningSearches.add(startTimeLimit);
   void tryFind();
   pollTimer = setInterval(() => {
     void tryFind();
   }, pollIntervalMs);
-  timeoutTimer = setTimeout(() => {
-    if (cleaned) return;
-    cleanup();
-    onTimeout?.();
-  }, timeoutMs);
+  startTimeLimit();
 
   return cleanup;
 }

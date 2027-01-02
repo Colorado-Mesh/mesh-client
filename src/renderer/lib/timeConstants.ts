@@ -455,8 +455,8 @@ export const MESHTASTIC_GET_METADATA_AFTER_CONFIGURE_RETRY_MS = 30 * MS_PER_SECO
 export const MESHTASTIC_BLE_CONFIGURE_TIMEOUT_MS = 120 * MS_PER_SECOND;
 
 /**
- * ModulePanel setModuleConfig + commitEditSettings can hang when the TCP/BLE link drops
- * mid-admin without rejecting the SDK promise — unlock Apply after this budget.
+ * ModulePanel setModuleConfig + commitEditSettings wait for an answer that may not come (a lost
+ * link ends them at once, a silent radio only after the SDK's 60 s) — unlock Apply after this budget.
  */
 export const MESHTASTIC_MODULE_APPLY_TIMEOUT_MS = 45 * MS_PER_SECOND;
 

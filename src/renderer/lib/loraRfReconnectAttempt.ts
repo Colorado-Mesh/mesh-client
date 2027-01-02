@@ -60,6 +60,8 @@ export interface LoraRfReconnectAttemptDeps<TParams> {
   isReconnecting: LoraRfReconnectBoolRef;
   generation: LoraRfReconnectNumberRef;
   attemptCounter: LoraRfReconnectNumberRef;
+  /** Attempts that make the wait longer, but no longer count toward the limit. */
+  earlierAttempts?: () => number;
   deferredReconnect: LoraRfReconnectBoolRef;
   connectInFlight: LoraRfReconnectBoolRef;
   bleConnectInProgress?: LoraRfReconnectBoolRef;
@@ -187,7 +189,8 @@ export async function runLoraRfReconnectAttempt<TParams>(
   deps.setReconnectingUi(attemptNumber);
 
   const maxDelayMs = deps.maxDelayMs ?? DEFAULT_MAX_DELAY_MS;
-  const backoff = Math.min(2000 * Math.pow(2, attemptNumber - 1), maxDelayMs);
+  const earlierAttempts = deps.earlierAttempts?.() ?? 0;
+  const backoff = Math.min(2000 * Math.pow(2, earlierAttempts + attemptNumber - 1), maxDelayMs);
   const firstFloor = attemptNumber === 1 ? (deps.firstAttemptMinDelayMs?.() ?? 0) : 0;
   const delay = Math.max(backoff, firstFloor);
   console.debug(

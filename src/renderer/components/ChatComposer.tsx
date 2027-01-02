@@ -40,6 +40,7 @@ import { protocolMqttProvidesChatSend } from '@/renderer/lib/chatMqttHybridSend'
 import { translateChatSendError } from '@/renderer/lib/chatSendErrorI18n';
 import { errLikeToLogString } from '@/renderer/lib/errLikeToLogString';
 import { useIconTrigger } from '@/renderer/lib/icons/iconMotionContext';
+import { isMeshtasticSendCutOff } from '@/renderer/lib/meshtastic/meshtasticApplyErrorMessage';
 import { nodeDisplayName } from '@/renderer/lib/nodeLongNameOrHex';
 import { requestOpenSetting } from '@/renderer/lib/openSettingRequest';
 import {
@@ -1695,6 +1696,7 @@ export function ChatComposer({
           console.warn(
             'mcL0381 [ChatComposer] location waypoint send failed ' + errLikeToLogString(wpErr),
           );
+          if (isMeshtasticSendCutOff(wpErr)) return;
           addToast(t('chatPanel.shareLocationWaypointFailed'), 'warning');
         });
       }

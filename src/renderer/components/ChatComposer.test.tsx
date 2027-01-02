@@ -1,3 +1,4 @@
+import { Mesh } from '@meshtastic/protobufs';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,12 +19,14 @@ import { resetLateSendOutcomesForTests } from '@/renderer/lib/lateSendOutcomes';
 import { meshcoreChannelScopeKey } from '@/renderer/lib/meshcoreChannelScope';
 import { resetMeshcoreSendRateForTests } from '@/renderer/lib/meshcoreSendRateNotice';
 import { resetMeshtasticTextSendPacingForTests } from '@/renderer/lib/meshtasticTextSendPacing';
+import { registerMeshtasticSession } from '@/renderer/lib/sessions/meshtasticSession';
 import { MESHTASTIC_TEXT_CHUNK_SEND_INTERVAL_MS } from '@/renderer/lib/timeConstants';
 import { useReticulumVoiceMemoStore } from '@/renderer/stores/reticulumVoiceMemoStore';
 import { __resetSarnegStoreForTests } from '@/renderer/stores/sarnegStore';
 import type { OutboxEntry, OutboxEntryInput } from '@/shared/electron-api.types';
 
 import { ChatComposer } from './ChatComposer';
+import { ToastProvider } from './Toast';
 
 function outboxEntryFromInput(id: number, entry: OutboxEntryInput): OutboxEntry {
   return {
@@ -2343,6 +2346,44 @@ describe('ChatComposer', () => {
       });
     });
   });
+
+  it.each([
+    { link: 'closed', hasRadio: false, toasts: 0 },
+    { link: 'still open', hasRadio: true, toasts: 1 },
+  ])(
+    'shows $toasts toasts for a shared map pin without an answer when the link is $link',
+    async ({ hasRadio, toasts }) => {
+      localStorage.setItem(
+        'mesh-client:appSettings',
+        JSON.stringify({ shareLocationSendWaypoint: true }),
+      );
+      registerMeshtasticSession({ hasRadio: () => hasRadio } as never);
+      const unanswered = { id: 1, error: Mesh.Routing_Error.TIMEOUT };
+      const onSendLocationWaypoint = vi.fn().mockRejectedValue(unanswered);
+      const user = userEvent.setup();
+      render(
+        <ToastProvider>
+          <ChatComposer
+            protocol="meshtastic"
+            viewKey="channel:0"
+            isConnected
+            onSendChunk={vi.fn().mockResolvedValue(undefined)}
+            resolveShareLocation={vi.fn().mockResolvedValue({ lat: 39.7392, lon: -104.9903 })}
+            onSendLocationWaypoint={onSendLocationWaypoint}
+          />
+        </ToastProvider>,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Share location' }));
+      await waitFor(() => {
+        expect(onSendLocationWaypoint).toHaveBeenCalledTimes(1);
+      });
+      await act(() => Promise.resolve());
+
+      expect(screen.queryAllByText('chatPanel.shareLocationWaypointFailed')).toHaveLength(toasts);
+      registerMeshtasticSession(null);
+    },
+  );
 
   it('queues an offline draft once and reports queue failures while keeping the draft', async () => {
     let resolveQueue: ((value: OutboxEntry) => void) | null = null;

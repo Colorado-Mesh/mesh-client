@@ -272,6 +272,7 @@ class LinkedRadio {
   });
   readonly complete = vi.fn();
   readonly heartbeat = vi.fn(() => Promise.resolve(0));
+  readonly getMetadata = vi.fn(() => Promise.resolve(0));
   readonly getConfig = vi.fn(() => Promise.resolve(0));
   readonly transport: FakeUsbLink | TransportHttpIpc | TransportSidecarGatt | TransportTcpIpc;
   readonly events: MeshDevice['events'];
@@ -287,6 +288,10 @@ class LinkedRadio {
           if (name !== 'onDeviceStatus') return () => {};
           this.statusListeners.add(cb);
           return () => this.statusListeners.delete(cb);
+        },
+        /** It sends packets all the time. */
+        one: (cb: () => void) => {
+          queueMicrotask(cb);
         },
       }),
     });

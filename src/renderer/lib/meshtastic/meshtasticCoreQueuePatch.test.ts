@@ -1,6 +1,6 @@
 import { create, toBinary } from '@bufbuild/protobuf';
 import { MeshDevice, Protobuf, Utils } from '@meshtastic/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 function packetToRadioBytes(): Uint8Array {
   const packet = create(Protobuf.Mesh.MeshPacketSchema, { id: 11 });
@@ -10,6 +10,32 @@ function packetToRadioBytes(): Uint8Array {
       payloadVariant: { case: 'packet', value: packet },
     }),
   );
+}
+
+function xmodemChunkFromRadioBytes(): Uint8Array {
+  const chunk = create(Protobuf.Xmodem.XModemSchema, {
+    control: Protobuf.Xmodem.XModem_Control.SOH,
+    seq: 1,
+  });
+  return toBinary(
+    Protobuf.Mesh.FromRadioSchema,
+    create(Protobuf.Mesh.FromRadioSchema, {
+      payloadVariant: { case: 'xmodemPacket', value: chunk },
+    }),
+  );
+}
+
+/** `sendRaw` of a real queue on a stream that hands every frame to `write`. */
+function rawSender(write: (chunk: Uint8Array) => Promise<void>) {
+  const queue = new Utils.Queue();
+  const device = {
+    queue,
+    transport: { toDevice: new WritableStream<Uint8Array>({ write }) },
+  } as unknown as MeshDevice;
+  return {
+    queue,
+    send: (id: number) => MeshDevice.prototype.sendRaw.call(device, packetToRadioBytes(), id),
+  };
 }
 
 describe('meshtastic core queue patch', () => {
@@ -105,5 +131,96 @@ describe('meshtastic core queue patch', () => {
       process.off('unhandledRejection', unhandled);
       vi.useRealTimers();
     }
+  });
+
+  describe('clear() while sends wait', () => {
+    const unhandled = vi.fn();
+    const rejectedWithTimeout = (id: number) => ({
+      status: 'rejected',
+      reason: { id, error: Protobuf.Mesh.Routing_Error.TIMEOUT },
+    });
+
+    /** What became of the sends so far; undefined for as long as one still waits. */
+    function outcomeOf(...sends: Promise<number>[]) {
+      const outcome: { current?: PromiseSettledResult<number>[] } = {};
+      void Promise.allSettled(sends).then((results) => {
+        outcome.current = results;
+      });
+      return outcome;
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      unhandled.mockClear();
+      process.on('unhandledRejection', unhandled);
+    });
+
+    afterEach(() => {
+      process.off('unhandledRejection', unhandled);
+    });
+
+    it.each([
+      ['before the first write', 100],
+      ['while a write runs', 250],
+      ['after a write that has no ack yet', 350],
+    ])('rejects every send %s', async (_name, clearAfterMs) => {
+      const { queue, send } = rawSender(
+        () => new Promise<void>((resolve) => setTimeout(resolve, 100)),
+      );
+      const outcome = outcomeOf(send(1), send(2));
+
+      await vi.advanceTimersByTimeAsync(clearAfterMs);
+      queue.clear();
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(outcome.current).toEqual([rejectedWithTimeout(1), rejectedWithTimeout(2)]);
+      expect(unhandled).not.toHaveBeenCalled();
+    });
+
+    it('keeps the result of a send that was already acknowledged', async () => {
+      const { queue, send } = rawSender(() => Promise.resolve());
+      const outcome = outcomeOf(send(1), send(2));
+
+      await vi.advanceTimersByTimeAsync(250);
+      queue.processAck(1);
+      queue.clear();
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(outcome.current).toEqual([{ status: 'fulfilled', value: 1 }, rejectedWithTimeout(2)]);
+    });
+
+    it('does not write a send after it was rejected', async () => {
+      const write = vi.fn(() => Promise.resolve());
+      const { queue, send } = rawSender(write);
+      const outcome = outcomeOf(send(1));
+
+      await vi.advanceTimersByTimeAsync(100);
+      queue.clear();
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(outcome.current).toEqual([rejectedWithTimeout(1)]);
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it('leaves no unhandled rejection when a file transfer waits at a disconnect', async () => {
+      const write = vi.fn(() => Promise.resolve());
+      const device = new MeshDevice({
+        toDevice: new WritableStream<Uint8Array>({ write }),
+        fromDevice: new ReadableStream({
+          start(controller) {
+            controller.enqueue({ type: 'packet', data: xmodemChunkFromRadioBytes() });
+          },
+        }),
+        disconnect: () => Promise.resolve(),
+      });
+
+      // The library answers the chunk after 100 ms and writes that answer 200 ms later.
+      await vi.advanceTimersByTimeAsync(350);
+      expect(write).toHaveBeenCalledTimes(1);
+      await device.disconnect();
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(unhandled).not.toHaveBeenCalled();
+    });
   });
 });

@@ -1,5 +1,5 @@
 diff --git a/src/meshDevice.js b/src/meshDevice.js
-index 8c58dc7..53e24f5 100755
+index 8c58dc7d43f91d1a7c0759f2172950f1c987dd95..53e24f5dca1256c28015c281852345b3e35ee42e 100644
 --- a/src/meshDevice.js
 +++ b/src/meshDevice.js
 @@ -20,6 +20,8 @@ export class MeshDevice {
@@ -134,7 +134,7 @@ index 8c58dc7..53e24f5 100755
    }
  }
 diff --git a/src/meshDevice.ts b/src/meshDevice.ts
-index ddca80f..02b133e 100755
+index ddca80fc9134fa56ac273b17387e62af087c95c6..02b133eae0ad5d45340bfbdb689de4d43ffd729e 100644
 --- a/src/meshDevice.ts
 +++ b/src/meshDevice.ts
 @@ -41,6 +41,10 @@ export class MeshDevice {
@@ -305,10 +305,26 @@ index ddca80f..02b133e 100755
    }
  }
 diff --git a/src/utils/queue.js b/src/utils/queue.js
-index d6082a6..fd23a60 100755
+index d6082a6401e15eeb3e8873820b64341c961ac35f..6cee3b2949ba95fddefb16c17f705ea32886388b 100644
 --- a/src/utils/queue.js
 +++ b/src/utils/queue.js
-@@ -52,13 +52,16 @@ export class Queue {
+@@ -14,7 +14,15 @@ export class Queue {
+     return this.queue;
+   }
+   clear() {
++    // mesh-client: see src/utils/queue.ts for rationale — reject what waits.
++    const waiting = this.queue;
+     this.queue = [];
++    for (const { id } of waiting) {
++      this.errorNotifier.dispatch({
++        id,
++        error: Protobuf.Mesh.Routing_Error.TIMEOUT
++      });
++    }
+   }
+   push(item) {
+     const queueItem = {
+@@ -52,13 +60,16 @@ export class Queue {
          }, this.timeout);
        })
      };
@@ -329,8 +345,12 @@ index d6082a6..fd23a60 100755
      this.queue = this.queue.filter((item)=>item.id !== id);
    }
    processAck(id) {
-@@ -88,10 +91,25 @@ export class Queue {
+@@ -86,12 +97,22 @@ export class Queue {
+         const item = this.queue.filter((p)=>!p.sent)[0];
+         if (item) {
            await new Promise((resolve)=>setTimeout(resolve, 200));
++          // mesh-client: see queue.ts — a send that was rejected during the wait must not go out.
++          if (!this.queue.includes(item)) continue;
            try {
              await writer.write(item.data);
 -            item.sent = true;
@@ -339,13 +359,6 @@ index d6082a6..fd23a60 100755
 +            // mesh-client: see queue.ts — clear on CLOSED writable / lost transport.
 +            const msg = error instanceof Error ? error.message : String(error);
 +            if (/closed writable stream|invalid state|networkerror|device has been lost/i.test(msg)) {
-+              const pending = this.queue.slice();
-+              for (const queued of pending) {
-+                this.errorNotifier.dispatch({
-+                  id: queued.id,
-+                  error: Protobuf.Mesh.Routing_Error.TIMEOUT,
-+                });
-+              }
 +              this.clear();
 +              break;
 +            }
@@ -357,10 +370,27 @@ index d6082a6..fd23a60 100755
        }
      } finally{
 diff --git a/src/utils/queue.ts b/src/utils/queue.ts
-index 9c0d192..8ec5653 100755
+index 9c0d192d0a22c1a158e70f4dc3b74460ea7bd22b..d87151b9b15cfcee773e648236d347bfd324ad6c 100644
 --- a/src/utils/queue.ts
 +++ b/src/utils/queue.ts
-@@ -66,14 +66,20 @@ export class Queue {
+@@ -19,7 +19,16 @@ export class Queue {
+   }
+ 
+   public clear(): void {
++    // mesh-client: reject what waits. push() only settles a send that is still queued, so
++    // a send that was just dropped here waited forever and its message stayed on "sending".
++    const waiting = this.queue;
+     this.queue = [];
++    for (const { id } of waiting) {
++      this.errorNotifier.dispatch({
++        id,
++        error: Protobuf.Mesh.Routing_Error.TIMEOUT,
++      });
++    }
+   }
+ 
+   public push(item: Omit<QueueItem, "promise" | "sent" | "added">): void {
+@@ -66,14 +75,20 @@ export class Queue {
          }, this.timeout);
        }),
      };
@@ -385,8 +415,13 @@ index 9c0d192..8ec5653 100755
      this.queue = this.queue.filter((item) => item.id !== id);
    }
  
-@@ -115,10 +121,34 @@ export class Queue {
+@@ -113,12 +128,30 @@ export class Queue {
+         const item = this.queue.filter((p) => !p.sent)[0];
+         if (item) {
            await new Promise((resolve) => setTimeout(resolve, 200));
++          // mesh-client: the send was rejected during the wait (see clear()), so it must not go
++          // out any more. The app may send it again, and a newer link can be open by now.
++          if (!this.queue.includes(item)) continue;
            try {
              await writer.write(item.data);
 -            item.sent = true;
@@ -396,15 +431,6 @@ index 9c0d192..8ec5653 100755
 +            // heartbeats cannot spam Error sending packet every ack-timeout forever.
 +            const msg = error instanceof Error ? error.message : String(error);
 +            if (/closed writable stream|invalid state|networkerror|device has been lost/i.test(msg)) {
-+              // Reject before clear(): push() only settles when its 60s timer still
-+              // finds the item, and clear() removes it so sendText stays "sending".
-+              const pending = this.queue.slice();
-+              for (const queued of pending) {
-+                this.errorNotifier.dispatch({
-+                  id: queued.id,
-+                  error: Protobuf.Mesh.Routing_Error.TIMEOUT,
-+                });
-+              }
 +              this.clear();
 +              break;
 +            }
@@ -422,7 +448,7 @@ index 9c0d192..8ec5653 100755
        }
      } finally {
 diff --git a/src/utils/transform/decodePacket.js b/src/utils/transform/decodePacket.js
-index b1cb39a..8120334 100755
+index b1cb39a13ac3f7fb5a368b04755d73a5c2f32743..dd9da1bcea9fe169ca87946ad698ec4356f7576e 100644
 --- a/src/utils/transform/decodePacket.js
 +++ b/src/utils/transform/decodePacket.js
 @@ -1,7 +1,17 @@
@@ -455,7 +481,18 @@ index b1cb39a..8120334 100755
                    }
                    device.log.info(Types.Emitter[Types.Emitter.HandleFromRadio], `⚙️ Valid config id received from device: ${device.configId}`);
                    device.updateDeviceStatus(Types.DeviceStatusEnum.DeviceConfigured);
-@@ -133,6 +146,16 @@ export const decodePacket = (device)=>new WritableStream({
+@@ -109,7 +122,9 @@ export const decodePacket = (device)=>new WritableStream({
+                 }
+               case "xmodemPacket":
+                 {
+-                  device.xModem.handlePacket(decodedMessage.payloadVariant.value);
++                  // mesh-client: nobody waits for this answer, so a send that the closed link rejects
++                  // must not become an unhandled rejection.
++                  device.xModem.handlePacket(decodedMessage.payloadVariant.value).catch(() => {});
+                   break;
+                 }
+               case "metadata":
+@@ -133,6 +148,16 @@ export const decodePacket = (device)=>new WritableStream({
                  {
                    break;
                  }
@@ -472,7 +509,7 @@ index b1cb39a..8120334 100755
                default:
                  {
                    device.log.warn(Types.Emitter[Types.Emitter.HandleFromRadio], `⚠️ Unhandled payload variant: ${decodedMessage.payloadVariant.case}`);
-@@ -140,6 +163,5 @@ export const decodePacket = (device)=>new WritableStream({
+@@ -140,6 +165,5 @@ export const decodePacket = (device)=>new WritableStream({
              }
            }
        }
@@ -482,7 +519,7 @@ index b1cb39a..8120334 100755
  //# sourceMappingURL=decodePacket.js.map
 \ No newline at end of file
 diff --git a/src/utils/transform/decodePacket.ts b/src/utils/transform/decodePacket.ts
-index ff5ccb0..463cd35 100755
+index ff5ccb00f5b9b1f80f0126a0fb6e757fd19ddc6b..3f81ae83d2d8a7be7cb6e3164309893ded26ddbb 100644
 --- a/src/utils/transform/decodePacket.ts
 +++ b/src/utils/transform/decodePacket.ts
 @@ -3,9 +3,23 @@ import type { MeshDevice } from "../../../mod.js";
@@ -524,7 +561,20 @@ index ff5ccb0..463cd35 100755
                }
  
                device.log.info(
-@@ -209,6 +226,16 @@ export const decodePacket = (device: MeshDevice) =>
+@@ -173,7 +190,11 @@ export const decodePacket = (device: MeshDevice) =>
+             }
+ 
+             case "xmodemPacket": {
+-              device.xModem.handlePacket(decodedMessage.payloadVariant.value);
++              // mesh-client: nobody waits for this answer, so a send that the closed link rejects
++              // must not become an unhandled rejection.
++              device.xModem
++                .handlePacket(decodedMessage.payloadVariant.value)
++                .catch(() => {});
+               break;
+             }
+ 
+@@ -209,6 +230,16 @@ export const decodePacket = (device: MeshDevice) =>
                break;
              }
  
@@ -541,7 +591,7 @@ index ff5ccb0..463cd35 100755
              default: {
                device.log.warn(
                  Types.Emitter[Types.Emitter.HandleFromRadio],
-@@ -218,5 +245,4 @@ export const decodePacket = (device: MeshDevice) =>
+@@ -218,5 +249,4 @@ export const decodePacket = (device: MeshDevice) =>
            }
          }
        }
@@ -549,7 +599,7 @@ index ff5ccb0..463cd35 100755
 -  });
 +}
 diff --git a/src/utils/transform/fromDevice.js b/src/utils/transform/fromDevice.js
-index e451fa6..b344a7e 100755
+index e451fa6db2a2c16ffb5a2f6b49e4c6f4245e89ae..b344a7e2478929f0b451521bf73448b49772fb40 100644
 --- a/src/utils/transform/fromDevice.js
 +++ b/src/utils/transform/fromDevice.js
 @@ -1,48 +1,69 @@
@@ -663,7 +713,7 @@ index e451fa6..b344a7e 100755
      }
    });
 diff --git a/src/utils/transform/fromDevice.ts b/src/utils/transform/fromDevice.ts
-index 832d735..735721d 100755
+index 832d73565bf3010478d7e84a237cb239e61e2d3a..735721df7b3bf688de41279406730c60ee81db80 100644
 --- a/src/utils/transform/fromDevice.ts
 +++ b/src/utils/transform/fromDevice.ts
 @@ -1,70 +1,88 @@
