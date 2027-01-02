@@ -49,6 +49,7 @@ import {
 import { meshcoreRoomServerIdsFromNodes } from './meshcoreDbCacheHydration';
 import { loadPersistedMeshcoreSelfNodeId } from './meshcoreLastSelfNodeId';
 import { totalRoomsUnreadCount } from './meshcoreRoomsUnread';
+import { getActiveMeshProfileHistoryIdentityId } from './meshProfiles/meshProfileHistoryIdentity';
 import { getOfflineIdentityIdForProtocol } from './offlineProtocolIdentities';
 import { parseStoredJson } from './parseStoredJson';
 import { getProtocolRegistration } from './protocols/protocolRegistry';
@@ -479,7 +480,10 @@ function toSessionSummary(bucket: DebugIdentityBucketSnapshot): DebugSessionSumm
 
 function buildProtocolBucketSnapshot(protocol: MeshProtocol): DebugIdentityBucketSnapshot {
   const { identities, activeIdentityId } = useIdentityStore.getState();
-  const hydrationSlotId = getOfflineIdentityIdForProtocol(protocol);
+  const hydrationSlotId =
+    protocol === 'meshtastic' || protocol === 'meshcore'
+      ? getActiveMeshProfileHistoryIdentityId(protocol)
+      : getOfflineIdentityIdForProtocol(protocol);
   const connectIdentityId = resolvePrimaryIdentityIdForProtocol(
     identities,
     activeIdentityId,

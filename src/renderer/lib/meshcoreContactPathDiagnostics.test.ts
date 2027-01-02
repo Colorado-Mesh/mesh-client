@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
+
 import {
   fetchMeshcoreContactPathDiagnostics,
   MESHCORE_CONTACT_PATH_DIAGNOSTICS_CAP_OTHER,
   type MeshcoreContactPathDiagnosticRow,
   selectMeshcoreContactPathDiagnostics,
 } from './meshcoreContactPathDiagnostics';
+import { setMeshProfileState } from './meshProfiles/meshProfileStore';
 
 function row(
   partial: Partial<MeshcoreContactPathDiagnosticRow> &
@@ -50,6 +53,7 @@ describe('fetchMeshcoreContactPathDiagnostics', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    setMeshProfileState({ profiles: [], activeProfileId: null, loaded: false });
   });
 
   it('returns [] when electronAPI is unavailable', async () => {
@@ -97,6 +101,43 @@ describe('fetchMeshcoreContactPathDiagnostics', () => {
     });
     expect(rows[0]?.pubKeyPrefixHex).toHaveLength(12);
   });
+
+  it.each(['home', 'travel'])(
+    'reads the contacts of the active profile (%s)',
+    async (profileId) => {
+      const saved: Record<string, string> = {
+        [meshProfileMtMcIdentityIds('home').meshcore]: 'Home contact',
+        [meshProfileMtMcIdentityIds('travel').meshcore]: 'Travel contact',
+      };
+      vi.stubGlobal('window', {
+        electronAPI: {
+          db: {
+            getMeshcoreContacts: vi.fn((id: string) =>
+              Promise.resolve([
+                {
+                  node_id: 1,
+                  public_key: 'cd'.repeat(32),
+                  adv_name: saved[id],
+                  hops_away: 0,
+                  contact_type: 1,
+                  on_radio: 1,
+                  last_advert: null,
+                },
+              ]),
+            ),
+            getAllMeshcorePathHistory: vi.fn().mockResolvedValue([]),
+          },
+        },
+      });
+      setMeshProfileState({ activeProfileId: profileId, loaded: true });
+
+      const rows = await fetchMeshcoreContactPathDiagnostics();
+
+      expect(rows.map((r) => r.advName)).toEqual([
+        profileId === 'home' ? 'Home contact' : 'Travel contact',
+      ]);
+    },
+  );
 
   it('skips malformed path_bytes and still returns contacts', async () => {
     vi.stubGlobal('window', {

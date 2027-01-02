@@ -12,7 +12,8 @@ import { getMeshProfileState } from './meshProfiles/meshProfileStore';
  * profile has its own set: another profile can still have the contact.
  *
  * The plain key is from versions with one set for all profiles. It is only read: a profile that has
- * no set of its own yet starts from it, or the contacts deleted there would come back.
+ * no set of its own yet starts from it, or the contacts deleted there would come back. A new profile
+ * gets an empty set (`startMeshcoreLocallyDeletedContacts`).
  */
 const STORAGE_KEY = 'mesh-client:meshcoreLocallyDeletedContacts';
 
@@ -127,6 +128,12 @@ export function restoreMeshcoreLocallyDeletedContactsFromStorage(
     console.debug('[meshcoreLocallyDeletedContacts] restore failed', e);
   }
   return locallyDeleted;
+}
+
+/** Call this once for a mesh profile that was just created: nothing is deleted on it yet. */
+export function startMeshcoreLocallyDeletedContacts(profileId: MeshProfileId): void {
+  locallyDeletedByStorageKey.set(profileStorageKey(profileId), new Set());
+  persistLocallyDeleted(profileId);
 }
 
 export function markMeshcoreLocallyDeletedContact(nodeId: number): void {
