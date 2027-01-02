@@ -5,6 +5,7 @@ import type { Translate } from '@/renderer/lib/translateTypes';
 
 import { errLikeToLogString } from '../errLikeToLogString';
 import { asAppTranslationKey } from '../i18nKeys';
+import { tryGetMeshtasticSession } from '../sessions/meshtasticSession';
 import { peekRecentMeshtasticClientNotification } from './meshtasticClientNotification';
 import { isMeshtasticTransportLostError } from './meshtasticTransportLossDetection';
 
@@ -23,6 +24,18 @@ export function parseMeshtasticRoutingErrorCode(err: unknown): number | undefine
   const flatMatch = ROUTING_ERROR_CODE_RE.exec(flat);
   if (flatMatch) return Number(flatMatch[1]);
   return undefined;
+}
+
+/**
+ * True for a send that got no answer because its link closed: the user disconnected, or the radio
+ * restarted as it was told to. The connection status shows that, so no error message is due.
+ */
+export function isMeshtasticSendCutOff(err: unknown): boolean {
+  return (
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access -- External SDK value is validated by surrounding boundary logic.
+    parseMeshtasticRoutingErrorCode(err) === Mesh.Routing_Error.TIMEOUT &&
+    tryGetMeshtasticSession()?.hasRadio?.() === false
+  );
 }
 
 export function meshtasticRoutingErrorName(code: number): string {

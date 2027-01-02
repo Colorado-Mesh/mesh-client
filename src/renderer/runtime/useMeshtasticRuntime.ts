@@ -5997,6 +5997,7 @@ export function useMeshtasticRuntime() {
       finalizeDriverDisconnect,
       latchExplicitDisconnect,
       clearExplicitDisconnectLatch,
+      hasRadio: () => deviceRef.current != null,
       connectAutomatic,
       sendChatMessage: sendMessage,
     });

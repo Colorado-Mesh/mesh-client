@@ -991,6 +991,45 @@ describe('MapPanel layer controls', () => {
     expect(MAP_BASEMAPS.dark.isDark).toBe(true);
   });
 
+  it('leaves no unhandled rejection when a waypoint delete gets no answer', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const deleted: number[] = [];
+    // Not a mock function: that would handle the rejection itself.
+    const onDeleteWaypoint = (id: number) => {
+      deleted.push(id);
+      return Promise.reject(new Error('no answer'));
+    };
+    markerMock.mockImplementation(
+      ((props: { children: React.ReactNode }) => props.children) as never,
+    );
+    const user = userEvent.setup();
+    render(
+      <MapPanel
+        nodes={new Map()}
+        myNodeNum={1}
+        locationFilter={defaultFilter}
+        ourPosition={null}
+        onLocateMe={vi.fn().mockResolvedValue(null)}
+        protocol="meshtastic"
+        waypoints={
+          new Map([
+            [7, { id: 7, latitude: 40, longitude: -105, name: 'Camp', from: 1, timestamp: 0 }],
+          ])
+        }
+        onDeleteWaypoint={onDeleteWaypoint}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Delete Waypoint' }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    process.off('unhandledRejection', unhandled);
+    markerMock.mockImplementation(() => null);
+
+    expect(deleted).toEqual([7]);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
   it('draws weather forecasts from any protocol and forwards sender clicks', () => {
     useMapLayerStore.setState({ showWeatherForecasts: true });
     useWeatherForecastStore.getState().upsertForecast({

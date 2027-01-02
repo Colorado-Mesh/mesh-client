@@ -35,6 +35,8 @@ export interface MeshtasticSessionApi {
   latchExplicitDisconnect?: () => boolean;
   /** Clear a hide-induced user-disconnect latch. Does not open a radio. */
   clearExplicitDisconnectLatch?: () => void;
+  /** False as soon as the link to the radio is lost or closed. */
+  hasRadio?: () => boolean;
   /**
    * Meshtastic chat send (RF and MQTT-only via TransportManager). Returns the optimistic
    * messageStore id (`String(tempId)`), re-keyed via `renameMessageId` on device ACK.
