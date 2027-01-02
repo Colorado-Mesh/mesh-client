@@ -96,10 +96,12 @@ describe('setMeshcoreContactOnRadio', () => {
   });
 
   it.each([
-    { starred: true, favorited: 1, flags: 7 },
-    { starred: false, favorited: 0, flags: 6 },
-  ])('adds the advertised name and the saved flags (starred: $starred)', async (c) => {
-    const row = { adv_name: 'Hill 12', favorited: c.favorited, contact_flags: 6 };
+    { starred: true, favorited: 1, saved: 0x06, flags: 0x07 },
+    { starred: false, favorited: 0, saved: 0x06, flags: 0x06 },
+    // The permission to run commands on our radio needs a new confirmation.
+    { starred: false, favorited: 0, saved: 0x16, flags: 0x06 },
+  ])('adds the advertised name and the saved flags $saved (starred: $starred)', async (c) => {
+    const row = { adv_name: 'Hill 12', favorited: c.favorited, contact_flags: c.saved };
     db.getMeshcoreContactById.mockResolvedValue({ public_key: bytesToHex(KEY), ...row });
 
     await setMeshcoreContactOnRadio(

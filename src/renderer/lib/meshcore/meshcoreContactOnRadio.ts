@@ -6,7 +6,10 @@ import { connectionDriver } from '../drivers/ConnectionDriver';
 import { loadPersistedMeshcoreSelfNodeId } from '../meshcoreLastSelfNodeId';
 import { clearMeshcoreLocallyDeletedContact } from '../meshcoreLocallyDeletedContacts';
 import { addMeshcoreNodeContactToRadio } from '../meshcoreRoomLoginPathSync';
-import { MESHCORE_CONTACT_FLAG_FAVORITE } from '../meshcoreTelemetryPrivacy';
+import {
+  MESHCORE_CONTACT_FLAG_FAVORITE,
+  MESHCORE_CONTACT_FLAG_REMOTE_CLI,
+} from '../meshcoreTelemetryPrivacy';
 import { CONTACT_TYPE_LABELS, meshcoreContactTypeFromHwModel } from '../meshcoreUtils';
 import { getMeshProfileState } from '../meshProfiles/meshProfileStore';
 import { MESHCORE_ROOM_LOGIN_PATH_SYNC_TIMEOUT_MS } from '../timeConstants';
@@ -72,7 +75,9 @@ export async function setMeshcoreContactOnRadio(
           hw_model: CONTACT_TYPE_LABELS[type],
         },
         undefined,
-        (row?.contact_flags ?? 0) | (row?.favorited ? MESHCORE_CONTACT_FLAG_FAVORITE : 0),
+        // The permission to run commands on our radio is only given with its own confirmation.
+        ((row?.contact_flags ?? 0) & ~MESHCORE_CONTACT_FLAG_REMOTE_CLI) |
+          (row?.favorited ? MESHCORE_CONTACT_FLAG_FAVORITE : 0),
       );
     }
     clearMeshcoreLocallyDeletedContact(node.node_id, activeProfileId);
