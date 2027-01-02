@@ -2757,6 +2757,9 @@ export function useMeshtasticRuntime() {
       console.debug('[useMeshtasticRuntime] skip reconnect (BLE budget exhausted)');
       return;
     }
+    // The radio had finished its setup, so this is a new loss and not one more failed attempt. The
+    // attempt that brought the link back can still run: its configure() waits up to 60 s.
+    if (deviceConfiguredRef.current) reconnectAttemptRef.current = 0;
     // Single-owner: while a cycle is active, onLinkLost only dirties — never schedules after
     // await disconnect (MeshCore n7eal TCP parity / #792–#796).
     const wasReconnecting = isReconnectingRef.current;

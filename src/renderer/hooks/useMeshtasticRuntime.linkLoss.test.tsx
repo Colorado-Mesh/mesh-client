@@ -37,6 +37,8 @@ interface ToRadio {
 
 /** The TCP side of `window.electronAPI.meshtastic` with one radio behind it. */
 class SimulatedRadio {
+  reachable = true;
+  finishesSetup = true;
   acknowledges = true;
   /** When the app opened the link. */
   readonly opens: number[] = [];
@@ -50,6 +52,7 @@ class SimulatedRadio {
     const { tcp } = window.electronAPI.meshtastic;
     vi.mocked(tcp.connect).mockImplementation(() => {
       this.opens.push(Date.now());
+      if (!this.reachable) return Promise.reject(new Error('connect ECONNREFUSED'));
       this.open = true;
       return Promise.resolve();
     });
@@ -73,6 +76,7 @@ class SimulatedRadio {
   }
 
   dropLink(): void {
+    if (!this.open) return;
     this.open = false;
     for (const cb of [...this.onClosed]) cb();
   }
@@ -81,6 +85,7 @@ class SimulatedRadio {
     const { payloadVariant } = fromBinary(Mesh.ToRadioSchema, bytes) as unknown as ToRadio;
     if (payloadVariant.case === 'wantConfigId') {
       this.write({ case: 'myInfo', value: { myNodeNum: RADIO } });
+      if (!this.finishesSetup) return;
       this.write({ case: 'configCompleteId', value: payloadVariant.value });
     }
     if (payloadVariant.case !== 'packet') return;
@@ -248,5 +253,49 @@ describe('useMeshtasticRuntime when the link closes', () => {
     expect(radio.opens).toHaveLength(1);
     expect(failure).not.toHaveBeenCalled();
     expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  describe('again, less than a minute after an automatic reconnect', () => {
+    it('reconnects as soon as after the first loss', async () => {
+      await connect();
+      radio.reachable = false;
+      radio.dropLink();
+      await advance(20_000);
+      radio.reachable = true;
+      await advance(20_000);
+      expect(app.current.state.status).toBe('configured');
+      const opensBefore = radio.opens.length;
+      expect(opensBefore).toBe(5);
+
+      radio.dropLink();
+      await advance(10);
+      expect(app.current.state.status).toBe('reconnecting');
+
+      await advance(2_500);
+      expect(radio.opens).toHaveLength(opensBefore + 1);
+      expect(app.current.state.status).toBe('configured');
+      expect(unhandled).not.toHaveBeenCalled();
+    });
+
+    it('does not give up on a radio that connects each time', async () => {
+      await connect();
+      for (let loss = 1; loss <= 8; loss++) {
+        radio.dropLink();
+        await advance(40_000);
+        expect([loss, app.current.state.status]).toEqual([loss, 'configured']);
+      }
+    });
+
+    it('gives up on a radio that never finishes its setup', async () => {
+      await connect();
+      radio.finishesSetup = false;
+      for (let second = 0; second < 120; second++) {
+        radio.dropLink();
+        await advance(1_000);
+      }
+
+      expect(app.current.state.status).toBe('disconnected');
+      expect(radio.opens).toHaveLength(6);
+    });
   });
 });
