@@ -1914,8 +1914,8 @@ export function ChatComposer({
   const singlePacketProtocol = capabilities.composerMaxChunks <= 1;
 
   const limitHintText = singlePacketProtocol
-    ? t('chatPanel.composeLimit.limitHintSingle', { limit: limitStatus.singleMessageLimit })
-    : t('chatPanel.composeLimit.limitHint', { limit: limitStatus.singleMessageLimit });
+    ? t('chatPanel.composeLimit.limitHintSingle', { limit: limitStatus.bodyLimit })
+    : t('chatPanel.composeLimit.limitHint', { limit: limitStatus.bodyLimit });
 
   const showQueueButton =
     allowOutbox && (!isConnected || (isMqttOnly && !protocolMqttProvidesChatSend(protocol)));
@@ -1934,8 +1934,7 @@ export function ChatComposer({
 
   const showCounter = limitStatus.phase !== 'ok';
   const counterAtLimit =
-    limitStatus.phase === 'warn' &&
-    limitStatus.charCount >= limitStatus.singleMessageLimit - wireOverheadFirstChunk;
+    limitStatus.phase === 'warn' && limitStatus.charCount >= limitStatus.bodyLimit;
 
   const counterMainText = (() => {
     if (limitStatus.phase === 'overMax') {
@@ -1957,7 +1956,7 @@ export function ChatComposer({
     }
     return t('chatPanel.composeLimit.approaching', {
       count: limitStatus.charCount,
-      limit: limitStatus.singleMessageLimit,
+      limit: limitStatus.bodyLimit,
     });
   })();
 

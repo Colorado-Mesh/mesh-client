@@ -1360,6 +1360,32 @@ describe('ChatComposer', () => {
     expect(screen.getByText(`183 / ${MESHTASTIC_PAYLOAD_LIMIT}`)).toBeInTheDocument();
   });
 
+  it('shows the limit that is left for typed text while replying', () => {
+    render(
+      <ChatComposer
+        protocol="meshcore"
+        viewKey="ch:0"
+        isConnected
+        allowOutbox={false}
+        senderDisplayName="Example Node"
+        replyTo={{
+          sender_id: 2,
+          sender_name: 'Example Other Node 1',
+          payload: 'parent',
+          channel: 0,
+          timestamp: 1780235760,
+        }}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    expect(textarea).toHaveAttribute('maxlength', '122');
+    expect(textarea).toHaveAccessibleDescription('Up to 122 characters. Single packet.');
+    fireEvent.change(textarea, { target: { value: 'a'.repeat(122) } });
+    expect(screen.getByText('122 / 122').className).toContain('text-orange-400');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
+  });
+
   it('shows split counter and send parts label when message exceeds limit', () => {
     render(
       <ChatComposer

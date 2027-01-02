@@ -244,6 +244,49 @@ describe('computeComposerLimitStatus', () => {
     expect(split.chunkCount).toBe(2);
   });
 
+  describe('reply overhead', () => {
+    // 12-byte own name and 20-byte reply target: 160 - 14 = 146, then `@[Name] ` takes 24.
+    const meshcoreReply = {
+      composerContext: 'channel' as const,
+      senderDisplayName: 'Example Node',
+      replyToSenderName: 'Example Other Node 1',
+      replyKey: 1780235760,
+    };
+
+    it('takes the MeshCore reply prefix off the limit for typed text', () => {
+      const full = computeComposerLimitStatus('a'.repeat(122), 'meshcore', meshcoreReply);
+      // Split and send subtract the overhead themselves, so the packet limit must stay whole.
+      expect(full.singleMessageLimit).toBe(146);
+      expect(full.bodyLimit).toBe(122);
+      expect(full.phase).toBe('warn');
+      const over = computeComposerLimitStatus('a'.repeat(123), 'meshcore', meshcoreReply);
+      expect(over.phase).toBe('overMax');
+    });
+
+    it('takes the reply_id field off the Meshtastic limit for typed text', () => {
+      const full = computeComposerLimitStatus('a'.repeat(223), 'meshtastic', { replyKey: 1 });
+      expect(full.bodyLimit).toBe(223);
+      expect(full.phase).toBe('warn');
+      const over = computeComposerLimitStatus('a'.repeat(224), 'meshtastic', { replyKey: 1 });
+      expect(over.phase).toBe('split');
+    });
+
+    it('warns at 80% of the limit for typed text', () => {
+      const at = (chars: number) =>
+        computeComposerLimitStatus('a'.repeat(chars), 'meshcore', meshcoreReply).phase;
+      expect(at(96)).toBe('ok');
+      expect(at(97)).toBe('warn');
+    });
+
+    it('never goes below zero when the reply target name fills the packet', () => {
+      const status = computeComposerLimitStatus('', 'meshcore', {
+        ...meshcoreReply,
+        replyToSenderName: 'x'.repeat(150),
+      });
+      expect(status.bodyLimit).toBe(0);
+    });
+  });
+
   it('returns overMax when text exceeds total max chars', () => {
     const limit = MESHTASTIC_PAYLOAD_LIMIT;
     const totalMax = computeComposerTotalMaxChars(limit);

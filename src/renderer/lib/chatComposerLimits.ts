@@ -44,7 +44,10 @@ export type ComposerLimitPhase = 'ok' | 'warn' | 'split' | 'overMax';
 
 export interface ComposerLimitStatus {
   charCount: number;
+  /** Limit for the whole message; `splitChatMessage` takes the reply overhead off itself. */
   singleMessageLimit: number;
+  /** What is left of `singleMessageLimit` for typed text after the reply overhead. */
+  bodyLimit: number;
   /** 1 when a single message; N when split; 0 when over max chunks. */
   chunkCount: number;
   totalMaxChars: number;
@@ -213,7 +216,8 @@ export function computeComposerLimitStatus(
   const charCount = opts?.useWireByteCount
     ? countMessageWireBytes(trimmed)
     : countMessageChars(trimmed);
-  const showThreshold = Math.floor(singleMessageLimit * 0.8);
+  const bodyLimit = Math.max(0, singleMessageLimit - wireOverheadFirstChunk);
+  const showThreshold = Math.floor(bodyLimit * 0.8);
   const totalMaxChars = computeComposerTotalMaxChars(
     singleMessageLimit,
     wireOverheadFirstChunk,
@@ -224,6 +228,7 @@ export function computeComposerLimitStatus(
     return {
       charCount,
       singleMessageLimit,
+      bodyLimit,
       chunkCount: 1,
       totalMaxChars: Number.MAX_SAFE_INTEGER,
       phase: 'ok',
@@ -249,6 +254,7 @@ export function computeComposerLimitStatus(
   return {
     charCount,
     singleMessageLimit,
+    bodyLimit,
     chunkCount,
     totalMaxChars,
     phase,
