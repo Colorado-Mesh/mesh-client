@@ -3396,13 +3396,13 @@ export function useMeshcoreRuntime() {
           myNodeId: myNodeNumRef.current,
           previousNodes: meshcorePreviousNodesBaselineForBuild(),
           pendingPathUpdateNodeIds: pendingIds,
-          onContacts: (contacts) => {
+          onContacts: (contacts, complete) => {
             setMeshcoreContactsForTelemetry(contacts);
             setMeshcoreRadioContactsLoaded(true);
             setMeshcorePubKeyHexByNodeId(
               mergeMeshcorePubKeyHexFromContacts(contacts, selfInfoRef.current),
             );
-            maybeRequestMeshcoreAutoOffloadForCount(contacts.length);
+            maybeRequestMeshcoreAutoOffloadForCount(contacts.length, complete);
           },
           onNodes: (newNodes) => {
             setNodes(meshcorePathUpdatedNodesMergeUpdater(newNodes));
@@ -4789,7 +4789,10 @@ export function useMeshcoreRuntime() {
           // After deviceQuery so the radio's real table size is known; after init RPCs so the
           // offload's removeContact loop does not race the setup sequence.
           if (initOnRadioContactCount !== null) {
-            maybeRequestMeshcoreAutoOffloadForCount(initOnRadioContactCount);
+            maybeRequestMeshcoreAutoOffloadForCount(
+              initOnRadioContactCount,
+              isCompleteMeshcoreContactList(contactsRaw),
+            );
           }
 
           // Messages often land during post-init (autoadd / time sync). pyMC TCP may not push
@@ -6918,7 +6921,10 @@ export function useMeshcoreRuntime() {
             `mcL1244 [useMeshcoreRuntime] refreshContacts: radio contacts near limit (${contacts.length}/${radioMax})`,
           );
         }
-        maybeRequestMeshcoreAutoOffloadForCount(contacts.length);
+        maybeRequestMeshcoreAutoOffloadForCount(
+          contacts.length,
+          isCompleteMeshcoreContactList(contactsRaw),
+        );
       });
     } catch (e) {
       console.error('mcL1245 [useMeshcoreRuntime] refreshContacts error ' + errLikeToLogString(e));

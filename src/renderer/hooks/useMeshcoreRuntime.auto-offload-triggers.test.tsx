@@ -19,7 +19,9 @@ const importContactMock = vi.fn();
 const deviceQueryMock = vi.fn();
 
 const capacityMocks = vi.hoisted(() => ({
-  maybeRequestMeshcoreAutoOffloadForCount: vi.fn<(count: number) => boolean>(() => false),
+  maybeRequestMeshcoreAutoOffloadForCount: vi.fn<(count: number, complete: boolean) => boolean>(
+    () => false,
+  ),
   maybeRequestMeshcoreAutoOffloadForError: vi.fn<(err: unknown) => boolean>(() => false),
   setMeshcoreRadioMaxContacts: vi.fn(),
 }));

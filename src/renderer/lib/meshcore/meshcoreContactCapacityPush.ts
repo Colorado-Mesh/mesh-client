@@ -35,6 +35,8 @@ const contactCountRefreshListeners = new Set<() => void>();
 const radioMaxContactsListeners = new Set<() => void>();
 
 let lastContactsFullAlarmAt = 0;
+/** The last check got an incomplete list. The next complete one can answer it at once. */
+let fullCheckOpen = false;
 let contactsFullOffloadInFlight = false;
 let radioMaxContacts: number | null = null;
 const contactsFullAlarmDismissedListeners = new Set<(value: boolean) => void>();
@@ -253,6 +255,7 @@ async function runContactsFullOffload(
     const removed = await runner((onRadioCount, complete) => {
       const full = isContactTableFull(reason, onRadioCount);
       list.unclear = !full && !complete;
+      fullCheckOpen = list.unclear;
       console.debug(
         `[meshcoreContactCapacityPush] offload reason=${reason} onRadio=${onRadioCount} complete=${complete} full=${full}`,
       );
@@ -378,12 +381,13 @@ export function handleMeshcoreContactsFullPush(now = Date.now()): void {
 /**
  * App-side count check (connect, contact sync, new contact). Fires before the table is full so
  * offload wins over firmware overwrite-oldest. Returns true when a request was made.
+ * `complete`: no contact of the list was lost. Only such a list shows that the radio is not full.
  */
 export function maybeRequestMeshcoreAutoOffloadForCount(
   onRadioCount: number,
+  complete: boolean,
   now = Date.now(),
 ): boolean {
-  if (!readMeshcoreAutoOffloadWhenFull()) return false;
   // Wait until DEVICE_INFO / setMeshcoreRadioMaxContacts established the real max.
   // Debounced rebuilds during initConn must not fire on the 350 fallback.
   if (radioMaxContacts == null) return false;
@@ -391,7 +395,15 @@ export function maybeRequestMeshcoreAutoOffloadForCount(
   // DEVICE_INFO saturates at 510; count thresholds are unreliable for larger virtual companions.
   if (meshcoreReportedMaxContactsIsProtocolCeiling(radioMax)) return false;
   const { critical } = meshcoreContactThresholds(radioMax);
-  if (onRadioCount < critical) return false;
+  if (onRadioCount < critical) {
+    if (complete) setFirmwareContactsFullActive(false);
+    return false;
+  }
+  if (!readMeshcoreAutoOffloadWhenFull()) return false;
+  if (complete && fullCheckOpen) {
+    fullCheckOpen = false;
+    lastContactsFullAlarmAt = 0;
+  }
   requestMeshcoreAutoOffload('count_threshold', now);
   return true;
 }
@@ -406,6 +418,7 @@ export function maybeRequestMeshcoreAutoOffloadForError(err: unknown, now = Date
 export function resetMeshcoreContactCapacityPushForTests(): void {
   firmwareContactsFullActive = false;
   lastContactsFullAlarmAt = 0;
+  fullCheckOpen = false;
   contactsFullOffloadInFlight = false;
   contactsFullOffloadRunner = null;
   radioMaxContacts = null;

@@ -11,6 +11,7 @@ import { touch } from '@/shared/touch';
 import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import type * as CapacityPush from '../lib/meshcore/meshcoreContactCapacityPush';
 import {
+  handleMeshcoreContactsFullPush,
   isMeshcoreAutoOffloadInFlight,
   isMeshcoreFirmwareContactsFullActive,
   maybeRequestMeshcoreAutoOffloadForError,
@@ -18,6 +19,7 @@ import {
   resetMeshcoreContactCapacityPushForTests,
   writeMeshcoreAutoOffloadWhenFull,
 } from '../lib/meshcore/meshcoreContactCapacityPush';
+import type * as PathUpdated from '../lib/meshcore/meshcorePathUpdatedRuntime';
 import { isMeshcoreOffloadAbortError } from '../lib/meshcoreOffload';
 import { pubkeyToNodeId } from '../lib/meshcoreUtils';
 import { ensureMeshProfileIdentitiesForProfile } from '../lib/meshProfiles/ensureMeshProfileIdentities';
@@ -26,6 +28,8 @@ import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 type OffloadRunner = CapacityPush.MeshcoreContactsFullOffloadRunner;
 
 const offloadRunners = vi.hoisted(() => [] as (OffloadRunner | null)[]);
+/** The contact lists that were checked for a full radio: number of contacts, complete. */
+const countChecks = vi.hoisted(() => [] as [number, boolean][]);
 
 vi.mock('../lib/meshcore/meshcoreContactCapacityPush', async (importOriginal) => {
   const actual = await importOriginal<typeof CapacityPush>();
@@ -35,8 +39,17 @@ vi.mock('../lib/meshcore/meshcoreContactCapacityPush', async (importOriginal) =>
       offloadRunners.push(runner);
       actual.registerMeshcoreContactsFullOffloadRunner(runner);
     },
+    maybeRequestMeshcoreAutoOffloadForCount: (count: number, complete: boolean) => {
+      countChecks.push([count, complete]);
+      return actual.maybeRequestMeshcoreAutoOffloadForCount(count, complete);
+    },
   };
 });
+
+vi.mock('../lib/meshcore/meshcorePathUpdatedRuntime', async (importOriginal) => ({
+  ...(await importOriginal<typeof PathUpdated>()),
+  MESHCORE_PATH_UPDATED_CONTACTS_REBUILD_DEBOUNCE_MS: 20,
+}));
 
 vi.mock('../components/Toast', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -69,6 +82,10 @@ const MY_NODE_ID = pubkeyToNodeId(SELF_PUBKEY);
 const radioMax = vi.hoisted(() => ({ contacts: null as number | null }));
 /** How many contacts of a list get lost on the way to the app. */
 const lost = vi.hoisted(() => ({ contacts: 0 }));
+/** Tells the app that the radio learned a route to a contact (code 0x81). */
+const pathUpdated = vi.hoisted((): { push: (contact: { publicKey: Uint8Array }) => void } => ({
+  push: () => {},
+}));
 
 const offloadCallOrder: string[] = [];
 const getContactsMock = vi.fn();
@@ -81,8 +98,9 @@ vi.mock('@liamcottle/meshcore.js', () => {
       touch(port);
     }
     private listStart: (start: { count: number }) => void = () => {};
-    on(event: string | number, cb: (start: { count: number }) => void) {
-      if (event === 2) this.listStart = cb;
+    on(event: string | number, cb: (data: never) => void) {
+      if (event === 2) this.listStart = cb as typeof this.listStart;
+      if (event === 129) pathUpdated.push = cb as typeof pathUpdated.push;
     }
     off() {
       return undefined;
@@ -743,6 +761,63 @@ describe('automatic offload', () => {
     expect(isMeshcoreFirmwareContactsFullActive()).toBe(true);
     expect(pushAppToast).not.toHaveBeenCalled();
   });
+
+  it('runs as soon as a complete list shows the full radio', async () => {
+    const app = await connectWith(radioContacts(95), 100);
+    lost.contacts = 60;
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+    lost.contacts = 0;
+
+    await act(() => app.current.refreshContacts());
+
+    await waitFor(() => {
+      expect(onRadio).toEqual([]);
+    });
+  });
+
+  it.each(
+    [
+      {
+        source: 'a refresh',
+        read: (app: Awaited<ReturnType<typeof connectWith>>) => app.current.refreshContacts(),
+      },
+      {
+        source: 'a new connection',
+        read: async (app: Awaited<ReturnType<typeof connectWith>>) => {
+          await app.current.disconnect();
+          await app.current.connect('serial');
+        },
+      },
+      {
+        source: 'a path update',
+        read: () => {
+          pathUpdated.push(onRadio[0]);
+          return Promise.resolve();
+        },
+      },
+    ].flatMap((list) => [
+      { ...list, missing: 0, full: false },
+      { ...list, missing: 1, full: true },
+    ]),
+  )(
+    'the list of $source without $missing of its contacts leaves the full flag $full',
+    async ({ read, missing, full }) => {
+      writeMeshcoreAutoOffloadWhenFull(false);
+      const app = await connectWith(radioContacts(33), 100);
+      handleMeshcoreContactsFullPush();
+      lost.contacts = missing;
+      countChecks.length = 0;
+
+      await act(() => read(app));
+
+      await waitFor(() => {
+        expect(countChecks).toEqual([[33 - missing, missing === 0]]);
+      });
+      expect(isMeshcoreFirmwareContactsFullActive()).toBe(full);
+    },
+  );
 
   it('keeps reporting a full radio when only favorites are on it', async () => {
     await connectWith(

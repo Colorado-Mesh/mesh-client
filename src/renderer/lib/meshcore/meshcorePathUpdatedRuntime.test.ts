@@ -187,6 +187,7 @@ describe('meshcorePathUpdatedRuntime', () => {
 
     expect(onContacts).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ publicKey, flags: 0 })]),
+      false,
     );
     expect(onNodes).toHaveBeenCalledWith(nodeMap);
     expect(buildNodesFromContacts).toHaveBeenCalledWith(
@@ -259,7 +260,7 @@ describe('meshcorePathUpdatedRuntime', () => {
       onNodes: vi.fn(),
     });
 
-    expect(onContacts).toHaveBeenCalledWith([]);
+    expect(onContacts).toHaveBeenCalledWith([], false);
     expect(removeContact).not.toHaveBeenCalled();
     resetMeshcoreLocallyDeletedContactsForTests();
   });

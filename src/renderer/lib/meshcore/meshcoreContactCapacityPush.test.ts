@@ -321,6 +321,112 @@ describe('meshcoreContactCapacityPush', () => {
       expect(pushAppToast).toHaveBeenLastCalledWith('radioPanel.failedOffloadContacts', 'error');
       expect(isMeshcoreFirmwareContactsFullActive()).toBe(true);
     });
+
+    /** The radio says it is full at second 1; the check after that gets an incomplete list. */
+    async function checkWithIncompleteList(
+      ...next: ((confirmFull: ConfirmFull) => Promise<number | undefined>)[]
+    ) {
+      writeMeshcoreAutoOffloadWhenFull(true);
+      setMeshcoreRadioMaxContacts(350);
+      const runner = runnerWith(33);
+      registerMeshcoreContactsFullOffloadRunner(runner);
+      await signal(() => {
+        handleMeshcoreContactsFullPush(1_000);
+      });
+      for (const answer of next) runner.mockImplementationOnce(answer);
+      return runner;
+    }
+
+    async function signal(send: () => void) {
+      send();
+      await vi.waitFor(() => {
+        expect(isMeshcoreAutoOffloadInFlight()).toBe(false);
+      });
+    }
+
+    const countSignal = (count: number, complete: boolean, now: number) =>
+      signal(() => {
+        maybeRequestMeshcoreAutoOffloadForCount(count, complete, now);
+      });
+
+    it('offloads at once when a complete list shows a full radio', async () => {
+      const runner = await checkWithIncompleteList(fullTableRunner);
+
+      await countSignal(340, true, 1_001);
+
+      expect(runner).toHaveBeenCalledTimes(2);
+      expect(isMeshcoreFirmwareContactsFullActive()).toBe(false);
+    });
+
+    it('waits a minute when the next list is incomplete too', async () => {
+      const runner = await checkWithIncompleteList();
+
+      await countSignal(340, false, 1_001);
+
+      expect(runner).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      {
+        title: 'the next check fails',
+        check: () => Promise.reject(new Error('radio busy')),
+      },
+      {
+        title: 'only favorites are on the radio',
+        // The runner reads the list again when it is done.
+        check: (confirmFull: ConfirmFull) => {
+          confirmFull(340, true);
+          maybeRequestMeshcoreAutoOffloadForCount(340, true, 1_002);
+          return Promise.resolve(0);
+        },
+      },
+    ])('asks at once only one time when $title', async ({ check }) => {
+      const runner = await checkWithIncompleteList(check);
+
+      await countSignal(340, true, 1_001);
+      await countSignal(340, true, 1_003);
+
+      expect(runner).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits a minute again after a later check had a complete list', async () => {
+      const later = 1_000 + MESHCORE_CONTACTS_FULL_ALARM_DEBOUNCE_MS;
+      const runner = await checkWithIncompleteList((confirmFull) => {
+        confirmFull(340, true);
+        maybeRequestMeshcoreAutoOffloadForCount(340, true, later + 1);
+        return Promise.resolve(0);
+      });
+
+      await signal(() => {
+        handleMeshcoreContactsFullPush(later);
+      });
+      await countSignal(340, true, later + 2);
+
+      expect(runner).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('the full flag', () => {
+    it.each([
+      { autoOffload: true, max: 350, count: 339, complete: true, full: false },
+      { autoOffload: false, max: 350, count: 339, complete: true, full: false },
+      { autoOffload: false, max: 350, count: 339, complete: false, full: true },
+      { autoOffload: false, max: 350, count: 340, complete: true, full: true },
+      // The size is not known, or only that it is 510 or more.
+      { autoOffload: false, max: null, count: 33, complete: true, full: true },
+      { autoOffload: false, max: 510, count: 33, complete: true, full: true },
+    ])(
+      'is $full after a list (complete: $complete) with $count of $max contacts, auto-offload $autoOffload',
+      ({ autoOffload, max, count, complete, full }) => {
+        writeMeshcoreAutoOffloadWhenFull(autoOffload);
+        setMeshcoreRadioMaxContacts(max);
+        handleMeshcoreContactsFullPush(1_000);
+
+        maybeRequestMeshcoreAutoOffloadForCount(count, complete, 2_000);
+
+        expect(isMeshcoreFirmwareContactsFullActive()).toBe(full);
+      },
+    );
   });
 
   it('does not start a second offload while one is in flight', async () => {
@@ -385,12 +491,12 @@ describe('meshcoreContactCapacityPush', () => {
       const runner = vi.fn().mockResolvedValue(undefined);
       registerMeshcoreContactsFullOffloadRunner(runner);
 
-      expect(maybeRequestMeshcoreAutoOffloadForCount(340, 1_000)).toBe(false);
+      expect(maybeRequestMeshcoreAutoOffloadForCount(340, true, 1_000)).toBe(false);
       expect(runner).not.toHaveBeenCalled();
 
       setMeshcoreRadioMaxContacts(350);
-      expect(maybeRequestMeshcoreAutoOffloadForCount(339, 2_000)).toBe(false);
-      expect(maybeRequestMeshcoreAutoOffloadForCount(340, 2_000)).toBe(true);
+      expect(maybeRequestMeshcoreAutoOffloadForCount(339, true, 2_000)).toBe(false);
+      expect(maybeRequestMeshcoreAutoOffloadForCount(340, true, 2_000)).toBe(true);
     });
 
     it('fires at radio max minus the margin once the max is known (350 → 340)', async () => {
@@ -399,8 +505,8 @@ describe('meshcoreContactCapacityPush', () => {
       registerMeshcoreContactsFullOffloadRunner(runner);
       setMeshcoreRadioMaxContacts(350);
 
-      expect(maybeRequestMeshcoreAutoOffloadForCount(339, 1_000)).toBe(false);
-      expect(maybeRequestMeshcoreAutoOffloadForCount(340, 1_000)).toBe(true);
+      expect(maybeRequestMeshcoreAutoOffloadForCount(339, true, 1_000)).toBe(false);
+      expect(maybeRequestMeshcoreAutoOffloadForCount(340, true, 1_000)).toBe(true);
       await vi.waitFor(() => {
         expect(runner).toHaveBeenCalledTimes(1);
       });
@@ -412,8 +518,8 @@ describe('meshcoreContactCapacityPush', () => {
       setMeshcoreRadioMaxContacts(100);
       expect(getMeshcoreRadioMaxContacts()).toBe(100);
 
-      expect(maybeRequestMeshcoreAutoOffloadForCount(89, 1_000)).toBe(false);
-      expect(maybeRequestMeshcoreAutoOffloadForCount(90, 1_000)).toBe(true);
+      expect(maybeRequestMeshcoreAutoOffloadForCount(89, true, 1_000)).toBe(false);
+      expect(maybeRequestMeshcoreAutoOffloadForCount(90, true, 1_000)).toBe(true);
     });
 
     it('skips count thresholds when DEVICE_INFO reports the 510 protocol ceiling', () => {
@@ -422,8 +528,8 @@ describe('meshcoreContactCapacityPush', () => {
       registerMeshcoreContactsFullOffloadRunner(runner);
       setMeshcoreRadioMaxContacts(510);
 
-      expect(maybeRequestMeshcoreAutoOffloadForCount(500, 1_000)).toBe(false);
-      expect(maybeRequestMeshcoreAutoOffloadForCount(510, 1_000)).toBe(false);
+      expect(maybeRequestMeshcoreAutoOffloadForCount(500, true, 1_000)).toBe(false);
+      expect(maybeRequestMeshcoreAutoOffloadForCount(510, true, 1_000)).toBe(false);
       expect(runner).not.toHaveBeenCalled();
       expect(pushAppToast).not.toHaveBeenCalled();
     });
@@ -461,7 +567,7 @@ describe('meshcoreContactCapacityPush', () => {
     it('does nothing when auto-offload is off', () => {
       const runner = vi.fn().mockResolvedValue(undefined);
       registerMeshcoreContactsFullOffloadRunner(runner);
-      expect(maybeRequestMeshcoreAutoOffloadForCount(350, 1_000)).toBe(false);
+      expect(maybeRequestMeshcoreAutoOffloadForCount(350, true, 1_000)).toBe(false);
       expect(runner).not.toHaveBeenCalled();
     });
 
