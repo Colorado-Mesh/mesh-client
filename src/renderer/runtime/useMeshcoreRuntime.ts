@@ -702,7 +702,7 @@ import { createRepeaterRemoteRpcQueue } from '../lib/repeaterRemoteRpcQueue';
 import { shouldReplaceRetainedChannelList } from '../lib/retainedChannelListOwner';
 import { createRfReconnectController } from '../lib/rfReconnectController';
 import { shouldPreferStaticOverDeviceGps } from '../lib/savedLocations';
-import { noteWake } from '../lib/serialChosenPort';
+import { isOtherThanChosen, noteWake, saveOpenedSerialPort } from '../lib/serialChosenPort';
 import { isSerialPostWakeUntrusted, noteSerialDeliveryFailure } from '../lib/serialDeliveryHealth';
 import {
   beginSerialPostWakeUntrustedWindow,
@@ -729,11 +729,7 @@ import {
   SERIAL_STALE_THRESHOLD_MS,
   SERIAL_WATCHDOG_INTERVAL_MS,
 } from '../lib/serialPortRecovery';
-import {
-  isSerialPortTakenError,
-  LAST_SERIAL_PORT_KEY,
-  persistSerialPortIdentity,
-} from '../lib/serialPortSignature';
+import { isSerialPortTakenError, LAST_SERIAL_PORT_KEY } from '../lib/serialPortSignature';
 import { registerMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import { afterStartupDbPrune } from '../lib/startupDbPrune';
 import { getStoredMeshProtocol } from '../lib/storedMeshProtocol';
@@ -5498,7 +5494,9 @@ export function useMeshcoreRuntime() {
         if (params.rfType === 'serial') {
           const exhaustedSerialPort = params.serialPort ?? null;
           const captured = captureSerialIdentityForRediscovery(exhaustedSerialPort);
-          await escalateSerialReconnectExhaustion(exhaustedSerialPort, { forgetPort: false });
+          if (!isOtherThanChosen('meshcore', exhaustedSerialPort)) {
+            await escalateSerialReconnectExhaustion(exhaustedSerialPort, { forgetPort: false });
+          }
           serialRediscoveryStopRef.current?.();
           serialRediscoveryStopRef.current = startSerialRediscovery({
             signature: captured.signature,
@@ -5512,7 +5510,7 @@ export function useMeshcoreRuntime() {
               ) {
                 return;
               }
-              persistSerialPortIdentity(port);
+              saveOpenedSerialPort('meshcore', port, { reopen: true });
               const current = meshcoreConnectionParamsRef.current;
               if (current?.rfType === 'serial') {
                 current.serialPort = port;

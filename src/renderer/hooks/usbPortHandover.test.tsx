@@ -1168,6 +1168,23 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
       expect(getSerialOpenHold(first)).toBe(radio1);
       expect(getSerialOpenHold(second)).toBe(radio2);
     });
+
+    it.each(['is still unplugged', 'is plugged in again'])(
+      `a click on the saved radio of ${second} opens that when the app gave up on the one of ${first}, which %s`,
+      async (now) => {
+        await startApp();
+        granted.delete(radio1);
+        pullCable(radio1);
+        await runUntil(() => app.current[first].state.status === 'disconnected', 6_000);
+        await advance(7_000);
+        if (now === 'is plugged in again') {
+          granted.add(radio1);
+          await runUntil(() => getSerialOpenHold(first) === radio1);
+        }
+
+        await expectClickOpensRadioOfSecond();
+      },
+    );
   });
 
   it.each([

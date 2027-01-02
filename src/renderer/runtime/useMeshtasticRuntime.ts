@@ -309,7 +309,7 @@ import { enrichMeshtasticReplyPreviews, resolveMeshtasticWireReplyId } from '../
 import { rfConnectionTransportOpts } from '../lib/rfConnectionTypes';
 import { createRfReconnectController } from '../lib/rfReconnectController';
 import { shouldPreferStaticOverDeviceGps } from '../lib/savedLocations';
-import { noteWake } from '../lib/serialChosenPort';
+import { isOtherThanChosen, noteWake, saveOpenedSerialPort } from '../lib/serialChosenPort';
 import { isSerialPostWakeUntrusted, noteSerialDeliveryFailure } from '../lib/serialDeliveryHealth';
 import {
   beginSerialPostWakeUntrustedWindow,
@@ -335,11 +335,7 @@ import {
   SERIAL_DEAD_THRESHOLD_MS,
   SERIAL_STALE_THRESHOLD_MS,
 } from '../lib/serialPortRecovery';
-import {
-  isSerialPortTakenError,
-  loadLastSerialPortId,
-  persistSerialPortIdentity,
-} from '../lib/serialPortSignature';
+import { isSerialPortTakenError, loadLastSerialPortId } from '../lib/serialPortSignature';
 import { MAX_OUTBOUND_TEMP_ID_ENTRIES, setWithMaxSize } from '../lib/sessionMemoryCaps';
 import {
   clearMeshtasticOutboundTempId,
@@ -2984,7 +2980,9 @@ export function useMeshtasticRuntime() {
         const exhaustedSerialPort = params.type === 'serial' ? (params.serialPort ?? null) : null;
         if (params.type === 'serial') {
           const captured = captureSerialIdentityForRediscovery(exhaustedSerialPort);
-          await escalateSerialReconnectExhaustion(exhaustedSerialPort, { forgetPort: false });
+          if (!isOtherThanChosen('meshtastic', exhaustedSerialPort)) {
+            await escalateSerialReconnectExhaustion(exhaustedSerialPort, { forgetPort: false });
+          }
           serialRediscoveryStopRef.current?.();
           serialRediscoveryStopRef.current = startSerialRediscovery({
             signature: captured.signature,
@@ -2998,7 +2996,7 @@ export function useMeshtasticRuntime() {
               ) {
                 return;
               }
-              persistSerialPortIdentity(port);
+              saveOpenedSerialPort('meshtastic', port, { reopen: true });
               if (connectionParamsRef.current?.type === 'serial') {
                 connectionParamsRef.current.serialPort = port;
                 connectionParamsRef.current.lastSerialPortId =
