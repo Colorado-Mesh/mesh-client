@@ -12,6 +12,7 @@ import {
 } from '../../stores/messageStore';
 import { omitRecordKey } from '../../stores/storeUtils';
 import { isEncryptionBlockedSendError } from '../chatSendErrorI18n';
+import { connectionDriver } from '../drivers/ConnectionDriver';
 import { errLikeToLogString } from '../errLikeToLogString';
 import { getIdentityIdForProtocol } from '../identityByProtocol';
 import { tryParseMecp } from '../mecp/mecpMessages';
@@ -112,7 +113,8 @@ function emitOutcome(
     originId: info.originId,
     outcome,
   };
-  if (isDeliveryFailure) {
+  // Without a link, or while it closes, a failure says nothing about the USB port.
+  if (isDeliveryFailure && connectionDriver.getHandle(info.identityId)) {
     const connectionType = getConnection(info.identityId)?.connectionType ?? null;
     noteSerialDeliveryFailure({ reason: 'auto-resend-gave-up', connectionType });
   }

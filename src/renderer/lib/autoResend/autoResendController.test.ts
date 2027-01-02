@@ -13,6 +13,8 @@ import {
   useMessageStore,
 } from '@/renderer/stores/messageStore';
 
+import { connectionDriver } from '../drivers/ConnectionDriver';
+import { resetSerialDeliveryHealthForTests } from '../serialDeliveryHealth';
 import type { MeshProtocol } from '../types';
 import {
   autoResendKey,
@@ -371,9 +373,17 @@ describe('startAutoResend', () => {
 
   describe('outcomes', () => {
     let outcomes: unknown[];
+    /** The open link of the radio, or null while there is none. */
+    let link: object | null;
     beforeEach(() => {
       outcomes = [];
       subscribeAutoResendOutcomes((o) => outcomes.push(o));
+      link = {};
+      vi.spyOn(connectionDriver, 'getHandle').mockImplementation(() => link);
+      resetSerialDeliveryHealthForTests();
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
     });
 
     it('reports an ack under the first send, through a re-key and a resend', () => {
@@ -426,6 +436,46 @@ describe('startAutoResend', () => {
         { identityId, protocol: 'meshcore', originId: '1', outcome: 'gave-up' },
       ]);
       expect(getConnection(identityId)?.status).toBe('configured');
+    });
+
+    describe.each([
+      { name: 'open', isOpen: true, isBlamed: true },
+      { name: 'closed', isOpen: false, isBlamed: false },
+    ])('on a serial link that is $name', ({ isOpen, isBlamed }) => {
+      it.each([
+        { name: 'returns no id', resend: () => undefined },
+        {
+          name: 'throws',
+          resend: () => {
+            throw new Error('port is gone');
+          },
+        },
+        {
+          name: 'fails as the last one',
+          resend: () => {
+            addMessage(identityFor('meshtastic'), dm('last'));
+            setStatus(identityFor('meshtastic'), 'last', 'failed');
+            return 'last';
+          },
+        },
+      ])(`${isBlamed ? 'blames' : 'does not blame'} the link when a resend $name`, ({ resend }) => {
+        const identityId = identityFor('meshtastic');
+        setConnection(identityId, { connectionType: 'serial', status: 'configured' });
+        addMessage(identityId, dm('1'));
+        let currentId = '1';
+        for (let attempt = 1; attempt < REGULAR_MESSAGE_MAX_AUTO_RESENDS; attempt += 1) {
+          setStatus(identityId, currentId, 'failed');
+          vi.advanceTimersByTime(AUTO_RESEND_DELAYS_MS[attempt - 1]);
+          currentId = String(nextId);
+        }
+        setStatus(identityId, currentId, 'failed');
+        if (!isOpen) link = null;
+        send.mockImplementationOnce(resend);
+        vi.advanceTimersByTime(AUTO_RESEND_DELAYS_MS[REGULAR_MESSAGE_MAX_AUTO_RESENDS - 1]);
+
+        expect(outcomes).toHaveLength(1);
+        expect(getConnection(identityId)?.serialNeedsReselect ?? false).toBe(isBlamed);
+      });
     });
 
     it('emits gave-up exactly once when sendFn synchronously fails at the last attempt', () => {
