@@ -1323,7 +1323,6 @@ export function RrcChatView({
           placeholder={composerPlaceholder}
           sendButtonLabel={t('rrc.send')}
           payloadLimit={payloadLimit}
-          useWireByteCount
           shouldSuppressLimits={rrcComposerBypassesSplit}
           onInterceptSend={onInterceptSend}
           onSendChunk={onSendChunk}

@@ -55,8 +55,7 @@ export function attachMeshcoreSerialTransportLossWatch(
 
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- Runtime guard protects external or callback-mutated state.
   if (conn.writable) {
-    const unwatched = conn.writable;
-    const wrapped = createSerializedWritableStream(unwatched, (err) => {
+    const wrapped = createSerializedWritableStream(conn.writable, (err) => {
       notify('write-failure', err);
     });
     Object.defineProperty(conn, 'writable', {
@@ -64,14 +63,7 @@ export function attachMeshcoreSerialTransportLossWatch(
       writable: true,
       value: wrapped,
     });
-    cleanups.push(() => {
-      // Not `port.writable`: a newer link can have opened the port since, and that is its stream.
-      Object.defineProperty(conn, 'writable', {
-        configurable: true,
-        writable: true,
-        value: unwatched,
-      });
-    });
+    // It stays after the cleanup: only this stream can abort a write that hangs when the link closes.
   }
 
   return () => {

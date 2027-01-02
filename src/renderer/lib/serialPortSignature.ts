@@ -17,6 +17,9 @@ export const SERIAL_NO_MATCH_ERROR = 'No matching previously used serial device 
  */
 export const SERIAL_MULTIPLE_MATCH_ERROR = 'Multiple matching serial devices found';
 
+/** Thrown when a reconnect finds that its port belongs to another protocol by now. */
+export const SERIAL_PORT_TAKEN_ERROR = 'Another protocol uses this serial device now';
+
 export interface SerialPortSignature {
   usbVendorId?: number;
   usbProductId?: number;
@@ -58,6 +61,46 @@ export function signaturesEqual(a: SerialPortSignature | null, b: SerialPortSign
   const bSn = b.serialNumber?.trim() || null;
   if (aSn && bSn && aSn !== bSn) return false;
   return true;
+}
+
+/** Ports of two devices: they were plugged in at the same time. */
+const seenTogether = new WeakMap<SerialPort, WeakSet<SerialPort>>();
+
+/** When each port was seen plugged in last. Ports that were seen together have the same number. */
+const lastSeen = new WeakMap<SerialPort, number>();
+let seenCount = 0;
+
+export function noteDifferentDevices(a: SerialPort, b: SerialPort): void {
+  for (const [port, other] of [
+    [a, b],
+    [b, a],
+  ]) {
+    seenTogether.set(port, (seenTogether.get(port) ?? new WeakSet()).add(other));
+  }
+}
+
+/**
+ * Whether `a` and `b` are two devices, which can be of the same model. A device gets a new port when
+ * it is plugged in again, so that is only known of ports that were plugged in at the same time.
+ */
+export function areDifferentDevices(a: SerialPort, b: SerialPort): boolean {
+  if (a === b) return false;
+  if (a.connected && b.connected) noteDifferentDevices(a, b);
+  return seenTogether.get(a)?.has(b) === true;
+}
+
+/** `ports` are plugged in now: see {@link areDifferentDevices} and {@link wasUnpluggedFirst}. */
+export function notePluggedInPorts(ports: SerialPort[]): void {
+  seenCount++;
+  for (const [i, port] of ports.entries()) {
+    lastSeen.set(port, seenCount);
+    for (const other of ports.slice(i + 1)) areDifferentDevices(port, other);
+  }
+}
+
+/** Whether `a` and `b` are two devices, and `b` was still plugged in when `a` was not any more. */
+export function wasUnpluggedFirst(a: SerialPort, b: SerialPort): boolean {
+  return areDifferentDevices(a, b) && (lastSeen.get(a) ?? 0) < (lastSeen.get(b) ?? 0);
 }
 
 export function loadLastSerialPortId(): string | null {
@@ -132,27 +175,41 @@ export function isSerialNoMatchError(err: unknown): boolean {
   return msg.includes(SERIAL_NO_MATCH_ERROR);
 }
 
+export function isSerialPortTakenError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.includes(SERIAL_PORT_TAKEN_ERROR);
+}
+
 /**
  * Pick a granted SerialPort for auto-reconnect: match `portId` first, then
  * saved USB/Bluetooth signature. Does not fall back to an arbitrary port.
  * When 2+ ports share the saved signature, throws {@link SERIAL_MULTIPLE_MATCH_ERROR}
  * so callers open the picker instead of binding the wrong Dual CP2105 interface.
+ *
+ * All protocols share the saved id and signature, so they name the radio that any of them opened
+ * last. With `ownPort`, the port the caller had, only that device matches.
  */
 export function selectGrantedSerialPort(
   ports: SerialPort[],
   lastPortId?: string | null,
+  ownPort?: SerialPort | null,
 ): SerialPort {
   if (ports.length === 0) {
     throw new Error('No previously granted serial ports found');
   }
+  notePluggedInPorts(ports);
+  if (ownPort && ports.includes(ownPort)) return ownPort;
   let port: SerialPort | undefined;
-  if (lastPortId) {
-    port = (ports as (SerialPort & { portId?: string })[]).find((p) => p.portId === lastPortId);
+  const wantedId = ownPort ? (ownPort as SerialPort & { portId?: string }).portId : lastPortId;
+  if (wantedId) {
+    port = (ports as (SerialPort & { portId?: string })[]).find((p) => p.portId === wantedId);
   }
-  const lastSignature = loadLastSerialPortSignature();
+  const lastSignature = ownPort ? getPortSignature(ownPort) : loadLastSerialPortSignature();
   if (!port && lastSignature) {
-    const matches = ports.filter((candidate) =>
-      signaturesEqual(lastSignature, getPortSignature(candidate)),
+    const matches = ports.filter(
+      (candidate) =>
+        signaturesEqual(lastSignature, getPortSignature(candidate)) &&
+        !(ownPort && areDifferentDevices(ownPort, candidate)),
     );
     if (matches.length > 1) {
       logGrantedSerialPortMatchFailure('ambiguous', ports, lastPortId, lastSignature);

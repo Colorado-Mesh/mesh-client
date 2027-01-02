@@ -97,7 +97,7 @@ Type `@` to open a name picker. Use the arrow keys to move, and **Tab** or **Ent
 
 ### Length limits and chunking
 
-Limits are counted in bytes on the wire, so non-Latin scripts and emoji use more of the budget than plain ASCII. The composer shows a counter as you approach the limit.
+Limits are counted in bytes on the wire, so non-Latin scripts and emoji use more of the budget than plain ASCII. The composer always shows a counter beside the keyboard hint, such as `0 / 228`; LXMF messages, which have room for 4096 bytes, show it from 80% on. The number it shows is the room for your own text: a reply takes its overhead off first (5 bytes on Meshtastic, the `@[Name]` prefix and a space on MeshCore).
 
 | Protocol   | Per-message limit                                                                                                                  | Longer text                                                    |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -258,7 +258,7 @@ If you send while disconnected, the message is queued in the durable outbox and 
 
 ### Automatic resend
 
-A message that was sent but fails is resent automatically up to three times, after 15 seconds, 1 minute, and 3 minutes. The bubble shows **Retrying (1/3) in time**, and **Cancel retry** stops it. After the third attempt only the manual **Resend message** button remains. Emergency (MECP) reports are exempt and use their own outbox, which keeps retrying until acknowledged. Channel sends on MeshCore are also exempt, because a MeshCore channel flood has no delivery acknowledgement to fail on.
+A message that was sent but fails is resent automatically up to three times, after 15 seconds, 1 minute, and 3 minutes. The bubble shows **Retrying (1/3) in time**, and **Cancel retry** stops it. After the third attempt only the manual **Resend message** button remains. The same happens when you connect another radio or switch the mesh profile in the meantime, because the next radio would send the message in its own name. On Meshtastic and MeshCore, a resend that falls due while a radio is still connecting, or while the app is reconnecting, waits until the app knows which radio it is. Emergency (MECP) reports are exempt and use their own outbox, which keeps retrying until acknowledged. Channel sends on MeshCore are also exempt, because a MeshCore channel flood has no delivery acknowledgement to fail on.
 
 ### What the status means
 

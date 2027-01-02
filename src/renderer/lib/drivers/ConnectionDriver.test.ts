@@ -17,14 +17,22 @@ import {
 import { ensureMeshProfileIdentitiesForProfile } from '../meshProfiles/ensureMeshProfileIdentities';
 import { setMeshProfileState } from '../meshProfiles/meshProfileStore';
 import { ensureOfflineProtocolIdentities } from '../offlineProtocolIdentities';
+import { ensureMeshcomProtocolLoaded } from '../protocols/meshcomProtocolLoader';
 import { meshcoreProtocol } from '../protocols/MeshCoreProtocol';
 import { meshtasticProtocol } from '../protocols/MeshtasticProtocol';
+import type { Protocol } from '../protocols/Protocol';
 import { fakeUsbPort } from '../serialClaimTestHelpers';
+import {
+  registerMeshcomSerialDisconnectTarget,
+  registerMeshtasticSerialDisconnectTarget,
+} from '../serialDisconnectRouter';
 import {
   getSerialOpenHold,
   publishSerialOpenHold,
+  resetSerialClaimStateForTests,
   withExclusiveSerialPortClaim,
 } from '../serialPortClaim';
+import { isSerialPortTakenError } from '../serialPortSignature';
 import type { TransportParams } from '../types';
 import { connectionDriver } from './ConnectionDriver';
 
@@ -783,6 +791,71 @@ describe('ConnectionDriver', () => {
       expect(connectionDriver.getSlot(inUse.transportId)).toBeDefined();
       expect(closed).toEqual([]);
     });
+  });
+
+  describe('who uses a USB port after a connect', () => {
+    // The libraries report the first one also without the radio.
+    const status = { type: 'device_status' };
+    const answer = { type: 'node_info' };
+
+    beforeEach(() => {
+      resetSerialClaimStateForTests();
+      for (const register of [
+        registerMeshtasticSerialDisconnectTarget,
+        registerMeshcomSerialDisconnectTarget,
+      ]) {
+        register({
+          isSerialConnected: () => false,
+          onDisconnected: () => {},
+          keepsLastPort: () => true,
+        });
+      }
+    });
+
+    afterEach(() => {
+      registerMeshtasticSerialDisconnectTarget(null);
+      registerMeshcomSerialDisconnectTarget(null);
+    });
+
+    it.each([
+      { protocol: 'meshtastic', reopen: false, event: null, isUser: false },
+      { protocol: 'meshtastic', reopen: false, event: status, isUser: false },
+      { protocol: 'meshtastic', reopen: false, event: answer, isUser: true },
+      { protocol: 'meshtastic', reopen: true, event: null, isUser: false },
+      { protocol: 'meshtastic', reopen: true, event: answer, isUser: true },
+      { protocol: 'meshcom', reopen: false, event: null, isUser: true },
+      { protocol: 'meshcom', reopen: true, event: null, isUser: false },
+      { protocol: 'meshcom', reopen: true, event: answer, isUser: true },
+    ] as const)(
+      '$protocol (reopen: $reopen, event: $event.type) -> $isUser',
+      async ({ protocol, reopen, event, isUser }) => {
+        const port = fakeUsbPort();
+        const impl: Protocol =
+          protocol === 'meshtastic' ? meshtasticProtocol : await ensureMeshcomProtocolLoaded();
+        vi.spyOn(impl, 'createDevice').mockImplementation(() => {
+          publishSerialOpenHold(protocol, port, { reopen });
+          return Promise.resolve({ kind: 'serial-device' } as never);
+        });
+        let emit!: (event: never) => void;
+        vi.spyOn(impl, 'subscribe').mockImplementation((_handle, onEvent) => {
+          emit = onEvent;
+          return () => {};
+        });
+        vi.spyOn(impl, 'destroyDevice').mockResolvedValue(undefined);
+        await connectionDriver.connect(protocol, { type: 'serial', reopen });
+
+        if (event) emit(event as never);
+
+        const claim = withExclusiveSerialPortClaim('meshcore', port, () => Promise.resolve(), {
+          reopen: true,
+        });
+        const refusal = await claim.then(
+          () => null,
+          (e: unknown) => e,
+        );
+        expect(isSerialPortTakenError(refusal)).toBe(isUser);
+      },
+    );
   });
 
   it('retireOpenTransport keeps the slot untouched when it was already retired', async () => {
