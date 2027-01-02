@@ -702,6 +702,7 @@ import { createRepeaterRemoteRpcQueue } from '../lib/repeaterRemoteRpcQueue';
 import { shouldReplaceRetainedChannelList } from '../lib/retainedChannelListOwner';
 import { createRfReconnectController } from '../lib/rfReconnectController';
 import { shouldPreferStaticOverDeviceGps } from '../lib/savedLocations';
+import { noteWake } from '../lib/serialChosenPort';
 import { isSerialPostWakeUntrusted, noteSerialDeliveryFailure } from '../lib/serialDeliveryHealth';
 import {
   beginSerialPostWakeUntrustedWindow,
@@ -6073,6 +6074,7 @@ export function useMeshcoreRuntime() {
     }
     if (meshcoreConnectionParamsRef.current?.rfType === 'serial') {
       beginSerialPostWakeUntrustedWindow();
+      noteWake('meshcore');
     }
     console.debug('[useMeshcoreRuntime] power resume — resetting reconnect budget');
     // Also one that has started since the sleep.

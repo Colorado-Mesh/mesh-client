@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   noteChosenPort,
   noteSavedPortAsChosen,
+  noteWake,
   resetChosenPortsForTests,
   saveOpenedSerialPort,
 } from './serialChosenPort';
@@ -48,5 +49,20 @@ describe('the port that is saved for all protocols', () => {
     saveOpenedSerialPort('meshtastic', ports[0], { reopen: true });
 
     expect(loadLastSerialPortSignature()?.usbProductId).toBe(3);
+  });
+
+  it('is the chosen one again only once after a wake when the app opens another one', () => {
+    persistSerialPortIdentity(portOf(2));
+    const ports = [portOf(1), portOf(2)];
+    noteSavedPortAsChosen('meshtastic', ports);
+    const saved = [];
+    for (const isAfterWake of [false, true, false]) {
+      saveOpenedSerialPort('meshcore', portOf(3));
+      if (isAfterWake) noteWake('meshtastic');
+      saveOpenedSerialPort('meshtastic', ports[0], { reopen: true });
+      saved.push(loadLastSerialPortSignature()?.usbProductId);
+    }
+
+    expect(saved).toEqual([3, 2, 3]);
   });
 });

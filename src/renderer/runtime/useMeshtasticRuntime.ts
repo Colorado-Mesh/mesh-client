@@ -309,6 +309,7 @@ import { enrichMeshtasticReplyPreviews, resolveMeshtasticWireReplyId } from '../
 import { rfConnectionTransportOpts } from '../lib/rfConnectionTypes';
 import { createRfReconnectController } from '../lib/rfReconnectController';
 import { shouldPreferStaticOverDeviceGps } from '../lib/savedLocations';
+import { noteWake } from '../lib/serialChosenPort';
 import { isSerialPostWakeUntrusted, noteSerialDeliveryFailure } from '../lib/serialDeliveryHealth';
 import {
   beginSerialPostWakeUntrustedWindow,
@@ -3191,6 +3192,7 @@ export function useMeshtasticRuntime() {
     }
     if (connectionParamsRef.current?.type === 'serial') {
       beginSerialPostWakeUntrustedWindow();
+      noteWake('meshtastic');
     }
     console.debug('[useMeshtasticRuntime] power resume — resetting reconnect budget');
     // Also one that has started since the sleep.

@@ -18,6 +18,9 @@ import type { MeshProtocol } from './types';
  */
 const chosenPorts = new Map<MeshProtocol, SerialPort>();
 
+/** They have not opened a radio since the last wake. */
+const wokenProtocols = new Set<MeshProtocol>();
+
 function canBeSameDevice(a: SerialPort, b: SerialPort): boolean {
   return !areDifferentDevices(a, b) && signaturesEqual(getPortSignature(a), getPortSignature(b));
 }
@@ -43,17 +46,30 @@ export function isOtherThanChosen(protocol: MeshProtocol, port: SerialPort | nul
   return !chosen || !canBeSameDevice(chosen, port);
 }
 
-/** `protocol` opens `port`: the app does that by itself when `reopen` is set. */
+/**
+ * `protocol` opens `port`: the app does that by itself when `reopen` is set. The first time after a
+ * wake the chosen port is saved in any case.
+ */
 export function saveOpenedSerialPort(
   protocol: MeshProtocol,
   port: SerialPort,
   opts?: { reopen?: boolean },
 ): void {
+  const isFirstAfterWake = wokenProtocols.delete(protocol);
   if (!opts?.reopen) noteChosenPort(protocol, port);
-  else if (isOtherThanChosen(protocol, port)) return;
-  persistSerialPortIdentity(port);
+  if (!isOtherThanChosen(protocol, port)) {
+    persistSerialPortIdentity(port);
+  } else if (isFirstAfterWake) {
+    const chosen = chosenPorts.get(protocol);
+    if (chosen) persistSerialPortIdentity(chosen);
+  }
+}
+
+export function noteWake(protocol: MeshProtocol): void {
+  wokenProtocols.add(protocol);
 }
 
 export function resetChosenPortsForTests(): void {
   chosenPorts.clear();
+  wokenProtocols.clear();
 }
