@@ -3,7 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { encodeMeshcoreGroupText } from '@/shared/meshcoreGroupText';
 
+import { messageToDbRow } from '../hooks/meshcore/meshcoreHookPreamble';
 import { upsertMessage, useMessageStore } from '../stores/messageStore';
+import {
+  enqueueMeshcoreMessageWrite,
+  flushMeshcoreMessageWrites,
+  resetCoalescedMeshcoreMessageWritesForTests,
+} from './ingest/coalescedMeshcoreMessageWrites';
 import {
   applyMeshcoreLateRfHopEnrichment,
   decodeMeshcoreLateHopGroupText,
@@ -17,6 +23,7 @@ import {
   resetMeshcoreLateHopSeenPacketsForTests,
   shouldApplyMeshcoreRfHopEnrichment,
 } from './meshcoreLateRfHopEnrichment';
+import { messageRecordToChatMessage } from './storeRecordAdapters';
 
 const ID = 'meshcore:test-late-hops';
 const OTHER_ID = 'meshcore:test-late-hops-other';
@@ -300,6 +307,8 @@ describe('applyMeshcoreLateRfHopEnrichment', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    resetCoalescedMeshcoreMessageWritesForTests();
     resetMeshcoreHopCorrectedMarksForTests();
     resetMeshcoreLateHopSeenPacketsForTests();
   });
@@ -359,6 +368,34 @@ describe('applyMeshcoreLateRfHopEnrichment', () => {
     });
     expect(isMeshcoreHopCorrected('ch:0:2:hi')).toBe(true);
     expect(useMessageStore.getState().messages[ID]['ch:0:2:hi'].rxHops).toBe(4);
+  });
+
+  it.each([
+    ['is not written over by the older state that still waits', true],
+    ['waits in the queue again when its save fails', false],
+  ])('the corrected count %s', async (_what, saved) => {
+    vi.stubEnv('VITEST', '');
+    const saveMeshcoreMessages = vi.spyOn(window.electronAPI.db, 'saveMeshcoreMessages');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    if (!saved) saveMeshcoreMessage.mockRejectedValueOnce(new Error('busy'));
+    const now = Date.now();
+    storeChannelRow(ID, 'ch:0:2:hi', now, 1);
+    const waiting = messageToDbRow(
+      messageRecordToChatMessage(useMessageStore.getState().messages[ID]['ch:0:2:hi']),
+      undefined,
+      ID,
+    );
+    enqueueMeshcoreMessageWrite(waiting);
+
+    grpApply(ID, 4, now);
+    await Promise.resolve();
+    await Promise.resolve();
+    await flushMeshcoreMessageWrites();
+
+    expect(saveMeshcoreMessage).toHaveBeenCalledWith(expect.objectContaining({ rx_hops: 4 }));
+    expect(saveMeshcoreMessages.mock.calls.flatMap(([rows]) => rows)).toEqual(
+      saved ? [] : [{ ...waiting, rx_hops: 4 }],
+    );
   });
 
   it('no-ops when hops already match', () => {
