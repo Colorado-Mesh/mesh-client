@@ -7612,6 +7612,9 @@ export function useMeshcoreRuntime() {
       let removed = 0;
       for (const c of raw) {
         throwIfMeshcoreOffloadAborted(signal, removed);
+        // The user can star a contact while the others are saved or removed.
+        const starred = getIdentityNode(identityId, pubkeyToNodeId(c.publicKey))?.favorited;
+        if (confirmFull && starred) continue;
         try {
           await conn.removeContact(c.publicKey);
           removed += 1;

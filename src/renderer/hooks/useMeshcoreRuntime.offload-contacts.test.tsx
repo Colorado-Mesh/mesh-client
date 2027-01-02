@@ -8,6 +8,7 @@ import { bytesToHex } from '@/shared/hexBytes';
 import { meshProfileMtMcIdentityIds } from '@/shared/meshProfileIdentityIds';
 import { touch } from '@/shared/touch';
 
+import { getIdentityIdForProtocol } from '../lib/identityByProtocol';
 import type * as CapacityPush from '../lib/meshcore/meshcoreContactCapacityPush';
 import {
   isMeshcoreAutoOffloadInFlight,
@@ -197,6 +198,7 @@ vi.mock('@liamcottle/meshcore.js', () => {
 import { pushAppToast } from '../components/Toast';
 import i18n from '../lib/i18n';
 import { useMeshcoreRuntime } from '../runtime/useMeshcoreRuntime';
+import { upsertNode, useNodeStore } from '../stores/nodeStore';
 import { resetMeshcoreRuntimeElectronMocks } from '../vitestClearHelpers';
 
 function makeMockSerialPort() {
@@ -603,6 +605,7 @@ describe('automatic offload', () => {
     resetMeshcoreRuntimeElectronMocks();
     resetMeshcoreContactCapacityPushForTests();
     writeMeshcoreAutoOffloadWhenFull(true);
+    useNodeStore.setState({ nodes: {} });
     getSelfInfoMock.mockResolvedValue({
       name: 'SelfRadio',
       publicKey: SELF_PUBKEY,
@@ -632,6 +635,23 @@ describe('automatic offload', () => {
     resetMeshcoreContactCapacityPushForTests();
     radioMax.contacts = null;
   });
+
+  /** The user stars one contact while the rows are saved, another one while the radio removes. */
+  function starDuringOffload(app: Awaited<ReturnType<typeof connectWith>>, ids: number[]) {
+    for (const nodeId of ids) upsertNode(getIdentityIdForProtocol('meshcore')!, { nodeId });
+    const star = (nodeId: number) => app.current.setNodeFavorited(nodeId, true);
+    vi.mocked(window.electronAPI.db.saveMeshcoreContactsBatch).mockImplementationOnce(
+      async (rows) => {
+        await star(ids[0]);
+        return rows.length;
+      },
+    );
+    const removeFromRadio = removeContactMock.getMockImplementation()!;
+    removeContactMock.mockImplementationOnce(async (publicKey: Uint8Array) => {
+      await star(ids[1]);
+      await removeFromRadio(publicKey);
+    });
+  }
 
   it('removes nothing when the radio answers "table full" with 33 of 350 contacts', async () => {
     await connectWith(radioContacts(33), 350);
@@ -692,6 +712,22 @@ describe('automatic offload', () => {
     );
   });
 
+  it('keeps a contact that is starred while the others are saved or removed', async () => {
+    const contacts = radioContacts(95);
+    const starred = [3, 4].map((i) => pubkeyToNodeId(contacts[i].publicKey));
+    starDuringOffload(await connectWith(contacts, 100), starred);
+
+    await offloadDone(() => {
+      requestMeshcoreAutoOffload('firmware_full');
+    });
+
+    expect(onRadio.map((c) => pubkeyToNodeId(c.publicKey))).toEqual(starred);
+    expect(pushAppToast).toHaveBeenLastCalledWith(
+      i18n.t('radioPanel.offloadedContacts', { count: 93 }),
+      'success',
+    );
+  });
+
   it('keeps reporting a full radio when only favorites are on it', async () => {
     await connectWith(
       radioContacts(95, () => 0x01),
@@ -720,6 +756,10 @@ describe('automatic offload', () => {
   it('the Offload button still removes every contact, favorites too', async () => {
     const contacts = radioContacts(5, () => 0x01);
     const result = await connectWith(contacts, 350);
+    starDuringOffload(
+      result,
+      [3, 4].map((i) => pubkeyToNodeId(contacts[i].publicKey)),
+    );
 
     await act(async () => {
       await expect(result.current.offloadContactsFromRadio()).resolves.toBe(5);
