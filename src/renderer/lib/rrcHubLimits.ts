@@ -56,7 +56,7 @@ export function parseRrcHubLimits(raw: unknown): RrcHubLimits {
 
 /**
  * UTF-8 byte counter status for nick / room-name / body fields.
- * Counter hidden until ≥80% of the hub limit (same pattern as ChatComposer).
+ * Counter hidden until ≥80% of the hub limit.
  */
 export function computeRrcByteLimitStatus(
   text: string,

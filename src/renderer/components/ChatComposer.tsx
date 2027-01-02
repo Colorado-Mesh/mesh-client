@@ -276,8 +276,6 @@ export interface ChatComposerProps {
    * (RRC slash commands handled by the panel).
    */
   onInterceptSend?: (text: string) => Promise<boolean>;
-  /** Count approaching/warn using UTF-8 wire bytes (RRC hub body limits). */
-  useWireByteCount?: boolean;
   /** Hide split/overMax chrome for this draft (RRC slash bypass). */
   shouldSuppressLimits?: (text: string) => boolean;
   /**
@@ -369,7 +367,6 @@ export function ChatComposer({
   actionSlot,
   className,
   onInterceptSend,
-  useWireByteCount = false,
   shouldSuppressLimits,
   mentionAdapter,
   composeSeed,
@@ -652,7 +649,6 @@ export function ChatComposer({
         replyToSenderName,
         replyKey,
         useKeyedReplies: meshcoreOpenWireCompat,
-        useWireByteCount,
         suppressLimits,
       }),
     [
@@ -664,7 +660,6 @@ export function ChatComposer({
       replyToSenderName,
       replyKey,
       meshcoreOpenWireCompat,
-      useWireByteCount,
       suppressLimits,
     ],
   );
@@ -1916,8 +1911,8 @@ export function ChatComposer({
   const singlePacketProtocol = capabilities.composerMaxChunks <= 1;
 
   const limitHintText = singlePacketProtocol
-    ? t('chatPanel.composeLimit.limitHintSingle', { limit: limitStatus.singleMessageLimit })
-    : t('chatPanel.composeLimit.limitHint', { limit: limitStatus.singleMessageLimit });
+    ? t('chatPanel.composeLimit.limitHintSingle', { limit: limitStatus.bodyLimit })
+    : t('chatPanel.composeLimit.limitHint', { limit: limitStatus.bodyLimit });
 
   const showQueueButton =
     allowOutbox && (!isConnected || (isMqttOnly && !protocolMqttProvidesChatSend(protocol)));
@@ -1934,10 +1929,12 @@ export function ChatComposer({
     return isDmMode ? t('chatPanel.sendButtonDm') : t('chatPanel.sendButton');
   })();
 
-  const showCounter = limitStatus.phase !== 'ok';
+  // Split and over-limit texts are sentences: they need the room of the keyboard hint.
+  const counterIsSentence = limitStatus.phase === 'split' || limitStatus.phase === 'overMax';
+  // Room for "limit / limit", so the row does not move while the count grows.
+  const counterMinWidth = `${String(limitStatus.bodyLimit).length * 2 + 2}ch`;
   const counterAtLimit =
-    limitStatus.phase === 'warn' &&
-    limitStatus.charCount >= limitStatus.singleMessageLimit - wireOverheadFirstChunk;
+    limitStatus.phase === 'warn' && limitStatus.byteCount >= limitStatus.bodyLimit;
 
   const counterMainText = (() => {
     if (limitStatus.phase === 'overMax') {
@@ -1958,13 +1955,18 @@ export function ChatComposer({
       });
     }
     return t('chatPanel.composeLimit.approaching', {
-      count: limitStatus.charCount,
-      limit: limitStatus.singleMessageLimit,
+      count: limitStatus.byteCount,
+      limit: limitStatus.bodyLimit,
     });
   })();
 
-  const counterLiveText =
-    limitStatus.phase === 'split' || limitStatus.phase === 'overMax' ? counterMainText : undefined;
+  // Read out on change, so no text with the count in it: that changes with every key press.
+  const counterLiveText = (() => {
+    if (limitStatus.phase === 'split') {
+      return t('chatPanel.composeLimit.sendParts', { count: limitStatus.chunkCount });
+    }
+    return limitStatus.phase === 'overMax' ? counterMainText : undefined;
+  })();
 
   // One composer look for channels, DMs and rooms (Option B); the placeholder says where it goes.
   const textareaClass =
@@ -2726,18 +2728,17 @@ export function ChatComposer({
           disabled={disabled || (!isConnected && !allowOutbox)}
         />
         {/* The inline Small toolbar takes the leftover width; the hint keeps only its text width. */}
-        <div className={macroToolbarInline ? 'min-w-0' : 'min-w-0 flex-1'}>
-          {!showCounter && (
+        <div className={`flex min-w-0 items-center gap-2 ${macroToolbarInline ? '' : 'flex-1'}`}>
+          {!counterIsSentence && (
             // Keyboard hint (Option B). Touch keyboards send with their own key, so it is hidden there.
-            <p
-              className={`text-label text-muted pointer-coarse:hidden ${macroToolbarInline ? 'truncate' : ''}`}
-            >
+            <p className="text-label text-muted min-w-0 truncate pointer-coarse:hidden">
               {t('chatPanel.composeHint')}
             </p>
           )}
-          {showCounter && (
-            <div className="flex items-center justify-end gap-1 text-right text-xs">
+          {limitStatus.showCounter && (
+            <div className="ml-auto flex items-center justify-end gap-1 text-right text-xs tabular-nums">
               <span
+                style={{ minWidth: counterMinWidth }}
                 className={
                   limitStatus.phase === 'overMax'
                     ? 'text-red-400'
@@ -2759,8 +2760,12 @@ export function ChatComposer({
                   </span>
                 </HelpTooltip>
               )}
-              {singlePacketProtocol && limitStatus.phase === 'warn' && (
-                <HelpTooltip text={t('chatPanel.composeLimit.meshcoreSingleNotice.hint')}>
+              {singlePacketProtocol && !counterIsSentence && (
+                <HelpTooltip
+                  text={t('chatPanel.composeLimit.meshcoreSingleNotice.hint')}
+                  // Holds its place until the limit is near.
+                  className={limitStatus.phase === 'ok' ? 'invisible' : undefined}
+                >
                   <span
                     role="img"
                     className="text-muted inline-flex cursor-help select-none"
@@ -2784,7 +2789,6 @@ export function ChatComposer({
           payloadLimit={payloadLimit}
           composerContext={composerContext}
           senderDisplayName={senderDisplayName}
-          useWireByteCount={useWireByteCount}
           initialFocusIndex={macroDialogFocus}
           onClose={closeMacroDialog}
         />

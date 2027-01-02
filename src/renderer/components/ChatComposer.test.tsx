@@ -158,6 +158,8 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+const SINGLE_PACKET_HINT = 'MeshCore sends one packet per message; longer messages can’t be sent.';
+
 describe('ChatComposer', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -505,7 +507,7 @@ describe('ChatComposer', () => {
     });
   });
 
-  it('shows the Enter hint until the length counter takes its place, and the send icon with its label', () => {
+  it('shows the Enter hint until a long limit text takes its place, and the send icon with its label', () => {
     render(
       <ChatComposer
         protocol="meshcore"
@@ -523,6 +525,26 @@ describe('ChatComposer', () => {
     expect(send.querySelector('svg')).not.toBeNull();
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(140) } });
+    expect(screen.getByText('chatPanel.composeHint')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(200) } });
+    expect(screen.queryByText('chatPanel.composeHint')).not.toBeInTheDocument();
+    // The callout below the row says the same as the info icon.
+    expect(screen.queryByLabelText(SINGLE_PACKET_HINT)).not.toBeInTheDocument();
+  });
+
+  it('gives a split text the room of the Enter hint, and has no single-packet icon', () => {
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="ch:0"
+        isConnected
+        allowOutbox={false}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('chatPanel.composeHint')).toBeInTheDocument();
+    expect(screen.queryByLabelText(SINGLE_PACKET_HINT)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(250) } });
     expect(screen.queryByText('chatPanel.composeHint')).not.toBeInTheDocument();
   });
 
@@ -1333,8 +1355,55 @@ describe('ChatComposer', () => {
     },
   );
 
-  it('hides character counter below 80% threshold', () => {
+  it.each([
+    ['meshtastic', 'channel', '0 / 228'],
+    ['meshtastic', 'dm', '0 / 228'],
+    ['meshcore', 'channel', '0 / 158'],
+    ['meshcore', 'dm', '0 / 160'],
+    ['meshcore', 'room', '0 / 156'],
+    ['meshcom', 'channel', '0 / 160'],
+  ] as const)(
+    'shows the %s %s counter in an empty box, in no live region',
+    (protocol, ctx, text) => {
+      render(
+        <ChatComposer
+          protocol={protocol}
+          composerContext={ctx}
+          viewKey="ch:0"
+          isConnected
+          allowOutbox={false}
+          onSendChunk={vi.fn()}
+        />,
+      );
+      const counter = screen.getByText(text);
+      expect(counter.className).toContain('text-muted');
+      // A screen reader would read every key press out loud.
+      expect(counter.closest('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'hello' } });
+      expect(counter).toHaveTextContent(text.replace('0', '5'));
+    },
+  );
+
+  it('keeps the room for a full counter, so the row does not move while typing', () => {
     render(
+      <ChatComposer
+        protocol="meshcore"
+        viewKey="ch:0"
+        isConnected
+        allowOutbox={false}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('0 / 158').style.minWidth).toBe('8ch');
+    // The info icon holds its place, but nobody can reach it before the limit is near.
+    expect(screen.getByLabelText(SINGLE_PACKET_HINT).closest('.invisible')).not.toBeNull();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(140) } });
+    expect(screen.getByText('140 / 158').style.minWidth).toBe('8ch');
+    expect(screen.getByLabelText(SINGLE_PACKET_HINT).closest('.invisible')).toBeNull();
+  });
+
+  it('announces a split text again only when the number of parts changes, and a text that is too long', () => {
+    const { container } = render(
       <ChatComposer
         protocol="meshtastic"
         viewKey="ch:0"
@@ -1343,9 +1412,32 @@ describe('ChatComposer', () => {
         onSendChunk={vi.fn()}
       />,
     );
-    const textarea = screen.getByRole('textbox');
-    fireEvent.change(textarea, { target: { value: 'a'.repeat(100) } });
-    expect(screen.queryByText(/\//)).not.toBeInTheDocument();
+    const announcedAt = (chars: number) => {
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(chars) } });
+      return container.querySelector('[aria-live="polite"][aria-atomic="true"]')?.textContent;
+    };
+    const twoParts = announcedAt(300);
+    expect(twoParts).toBeTruthy();
+    expect(announcedAt(301)).toBe(twoParts);
+    expect(announcedAt(500)).not.toBe(twoParts);
+    expect(announcedAt(5000)).toMatch(/^Too long/);
+  });
+
+  it('shows no counter for a large LXMF limit until it is near', () => {
+    render(
+      <ChatComposer
+        protocol="reticulum"
+        viewKey="dm:2"
+        isConnected
+        isDmMode
+        allowOutbox={false}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(3000) } });
+    expect(screen.queryByText('3000 / 4096')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a'.repeat(4000) } });
+    expect(screen.getByText('4000 / 4096')).toBeInTheDocument();
   });
 
   it('shows approaching counter at 80%+ for meshtastic', () => {
@@ -1361,6 +1453,87 @@ describe('ChatComposer', () => {
     const textarea = screen.getByRole('textbox');
     fireEvent.change(textarea, { target: { value: 'a'.repeat(183) } });
     expect(screen.getByText(`183 / ${MESHTASTIC_PAYLOAD_LIMIT}`)).toBeInTheDocument();
+  });
+
+  it('shows the limit that is left for typed text while replying', () => {
+    render(
+      <ChatComposer
+        protocol="meshcore"
+        viewKey="ch:0"
+        isConnected
+        allowOutbox={false}
+        senderDisplayName="Example Node"
+        replyTo={{
+          sender_id: 2,
+          sender_name: 'Example Other Node 1',
+          payload: 'parent',
+          channel: 0,
+          timestamp: 1780235760,
+        }}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    expect(textarea).toHaveAttribute('maxlength', '122');
+    expect(textarea).toHaveAccessibleDescription('Up to 122 characters. Single packet.');
+    fireEvent.change(textarea, { target: { value: 'a'.repeat(122) } });
+    expect(screen.getByText('122 / 122').className).toContain('text-orange-400');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled();
+  });
+
+  it('tells a screen reader the limit of a reply that can be split', () => {
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="ch:0"
+        isConnected
+        allowOutbox={false}
+        replyTo={{
+          sender_id: 2,
+          sender_name: 'Example Other Node 1',
+          payload: 'parent',
+          channel: 0,
+          timestamp: 1780235760,
+          packetId: 7,
+        }}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('textbox')).toHaveAccessibleDescription(
+      'Up to 223 characters per message.',
+    );
+    expect(screen.getByText('0 / 223')).toBeInTheDocument();
+  });
+
+  it('counts umlauts and emoji by their bytes, so a full message shows N / N', () => {
+    render(
+      <ChatComposer
+        protocol="meshcore"
+        viewKey="dm:2"
+        isConnected
+        isDmMode
+        composerContext="dm"
+        allowOutbox={false}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    const textarea = screen.getByRole('textbox');
+    fireEvent.change(textarea, { target: { value: 'ü'.repeat(78) + '😀' } });
+    expect(screen.getByText('160 / 160').className).toContain('text-orange-400');
+  });
+
+  it('counts characters where the split text says "characters"', () => {
+    render(
+      <ChatComposer
+        protocol="meshtastic"
+        viewKey="ch:0"
+        isConnected
+        allowOutbox={false}
+        onSendChunk={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'ü'.repeat(120) } });
+    expect(screen.getAllByText('120 characters · 2 messages').length).toBeGreaterThanOrEqual(1);
   });
 
   it('shows split counter and send parts label when message exceeds limit', () => {
@@ -2282,7 +2455,6 @@ describe('ChatComposer', () => {
         isConnected
         allowOutbox
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         onSendChunk={onSendChunk}
@@ -2327,7 +2499,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2390,7 +2561,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2439,7 +2609,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2493,7 +2662,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2557,7 +2725,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2618,7 +2785,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2672,7 +2838,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2733,7 +2898,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2787,7 +2951,6 @@ describe('ChatComposer', () => {
         allowOutbox
         allowScheduledSend
         payloadLimit={50}
-        useWireByteCount
         shouldSuppressLimits={() => false}
         queueOutbox={queueOutbox}
         outboxRows={rows}
@@ -2846,7 +3009,6 @@ describe('ChatComposer', () => {
       allowOutbox: true,
       allowScheduledSend: true,
       payloadLimit: 50,
-      useWireByteCount: true,
       shouldSuppressLimits: () => false,
       queueOutbox,
       outboxRows: rows,
@@ -2956,7 +3118,6 @@ describe('ChatComposer', () => {
           isConnected
           allowOutbox={false}
           payloadLimit={50}
-          useWireByteCount
           shouldSuppressLimits={() => false}
           onInterceptSend={onInterceptSend}
           onSendChunk={onSendChunk}
@@ -2973,6 +3134,23 @@ describe('ChatComposer', () => {
       expect(onInterceptSend).toHaveBeenCalled();
     });
 
+    it('shows the hub limit at once, but not for a slash command that has none', () => {
+      render(
+        <ChatComposer
+          protocol="reticulum"
+          viewKey="rrc:hub:general"
+          isConnected
+          allowOutbox={false}
+          payloadLimit={350}
+          shouldSuppressLimits={(text) => text.startsWith('/')}
+          onSendChunk={vi.fn()}
+        />,
+      );
+      expect(screen.getByText('0 / 350')).toBeInTheDocument();
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: '/help' } });
+      expect(screen.queryByText('5 / 350')).not.toBeInTheDocument();
+    });
+
     it('intercepts slash commands without calling onSendChunk', async () => {
       const onSendChunk = vi.fn().mockResolvedValue(undefined);
       const onInterceptSend = vi.fn().mockResolvedValue(true);
@@ -2983,7 +3161,6 @@ describe('ChatComposer', () => {
           isConnected
           allowOutbox={false}
           payloadLimit={350}
-          useWireByteCount
           shouldSuppressLimits={() => true}
           onInterceptSend={onInterceptSend}
           onSendChunk={onSendChunk}

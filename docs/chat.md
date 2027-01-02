@@ -97,7 +97,7 @@ Type `@` to open a name picker. Use the arrow keys to move, and **Tab** or **Ent
 
 ### Length limits and chunking
 
-Limits are counted in bytes on the wire, so non-Latin scripts and emoji use more of the budget than plain ASCII. The composer shows a counter as you approach the limit.
+Limits are counted in bytes on the wire, so non-Latin scripts and emoji use more of the budget than plain ASCII. The composer always shows a counter beside the keyboard hint, such as `0 / 228`; LXMF messages, which have room for 4096 bytes, show it from 80% on. The number it shows is the room for your own text: a reply takes its overhead off first (5 bytes on Meshtastic, the `@[Name]` prefix and a space on MeshCore).
 
 | Protocol   | Per-message limit                                                                                                                  | Longer text                                                    |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |

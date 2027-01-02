@@ -38,6 +38,7 @@ import { loadPersistedMeshcoreSelfNodeId } from './meshcoreLastSelfNodeId';
 import { rebuildMeshcoreDedupeIndex } from './meshcoreMessageDedupeIndex';
 import { trimMeshcoreChatMessages } from './meshcoreMessageMemoryWindow';
 import { meshcoreMessageStoreId } from './meshcoreStoreDedup';
+import { getActiveMeshProfileHistoryIdentityId } from './meshProfiles/meshProfileHistoryIdentity';
 import { ensureMeshtasticChatSenderInNodeStore } from './meshtastic/meshtasticChatSenderNode';
 import {
   buildMeshtasticNodeMapFromDbRows,
@@ -48,6 +49,7 @@ import {
 import { getMeshtasticMessageLoadLimit } from './meshtasticMessageLoadLimit';
 import { trimNodeStoreWorkingSet } from './nodeRetentionPolicy';
 import { lastHeardToUnixSeconds } from './nodeStatus';
+import { OFFLINE_MESHCORE_IDENTITY_ID } from './offlineProtocolIdentities';
 import { measureRendererTimingAsync } from './rendererTimings';
 import { registerReticulumDestinationHash, reticulumHashToNodeId } from './reticulum/destHash';
 import { MAX_MESH_ENTITY_CAP } from './sessionMemoryCaps';
@@ -191,8 +193,9 @@ export async function hydrateMeshtasticNodesFromDb(
   nodesMode: 'upsert' | 'replace' = 'upsert',
   isCurrent?: () => boolean,
   nodeHydrationLimit: number = IDENTITY_HYDRATION_INITIAL_NODE_LIMIT,
+  meshcoreIdentityId?: IdentityId,
 ): Promise<void> {
-  const nodeMap = await loadMeshtasticNodeMapFromDb(nodeHydrationLimit);
+  const nodeMap = await loadMeshtasticNodeMapFromDb(nodeHydrationLimit, meshcoreIdentityId);
   if (isCurrent && !isCurrent()) return;
   if (nodesMode === 'replace') {
     replaceNodesMapInIdentityStore(identityId, nodeMap);
@@ -394,6 +397,8 @@ type IdentityHydratorFn = (
   identityId: IdentityId,
   opts: HydrateIdentityStoresOptions,
   isCurrent: IdentityHydrationGate,
+  /** MeshCore history of the mesh profile in which the load began. */
+  meshcoreIdentityId: IdentityId,
 ) => Promise<void>;
 
 /** Meshtastic identity hydrator: batched snapshot when both slices load, else single-path. */
@@ -401,6 +406,7 @@ async function hydrateMeshtasticIdentity(
   identityId: IdentityId,
   opts: HydrateIdentityStoresOptions,
   isCurrent: IdentityHydrationGate,
+  meshcoreIdentityId: IdentityId,
 ): Promise<void> {
   const loadNodes = opts.nodes !== false;
   const loadMessages = opts.messages !== false;
@@ -408,23 +414,38 @@ async function hydrateMeshtasticIdentity(
   const nodesMode = opts.nodesMode ?? 'upsert';
   const nodeHydrationLimit = opts.nodeHydrationLimit ?? IDENTITY_HYDRATION_INITIAL_NODE_LIMIT;
   if (loadNodes && loadMessages) {
-    const snap = await window.electronAPI.db.getMeshtasticIdentityHydration(
-      identityId,
-      getMeshtasticMessageLoadLimit(),
-      nodeHydrationLimit,
-    );
+    const [snap, profileContacts] = await Promise.all([
+      window.electronAPI.db.getMeshtasticIdentityHydration(
+        identityId,
+        getMeshtasticMessageLoadLimit(),
+        nodeHydrationLimit,
+      ),
+      // The MeshCore contacts in the snapshot are always those of Home.
+      meshcoreIdentityId === OFFLINE_MESHCORE_IDENTITY_ID
+        ? null
+        : window.electronAPI.db.getMeshcoreContacts(meshcoreIdentityId),
+    ]);
     if (isCurrent.nodes()) {
       applyMeshtasticNodesFromRows(
         identityId,
         snap.nodes,
-        snap.meshcoreContacts as { node_id: number; hops_away: number | null }[],
+        (profileContacts ?? snap.meshcoreContacts) as {
+          node_id: number;
+          hops_away: number | null;
+        }[],
         nodesMode,
       );
     }
     if (!isCurrent.messages()) return;
     applyMeshtasticMessagesFromRows(identityId, snap.messages, messagesMode);
   } else if (loadNodes) {
-    await hydrateMeshtasticNodesFromDb(identityId, nodesMode, isCurrent.nodes, nodeHydrationLimit);
+    await hydrateMeshtasticNodesFromDb(
+      identityId,
+      nodesMode,
+      isCurrent.nodes,
+      nodeHydrationLimit,
+      meshcoreIdentityId,
+    );
   } else if (loadMessages) {
     await hydrateMeshtasticMessagesFromDb(identityId, messagesMode, isCurrent.messages);
   }
@@ -577,6 +598,8 @@ export async function hydrateIdentityStoresFromDb(
   const loadNodes = opts.nodes !== false;
   const loadMessages = opts.messages !== false;
   if (!loadNodes && !loadMessages) return;
+  // The user can switch the mesh profile during the waits below.
+  const meshcoreIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
 
   // Drain coalesced MeshCore SQLite writes before replace hydrate / profile switch.
   // Static import: meshcoreIngest already pulls this module into the main chunk.
@@ -599,7 +622,7 @@ export async function hydrateIdentityStoresFromDb(
   });
   try {
     await measureRendererTimingAsync(`hydrate:${protocol}`, () =>
-      hydrator(identityId, opts, isCurrent),
+      hydrator(identityId, opts, isCurrent, meshcoreIdentityId),
     );
     if (!(loadNodes && isCurrent.nodes()) && !(loadMessages && isCurrent.messages())) return;
     if (
