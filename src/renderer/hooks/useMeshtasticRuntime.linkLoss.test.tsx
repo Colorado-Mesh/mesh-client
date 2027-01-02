@@ -542,6 +542,15 @@ describe('useMeshtasticRuntime when the link closes', () => {
       expect(radio.opens).toHaveLength(1 + 8);
     });
 
+    it('tries as often after a connect by the user during the check', async () => {
+      await wake();
+      void app.current.connect('serial').catch(unhandled);
+      await advance(10 * 60_000);
+
+      expect(app.current.state.status).toBe('disconnected');
+      expect(radio.opens).toHaveLength(2 + 1 + 8);
+    });
+
     it('ends the check at once when the link closes, because its request is rejected', async () => {
       await wake();
       radio.dropLink();
