@@ -3631,7 +3631,8 @@ function ChatPanel({
         opts?.replyId != null &&
         meshcorePayloadIsTapbackEmojiOnly(text)
       ) {
-        await onReact(text, opts.replyId, sendChannel);
+        // The user can have changed the channel since they picked the message.
+        await onReact(text, opts.replyId, replyTo?.channel ?? sendChannel);
         return undefined;
       }
       let sendResult: string | null | undefined;
@@ -3671,6 +3672,7 @@ function ChatPanel({
       onReact,
       onSend,
       protocol,
+      replyTo?.channel,
       t,
       viewKey,
       viewMode,
@@ -3690,13 +3692,14 @@ function ChatPanel({
     msgChannel: number,
     opts?: { keepCaptureFocus?: boolean },
   ) => {
-    // Match handleSend: UI uses channel -1 as "primary"; MeshCore/Meshtastic send expects 0.
     if (channelSendBlockedUntilDump && msgChannel !== -1) {
       clearReactionCapture({ refocusComposer: true });
       setPickerOpenFor(null);
       return;
     }
-    const sendChannel = msgChannel === -1 ? 0 : msgChannel;
+    // Match handleSend: UI uses channel -1 as "primary"; Meshtastic send expects 0. MeshCore finds the
+    // message by its time and channel, and -1 means a direct one.
+    const sendChannel = msgChannel === -1 && protocol !== 'meshcore' ? 0 : msgChannel;
     // Native macOS/Windows capture keeps focus on the hidden input until the OS insertion
     // settles; the caller clears it on the next frame so a duplicate insertion is swallowed
     // instead of landing in the composer (Chromium issue 40794925).

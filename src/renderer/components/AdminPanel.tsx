@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { DetectedFlashDevice } from '@/renderer/lib/flasher/deviceFirmwareBoards';
 import { DetailsChevron } from '@/renderer/lib/icons/detailsChevron';
+import { isMeshtasticSendCutOff } from '@/renderer/lib/meshtastic/meshtasticApplyErrorMessage';
 import type { ProtocolCapabilities } from '@/renderer/lib/radio/BaseRadioProvider';
 import type { ConfigTargetContext, MeshProtocol } from '@/renderer/lib/types';
 import type { DeviceBackupApplySummary } from '@/shared/deviceBackupTypes';
@@ -112,6 +113,7 @@ export default function AdminPanel({
     } catch (err: unknown) {
       console.debug('[renderer/components/AdminPanel] catch:', err);
 
+      if (isMeshtasticSendCutOff(err)) return;
       const message = err instanceof Error ? err.message : pendingAction.name;
       addToast(t('radioPanel.actionFailed', { message }), 'error');
     } finally {

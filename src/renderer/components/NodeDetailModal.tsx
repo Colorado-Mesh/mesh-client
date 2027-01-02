@@ -93,10 +93,7 @@ import { nodeBearingRange } from '../lib/nodeBearingRange';
 import { getNodeStatus } from '../lib/nodeStatus';
 import { useRadioProvider } from '../lib/radio/providerFactory';
 import type { CliHistoryEntry } from '../lib/repeaterCommandService';
-import {
-  MESHCORE_OWNER_INFO_FETCH_DEBOUNCE_MS,
-  MESHCORE_TRACE_PING_TOTAL_TIMEOUT_MS,
-} from '../lib/timeConstants';
+import { MESHCORE_OWNER_INFO_FETCH_DEBOUNCE_MS } from '../lib/timeConstants';
 import { formatMeshcoreTraceRoute } from '../lib/traceRouteCopyText';
 import type { MeshCoreLocalStats, MeshNode, MeshProtocol, NeighborInfoRecord } from '../lib/types';
 import { useIsBotSender } from '../stores/botSendersStore';
@@ -128,7 +125,7 @@ import { CopyButton } from './ui/CopyButton';
 import { INPUT_BOX_SM_CLASS, NOTICE_CLASS, TEXTAREA_BOX_SM_CLASS } from './ui/formClasses';
 import { Switch } from './ui/Switch';
 
-const TRACE_ROUTE_UI_TIMEOUT_MS = 30_000;
+const TRACE_ROUTE_UI_TIMEOUT_MS = 56_000;
 const POSITION_HISTORY_MAX_ROWS = 100;
 
 export interface NodeDetailModalProps {
@@ -860,20 +857,17 @@ export default function NodeDetailModal({
     };
   }, [protocol, node, storeContactPublicKey, storeContactPublicKeyHex, meshcoreDbId]);
 
-  // Align with MESHCORE_TRACE_PING_TOTAL_TIMEOUT_MS (queue + tracePath in useMeshcoreRuntime)
+  // A MeshCore trace always ends by itself, but can wait for other traces and try several routes.
   useEffect(() => {
-    if (!traceRoutePending) return;
-    const timer = setTimeout(
-      () => {
-        setTraceRoutePending(false);
-        setActionStatus(t('nodeDetailModal.traceRouteTimedOut'));
-      },
-      Math.max(MESHCORE_TRACE_PING_TOTAL_TIMEOUT_MS, TRACE_ROUTE_UI_TIMEOUT_MS),
-    );
+    if (!traceRoutePending || protocol === 'meshcore') return;
+    const timer = setTimeout(() => {
+      setTraceRoutePending(false);
+      setActionStatus(t('nodeDetailModal.traceRouteTimedOut'));
+    }, TRACE_ROUTE_UI_TIMEOUT_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [traceRoutePending, t]);
+  }, [traceRoutePending, protocol, t]);
 
   const noiseFloorTrendNodeId = node?.node_id;
   const noiseFloorTrendIsOurNode =

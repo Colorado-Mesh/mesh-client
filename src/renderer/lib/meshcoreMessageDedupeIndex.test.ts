@@ -5,8 +5,10 @@ import {
   clearMeshcoreDedupeIndex,
   indexMeshcoreMessageForDedupe,
   lookupMeshcoreMessageIdByDedupeKey,
+  lookupMeshcoreMessageIdByMqttTime,
   meshcoreDedupeIndexSize,
   rebuildMeshcoreDedupeIndex,
+  rememberMeshcoreMqttTime,
   removeMeshcoreDedupeIndexByMessageIds,
 } from './meshcoreMessageDedupeIndex';
 import type { ChatMessage } from './types';
@@ -32,6 +34,14 @@ describe('meshcoreMessageDedupeIndex', () => {
     indexMeshcoreMessageForDedupe(IDENTITY, msg, id);
     expect(lookupMeshcoreMessageIdByDedupeKey(IDENTITY, meshcoreMessageDedupeKey(msg))).toBe(id);
     expect(meshcoreDedupeIndexSize(IDENTITY)).toBe(1);
+  });
+
+  it('forgets the MQTT time of a message with its identity', () => {
+    rememberMeshcoreMqttTime(IDENTITY, 0, 347, 'id-a');
+    expect(lookupMeshcoreMessageIdByMqttTime(IDENTITY, 0, '347')).toBe('id-a');
+    expect(lookupMeshcoreMessageIdByMqttTime(IDENTITY, 1, '347')).toBeUndefined();
+    clearMeshcoreDedupeIndex(IDENTITY);
+    expect(lookupMeshcoreMessageIdByMqttTime(IDENTITY, 0, '347')).toBeUndefined();
   });
 
   it('rebuildMeshcoreDedupeIndex replaces bucket for identity', () => {

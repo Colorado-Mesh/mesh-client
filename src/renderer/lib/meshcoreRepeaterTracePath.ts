@@ -291,6 +291,40 @@ export function meshcoreIsUsableTraceStoredPath(
   return path.length >= minBytes;
 }
 
+/**
+ * Route the app holds itself for a contact the radio gives no route to (0xFF, or not on the
+ * radio), with the hop count that belongs to it: displayed hops can be missing or come from
+ * another route. Path history, which the Repeaters panel shows, goes before the relay hashes left
+ * in the contact's path buffer, because an older route can follow those.
+ */
+export function meshcoreTracePingHeldRoute(opts: {
+  displayedHopsAway: number | null | undefined;
+  historyRoute: { pathBytes: readonly number[]; hopCount: number } | null;
+  storedPath: Uint8Array | undefined;
+  pubKey: Uint8Array;
+  hashSizeBytes: 1 | 2 | 3;
+}): { path: Uint8Array; hopCount: number } | undefined {
+  const { historyRoute, storedPath, pubKey, hashSizeBytes } = opts;
+  const relayRoute = (path: Uint8Array, hopCount: number) =>
+    hopCount >= 1 &&
+    // A direct reply is kept as the destination's own prefix.
+    !meshcorePathIsDestKeyPrefix(path, pubKey) &&
+    meshcoreIsUsableTraceStoredPath(path, hopCount, pubKey, hashSizeBytes)
+      ? { path, hopCount }
+      : undefined;
+  const fromHistory =
+    historyRoute && relayRoute(Uint8Array.from(historyRoute.pathBytes), historyRoute.hopCount);
+  if (fromHistory) return fromHistory;
+  // Displayed hops count 2- and 3-byte hashes as one hop per byte. 1-byte routes never fit here:
+  // they are stored with one more byte, and displayed hops count them right.
+  if (!storedPath) return undefined;
+  const hopCount = storedPath.length / hashSizeBytes;
+  const displayed = opts.displayedHopsAway ?? 0;
+  // With fewer displayed hops the last hashes may belong to an older route.
+  if (displayed >= 1 && displayed < hopCount) return undefined;
+  return relayRoute(storedPath, hopCount);
+}
+
 export interface MeshcoreRepeaterTraceRoutePlan {
   storedPath: Uint8Array | undefined;
   needsRoutePrime: boolean;
@@ -392,6 +426,117 @@ export function meshcoreTraceDirectRetryEligible(
   if (hops !== 0) return false;
   // Prefix seeds are 1–3 bytes (hash mode); full pubkey retry uses 32 bytes.
   return tracePathLen >= 1 && tracePathLen < 32;
+}
+
+/**
+ * What a ping tries once more when a known route is not answered: the route without its last
+ * relay, because the node may be one hop closer now. With no relay left this is the full key,
+ * sent direct, unless the direct tries already ran.
+ */
+export function meshcoreTraceRouteWithoutLastRelay(
+  route: MeshcoreResolvedTraceOutPath,
+  destPubKey: Uint8Array,
+  hashSizeBytes: 1 | 2 | 3,
+  triedDirect: boolean,
+): MeshcoreResolvedTraceOutPath | undefined {
+  // A zero-hop trace has no relays, and a composed route is only a guess.
+  if (!route.autoReturn || route.composed) return undefined;
+  const outboundPath = route.outboundPath.slice(0, -hashSizeBytes);
+  const direct = outboundPath.length === 0;
+  if (direct && triedDirect) return undefined;
+  return {
+    outPath: direct
+      ? destPubKey.slice()
+      : meshcoreExpandTracePathWithAutoReturn(outboundPath, destPubKey, hashSizeBytes),
+    outboundPath,
+    hashSizeBytes,
+    storedPath: direct
+      ? undefined
+      : meshcoreTraceStoredPathFromOutbound(outboundPath, destPubKey, hashSizeBytes),
+    composed: false,
+    autoReturn: !direct,
+  };
+}
+
+/** The routes a ping tried without an answer, the known one first. */
+export type MeshcoreFailedTraceRoutes = readonly [
+  known: MeshcoreResolvedTraceOutPath,
+  ...others: (MeshcoreResolvedTraceOutPath | undefined)[],
+];
+
+function meshcoreTraceRouteAlreadyFailed(
+  route: MeshcoreResolvedTraceOutPath,
+  failedRoutes: MeshcoreFailedTraceRoutes,
+): boolean {
+  const relays = route.outboundPath.toString();
+  return failedRoutes.some(
+    (failed) =>
+      failed?.hashSizeBytes === route.hashSizeBytes && failed.outboundPath.toString() === relays,
+  );
+}
+
+/** The way a ping sends a second route that the app holds, unless that one failed already. */
+export function meshcoreTraceRouteOverHeld(
+  seed: Parameters<typeof resolveMeshcoreTraceOutPathSeed>[0],
+  held: { path: Uint8Array; hopCount: number } | undefined,
+  failedRoutes: MeshcoreFailedTraceRoutes,
+): MeshcoreResolvedTraceOutPath | undefined {
+  if (!held) return undefined;
+  const route = resolveMeshcoreTraceOutPathSeed({
+    ...seed,
+    tracePlan: { ...seed.tracePlan, storedPath: held.path, pathTooShort: false },
+    hopsAway: held.hopCount,
+  });
+  return meshcoreTraceRouteAlreadyFailed(route, failedRoutes) ? undefined : route;
+}
+
+/**
+ * What a ping tries last when a known route is not answered, and the app shows another hop count
+ * than that route has: the route may be old, or its first relay is missing. This is the route the
+ * ping takes to a node at `shownHopsAway` when it knows none, over a path just heard from the node
+ * or over a direct repeater. `'unknown'`: there is neither, and the mesh can be asked for a route.
+ */
+export function meshcoreTraceRouteForShownHops(
+  seed: Parameters<typeof resolveMeshcoreTraceOutPathSeed>[0],
+  shownHopsAway: number,
+  failedRoutes: MeshcoreFailedTraceRoutes,
+): MeshcoreResolvedTraceOutPath | 'unknown' | undefined {
+  if (!failedRoutes[0].autoReturn || shownHopsAway === seed.hopsAway) return undefined;
+  const route = resolveMeshcoreTraceOutPathSeed({
+    ...seed,
+    tracePlan: { ...seed.tracePlan, pathTooShort: true },
+    hopsAway: shownHopsAway,
+  });
+  if (!route.composed) return shownHopsAway >= 1 ? 'unknown' : undefined;
+  const relays = route.outboundPath;
+  const size = seed.tracePlan.hashSizeBytes;
+  // The direct repeater can be the relay of the known route itself.
+  const sameRelayTwice = relays.subarray(0, size).every((byte, i) => byte === relays[size + i]);
+  return sameRelayTwice || meshcoreTraceRouteAlreadyFailed(route, failedRoutes) ? undefined : route;
+}
+
+/** The route over relays that the radio has for a contact now, unless it failed already. */
+export function meshcoreTraceRouteLearnedByRadio(
+  seed: Parameters<typeof resolveMeshcoreTraceOutPathSeed>[0],
+  storedPath: Uint8Array | undefined,
+  radioContactPathLen: number | null,
+  failedRoutes: MeshcoreFailedTraceRoutes,
+): MeshcoreResolvedTraceOutPath | undefined {
+  const hopsAway = meshcoreRadioContactRoute(radioContactPathLen)?.hopCount;
+  const tracePlan = planMeshcoreRepeaterTraceRoute({
+    storedPath,
+    hopsAway,
+    pubKey: seed.pubKey,
+    radioContactPathLen,
+  });
+  const route = resolveMeshcoreTraceOutPathSeed({
+    ...seed,
+    tracePlan,
+    hopsAway,
+    hashSizeBytes: tracePlan.hashSizeBytes,
+  });
+  if (!route.autoReturn) return undefined;
+  return meshcoreTraceRouteAlreadyFailed(route, failedRoutes) ? undefined : route;
 }
 
 /** True when a multiplex cancel was caused by 0-hop CLI preempt (must not direct-retry). */
@@ -700,6 +845,8 @@ export interface MeshcoreResolvedTraceOutPath {
   outPath: Uint8Array;
   /** Outbound relay hashes only (no dest / return); the dest seed for zero-hop. */
   outboundPath: Uint8Array;
+  /** The same bytes can be one relay with a 2-byte hash or two relays with 1-byte hashes. */
+  hashSizeBytes: 1 | 2 | 3;
   /**
    * The route in the shape the shared path map and path history hold
    * ({@link meshcoreTraceOutboundFromStoredPath}). Undefined when a multi-hop target has no
@@ -739,6 +886,7 @@ export function resolveMeshcoreTraceOutPathSeed(opts: {
     return {
       outPath: seed,
       outboundPath: seed,
+      hashSizeBytes,
       storedPath: seed,
       composed: false,
       autoReturn: false,
@@ -787,6 +935,7 @@ export function resolveMeshcoreTraceOutPathSeed(opts: {
     return {
       outPath: opts.tracePlan.outPathSeed,
       outboundPath: new Uint8Array(0),
+      hashSizeBytes,
       storedPath: undefined,
       composed: false,
       autoReturn: false,
@@ -795,6 +944,7 @@ export function resolveMeshcoreTraceOutPathSeed(opts: {
   return {
     outPath: meshcoreExpandTracePathWithAutoReturn(outbound, opts.pubKey, hashSizeBytes),
     outboundPath: outbound,
+    hashSizeBytes,
     storedPath,
     composed,
     autoReturn: true,

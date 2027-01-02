@@ -1,11 +1,13 @@
+import { Mesh } from '@meshtastic/protobufs';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   MESHCORE_CAPABILITIES,
   MESHTASTIC_CAPABILITIES,
 } from '@/renderer/lib/radio/BaseRadioProvider';
+import { registerMeshtasticSession } from '@/renderer/lib/sessions/meshtasticSession';
 
 import AdminPanel from './AdminPanel';
 import { ToastProvider } from './Toast';
@@ -33,6 +35,10 @@ function renderAdmin(overrides: Partial<Parameters<typeof AdminPanel>[0]> = {}) 
 }
 
 describe('AdminPanel', () => {
+  afterEach(() => {
+    registerMeshtasticSession(null);
+  });
+
   it('puts backup/admin sections above amber device commands and red danger zone', () => {
     renderAdmin({
       onSetConfig: vi.fn().mockResolvedValue(undefined),
@@ -167,6 +173,27 @@ describe('AdminPanel', () => {
       expect(screen.getByText('Failed: reboot failed')).toBeInTheDocument();
     });
   });
+
+  it.each([
+    { link: 'closed', hasRadio: false, toasts: 0 },
+    { link: 'still open', hasRadio: true, toasts: 1 },
+  ])(
+    'shows $toasts error toasts for a reboot without an answer when the link is $link',
+    async ({ hasRadio, toasts }) => {
+      registerMeshtasticSession({ hasRadio: () => hasRadio } as never);
+      const user = userEvent.setup();
+      const unanswered = { id: 1, error: Mesh.Routing_Error.TIMEOUT };
+      renderAdmin({ onReboot: vi.fn().mockRejectedValue(unanswered) });
+
+      await user.click(screen.getByRole('button', { name: /^reboot$/i }));
+      await user.click(screen.getAllByRole('button', { name: /^reboot$/i })[1]);
+
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+      expect(screen.queryAllByText('Failed: Reboot')).toHaveLength(toasts);
+    },
+  );
 
   it('explains unavailable MeshCore admin actions', () => {
     renderAdmin({ capabilities: MESHCORE_CAPABILITIES });

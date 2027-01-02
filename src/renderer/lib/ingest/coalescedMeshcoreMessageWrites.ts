@@ -15,6 +15,8 @@ export type MeshcoreMessageWriteRow = Parameters<
 >[0];
 
 const pending: MeshcoreMessageWriteRow[] = [];
+/** Direct saves of messages that waited in `pending`, until main has answered them. */
+const unconfirmedSaves = new Set<MeshcoreMessageWriteRow>();
 /** Rows a blocked-author replay retracted. In-flight flushes must not write them back. */
 const suppressedMeshcoreWriteKeys = new Set<string>();
 
@@ -110,6 +112,7 @@ export function enqueueMeshcoreMessageWrite(
     return;
   }
   ensureLifecycleFlushHooks();
+  takeOverUnconfirmedSave(row);
   pending.push(row);
   if (pending.length > MAX_PENDING_MESHCORE_MESSAGE_WRITES) {
     if (!capWarned) {
@@ -128,6 +131,55 @@ export function enqueueMeshcoreMessageWrite(
     return;
   }
   armTimer();
+}
+
+/** The fields main finds a saved message by. */
+const SAME_MESSAGE_FIELDS = [
+  'timestamp',
+  'payload',
+  'sender_id',
+  'channel_idx',
+  'to_node',
+  'identity_id',
+] as const;
+
+function isSameMessage(a: MeshcoreMessageWriteRow, b: MeshcoreMessageWriteRow): boolean {
+  return SAME_MESSAGE_FIELDS.every((field) => a[field] === b[field]);
+}
+
+/** `row` is saved directly: its older state must not be written over it from the queue. */
+export function dropQueuedMeshcoreMessageWrite(row: MeshcoreMessageWriteRow): boolean {
+  let dropped = false;
+  for (let i = pending.length - 1; i >= 0; i--) {
+    if (isSameMessage(pending[i], row)) {
+      pending.splice(i, 1);
+      dropped = true;
+    }
+  }
+  return dropped;
+}
+
+/** `row` is newer than a direct save of its message: that one must not come back when it fails. */
+function takeOverUnconfirmedSave(row: MeshcoreMessageWriteRow): boolean {
+  for (const older of unconfirmedSaves) {
+    if (isSameMessage(older, row)) return unconfirmedSaves.delete(older);
+  }
+  return false;
+}
+
+/** Saves `row` now. When that fails and the message waited in the queue, it waits there again. */
+export async function saveMeshcoreMessageInsteadOfQueued(
+  row: MeshcoreMessageWriteRow,
+): Promise<void> {
+  const wasQueued = dropQueuedMeshcoreMessageWrite(row);
+  if (takeOverUnconfirmedSave(row) || wasQueued) unconfirmedSaves.add(row);
+  let saved = false;
+  try {
+    await window.electronAPI.db.saveMeshcoreMessage(row);
+    saved = true;
+  } finally {
+    if (unconfirmedSaves.delete(row) && !saved) enqueueMeshcoreMessageWrite(row);
+  }
 }
 
 async function persistRowsOneByOne(rows: MeshcoreMessageWriteRow[]): Promise<void> {
@@ -244,6 +296,7 @@ export function suppressedMeshcoreWriteKeyCountForTests(): number {
 export function resetCoalescedMeshcoreMessageWritesForTests(): void {
   clearTimer();
   pending.length = 0;
+  unconfirmedSaves.clear();
   suppressedMeshcoreWriteKeys.clear();
   flushing = false;
   flushPromise = null;

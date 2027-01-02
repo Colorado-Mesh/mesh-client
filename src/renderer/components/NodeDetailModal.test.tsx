@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -23,6 +23,7 @@ import {
   OFFLINE_MESHCORE_IDENTITY_ID,
   OFFLINE_MESHTASTIC_IDENTITY_ID,
 } from '../lib/offlineProtocolIdentities';
+import { MESHCORE_TRACE_SENT_WAIT_TIMEOUT_MS } from '../lib/timeConstants';
 import type { MeshNode } from '../lib/types';
 import { useBlockStore } from '../stores/blockStore';
 import { setConnection } from '../stores/connectionStore';
@@ -532,6 +533,63 @@ describe('NodeDetailModal MeshCore actions', () => {
       'mcL1660 [NodeDetailModal] trace route failed {"id":108571944,"error":0}',
     );
     warnSpy.mockRestore();
+  });
+
+  it('keeps showing a MeshCore trace as running until it ends', async () => {
+    vi.useFakeTimers();
+    try {
+      let endTrace: (ok: boolean) => void = () => undefined;
+      const onTraceRoute = vi.fn(
+        () =>
+          new Promise<boolean>((resolve) => {
+            endTrace = resolve;
+          }),
+      );
+      renderMeshcoreModal({
+        onTraceRoute,
+        identityId: OFFLINE_MESHCORE_IDENTITY_ID,
+        homeNode: { ...mockNode, node_id: 1 },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Link Test' }));
+      expect(screen.getByRole('button', { name: 'Start link test' })).toBeEnabled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Trace Route' }));
+      // Three tries whose send the radio never confirms.
+      await act(() => vi.advanceTimersByTimeAsync(3 * MESHCORE_TRACE_SENT_WAIT_TIMEOUT_MS));
+
+      expect(screen.queryByText('Trace route timed out')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Tracing...' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Start link test' })).toBeDisabled();
+
+      await act(async () => {
+        endTrace(false);
+        await Promise.resolve();
+      });
+      expect(screen.getByRole('button', { name: 'Trace Route' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Start link test' })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives up on a Meshtastic trace whose send never returns', async () => {
+    vi.useFakeTimers();
+    try {
+      renderMeshcoreModal({
+        protocol: 'meshtastic',
+        onTraceRoute: () => new Promise<undefined>(() => undefined),
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Trace Route' }));
+      await act(() => vi.advanceTimersByTimeAsync(55_000));
+      expect(screen.getByRole('button', { name: 'Tracing...' })).toBeInTheDocument();
+
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(screen.getByRole('button', { name: 'Trace Route' })).toBeInTheDocument();
+      expect(screen.getByText('Trace route timed out')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('hides Message button for MeshCore Repeater nodes', () => {

@@ -1,3 +1,4 @@
+import { Mesh } from '@meshtastic/protobufs';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
@@ -20,6 +21,7 @@ import {
 import { hydrateAxeThemeColors } from '../lib/a11yTestHelpers';
 import { APP_SETTINGS_STORAGE_KEY } from '../lib/appSettingsStorage';
 import * as letsMeshJwt from '../lib/letsMeshJwt';
+import { registerMeshtasticSession } from '../lib/sessions/meshtasticSession';
 import RadioPanel, { ConfigNumber } from './RadioPanel';
 import { ToastProvider } from './Toast';
 
@@ -958,6 +960,44 @@ describe('RadioPanel remote target safeguards', () => {
       screen.getByText('Waiting for WiFi / Network settings from the device…'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apply WiFi / Network' })).toBeDisabled();
+  });
+});
+
+describe('RadioPanel position without an answer from the radio', () => {
+  it.each([
+    { link: 'closed', hasRadio: false, toasts: 0 },
+    { link: 'still open', hasRadio: true, toasts: 1 },
+  ])('shows $toasts error toasts when the link is $link', async ({ hasRadio, toasts }) => {
+    localStorage.setItem(APP_SETTINGS_STORAGE_KEY, JSON.stringify({ shareMyLocation: true }));
+    registerMeshtasticSession({ hasRadio: () => hasRadio } as never);
+    const user = userEvent.setup();
+    const onSendPositionToDevice = vi
+      .fn()
+      .mockRejectedValue({ id: 1, error: Mesh.Routing_Error.TIMEOUT });
+    render(
+      <ToastProvider>
+        <RadioPanel
+          {...defaultProps}
+          isConnected
+          capabilities={MESHTASTIC_CAPABILITIES}
+          meshtasticConfigSlices={{ position: { fixedPosition: true } }}
+          onSendPositionToDevice={onSendPositionToDevice}
+        />
+      </ToastProvider>,
+    );
+    const positionDetails = [...document.querySelectorAll('details')].find((details) =>
+      details.textContent?.includes('Position / GPS'),
+    );
+    await user.click(positionDetails!.querySelector('summary')!);
+    await user.type(screen.getByLabelText('Latitude'), '40');
+    await user.type(screen.getByLabelText('Longitude'), '-104');
+    await user.click(screen.getByRole('button', { name: 'Send Position to Device' }));
+
+    expect(onSendPositionToDevice).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(screen.queryAllByText(/^Failed: /)).toHaveLength(toasts);
+    });
+    registerMeshtasticSession(null);
   });
 });
 

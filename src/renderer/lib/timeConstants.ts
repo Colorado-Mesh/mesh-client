@@ -83,7 +83,8 @@ export const MESHCOM_BLE_SETTINGS_WAIT_MS = 15 * MS_PER_SECOND;
 export const MESHCORE_TRACE_TIMEOUT_MS = 30 * MS_PER_SECOND;
 /**
  * Wait past the radio's own estimate for a ping's direct try at a node the radio has no route
- * to, before the ping falls back to its planned route (same budget as a zero-hop first try).
+ * to, before the ping falls back to its planned route (same budget as a zero-hop first try), and
+ * for the last try without the last relay of a route that was not answered.
  */
 export const MESHCORE_TRACE_PING_DIRECT_FIRST_EXTRA_MS = 8 * MS_PER_SECOND;
 /**
@@ -454,8 +455,8 @@ export const MESHTASTIC_GET_METADATA_AFTER_CONFIGURE_RETRY_MS = 30 * MS_PER_SECO
 export const MESHTASTIC_BLE_CONFIGURE_TIMEOUT_MS = 120 * MS_PER_SECOND;
 
 /**
- * ModulePanel setModuleConfig + commitEditSettings can hang when the TCP/BLE link drops
- * mid-admin without rejecting the SDK promise — unlock Apply after this budget.
+ * ModulePanel setModuleConfig + commitEditSettings wait for an answer that may not come (a lost
+ * link ends them at once, a silent radio only after the SDK's 60 s) — unlock Apply after this budget.
  */
 export const MESHTASTIC_MODULE_APPLY_TIMEOUT_MS = 45 * MS_PER_SECOND;
 

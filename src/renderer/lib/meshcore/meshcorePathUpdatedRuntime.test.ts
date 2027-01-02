@@ -143,6 +143,38 @@ describe('meshcorePathUpdatedRuntime', () => {
     );
   });
 
+  it.each([
+    { name: 'a route of the radio keeps its own hop count', outPathLen: 0x42, hopCount: 2 },
+    { name: 'without a route the displayed hop count is used', outPathLen: -1, hopCount: 1 },
+  ])('path history after a rebuild: $name', async ({ outPathLen, hopCount }) => {
+    const publicKey = makePubKey(14);
+    const nodeId = pubkeyToNodeId(publicKey);
+    const outPath = new Uint8Array(64);
+    outPath.set([0x57, 0xa1, 0x21, 0xb2]);
+    const contacts = [contact({ publicKey, outPathLen, outPath })];
+
+    await rebuildMeshcoreContactsAfterPathUpdated({
+      conn: {
+        ...noListeners,
+        getContacts: vi.fn().mockResolvedValue(contacts),
+      } as unknown as MeshCoreConnection,
+      // The app keeps the lowest hop count that it ever saw.
+      buildNodesFromContacts: vi
+        .fn()
+        .mockResolvedValue(new Map([[nodeId, { node_id: nodeId, hops_away: 1 } as MeshNode]])),
+      self: null,
+      myNodeId: 1,
+      previousNodes: new Map(),
+      pendingPathUpdateNodeIds: new Set([nodeId]),
+      onContacts: vi.fn(),
+      onNodes: vi.fn(),
+    });
+
+    expect(usePathHistoryStore.getState().records.get(nodeId)).toMatchObject([
+      { pathBytes: [0x57, 0xa1, 0x21, 0xb2], hopCount },
+    ]);
+  });
+
   it('rebuildMeshcoreContactsAfterPathUpdated rebuilds nodes and records pending paths', async () => {
     const publicKey = makePubKey(12);
     const nodeId = pubkeyToNodeId(publicKey);

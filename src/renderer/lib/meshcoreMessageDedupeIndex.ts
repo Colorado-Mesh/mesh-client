@@ -4,6 +4,8 @@ import type { ChatMessage, IdentityId } from './types';
 
 /** identityId → dedupeKey → store message id */
 const dedupeIndex = new Map<IdentityId, Map<string, string>>();
+/** identityId → `channel:MQTT time` → store id of a message whose row has the radio's time. */
+const mqttTimes = new Map<IdentityId, Map<string, string>>();
 
 function bucketFor(identityId: IdentityId): Map<string, string> {
   let bucket = dedupeIndex.get(identityId);
@@ -53,8 +55,34 @@ export function removeMeshcoreDedupeIndexByMessageIds(
   }
 }
 
+export function rememberMeshcoreMqttTime(
+  identityId: IdentityId,
+  channel: number,
+  mqttTime: number,
+  messageId: string,
+): void {
+  let bucket = mqttTimes.get(identityId);
+  if (!bucket) {
+    bucket = new Map();
+    mqttTimes.set(identityId, bucket);
+  }
+  const key = `${channel}:${mqttTime}`;
+  // Of two messages with one time, nobody can tell which one is meant.
+  const id = (bucket.get(key) ?? messageId) === messageId ? messageId : '';
+  setWithMaxSize(bucket, key, id, MAX_MESHCORE_DEDUPE_INDEX_PER_IDENTITY);
+}
+
+export function lookupMeshcoreMessageIdByMqttTime(
+  identityId: IdentityId,
+  channel: number,
+  mqttTime: string,
+): string | undefined {
+  return mqttTimes.get(identityId)?.get(`${channel}:${mqttTime}`);
+}
+
 export function clearMeshcoreDedupeIndex(identityId: IdentityId): void {
   dedupeIndex.delete(identityId);
+  mqttTimes.delete(identityId);
 }
 
 export function meshcoreDedupeIndexSize(identityId: IdentityId): number {
