@@ -499,6 +499,7 @@ import {
   meshcoreTracePingRadioHasNoRoute,
   meshcoreTracePingRadioSaysDirect,
   meshcoreTracePingTriesDirectFirst,
+  meshcoreTraceRouteForShownHops,
   meshcoreTraceRouteWithoutLastRelay,
   meshcoreTraceStoredPathFromOutbound,
   meshcoreTraceZeroHopStoredPath,
@@ -8221,6 +8222,10 @@ export function useMeshcoreRuntime() {
             // radio-direct outPathLen also forces 0; multi-hop only when route bytes exist.
             const pingRouteBytes =
               storedPath ?? (contactSnap.radioContactFound ? new Uint8Array() : undefined);
+            const shownHopsAway = resolveMeshcoreAdminHopsAway(
+              pingNode,
+              meshcoreTracePingRadioHasNoRoute(radioContactPathLen) ? undefined : pingRouteBytes,
+            );
             hopsAway = resolveMeshcorePingHopsAway({
               node: pingNode,
               routeBytes: pingRouteBytes,
@@ -8499,7 +8504,7 @@ export function useMeshcoreRuntime() {
             const uiSaysMultiHop = tracePlan.uiSaysMultiHop;
             const radioSaysMultiHop = tracePlan.radioSaysMultiHop;
             synthHashSizeBytes = tracePlan.hashSizeBytes;
-            const pathResolved = resolveMeshcoreTraceOutPathSeed({
+            const routeSeed = {
               tracePlan,
               pubKey,
               hopsAway,
@@ -8509,7 +8514,8 @@ export function useMeshcoreRuntime() {
               pathByNodeId: outPathMapRef.current,
               hashSizeBytes: synthHashSizeBytes,
               inboundRfOutbound,
-            });
+            };
+            const pathResolved = resolveMeshcoreTraceOutPathSeed(routeSeed);
             const outPath = pathResolved.outPath;
             console.debug(
               `[useMeshcoreRuntime] traceRoute pathSeed node=0x${nodeId.toString(16)} hops=${String(hopsAway ?? 'n/a')} radioLen=${String(radioContactPathLen)} outPathLen=${outPath.length} autoReturn=${pathResolved.autoReturn ? 1 : 0}`,
@@ -8657,42 +8663,68 @@ export function useMeshcoreRuntime() {
                   synthHashSizeBytes,
                   tryDirectFirst,
                 );
-                if (!directRetryEligible && !shorterRoute) throw firstTraceError;
-                if (isCancelled() || isTraceAborted()) return markCancelled();
-                if (shorterRoute) {
-                  // The known route failed. What comes next has its own outcome.
-                  if (tracePathHash) {
-                    usePathHistoryStore.getState().recordOutcome(nodeId, tracePathHash, false);
+                // A radio that confirmed no send so far only makes the ping longer.
+                const routeForShownHops = () =>
+                  transmittedAnyAttempt
+                    ? meshcoreTraceRouteForShownHops(
+                        routeSeed,
+                        pathResolved,
+                        shorterRoute,
+                        shownHopsAway,
+                      )
+                    : undefined;
+                let retryRoute = shorterRoute ?? routeForShownHops();
+                if (!directRetryEligible && !retryRoute) throw firstTraceError;
+                while (!result) {
+                  if (isCancelled() || isTraceAborted()) return markCancelled();
+                  if (retryRoute) {
+                    // The route before this one failed. What comes next has its own outcome.
+                    if (tracePathHash) {
+                      usePathHistoryStore.getState().recordOutcome(nodeId, tracePathHash, false);
+                    }
+                    tracedRoute = retryRoute;
+                    tracePathHash =
+                      retryRoute.storedPath && computePathHash(Array.from(retryRoute.storedPath));
                   }
-                  tracedRoute = shorterRoute;
-                  tracePathHash =
-                    shorterRoute.storedPath && computePathHash(Array.from(shorterRoute.storedPath));
-                }
-                tracePathInUse = shorterRoute?.outPath ?? new Uint8Array(pubKey);
-                // The full key goes out as one 8-byte entry, the longest firmware matches.
-                traceWire = meshcoreTraceWirePath(tracePathInUse, {
-                  ...traceWireOpts,
-                  roundTrip: tracedRoute.autoReturn,
-                });
-                const retryTrace = startMeshcoreTracePathMultiplexed(
-                  conn,
-                  traceWire.path,
-                  shorterRoute
-                    ? MESHCORE_TRACE_PING_DIRECT_FIRST_EXTRA_MS
-                    : MESHCORE_TRACE_TIMEOUT_MS,
-                  repeaterRemoteRpcRef.current,
-                  traceWire.flags,
-                  markTraceTransmitted,
-                );
-                try {
-                  result = await awaitCancellableTrace(
-                    retryTrace,
-                    MESHCORE_TRACE_PING_TOTAL_TIMEOUT_MS,
-                    'meshcoreTracePingDirectRetry',
+                  tracePathInUse = retryRoute?.outPath ?? new Uint8Array(pubKey);
+                  // The full key goes out as one 8-byte entry, the longest firmware matches.
+                  traceWire = meshcoreTraceWirePath(tracePathInUse, {
+                    ...traceWireOpts,
+                    roundTrip: tracedRoute.autoReturn,
+                  });
+                  const retryTrace = startMeshcoreTracePathMultiplexed(
+                    conn,
+                    traceWire.path,
+                    retryRoute
+                      ? MESHCORE_TRACE_PING_DIRECT_FIRST_EXTRA_MS
+                      : MESHCORE_TRACE_TIMEOUT_MS,
+                    repeaterRemoteRpcRef.current,
+                    traceWire.flags,
+                    markTraceTransmitted,
                   );
-                } catch (retryErr: unknown) {
-                  retryTrace.cancel('direct retry timed out');
-                  throw retryErr;
+                  try {
+                    result = await awaitCancellableTrace(
+                      retryTrace,
+                      MESHCORE_TRACE_PING_TOTAL_TIMEOUT_MS,
+                      'meshcoreTracePingDirectRetry',
+                    );
+                  } catch (retryErr: unknown) {
+                    retryTrace.cancel('direct retry timed out');
+                    const lastRoute = retryRoute === shorterRoute ? routeForShownHops() : undefined;
+                    if (
+                      !lastRoute ||
+                      meshcoreTraceCancelledForCliPreempt(retryErr) ||
+                      meshcoreCliReplyHoldActive()
+                    ) {
+                      throw retryErr;
+                    }
+                    try {
+                      await retryTrace.promise;
+                    } catch (e: unknown) {
+                      console.debug('[renderer/runtime/useMeshcoreRuntime] catch:', e);
+                    }
+                    retryRoute = lastRoute;
+                  }
                 }
               }
             }

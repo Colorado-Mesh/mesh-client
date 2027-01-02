@@ -20,6 +20,11 @@ import { mergeAppSetting } from '../lib/appSettingsStorage';
 import type { MeshcoreContactDbRow } from '../lib/meshcore/meshcoreHookTypes';
 import { clearMeshcorePubKeyRegistry } from '../lib/meshcore/meshcorePubKeyRegistry';
 import {
+  beginMeshcoreCliReplyHold,
+  endMeshcoreCliReplyHold,
+} from '../lib/meshcoreRepeaterRpcInFlight';
+import { MESHCORE_CLI_PREEMPT_TRACE_REASON } from '../lib/meshcoreRepeaterTracePath';
+import {
   meshcoreTraceSimChain,
   simulateMeshcoreTrace,
 } from '../lib/meshcoreTraceFirmwareSimTestHelpers';
@@ -627,12 +632,18 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     vi.useRealTimers();
   });
 
+  /** The radio confirms the trace that was started with these arguments. */
+  function confirmSend(args: unknown[]) {
+    (args[5] as () => void)();
+  }
+
   /** Answer each trace the way a mesh of these nodes would, or never if it cannot return. */
   function answerTracesLikeFirmware(relays: RadioRouteScenario['relays']) {
     const mesh = meshcoreTraceSimChain(relays, FAR);
     startMeshcoreTracePathMultiplexedMock.mockImplementation((...args: unknown[]) => {
       const path = args[1] as Uint8Array;
       const flags = (args[4] as number | undefined) ?? 0;
+      confirmSend(args);
       const sim = simulateMeshcoreTrace(mesh, path, flags);
       if (!sim.returned) return Promise.reject(new Error('timeout'));
       return Promise.resolve({
@@ -891,6 +902,7 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     startMeshcoreTracePathMultiplexedMock.mockImplementation((...args: unknown[]) => {
       const path = args[1] as Uint8Array;
       const flags = (args[4] as number | undefined) ?? 0;
+      confirmSend(args);
       const sim = simulateMeshcoreTrace(mesh, path, flags);
       if (!sim.returned) return Promise.reject(new Error('timeout'));
       return Promise.resolve({
@@ -1222,6 +1234,22 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     expect(known).toMatchObject({ pathBytes: HELD_2_BYTE.stored, successCount: 0 });
   });
 
+  /** An advert comes in over these relays: flood route, 2-byte hashes, the last relay first. */
+  async function hearFarOver(
+    result: Awaited<ReturnType<typeof connectConfiguredRuntime>>,
+    relays: RadioRouteScenario['relays'],
+  ) {
+    const path = relays.toReversed().flatMap(({ pubKey }) => Array.from(pubKey.subarray(0, 2)));
+    const head = [(4 << 2) | 1, 0x40 | relays.length, ...path, ...FAR.pubKey];
+    const raw = Uint8Array.from([...head, ...new Uint8Array(68), 0x02]);
+    act(() => {
+      radioLink.emit?.(136, { lastSnr: 5, lastRssi: -60, raw });
+    });
+    await waitFor(() => {
+      expect(result.current.rawPackets.some((p) => p.fromNodeId === FAR_NODE_ID)).toBe(true);
+    });
+  }
+
   it.each([null, 0, 1])(
     'a path just heard from the repeater wins over an older route, %s hops saved',
     async (hops) => {
@@ -1231,17 +1259,7 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
       getContactsMock.mockResolvedValue([routeResetContact([])]);
       answerTracesLikeFirmware([NEAR]);
       const result = await connectConfiguredRuntime();
-      // An advert that came in over the near relay alone: flood route, one 2-byte hash.
-      const advert = new Uint8Array(2 + 2 + 32 + 4 + 64 + 1);
-      advert.set([(4 << 2) | 1, 0x41, 0x57, 0xa1]);
-      advert.set(FAR.pubKey, 4);
-      advert[104] = 0x02;
-      act(() => {
-        radioLink.emit?.(136, { lastSnr: 5, lastRssi: -60, raw: advert });
-      });
-      await waitFor(() => {
-        expect(result.current.rawPackets.some((p) => p.fromNodeId === FAR_NODE_ID)).toBe(true);
-      });
+      await hearFarOver(result, [NEAR]);
 
       vi.useFakeTimers();
       const ok = await pingFar(result);
@@ -1490,6 +1508,322 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
       ONE_RELAY_SCENARIOS[1].wirePath,
     ]);
     expect(ok).toBe(false);
+  });
+
+  const DIRECT_LEN = [0x00, 0x40, 0x80];
+  const RELAY_HASHES = [1, 2, 3].map((size) => ({
+    near: Array.from(NEAR.pubKey.subarray(0, size)),
+    mid: Array.from(MID.pubKey.subarray(0, size)),
+    gone: [0x65, 0xe6, 0x16].slice(0, size),
+  }));
+  /** How a route over these relays goes out: there and back, 3-byte hashes as their first 2. */
+  function wireOver(hashSize: number, ...relays: number[][]): number[] {
+    const dest = Array.from(FAR.pubKey.subarray(0, hashSize));
+    return [...relays, dest, ...relays.toReversed()].flatMap((hash) => hash.slice(0, 2));
+  }
+
+  function routedContact(outPathLenByte: number, route: number[]) {
+    return makeRoutedRadioContact({
+      pubKey: FAR.pubKey,
+      advName: 'DEN-FAR-RC',
+      outPathLenByte,
+      route,
+      staleTail: [0x99],
+    });
+  }
+
+  /** The app knows `relay` as a direct repeater and shows `hops` for the far one. */
+  async function connectBesideRelay(opts: {
+    hashSize: number;
+    hops: number;
+    atConnect: ReturnType<typeof makeRoutedRadioContact>;
+    beforePing?: ReturnType<typeof makeRoutedRadioContact>;
+    relay?: typeof NEAR;
+  }) {
+    const relay = opts.relay ?? NEAR;
+    mergeAppSetting('meshcorePathHashMode', opts.hashSize - 1, 'ping test');
+    const rows = [
+      makeRepeaterContactRow({
+        nodeId: pubkeyToNodeId(relay.pubKey),
+        pubKeyHex: keyHex(relay.pubKey),
+        hopsAway: 0,
+        advName: 'DEN-DIRECT-RC',
+      }),
+      makeRepeaterContactRow({
+        nodeId: FAR_NODE_ID,
+        pubKeyHex: keyHex(FAR.pubKey),
+        hopsAway: opts.hops,
+        advName: 'DEN-FAR-RC',
+      }),
+    ];
+    vi.mocked(window.electronAPI.db.getMeshcoreIdentityHydration).mockResolvedValue({
+      contacts: rows,
+      nodes: [],
+      hopHistory: [],
+      messages: [],
+    });
+    const direct = makeRoutedRadioContact({
+      pubKey: relay.pubKey,
+      advName: 'DEN-DIRECT-RC',
+      outPathLenByte: DIRECT_LEN[opts.hashSize - 1],
+      route: [],
+    });
+    getContactsMock.mockResolvedValue([direct, opts.atConnect]);
+    const result = await connectConfiguredRuntime();
+    expect(result.current.nodes.get(FAR_NODE_ID)?.hops_away).toBe(opts.hops);
+    getContactsMock.mockResolvedValue([direct, opts.beforePing ?? opts.atConnect]);
+    return result;
+  }
+
+  // The contact's path buffer holds one relay hash and the app shows two hops. Either that count is
+  // too high, or the first relay of the route is missing. A 2-byte hash gets into the buffer after
+  // the app has connected here: at connect the app would show one hop for it.
+  it.each([
+    { hashSize: 2, truth: 'that relay', relays: [MID] },
+    { hashSize: 2, truth: 'a direct repeater and that relay', relays: [NEAR, MID] },
+    { hashSize: 3, truth: 'that relay', relays: [MID] },
+    { hashSize: 3, truth: 'a direct repeater and that relay', relays: [NEAR, MID] },
+  ])(
+    'one known $hashSize-byte relay hash and two shown hops: the route is $truth',
+    async ({ hashSize, relays }) => {
+      const { near, mid } = RELAY_HASHES[hashSize - 1];
+      answerTracesLikeFirmware(relays);
+      const result = await connectBesideRelay({
+        hashSize,
+        hops: 2,
+        atConnect: routeResetContact(hashSize === 2 ? [] : mid),
+        beforePing: routeResetContact(mid),
+      });
+
+      vi.useFakeTimers();
+      const ok = await pingFar(result);
+
+      const calls = [
+        { path: [0x07, 0xc3], wait: 8_000 },
+        { path: FULL_KEY_ENTRY, wait: 8_000 },
+        { path: wireOver(hashSize, mid), wait: 30_000 },
+        { path: wireOver(hashSize, near, mid), wait: 8_000 },
+      ].slice(0, 2 + relays.length);
+      expect(sentWirePaths()).toEqual(calls.map(({ path }) => path));
+      expect(startMeshcoreTracePathMultiplexedMock.mock.calls.map((call) => call[2])).toEqual(
+        calls.map(({ wait }) => wait),
+      );
+      expect(ok).toBe(true);
+      expect(result.current.nodes.get(FAR_NODE_ID)?.hops_away).toBe(relays.length);
+      expect(usePathHistoryStore.getState().records.get(FAR_NODE_ID)).toMatchObject([
+        { pathBytes: relays.length === 1 ? mid : [...near, ...mid], successCount: 1 },
+      ]);
+    },
+  );
+
+  it.each([1, 2, 3])(
+    'a dead route over two relays is followed by a direct repeater when one hop is shown: %s-byte hashes',
+    async (hashSize) => {
+      const { near, mid, gone } = RELAY_HASHES[hashSize - 1];
+      answerTracesLikeFirmware([NEAR]);
+      const result = await connectBesideRelay({
+        hashSize,
+        hops: 1,
+        atConnect: routedContact(DIRECT_LEN[hashSize - 1] | 2, [...mid, ...gone]),
+      });
+
+      vi.useFakeTimers();
+      const ok = await pingFar(result);
+
+      expect(sentWirePaths()).toEqual([
+        wireOver(hashSize, mid, gone),
+        wireOver(hashSize, mid),
+        wireOver(hashSize, near),
+      ]);
+      expect(ok).toBe(true);
+      expect(result.current.nodes.get(FAR_NODE_ID)?.hops_away).toBe(1);
+    },
+  );
+
+  it('a dead route is followed by the path just heard from the repeater', async () => {
+    const { near, mid, gone } = RELAY_HASHES[1];
+    useHashSize(2);
+    savedHops(1);
+    getContactsMock.mockResolvedValue([routedContact(0x42, [...mid, ...gone])]);
+    answerTracesLikeFirmware([NEAR]);
+    const result = await connectConfiguredRuntime();
+    await hearFarOver(result, [NEAR]);
+
+    vi.useFakeTimers();
+    const ok = await pingFar(result);
+
+    expect(sentWirePaths()).toEqual([wireOver(2, mid, gone), wireOver(2, mid), wireOver(2, near)]);
+    expect(ok).toBe(true);
+  });
+
+  it('the path just heard from the repeater is not sent again when it is the dead route', async () => {
+    const { near, mid } = RELAY_HASHES[1];
+    useHashSize(2);
+    savedHops(1);
+    getContactsMock.mockResolvedValue([routedContact(0x42, [...near, ...mid])]);
+    answerTracesLikeFirmware([]);
+    const result = await connectConfiguredRuntime();
+    await hearFarOver(result, [NEAR, MID]);
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths()).toEqual([wireOver(2, near, mid), wireOver(2, near)]);
+  });
+
+  // The radio got the route while the app was connected, and the app was not told.
+  it('a dead 3-byte route that the app does not show is followed by a guess', async () => {
+    const { near, mid } = RELAY_HASHES[2];
+    answerTracesLikeFirmware([NEAR, MID]);
+    const result = await connectBesideRelay({
+      hashSize: 3,
+      hops: 0,
+      atConnect: routeResetContact([]),
+      beforePing: routedContact(0x81, mid),
+    });
+
+    vi.useFakeTimers();
+    const ok = await pingFar(result);
+
+    expect(sentWirePaths()).toEqual([wireOver(3, mid), FULL_KEY_ENTRY, wireOver(3, near, mid)]);
+    expect(ok).toBe(true);
+  });
+
+  it('a route that fits the shown hops is not followed by a guess', async () => {
+    const { mid } = RELAY_HASHES[1];
+    answerTracesLikeFirmware([NEAR]);
+    const result = await connectBesideRelay({
+      hashSize: 2,
+      hops: 1,
+      atConnect: routedContact(0x41, mid),
+    });
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths()).toEqual([wireOver(2, mid), FULL_KEY_ENTRY]);
+  });
+
+  it('a direct repeater that stops answering gets its full-key retry and no guess', async () => {
+    answerTracesIn(IN_RANGE);
+    const result = await connectBesideRelay({
+      hashSize: 2,
+      hops: 0,
+      atConnect: routedContact(0x40, []),
+    });
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(true);
+
+    startMeshcoreTracePathMultiplexedMock.mockReset();
+    answerTracesLikeFirmware([NEAR]);
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths()).toEqual([[0x07, 0xc3], FULL_KEY_ENTRY]);
+  });
+
+  it('a route that already failed is not guessed again', async () => {
+    const { near, mid } = RELAY_HASHES[1];
+    answerTracesLikeFirmware([MID]);
+    const result = await connectBesideRelay({
+      hashSize: 2,
+      hops: 1,
+      atConnect: routedContact(0x42, [...near, ...mid]),
+    });
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths()).toEqual([wireOver(2, near, mid), wireOver(2, near)]);
+  });
+
+  /** One relay hash is left in the buffer, and the repeater cannot be reached. */
+  const connectToUnreachable = ({ hops = 2, relay = NEAR } = {}) =>
+    connectBesideRelay({
+      hashSize: 3,
+      hops,
+      atConnect: routeResetContact(hops === 2 ? RELAY_HASHES[2].mid : []),
+      beforePing: routeResetContact(RELAY_HASHES[2].mid),
+      relay,
+    });
+  const KNOWN_ROUTE_TRIES = [[0x07, 0xc3], FULL_KEY_ENTRY, wireOver(3, RELAY_HASHES[2].mid)];
+
+  it('a guess that is not answered is the last try', async () => {
+    answerTracesLikeFirmware([NEAR]);
+    const result = await connectToUnreachable();
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    const { near, mid } = RELAY_HASHES[2];
+    expect(sentWirePaths()).toEqual([...KNOWN_ROUTE_TRIES, wireOver(3, near, mid)]);
+  });
+
+  it.each([0, 3])('no route is guessed for %s shown hops', async (hops) => {
+    answerTracesLikeFirmware([NEAR]);
+    const result = await connectToUnreachable({ hops });
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths()).toEqual(KNOWN_ROUTE_TRIES);
+  });
+
+  it('the relay of the known route is not put in front of itself', async () => {
+    answerTracesLikeFirmware([NEAR]);
+    const result = await connectToUnreachable({ relay: MID });
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths()).toEqual(KNOWN_ROUTE_TRIES);
+  });
+
+  it('nothing is guessed when the radio never confirmed a send', async () => {
+    startMeshcoreTracePathMultiplexedMock.mockRejectedValue(new Error('timeout'));
+    const result = await connectToUnreachable();
+
+    vi.useFakeTimers();
+    expect(await pingFar(result)).toBe(false);
+
+    expect(sentWirePaths()).toEqual(KNOWN_ROUTE_TRIES);
+  });
+
+  it.each([
+    { name: 'the console takes over', end: 'threw' },
+    { name: 'the console waits for an answer', end: 'lost' },
+    { name: 'the user stops the ping', end: 'cancelled' },
+  ])('a ping ends with its second route when $name', async ({ end }) => {
+    const { mid, gone } = RELAY_HASHES[1];
+    const stop = new AbortController();
+    const result = await connectBesideRelay({
+      hashSize: 2,
+      hops: 1,
+      atConnect: routedContact(0x42, [...mid, ...gone]),
+    });
+    startMeshcoreTracePathMultiplexedMock.mockImplementation((...args: unknown[]) => {
+      confirmSend(args);
+      if (sentWirePaths().length < 2) return Promise.reject(new Error('timeout'));
+      if (end === 'cancelled') stop.abort();
+      if (end === 'lost') beginMeshcoreCliReplyHold();
+      return Promise.reject(
+        new Error(end === 'threw' ? MESHCORE_CLI_PREEMPT_TRACE_REASON : 'cancelled'),
+      );
+    });
+
+    vi.useFakeTimers();
+    let ended: unknown;
+    await act(async () => {
+      const ping = result.current.traceRouteOutcome(FAR_NODE_ID, stop.signal).then(
+        ({ outcome }) => outcome,
+        () => 'threw',
+      );
+      await vi.advanceTimersByTimeAsync(ONE_HOP_FULL_PRIME_MS);
+      ended = await ping;
+    });
+
+    if (end === 'lost') endMeshcoreCliReplyHold();
+    expect(sentWirePaths()).toHaveLength(2);
+    expect(ended).toBe(end);
   });
 
   it('the full-key retry to a repeater the radio lists as direct keeps its long wait', async () => {

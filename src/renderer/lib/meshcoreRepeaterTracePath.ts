@@ -457,6 +457,35 @@ export function meshcoreTraceRouteWithoutLastRelay(
   };
 }
 
+/**
+ * What a ping tries last when a known route is not answered, and the app shows another hop count
+ * than that route has: the route may be old, or its first relay is missing. This is the route the
+ * ping takes to a node at `shownHopsAway` when it knows none, over a path just heard from the node
+ * or over a direct repeater.
+ */
+export function meshcoreTraceRouteForShownHops(
+  seed: Parameters<typeof resolveMeshcoreTraceOutPathSeed>[0],
+  knownRoute: MeshcoreResolvedTraceOutPath,
+  shorterRoute: MeshcoreResolvedTraceOutPath | undefined,
+  shownHopsAway: number,
+): MeshcoreResolvedTraceOutPath | undefined {
+  if (!knownRoute.autoReturn || shownHopsAway === seed.hopsAway) return undefined;
+  const route = resolveMeshcoreTraceOutPathSeed({
+    ...seed,
+    tracePlan: { ...seed.tracePlan, pathTooShort: true },
+    hopsAway: shownHopsAway,
+  });
+  if (!route.composed) return undefined;
+  const relays = route.outboundPath;
+  const size = seed.tracePlan.hashSizeBytes;
+  // The direct repeater can be the relay of the known route itself.
+  const sameRelayTwice = relays.subarray(0, size).every((byte, i) => byte === relays[size + i]);
+  const failed = [knownRoute, shorterRoute].some(
+    (tried) => tried?.outboundPath.toString() === relays.toString(),
+  );
+  return sameRelayTwice || failed ? undefined : route;
+}
+
 /** True when a multiplex cancel was caused by 0-hop CLI preempt (must not direct-retry). */
 export function meshcoreTraceCancelledForCliPreempt(error: unknown): boolean {
   const msg = error instanceof Error ? error.message : String(error);
