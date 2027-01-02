@@ -42,7 +42,11 @@ import {
   listAnyInAppSerialHolders,
   resetSerialClaimStateForTests,
 } from '../lib/serialPortClaim';
-import { LAST_SERIAL_PORT_KEY, persistSerialPortIdentity } from '../lib/serialPortSignature';
+import {
+  LAST_SERIAL_PORT_KEY,
+  persistSerialPortIdentity,
+  saveLastSerialPortSignature,
+} from '../lib/serialPortSignature';
 import { getMeshcomSession } from '../lib/sessions/meshcomSession';
 import { getMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import { getMeshtasticSession } from '../lib/sessions/meshtasticSession';
@@ -244,8 +248,10 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
   }
 
   /** As useProtocolRfAutoConnect does it. Nobody has chosen the radio for this protocol now. */
-  function atAppStart(protocol: Protocol) {
-    const savedPortId = localStorage.getItem(LAST_SERIAL_PORT_KEY);
+  function atAppStart(
+    protocol: Protocol,
+    savedPortId = localStorage.getItem(LAST_SERIAL_PORT_KEY),
+  ) {
     return start(async () => {
       const attempt = beginProtocolSerialRfAutoConnectAttempt(protocol);
       try {
@@ -1195,6 +1201,21 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
 
       await expectClickOpensRadioOfSecond();
     });
+
+    it(`what an older version saved for all protocols stays when ${first} gave up on a board that MeshCom has too`, async () => {
+      saveLastSerialPortSignature(radio1.asPort(), 'meshcom');
+      await atAppStart(first);
+      await advance(300);
+      granted.delete(radio1);
+      pullCable(radio1);
+      await runUntil(() => app.current[first].state.serialNeedsReselect === true, 6_000);
+
+      const row = await automatic(second, 'a port that an older version saved');
+      await runUntil(() => row() !== 'pending');
+
+      expect(row()).toBe('connected');
+      expect(getSerialOpenHold(second)).toBe(radio2);
+    });
   });
 
   it.each([
@@ -1688,6 +1709,31 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
 
         expect(app.current[protocol].state.status).toBe('configured');
         expect(getSerialOpenHold(protocol)).toBe(radio1);
+      },
+    );
+
+    it.each([
+      ['meshtastic', 'meshcore'],
+      ['meshcore', 'meshtastic'],
+      ['meshtastic', 'meshcom'],
+      ['meshcore', 'meshcom'],
+    ] as const)(
+      '%s, which the app gave up on, does not open the one of %s after a restart',
+      async (gone, other) => {
+        await connectTo(gone, radio1);
+        await connectTo(other, radio2);
+        granted.delete(radio1);
+        pullCable(radio1);
+        await runUntil(() => app.current[gone].state.serialNeedsReselect === true, 6_000);
+        await disconnect(other);
+        await advance(3_000);
+        resetSerialClaimStateForTests();
+
+        const connect = await atAppStart(gone, radio1.name);
+        await runUntil(() => connect() !== 'pending');
+
+        expect(connect()).toContain('failed');
+        expect(radio2.state).toBe('closed');
       },
     );
   });

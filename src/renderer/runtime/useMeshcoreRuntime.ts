@@ -731,7 +731,11 @@ import {
   SERIAL_STALE_THRESHOLD_MS,
   SERIAL_WATCHDOG_INTERVAL_MS,
 } from '../lib/serialPortRecovery';
-import { isSerialPortTakenError, LAST_SERIAL_PORT_KEY } from '../lib/serialPortSignature';
+import {
+  forgetAmbiguousSerialPortSignature,
+  isSerialPortTakenError,
+  LAST_SERIAL_PORT_KEY,
+} from '../lib/serialPortSignature';
 import { registerMeshcoreSession } from '../lib/sessions/meshcoreSession';
 import { afterStartupDbPrune } from '../lib/startupDbPrune';
 import { getStoredMeshProtocol } from '../lib/storedMeshProtocol';
@@ -5497,6 +5501,7 @@ export function useMeshcoreRuntime() {
           if (gaveUpOnChosen('meshcore', exhaustedSerialPort)) {
             await escalateSerialReconnectExhaustion(exhaustedSerialPort, { forgetPort: false });
           }
+          forgetAmbiguousSerialPortSignature('meshcore');
           serialRediscoveryStopRef.current?.();
           serialRediscoveryStopRef.current = startSerialRediscovery({
             signature: captured.signature,

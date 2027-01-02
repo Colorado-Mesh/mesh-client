@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   areDifferentDevices,
+  forgetAmbiguousSerialPortSignature,
   getPortSignature,
   isAmbiguousSerialPortMatchError,
   isSerialNoMatchError,
@@ -149,6 +150,19 @@ describe('serialPortSignature', () => {
 
     it('is the one of an older version, which saved one for all protocols', () => {
       expect(selectGrantedSerialPort([own, lastOfAll], null, null, 'meshcore')).toBe(lastOfAll);
+    });
+
+    it('is forgotten on giving up only if it can also be the one of another protocol', () => {
+      const isSaved = (protocol: string) =>
+        localStorage.getItem(`${LAST_SERIAL_PORT_SIGNATURE_KEY}:${protocol}`) !== null;
+      saveLastSerialPortSignature(lastOfAll, 'meshcore');
+      saveLastSerialPortSignature(own, 'meshcom');
+      forgetAmbiguousSerialPortSignature('meshcore');
+      expect(isSaved('meshcore')).toBe(true);
+
+      saveLastSerialPortSignature(own, 'meshcore');
+      forgetAmbiguousSerialPortSignature('meshcore');
+      expect([isSaved('meshcore'), isSaved('meshcom')]).toEqual([false, true]);
     });
   });
 
