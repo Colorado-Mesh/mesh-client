@@ -22,9 +22,15 @@ import { UsbRadio } from '../lib/usbRadioTestHelpers';
 import { useMeshtasticRuntime } from '../runtime/useMeshtasticRuntime';
 import { useMessageStore } from '../stores/messageStore';
 
-const { Mesh, Portnums } = Protobuf;
+const { Channel, Mesh, Portnums } = Protobuf;
 const RADIO = 0x1000000a;
 const CONTACT = 0x10000011;
+/** MQTT takes its messages too. */
+const CHANNEL = {
+  index: 0,
+  role: Channel.Channel_Role.PRIMARY,
+  settings: { name: 'LongFast', psk: new Uint8Array(16).fill(7), uplinkEnabled: true },
+};
 
 /** The parts of what the app writes that the radio reads. */
 interface ToRadio {
@@ -157,6 +163,7 @@ class SimulatedRadio {
         }, 50);
         return;
       }
+      this.write({ case: 'channel', value: CHANNEL });
       this.write({ case: 'configCompleteId', value: payloadVariant.value });
     }
     if (payloadVariant.case !== 'packet') return;
@@ -404,6 +411,36 @@ describe('useMeshtasticRuntime when the link closes', () => {
     expect(failure).not.toHaveBeenCalled();
     expect(unhandled).not.toHaveBeenCalled();
   });
+
+  // The setup call of the library still waits for most of the first minute of a link.
+  it.each([
+    { link: 'tcp', afterMs: 3_000 },
+    { link: 'tcp', afterMs: 75_000 },
+    { link: 'ble', afterMs: 3_000 },
+    { link: 'serial', afterMs: 3_000 },
+  ] as const)(
+    'sends the first text over MQTT after the user disconnects $link, $afterMs ms after the connect',
+    async ({ link, afterMs }) => {
+      const { mqtt } = window.electronAPI;
+      await connect(link);
+      act(() => {
+        vi.mocked(mqtt.onStatus).mock.lastCall?.[0]({
+          status: 'connected',
+          protocol: 'meshtastic',
+        });
+      });
+      await advance(afterMs);
+      vi.mocked(mqtt.publish).mockClear();
+
+      void app.current.disconnect();
+      await advance(1_000);
+      expect(app.current.state.status).toBe('disconnected');
+      await send('one');
+      await advance(1_000);
+
+      expect(vi.mocked(mqtt.publish).mock.calls.map(([{ text }]) => text)).toEqual(['one']);
+    },
+  );
 
   describe('again, after an automatic reconnect', () => {
     /** Loses the link. Returns how many seconds later the app opens the next one. */

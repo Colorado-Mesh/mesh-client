@@ -3497,6 +3497,9 @@ export function useMeshtasticRuntime() {
     // The link was lost, and a reconnect has opened the radio again since.
     if (deviceRef.current) return;
     bleConnectInProgressRef.current = false;
+    // A disconnect by the user shows it itself, after it has let go of the identity. Node number 0
+    // before that keeps MQTT from taking over the identity, and the first text is refused.
+    if (meshtasticExplicitDisconnectRef.current) return;
     setState((s) => ({ ...s, status: 'disconnected', myNodeNum: 0, connectionType: null }));
   }, []);
 
