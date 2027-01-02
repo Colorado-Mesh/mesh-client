@@ -308,7 +308,6 @@ import { useRelayCoverageStore } from '../lib/relayCoverage/relayCoverageStore';
 import { enrichMeshtasticReplyPreviews, resolveMeshtasticWireReplyId } from '../lib/replyPreview';
 import { rfConnectionTransportOpts } from '../lib/rfConnectionTypes';
 import { createRfReconnectController } from '../lib/rfReconnectController';
-import { rfMaxReconnectAttemptsForTransport } from '../lib/rfReconnectShared';
 import { shouldPreferStaticOverDeviceGps } from '../lib/savedLocations';
 import { isSerialPostWakeUntrusted, noteSerialDeliveryFailure } from '../lib/serialDeliveryHealth';
 import {
@@ -784,6 +783,8 @@ export function useMeshtasticRuntime() {
   const [postConfigureSilence] = useState(createMeshtasticPostConfigureSilenceTracker);
   const watchdogRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const reconnectAttemptRef = useRef<number>(0);
+  /** Attempts of this reconnect before the radio last finished its setup. */
+  const earlierReconnectAttemptsRef = useRef<number>(0);
   const connectionParamsRef = useRef<{
     type: ConnectionType;
     httpAddress?: string;
@@ -2644,6 +2645,13 @@ export function useMeshtasticRuntime() {
       virtualNodeIdRef,
       touchLastData,
       postConfigureSilence,
+      // A radio that finishes its setup gets all attempts again. The waits still grow until a link
+      // has held for about a minute: only then does the attempt that opened it end, because
+      // configure() waits 60 s.
+      onSetupFinished: () => {
+        earlierReconnectAttemptsRef.current += reconnectAttemptRef.current;
+        reconnectAttemptRef.current = 0;
+      },
       applyOwnNodeBatteryFromDeviceMetrics,
       getNodeName,
       updateNodes,
@@ -2755,18 +2763,6 @@ export function useMeshtasticRuntime() {
   // ─── Connection lost handler ──────────────────────────────────
   const nobleYieldReconnectNudgeRef = useRef(false);
 
-  /**
-   * Call when a link is lost. A radio that had finished its setup is never given up for it. The
-   * count still grows, and with it the wait, until a link has held for about a minute: the attempt
-   * that opened it then ends (its configure() waits 60 s) and sets the count to 0.
-   */
-  const keepLastAttemptAfterSetup = (): void => {
-    if (!deviceConfiguredRef.current) return;
-    const maxAttempts = rfMaxReconnectAttemptsForTransport(connectionParamsRef.current?.type);
-    reconnectAttemptRef.current = Math.min(reconnectAttemptRef.current, maxAttempts - 1);
-    deviceConfiguredRef.current = false;
-  };
-
   const handleConnectionLost = useCallback(() => {
     if (meshtasticExplicitDisconnectRef.current) {
       console.debug('[useMeshtasticRuntime] skip reconnect (user disconnect)');
@@ -2788,7 +2784,6 @@ export function useMeshtasticRuntime() {
       console.debug('[useMeshtasticRuntime] skip reconnect (BLE budget exhausted)');
       return;
     }
-    keepLastAttemptAfterSetup();
     // Single-owner: while a cycle is active, onLinkLost only dirties — never schedules after
     // await disconnect (MeshCore n7eal TCP parity / #792–#796).
     const wasReconnecting = isReconnectingRef.current;
@@ -2808,6 +2803,7 @@ export function useMeshtasticRuntime() {
         console.warn('mcL1343 [useMeshtasticRuntime] Connection lost — initiating reconnect');
       }
       isReconnectingRef.current = true;
+      earlierReconnectAttemptsRef.current = 0;
     } else if (afterNobleYieldRelease) {
       console.debug(
         '[useMeshtasticRuntime] Noble BLE yield released during reconnect — restarting reconnect cycle',
@@ -2820,6 +2816,7 @@ export function useMeshtasticRuntime() {
 
     void (async () => {
       clearPostCommitRebootRecovery();
+      deviceConfiguredRef.current = false;
       isConfiguringRef.current = false;
       setMeshtasticConfigurePhase(false);
       meshtasticIngestSessionRef.current?.setConfiguring(false);
@@ -2920,6 +2917,7 @@ export function useMeshtasticRuntime() {
           reconnectAttemptRef.current = v;
         },
       },
+      earlierAttempts: () => earlierReconnectAttemptsRef.current,
       deferredReconnect: {
         get: () => meshtasticDeferredReconnectRef.current,
         set: (v) => {
@@ -3029,6 +3027,7 @@ export function useMeshtasticRuntime() {
               }));
               isReconnectingRef.current = true;
               reconnectAttemptRef.current = 0;
+              earlierReconnectAttemptsRef.current = 0;
               // Re-enter through the controller after markExhausted (idle → owner).
               const linkLost = meshtasticRfReconnectRef.current.onLinkLost();
               reconnectGenerationRef.current += 1;
@@ -3111,7 +3110,6 @@ export function useMeshtasticRuntime() {
             'meshtastic',
           ))
         ) {
-          keepLastAttemptAfterSetup();
           await lateTransport.cleanup(transportId);
           throw new Error('RF link lost after reconnect configure');
         }
@@ -3123,7 +3121,7 @@ export function useMeshtasticRuntime() {
         // Success — configure() completed; force UI out of Connecting even if DeviceConfigured
         // status events were missed under dual-radio BLE load.
         console.debug(
-          `[useMeshtasticRuntime] Reconnect succeeded on attempt ${reconnectAttemptRef.current}`,
+          `[useMeshtasticRuntime] Reconnect succeeded on attempt ${meshtasticRfReconnectRef.current.attempt}`,
         );
         if (params.type === 'serial' && connectionParamsRef.current) {
           connectionParamsRef.current.serialPort = getSerialPortFromMeshTransport(device.transport);
@@ -3166,7 +3164,7 @@ export function useMeshtasticRuntime() {
         // the now-abandoned device until something else happens to tear them down.
         cleanupSubscriptions();
         console.warn(
-          `mcL1346 [useMeshtasticRuntime] Reconnect attempt ${reconnectAttemptRef.current} failed:` +
+          `mcL1346 [useMeshtasticRuntime] Reconnect attempt ${meshtasticRfReconnectRef.current.attempt} failed:` +
             ' ' +
             errLikeToLogString(err),
         );

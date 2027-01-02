@@ -171,6 +171,7 @@ export interface MeshtasticRuntimeWireEffectsDeps {
   virtualNodeIdRef: RefObject<number>;
   touchLastData: () => void;
   postConfigureSilence?: MeshtasticPostConfigureSilenceTracker;
+  onSetupFinished?: () => void;
   applyOwnNodeBatteryFromDeviceMetrics: (batteryLevel: number) => void;
   getNodeName: (nodeNum: number) => string;
   updateNodes: (updater: (prev: Map<number, MeshNode>) => Map<number, MeshNode>) => void;
@@ -481,6 +482,7 @@ export function attachMeshtasticRuntimeWireEffects(
       meshtasticIngestSessionRef.current?.setConfiguring(false);
       lastDataReceivedRef.current = Date.now();
       deps.postConfigureSilence?.markConfigured();
+      deps.onSetupFinished?.();
       startWatchdog();
       void refreshOurPositionRef.current().catch((e: unknown) => {
         console.debug(

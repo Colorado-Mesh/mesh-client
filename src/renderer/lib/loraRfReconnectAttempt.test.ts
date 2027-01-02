@@ -216,6 +216,17 @@ describe('runLoraRfReconnectAttempt', () => {
     expect(runOpenAndAttach).not.toHaveBeenCalled();
   });
 
+  it('waits longer after earlier attempts, which no longer count toward the limit', async () => {
+    const attempt = runLoraRfReconnectAttempt(buildDeps({ earlierAttempts: () => 2 }));
+    await vi.advanceTimersByTimeAsync(7_500);
+    expect(setReconnectingUi).toHaveBeenCalledWith(1);
+    expect(runOpenAndAttach).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    await attempt;
+    expect(runOpenAndAttach).toHaveBeenCalledTimes(1);
+  });
+
   it('runs open after backoff and bounds the attempt with raceWithDeadline', async () => {
     await runAttempt();
     expect(setReconnectingUi).toHaveBeenCalledWith(1);

@@ -54,6 +54,7 @@ class SimulatedRadio {
   /** Texts that reached the radio. */
   readonly received: string[] = [];
   private open = false;
+  private readonly usb = new UsbRadio('radio', 0x1001);
   private readonly onData = new Set<(bytes: Uint8Array) => void>();
   private readonly onClosed = new Set<() => void>();
 
@@ -112,10 +113,11 @@ class SimulatedRadio {
       this.onClosed.add(closed);
       return () => this.onClosed.delete(closed);
     });
-    const usb = new UsbRadio('radio', 0x1001);
+    const { usb } = this;
     const openPort = usb.open.bind(usb);
     usb.open = () => {
       this.opens.push(Date.now());
+      if (!this.reachable) return Promise.reject(new DOMException('Failed', 'NetworkError'));
       this.open = true;
       return openPort();
     };
@@ -128,7 +130,7 @@ class SimulatedRadio {
     Object.defineProperty(navigator, 'serial', {
       configurable: true,
       value: {
-        getPorts: () => Promise.resolve([usb]),
+        getPorts: () => Promise.resolve(this.reachable ? [usb] : []),
         requestPort: () => Promise.resolve(usb),
       },
     });
@@ -137,7 +139,12 @@ class SimulatedRadio {
   dropLink(): void {
     if (!this.open) return;
     this.open = false;
+    if (this.usb.state === 'open') this.usb.unplug();
     for (const cb of [...this.onClosed]) cb();
+  }
+
+  announceReboot(): void {
+    this.write({ case: 'rebooted', value: true });
   }
 
   private read(bytes: Uint8Array): void {
@@ -436,28 +443,55 @@ describe('useMeshtasticRuntime when the link closes', () => {
         expect([loss, await loseLink()]).not.toEqual([loss, Infinity]);
         await advance(20_000);
       }
+      const [, warn] = consoleSpies;
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Reconnect attempt 1 failed'));
     });
 
     it.each([
-      ['tcp', 5],
-      ['ble', 8],
+      { link: 'tcp', announced: false, attempts: 5 },
+      { link: 'tcp', announced: true, attempts: 5 },
+      { link: 'ble', announced: false, attempts: 8 },
     ] as const)(
-      'gives up on a radio that no longer finishes its setup (%s)',
-      async (link, attempts) => {
+      'gives the radio all $attempts attempts after its last setup ($link, reboots announced: $announced)',
+      async ({ link, announced, attempts }) => {
         await connect(link);
-        await advance(60_000);
-        await loseLink();
-        await advance(20_000);
-        expect(app.current.state.status).toBe('configured');
+        for (let loss = 1; loss <= 4; loss++) {
+          if (announced) radio.announceReboot();
+          await loseLink();
+          await advance(20_000);
+          expect([loss, app.current.state.status]).toEqual([loss, 'configured']);
+        }
 
         radio.closesDuringSetup = true;
         radio.dropLink();
+        await advance(1_000);
+        expect(app.current.state.reconnectAttempt).toBe(1);
         await advance(20 * 60_000);
 
         expect(app.current.state.status).toBe('disconnected');
-        expect(radio.opens).toHaveLength(1 + attempts);
+        expect(radio.opens).toHaveLength(1 + 4 + attempts);
       },
     );
+
+    it('opens a USB radio soon when its port returns after the last attempt', async () => {
+      await connect('serial');
+      for (let loss = 1; loss <= 3; loss++) {
+        await loseLink();
+        await advance(5_000);
+        expect([loss, app.current.state.status]).toEqual([loss, 'configured']);
+      }
+
+      radio.reachable = false;
+      radio.dropLink();
+      for (let s = 0; s < 600 && !app.current.state.serialNeedsReselect; s++) await advance(1_000);
+      expect(app.current.state.serialNeedsReselect).toBe(true);
+      const opensBefore = radio.opens.length;
+      radio.reachable = true;
+      // The app looks for the port each 5 s, and waits 2 s before it opens it.
+      await advance(8_000);
+
+      expect(radio.opens).toHaveLength(opensBefore + 1);
+    });
   });
 
   describe('over USB, after the computer has slept', () => {
