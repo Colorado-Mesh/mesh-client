@@ -332,10 +332,14 @@ describe('a contact that the user removes', () => {
     });
   }
 
-  /** Writes the contact to the radio from a backup file. */
-  function restoreHill() {
-    const contact = { public_key: bytesToHex(HILL_KEY), type: 2, adv_name: 'Hill' };
-    const file = buildMeshcoreDeviceBackupEnvelope({ contacts: [contact] });
+  /** Writes the contacts to the radio from a backup file. */
+  function restore(...list: RadioContact[]) {
+    const contacts = list.map(({ publicKey, type, advName }) => ({
+      public_key: bytesToHex(publicKey),
+      type,
+      adv_name: advName,
+    }));
+    const file = buildMeshcoreDeviceBackupEnvelope({ contacts });
     return app.current.importDeviceBackup(serializeDeviceBackupEnvelope(file), 'merge');
   }
 
@@ -619,7 +623,7 @@ describe('a contact that the user removes', () => {
         way: 'sent a room post',
         want: () => expect(app.current.sendRoomPost(HILL, 'hello')).rejects.toThrow('log in again'),
       },
-      { way: 'restored from a backup', want: restoreHill },
+      { way: 'restored from a backup', want: () => restore(hill()) },
       {
         way: 'scanned',
         want: () =>
@@ -683,6 +687,27 @@ describe('a contact that the user removes', () => {
         expect(radio.names()).toEqual(['Hill', 'Valley']);
       },
     );
+
+    it.each([
+      { title: '', profile: 'home' },
+      { title: ' while another profile is opened', profile: 'travel' },
+    ])('stays on it when it refuses the restore$title', async ({ profile }) => {
+      const radio = await removeAndHear();
+      radio.nextRemove = () => Promise.reject(new Error('busy'));
+      await remove(VALLEY);
+      vi.spyOn(radio, 'addOrUpdateContact').mockRejectedValueOnce(new Error('refused'));
+
+      await act(async () => {
+        const done = restore(hill(), valley());
+        openProfile(profile);
+        await expect(done).rejects.toThrow('refused');
+      });
+      openProfile('home');
+      await refresh();
+
+      expect(radio.names()).toEqual(['Hill', 'Valley']);
+      expect(shown()).toEqual(['Hill', 'Valley']);
+    });
 
     it('is removed from it when only its star is taken away', async () => {
       const radio = await removeAndHear();

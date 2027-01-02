@@ -11699,6 +11699,12 @@ export function useMeshcoreRuntime() {
           );
           return raw.map((c) => ({ index: c.channelIdx, name: c.name, secret: c.secret }));
         },
+        willWriteContact: (contact) => {
+          cancelMeshcoreRadioRemoves(
+            pubkeyToNodeId(contact.publicKey),
+            meshcoreBackupImportPinRef.current?.profileId,
+          );
+        },
         addOrUpdateContact: async (contact) => {
           const pin = meshcoreBackupImportPinRef.current;
           if (
