@@ -2,6 +2,7 @@ import { sanitizeMeshcoreOutgoingText } from '@/shared/utf8Text';
 
 import { compareChatReceiveOrder } from './chatReceiveOrder';
 import { normalizeMeshcoreGifOutboundWire } from './meshcoreGifWire';
+import { loadPersistedMeshcoreSelfNodeId } from './meshcoreLastSelfNodeId';
 import { orderMeshcoreDmsWithinSecond } from './meshcoreMessageOrder';
 import {
   findMeshcoreOneReactionParent,
@@ -335,7 +336,10 @@ export function meshcoreChannelRepairRawText(msg: ChatMessage): string {
 }
 
 export interface MeshcoreDisplayRepairOpts {
-  /** This radio's node number. Its own replies keep the parent picked in the composer. */
+  /**
+   * This radio's node number. Its own replies keep the parent picked in the composer. Without a
+   * connected radio it is 0, and the number of the last one counts.
+   */
   selfNodeId?: number | null;
 }
 
@@ -1349,6 +1353,7 @@ function repairMeshcoreDisplayMessages(
   messages: readonly ChatMessage[],
   opts: MeshcoreDisplayRepairOpts = {},
 ): ChatMessage[] {
+  const lastSelfNodeId = opts.selfNodeId ? 0 : loadPersistedMeshcoreSelfNodeId();
   const prior: ChatMessage[] = [];
   const out: ChatMessage[] = [];
   for (const msg of messages) {
@@ -1359,7 +1364,10 @@ function repairMeshcoreDisplayMessages(
     }
     let next = repairMeshcoreReplyPreviewFromParent(msg, prior);
     next = repairMeshcoreBracketMessage(next, prior);
-    next = refreshMeshcoreReplyParent(next, prior, opts.selfNodeId);
+    // Not the last radio for a row that came only over MQTT: another client of the node may have
+    // written it, and then its parent is a guess.
+    const ownNodeId = opts.selfNodeId || (next.receivedVia === 'mqtt' ? 0 : lastSelfNodeId);
+    next = refreshMeshcoreReplyParent(next, prior, ownNodeId);
     next = meshcorePromoteEmojiOnlyReplyToTapback(next);
     prior.push(next);
     out.push(next);

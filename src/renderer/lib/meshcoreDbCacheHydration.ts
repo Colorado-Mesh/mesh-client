@@ -142,11 +142,21 @@ export function repairMeshcoreChatWireTailGarbage(messages: ChatMessage[]): Chat
   });
 }
 
-/** Collapse RF DM echoes loaded from SQLite (same sender/body/recipient within dedup window). */
-export function repairMeshcoreHydratedDmRfDuplicates(messages: ChatMessage[]): ChatMessage[] {
+/**
+ * Collapse RF DM echoes loaded from SQLite (same sender/body/recipient within dedup window).
+ * Only a received DM can be an echo. Equal DMs that were sent here are separate messages, for
+ * example a failed one and its resend.
+ */
+export function repairMeshcoreHydratedDmRfDuplicates(
+  messages: ChatMessage[],
+  selfNodeId?: number,
+): ChatMessage[] {
+  const lastSelfNodeId = selfNodeId || loadPersistedMeshcoreSelfNodeId();
   const kept: ChatMessage[] = [];
   for (const msg of messages) {
-    if (findMeshcoreDmRfDuplicate(kept, msg)) continue;
+    // A row sent here was saved by its own sender. Older rows do not name the radio.
+    const sentHere = msg.sender_id > 0 && msg.sender_id === (msg.radioNodeId ?? lastSelfNodeId);
+    if (!sentHere && findMeshcoreDmRfDuplicate(kept, msg)) continue;
     kept.push(msg);
   }
   return kept;
@@ -204,6 +214,7 @@ export function repairMeshcoreHydratedMessages(
               repairMeshcoreMisfiledRoomDmMessages(
                 repairMeshcoreHydratedDmRfDuplicates(
                   repairMeshcoreHydratedDmToNode(messages, selfNodeId),
+                  selfNodeId,
                 ),
                 roomServerIds,
               ),

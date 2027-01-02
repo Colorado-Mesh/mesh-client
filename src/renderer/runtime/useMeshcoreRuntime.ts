@@ -1598,6 +1598,8 @@ export function useMeshcoreRuntime() {
   const [nodes, setNodes] = useState<Map<number, MeshNode>>(new Map());
   const latest_nodesRef = useRef(nodes);
   latest_nodesRef.current = nodes;
+  /** The mesh profile `nodes` belongs to. During a switch it is still the one that is left. */
+  const nodesProfileIdentityIdRef = useRef(getActiveMeshProfileHistoryIdentityId('meshcore'));
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const latest_messagesRef = useRef(messages);
   latest_messagesRef.current = messages;
@@ -2921,6 +2923,7 @@ export function useMeshcoreRuntime() {
     const onHistoryIdentity = (ev: Event) => {
       const detail = (ev as CustomEvent<MeshProfileHistoryIdentityDetail>).detail;
       if (!detail?.meshcore) return;
+      nodesProfileIdentityIdRef.current = detail.meshcore;
       if (connRef.current || meshcoreDriverConnectedRef.current) return;
       // Drop retained chips before rebinding — otherwise deviceStore sync would
       // stamp the previous radio's channels onto the other profile.
@@ -7355,8 +7358,10 @@ export function useMeshcoreRuntime() {
   );
 
   const clearAllRepeaters = useCallback(async () => {
+    const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
     const storeId = resolveMeshcoreStoreIdentityId();
     const dbIdentityId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
+    const startedOnRadio = connRef.current != null;
     let dbContacts: MeshcoreContactDbRow[];
     try {
       dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
@@ -7369,14 +7374,19 @@ export function useMeshcoreRuntime() {
       );
       throw e instanceof Error ? e : new Error(String(e));
     }
+    // After a profile switch the radio and the nodes are those of the other profile.
+    const profileLeft = getActiveMeshProfileHistoryIdentityId('meshcore') !== profileIdentityId;
+    const conn = profileLeft ? null : connRef.current;
     const { removedNodeIds, radioRemoveFailures } = await clearMeshcoreRepeaters({
-      conn: connRef.current,
+      conn,
       selfNodeId: myNodeNumRef.current,
-      nodes: latest_nodesRef.current,
+      nodes: profileLeft ? new Map() : latest_nodesRef.current,
       dbContacts,
       clearDbRepeaters: () => window.electronAPI.db.clearMeshcoreRepeaters(dbIdentityId),
     });
-    applyMeshcoreContactRemoval(storeId, removedNodeIds, radioRemoveFailures);
+    // The radio it was started on still has its repeaters.
+    const leftOnRadio = startedOnRadio && !conn ? 1 : 0;
+    applyMeshcoreContactRemoval(storeId, removedNodeIds, radioRemoveFailures + leftOnRadio);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
   }, [applyMeshcoreContactRemoval, nodes, resolveMeshcoreStoreIdentityId]);
 
@@ -7447,45 +7457,49 @@ export function useMeshcoreRuntime() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- latest-ref reads current runtime snapshots; original deps still drive recompute timing.
   }, [applyMeshcoreContactRemoval, nodes, resolveMeshcoreStoreIdentityId]);
 
-  const clearStoredMeshcoreContacts = useCallback(async () => {
-    const myId = myNodeNumRef.current;
-    try {
-      await window.electronAPI.db.clearMeshcoreContacts(
-        meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
-      );
-    } catch (e: unknown) {
-      console.warn(
-        'mcL1257 [useMeshcoreRuntime] clearMeshcoreContacts DB error ' + errLikeToLogString(e),
-      );
-      throw e instanceof Error ? e : new Error(String(e));
-    }
-    setMeshcoreContactsForTelemetry([]);
-    setNodes((prev) => {
-      const self = prev.get(myId);
-      if (myId === 0) return new Map();
-      const next = new Map<number, MeshNode>();
-      if (self) next.set(myId, self);
-      return next;
-    });
-    const pk = pubKeyMapRef.current.get(myId);
-    pubKeyMapRef.current.clear();
-    pubKeyPrefixMapRef.current.clear();
-    outPathMapRef.current.clear();
-    radioContactPathLenByNodeRef.current.clear();
-    radioContactFlagsByNodeRef.current.clear();
-    if (pk && myId !== 0) {
-      pubKeyMapRef.current.set(myId, pk);
-      const prefix = Array.from(pk.slice(0, 6))
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
-      pubKeyPrefixMapRef.current.set(prefix, myId);
-      setMeshcorePubKeyHexByNodeId(new Map([[myId, bytesToHex(pk)]]));
-    } else {
-      setMeshcorePubKeyHexByNodeId(new Map());
-    }
-  }, []);
+  const clearStoredMeshcoreContacts = useCallback(
+    async (storeId: string | null) => {
+      const myId = myNodeNumRef.current;
+      try {
+        await window.electronAPI.db.clearMeshcoreContacts(meshcoreDbIdentityId(storeId));
+      } catch (e: unknown) {
+        console.warn(
+          'mcL1257 [useMeshcoreRuntime] clearMeshcoreContacts DB error ' + errLikeToLogString(e),
+        );
+        throw e instanceof Error ? e : new Error(String(e));
+      }
+      // After a profile switch the runtime holds the contacts of the other profile.
+      if (resolveMeshcoreStoreIdentityId() !== storeId) return;
+      setMeshcoreContactsForTelemetry([]);
+      setNodes((prev) => {
+        const self = prev.get(myId);
+        if (myId === 0) return new Map();
+        const next = new Map<number, MeshNode>();
+        if (self) next.set(myId, self);
+        return next;
+      });
+      const pk = pubKeyMapRef.current.get(myId);
+      pubKeyMapRef.current.clear();
+      pubKeyPrefixMapRef.current.clear();
+      outPathMapRef.current.clear();
+      radioContactPathLenByNodeRef.current.clear();
+      radioContactFlagsByNodeRef.current.clear();
+      if (pk && myId !== 0) {
+        pubKeyMapRef.current.set(myId, pk);
+        const prefix = Array.from(pk.slice(0, 6))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+        pubKeyPrefixMapRef.current.set(prefix, myId);
+        setMeshcorePubKeyHexByNodeId(new Map([[myId, bytesToHex(pk)]]));
+      } else {
+        setMeshcorePubKeyHexByNodeId(new Map());
+      }
+    },
+    [resolveMeshcoreStoreIdentityId],
+  );
 
   const clearAllMeshcoreContacts = useCallback(async () => {
+    const storeId = resolveMeshcoreStoreIdentityId();
     const conn = connRef.current;
     const myId = myNodeNumRef.current;
     if (conn && myId !== 0) {
@@ -7510,8 +7524,8 @@ export function useMeshcoreRuntime() {
         });
       }
     }
-    await clearStoredMeshcoreContacts();
-  }, [clearStoredMeshcoreContacts]);
+    await clearStoredMeshcoreContacts(storeId);
+  }, [clearStoredMeshcoreContacts, resolveMeshcoreStoreIdentityId]);
 
   const offloadContactsFromRadio = useCallback(
     async (options?: MeshcoreOffloadFromRadioOptions): Promise<number> => {
@@ -11664,7 +11678,7 @@ export function useMeshcoreRuntime() {
           ) {
             throw new Error('Mesh profile changed during backup import');
           }
-          await clearStoredMeshcoreContacts();
+          await clearStoredMeshcoreContacts(resolveMeshcoreStoreIdentityId());
         },
         applyRadioSettings: async (settings) => {
           if (
@@ -11824,12 +11838,13 @@ export function useMeshcoreRuntime() {
     }
 
     if (validEntries.length > 0) {
+      const storeId = resolveMeshcoreStoreIdentityId();
       skipMountDbHydrationCommitRef.current = true;
       const importSec = Math.floor(Date.now() / 1000);
       let dbRows: { node_id: number; last_advert: number | null; hops_away: number | null }[] = [];
       try {
         dbRows = (await window.electronAPI.db.getMeshcoreContacts(
-          meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
+          meshcoreDbIdentityId(storeId),
         )) as {
           node_id: number;
           last_advert: number | null;
@@ -11846,7 +11861,7 @@ export function useMeshcoreRuntime() {
       /** Built inside `setNodes` so we read merged `last_heard` before the store catches up. */
       const lastAdvertForDbByNodeId = new Map<number, number>();
 
-      setNodes((prev) => {
+      const addImported = (prev: Map<number, MeshNode>): Map<number, MeshNode> => {
         const next = new Map(prev);
         for (const { nodeId, name, pubKey, latitude, longitude } of validEntries) {
           const existing = next.get(nodeId);
@@ -11895,23 +11910,24 @@ export function useMeshcoreRuntime() {
             rowPrior != null && rowPrior > 0 ? rowPrior : uiPriorSec > 0 ? uiPriorSec : importSec;
           lastAdvertForDbByNodeId.set(nodeId, lastAdvertForDb);
         }
-        const syncId = resolveMeshcoreStoreIdentityId();
-        if (syncId) {
-          syncNodesMapToIdentityStore(syncId, next);
+        if (storeId) {
+          syncNodesMapToIdentityStore(storeId, next);
         }
         return next;
-      });
+      };
+      // After a profile switch the runtime holds the contacts of the other profile.
+      if (resolveMeshcoreStoreIdentityId() === storeId) setNodes(addImported);
 
-      const storeId = meshcoreDbIdentityId(meshcoreIdentityIdRef.current);
       for (const { nodeId, name, pubKey, latitude, longitude } of validEntries) {
         const publicKeyHex = Array.from(pubKey)
           .map((b) => b.toString(16).padStart(2, '0'))
           .join('');
         const hasImportGps = latitude != null && longitude != null;
-        const lastAdvertForDb = lastAdvertForDbByNodeId.get(nodeId) ?? importSec;
+        const lastAdvertForDb =
+          lastAdvertForDbByNodeId.get(nodeId) ?? dbLastAdvertById.get(nodeId) ?? importSec;
         void window.electronAPI.db
           .saveMeshcoreContact({
-            identity_id: storeId,
+            identity_id: meshcoreDbIdentityId(storeId),
             node_id: nodeId,
             public_key: publicKeyHex,
             adv_name: null,
@@ -12633,11 +12649,11 @@ export function useMeshcoreRuntime() {
   );
   const refreshNodesFromDb = useCallback(async () => {
     try {
-      const profileIdentityId = getActiveMeshProfileHistoryIdentityId('meshcore');
+      const profileIdentityId = nodesProfileIdentityIdRef.current;
       const dbContacts = (await window.electronAPI.db.getMeshcoreContacts(
         meshcoreDbIdentityId(meshcoreIdentityIdRef.current),
       )) as MeshcoreDbContactRow[];
-      // These rows belong to a mesh profile that was left during the load.
+      // These rows, or `nodes`, belong to a mesh profile that was left.
       if (getActiveMeshProfileHistoryIdentityId('meshcore') !== profileIdentityId) return;
       const nextMapRef: { map: Map<number, MeshNode> | null } = { map: null };
       setNodes((prev) => {

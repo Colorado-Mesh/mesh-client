@@ -45,6 +45,8 @@ const PROFILES = [
 ];
 const HOME_ID = meshProfileMtMcIdentityIds('home').meshtastic;
 const TRAVEL_ID = meshProfileMtMcIdentityIds(TRAVEL).meshtastic;
+const HOME_MESHCORE_ID = meshProfileMtMcIdentityIds('home').meshcore;
+const TRAVEL_MESHCORE_ID = meshProfileMtMcIdentityIds(TRAVEL).meshcore;
 
 const SELF = 0x10000001;
 const ALICE = 0x10000011;
@@ -81,6 +83,8 @@ class SqliteRows {
   private messages = new Map<string, SavedMessage[]>();
   nodes = new Map<number, SavedNode>();
   private nextId = 1;
+
+  meshcoreContacts: Record<string, { node_id: number; hops_away: number }[]> = {};
 
   of(id: string): SavedMessage[] {
     const found = this.messages.get(id) ?? [];
@@ -124,7 +128,8 @@ class SqliteRows {
     vi.mocked(db.getMeshtasticIdentityHydration).mockImplementation((id) =>
       Promise.resolve({
         nodes: [...this.nodes.values()],
-        meshcoreContacts: [],
+        // Main always returns the MeshCore contacts of Home here.
+        meshcoreContacts: this.meshcoreContacts[HOME_MESHCORE_ID] ?? [],
         messages: [...this.of(id)].reverse(),
       } as never),
     );
@@ -133,6 +138,9 @@ class SqliteRows {
       Promise.resolve([...this.of(id ?? HOME_ID)].reverse()),
     );
     vi.mocked(db.getNodes).mockImplementation(() => Promise.resolve([...this.nodes.values()]));
+    vi.mocked(db.getMeshcoreContacts).mockImplementation((id) =>
+      Promise.resolve(this.meshcoreContacts[id ?? HOME_MESHCORE_ID] ?? []),
+    );
     vi.mocked(db.saveMessage).mockImplementation((message) => {
       const { identity_id, ...row } = message as Partial<SavedMessage> & { identity_id: string };
       const saved = this.of(identity_id).some(
@@ -222,6 +230,7 @@ describe('useMeshtasticRuntime with mesh profiles', () => {
     const { db } = window.electronAPI;
     vi.mocked(db.getMessages).mockResolvedValue([]);
     vi.mocked(db.getNodes).mockResolvedValue([]);
+    vi.mocked(db.getMeshcoreContacts).mockResolvedValue([]);
     vi.mocked(db.saveMessage).mockResolvedValue(undefined);
     vi.mocked(db.saveNode).mockResolvedValue(undefined);
     vi.mocked(db.deleteNode).mockResolvedValue(undefined);
@@ -573,6 +582,49 @@ describe('useMeshtasticRuntime with mesh profiles', () => {
       expect(shownId()).toBe(HOME_ID);
       expect(storeTexts(HOME_ID)).toEqual(['home chat']);
       expect(sql.payloads(HOME_ID)).toEqual(['home chat']);
+    });
+  });
+
+  describe('the hops of a node that only MeshCore knows', () => {
+    const shownHops = () =>
+      Object.fromEntries(
+        Object.values(useNodeStore.getState().nodes[shownId()] ?? {}).map((n) => [
+          n.longName,
+          n.hopsAway,
+        ]),
+      );
+
+    beforeEach(() => {
+      sql.meshcoreContacts = {
+        [HOME_MESHCORE_ID]: [
+          { node_id: ALICE, hops_away: 1 },
+          { node_id: BOB, hops_away: 1 },
+        ],
+        [TRAVEL_MESHCORE_ID]: [{ node_id: ALICE, hops_away: 4 }],
+      };
+    });
+
+    it('come from the profile in use after a switch', async () => {
+      await mountOnHome();
+      await switchTo(TRAVEL);
+      expect(shownHops()).toMatchObject({ Alice: 4, Bob: undefined });
+
+      await switchTo('home');
+      expect(shownHops()).toMatchObject({ Alice: 1, Bob: 1 });
+    });
+
+    it('come from the profile in use after the nodes are read again', async () => {
+      const result = await mountOnHome();
+      await switchTo(TRAVEL);
+      useNodeStore.setState({ nodes: {} });
+
+      act(() => {
+        result.current.refreshNodesFromDb();
+      });
+      await settle();
+
+      expect(result.current.nodes.get(ALICE)?.hops_away).toBe(4);
+      expect(result.current.nodes.get(BOB)?.hops_away).toBeUndefined();
     });
   });
 });
