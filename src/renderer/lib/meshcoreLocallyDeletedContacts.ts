@@ -46,8 +46,9 @@ export interface MeshcoreContactListOrigin {
 /** Counts contact list requests and Removes, to see which of them came first. */
 let eventCount = 0;
 /**
- * When a contact was removed last from which radio, with the keys of `RadioRemoves.pending`;
- * Infinity while the radio is asked to remove it.
+ * When a radio was asked last to remove a contact, or has removed it, with the keys of
+ * `RadioRemoves.pending`. A radio handles one command after the other, so a list that was requested
+ * after the Remove was sent shows whether the radio carried it out.
  */
 const removedAt = new Map<string, number>();
 
@@ -204,13 +205,9 @@ export function meshcoreContactListOrigin(radioId: number): MeshcoreContactListO
   return { radioId, requestedAt: ++eventCount };
 }
 
-/** Call it before (`true`) and after (`false`) a radio is asked to remove a contact. */
-export function setMeshcoreRadioRemoveRunning(
-  nodeId: number,
-  radioId: number,
-  running: boolean,
-): void {
-  removedAt.set(`${radioId}:${nodeId}`, running ? Infinity : ++eventCount);
+/** Call it right before a radio is asked to remove a contact. */
+export function startMeshcoreRadioRemove(nodeId: number, radioId: number): void {
+  removedAt.set(`${radioId}:${nodeId}`, ++eventCount);
 }
 
 /** Whether a contact was removed from the radio of a list after the list was requested. */
@@ -246,6 +243,8 @@ export function finishMeshcoreRadioRemove(
   pending.delete(`${radioId}:${nodeId}`);
   pending.delete(`0:${nodeId}`);
   saveRadioRemoves(profileId);
+  // A list that is on its way can hold the rest of one that was requested before the Remove.
+  removedAt.set(`${radioId}:${nodeId}`, ++eventCount);
 }
 
 /**

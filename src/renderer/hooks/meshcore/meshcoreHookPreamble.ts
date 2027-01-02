@@ -37,9 +37,9 @@ import {
   finishMeshcoreRadioRemove,
   isMeshcoreLocallyDeletedContact,
   type MeshcoreContactListOrigin,
-  setMeshcoreRadioRemoveRunning,
   shouldApplyMeshcoreContact,
   showMeshcoreLocallyDeletedContact,
+  startMeshcoreRadioRemove,
 } from '../../lib/meshcoreLocallyDeletedContacts';
 import { trimMeshcoreChatMessages } from '../../lib/meshcoreMessageMemoryWindow';
 import { observeMeshcoreMessageLocalOrder } from '../../lib/meshcoreMessageOrder';
@@ -1295,7 +1295,7 @@ export async function removeMeshcoreContactFromRadio(
   profileId: MeshProfileId | null,
 ): Promise<void> {
   const nodeId = pubkeyToNodeId(publicKey);
-  setMeshcoreRadioRemoveRunning(nodeId, radioId, true);
+  startMeshcoreRadioRemove(nodeId, radioId);
   try {
     await withTimeout(
       conn.removeContact(publicKey),
@@ -1305,8 +1305,6 @@ export async function removeMeshcoreContactFromRadio(
   } catch (e: unknown) {
     // catch-no-log-ok: the caller logs it. A radio without the contact has nothing left to do.
     if (!isMeshcoreNotFoundError(e)) throw e;
-  } finally {
-    setMeshcoreRadioRemoveRunning(nodeId, radioId, false);
   }
   finishMeshcoreRadioRemove(nodeId, radioId, profileId);
 }
