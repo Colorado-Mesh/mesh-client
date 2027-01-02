@@ -822,7 +822,16 @@ describe('NodeDetailModal MeshCore actions', () => {
 describe('NodeDetailModal MeshCore contact on the radio', () => {
   const BADGES = ['Synced', 'On Radio', 'Only in DB'];
   const BUTTONS = ['Remove from Radio', 'Add to Radio'];
-  const radio = { addOrUpdateContact: vi.fn(), removeContact: vi.fn() };
+  /** A radio without contacts. */
+  const radio = {
+    addOrUpdateContact: vi.fn(),
+    removeContact: vi.fn(),
+    on: (_event: number, cb: (start: { count: number }) => void) => {
+      cb({ count: 0 });
+    },
+    off: () => {},
+    getContacts: () => Promise.resolve([]),
+  };
   const key = meshcoreKeyForNodeId(meshcoreRepeaterNode.node_id);
   let row: { public_key: string; on_radio: number | null } | null;
   const { db } = window.electronAPI;

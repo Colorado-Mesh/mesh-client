@@ -18,7 +18,7 @@ const ID = 'meshcore-on-radio-test';
 const RADIO = 0x1001;
 const KEY = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
 const NODE_ID = pubkeyToNodeId(KEY);
-const NODE = meshcoreContactToMeshNode({
+const CONTACT = {
   publicKey: KEY,
   type: 2,
   advName: 'Hill',
@@ -26,15 +26,28 @@ const NODE = meshcoreContactToMeshNode({
   advLat: 0,
   advLon: 0,
   flags: 0,
-});
+};
+const NODE = meshcoreContactToMeshNode(CONTACT);
 
 describe('setMeshcoreContactOnRadio', () => {
   const db = { getMeshcoreContactById: vi.fn(), saveMeshcoreContact: vi.fn() };
-  const radio = { addOrUpdateContact: vi.fn(), removeContact: vi.fn() };
+  let listed: (typeof CONTACT)[];
+  let announced: number;
+  const radio = {
+    addOrUpdateContact: vi.fn(),
+    removeContact: vi.fn(),
+    on: (_event: number, cb: (start: { count: number }) => void) => {
+      cb({ count: announced });
+    },
+    off: () => {},
+    getContacts: () => Promise.resolve(listed),
+  };
 
   beforeEach(() => {
     vi.stubGlobal('electronAPI', { db });
     resetMeshcoreLocallyDeletedContactsForTests();
+    listed = [];
+    announced = 0;
     db.getMeshcoreContactById.mockReset().mockResolvedValue(null);
     db.saveMeshcoreContact.mockReset().mockResolvedValue(undefined);
     radio.addOrUpdateContact.mockReset().mockResolvedValue(undefined);
@@ -77,6 +90,57 @@ describe('setMeshcoreContactOnRadio', () => {
 
     expect(radio.addOrUpdateContact).not.toHaveBeenCalled();
     expect(radio.removeContact).not.toHaveBeenCalled();
+    expect(db.saveMeshcoreContact).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { starred: true, favorited: 1, flags: 1 },
+    { starred: false, favorited: 0, flags: 0 },
+  ])('adds the advertised name, and the favorite flag if starred ($starred)', async (c) => {
+    const row = { adv_name: 'Hill 12', favorited: c.favorited, contact_flags: 6 };
+    db.getMeshcoreContactById.mockResolvedValue({ public_key: bytesToHex(KEY), ...row });
+
+    await setMeshcoreContactOnRadio(
+      ID,
+      { ...NODE, long_name: 'My nickname' },
+      bytesToHex(KEY),
+      true,
+    );
+
+    const [, , flags, , , name] = radio.addOrUpdateContact.mock.calls[0] as unknown[];
+    expect({ flags, name }).toEqual({ flags: c.flags, name: 'Hill 12' });
+  });
+
+  it('leaves the contact alone when the radio already has it', async () => {
+    requestMeshcoreRadioRemove(NODE_ID, RADIO);
+    listed = [CONTACT];
+    announced = 2;
+
+    await setOnRadio(true);
+
+    expect(radio.addOrUpdateContact).not.toHaveBeenCalled();
+    expect(db.saveMeshcoreContact).toHaveBeenCalledWith(expect.objectContaining({ on_radio: 1 }));
+    expect(checkInList(meshcoreContactListOrigin(RADIO))).toBe('keep');
+  });
+
+  it('adds the contact when the radio has another one with the same node id', async () => {
+    // The node id is the XOR of the 4 byte words, so it stays the same when two of them change places.
+    const other = Uint8Array.from([...KEY.slice(4, 8), ...KEY.slice(0, 4), ...KEY.slice(8)]);
+    expect(pubkeyToNodeId(other)).toBe(NODE_ID);
+    listed = [{ ...CONTACT, publicKey: other }];
+    announced = 1;
+
+    await setOnRadio(true);
+
+    expect(radio.addOrUpdateContact).toHaveBeenCalledOnce();
+  });
+
+  it('adds nothing when the contact can be in the lost part of the list', async () => {
+    announced = 1;
+
+    await expect(setOnRadio(true)).rejects.toThrow('nodeDetailModal.addToRadioFailed');
+
+    expect(radio.addOrUpdateContact).not.toHaveBeenCalled();
     expect(db.saveMeshcoreContact).not.toHaveBeenCalled();
   });
 
