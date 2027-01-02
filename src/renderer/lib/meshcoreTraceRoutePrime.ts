@@ -7,6 +7,7 @@ import {
   meshcoreContactRawFromDevice,
   waitForMeshcorePath129ForNode,
 } from '@/renderer/hooks/meshcore/meshcoreHookPreamble';
+import { meshcoreRadioContactRoute } from '@/shared/meshcorePathHash';
 import { withTimeout } from '@/shared/withTimeout';
 
 import { errLikeToLogString } from './errLikeToLogString';
@@ -49,8 +50,15 @@ function isUsablePrimedPath(
   hopsAway: number | null | undefined,
   pubKey: Uint8Array,
   hashSizeBytes: 1 | 2 | 3 = 1,
+  radioContactPathLen: number | null = null,
 ): boolean {
-  return path != null && meshcoreIsUsableTraceStoredPath(path, hopsAway, pubKey, hashSizeBytes);
+  if (path == null) return false;
+  // A route the radio learned meanwhile brings its own hop count and hash size.
+  const learned = meshcoreRadioContactRoute(radioContactPathLen);
+  if (learned && learned.hopCount >= 1) {
+    return meshcoreIsUsableTraceStoredPath(path, learned.hopCount, pubKey, learned.hashSizeBytes);
+  }
+  return meshcoreIsUsableTraceStoredPath(path, hopsAway, pubKey, hashSizeBytes);
 }
 
 async function refreshPathAfterPrimeRound(
@@ -163,7 +171,15 @@ async function primeMeshcoreTraceRouteInner(opts: {
         if (preSnap.path && preSnap.path.length > 0) {
           routeStoredPath = preSnap.path;
         }
-        if (isUsablePrimedPath(routeStoredPath, opts.hopsAway, opts.pubKey, hashSizeBytes)) {
+        if (
+          isUsablePrimedPath(
+            routeStoredPath,
+            opts.hopsAway,
+            opts.pubKey,
+            hashSizeBytes,
+            radioContactPathLen,
+          )
+        ) {
           break;
         }
       }
@@ -210,7 +226,15 @@ async function primeMeshcoreTraceRouteInner(opts: {
         routeStoredPath = fromMap;
       }
 
-      if (isUsablePrimedPath(routeStoredPath, opts.hopsAway, opts.pubKey, hashSizeBytes)) {
+      if (
+        isUsablePrimedPath(
+          routeStoredPath,
+          opts.hopsAway,
+          opts.pubKey,
+          hashSizeBytes,
+          radioContactPathLen,
+        )
+      ) {
         break;
       }
 
@@ -227,6 +251,7 @@ async function primeMeshcoreTraceRouteInner(opts: {
     opts.hopsAway,
     opts.pubKey,
     hashSizeBytes,
+    radioContactPathLen,
   );
   return {
     path: routeStoredPath,

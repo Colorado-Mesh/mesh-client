@@ -1108,6 +1108,57 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     ]);
   });
 
+  /** Pings with no route known while the radio learns `learned` from elsewhere meanwhile. */
+  async function pingWhileRadioLearns(
+    learned: ReturnType<typeof makeRoutedRadioContact>,
+    { hops = 3, reportsPath = false } = {},
+  ) {
+    savedHops(hops);
+    getContactsMock.mockResolvedValue([routeResetContact([])]);
+    answerTracesLikeFirmware([NEAR, MID]);
+    const result = await connectConfiguredRuntime();
+    vi.useFakeTimers();
+    setTimeout(() => {
+      getContactsMock.mockResolvedValue([learned]);
+      if (reportsPath) radioLink.emit?.(129, { publicKey: FAR.pubKey });
+    }, 18_000);
+    return pingFar(result);
+  }
+
+  it.each(HELD_ROUTES.map((held, i) => ({ ...held, len: TWO_RELAY_SCENARIOS[i].outPathLenByte })))(
+    'a $hashSize-byte route the radio learns during the ping is used with its own hop count',
+    async ({ hashSize, stored, ownPrefix, wirePath, len }) => {
+      useHashSize(hashSize);
+      const ok = await pingWhileRadioLearns(
+        makeRoutedRadioContact({
+          pubKey: FAR.pubKey,
+          advName: 'DEN-FAR-RC',
+          outPathLenByte: len,
+          route: stored,
+        }),
+      );
+
+      expect(sentWirePaths()).toEqual([ownPrefix, FULL_KEY_ENTRY, wirePath]);
+      expect(ok).toBe(true);
+    },
+  );
+
+  it('the direct tries are not repeated when the radio lists the contact as direct meanwhile', async () => {
+    useHashSize(2);
+    const ok = await pingWhileRadioLearns(
+      makeRoutedRadioContact({
+        pubKey: FAR.pubKey,
+        advName: 'DEN-FAR-RC',
+        outPathLenByte: 0x40,
+        route: [],
+      }),
+      { hops: 1, reportsPath: true },
+    );
+
+    expect(sentWirePaths()).toEqual([HELD_2_BYTE.ownPrefix, FULL_KEY_ENTRY]);
+    expect(ok).toBe(false);
+  });
+
   it('a contact the radio reaches direct is not sent over an older route', async () => {
     useHashSize(2);
     savedHops(2);

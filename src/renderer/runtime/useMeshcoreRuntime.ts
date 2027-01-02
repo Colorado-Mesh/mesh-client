@@ -8416,6 +8416,9 @@ export function useMeshcoreRuntime() {
               }
               if (primed.radioContactPathLen != null) {
                 radioContactPathLen = primed.radioContactPathLen;
+                // A route the radio learned meanwhile brings its own hop count.
+                const learned = meshcoreRadioContactRoute(radioContactPathLen);
+                if (learned && learned.hopCount >= 1) hopsAway = learned.hopCount;
                 synthHashSizeBytes = meshcoreHashSizeForTraceSeed(
                   radioContactPathLen,
                   companionPathHashMode,
