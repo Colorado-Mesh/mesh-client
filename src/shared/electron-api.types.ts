@@ -322,7 +322,6 @@ export interface SavedNode {
   public_key?: string | null;
 }
 
-/** Result of `db:migrateMeshtasticNodeNum` (node renumbered with the same public key). */
 /** One row of `meshcore_contacts`: what the app reads of it for a single contact. */
 export interface SavedMeshcoreContact {
   node_id: number;
@@ -334,6 +333,7 @@ export interface SavedMeshcoreContact {
   favorited?: number | null;
 }
 
+/** Result of `db:migrateMeshtasticNodeNum` (node renumbered with the same public key). */
 export interface MigrateMeshtasticNodeNumResult {
   migrated: boolean;
   messagesUpdated: number;
