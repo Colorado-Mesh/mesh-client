@@ -49,7 +49,6 @@ export interface EditMacrosDialogProps {
   payloadLimit?: number;
   composerContext?: ComposerWireContext;
   senderDisplayName?: string;
-  useWireByteCount?: boolean;
   /** Row whose label field gets focus on open (e.g. the empty slot that was clicked). */
   initialFocusIndex?: number;
   onClose: () => void;
@@ -60,7 +59,6 @@ export function EditMacrosDialog({
   payloadLimit,
   composerContext,
   senderDisplayName,
-  useWireByteCount,
   initialFocusIndex = 0,
   onClose,
 }: EditMacrosDialogProps) {
@@ -240,7 +238,6 @@ export function EditMacrosDialog({
                 payloadLimit={payloadLimit}
                 composerContext={composerContext}
                 senderDisplayName={senderDisplayName}
-                useWireByteCount={useWireByteCount}
                 actionLabelId={actionLabelId}
                 segmentClass={segmentClass}
                 onLabelChange={setSlotLabel}
@@ -291,7 +288,6 @@ interface MacroRowProps {
   payloadLimit?: number;
   composerContext?: ComposerWireContext;
   senderDisplayName?: string;
-  useWireByteCount?: boolean;
   actionLabelId: string;
   segmentClass: (selected: boolean) => string;
   onLabelChange: (index: number, label: string) => void;
@@ -310,7 +306,6 @@ function MacroRow({
   payloadLimit,
   composerContext,
   senderDisplayName,
-  useWireByteCount,
   actionLabelId,
   segmentClass,
   onLabelChange,
@@ -327,7 +322,6 @@ function MacroRow({
     payloadLimitOverride: payloadLimit,
     composerContext,
     senderDisplayName,
-    useWireByteCount,
   });
   const overLimit = text.trim() !== '' && (status.phase === 'split' || status.phase === 'overMax');
   const inputBase =

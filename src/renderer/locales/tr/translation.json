@@ -2657,6 +2657,8 @@
     "title": "Bir şeyler ters gitti",
     "unexpectedError": "Beklenmeyen bir hata oluştu",
     "tryAgain": "Tekrar deneyin",
+    "staleChunk": "Bu pencere açıldığından beri bazı uygulama dosyaları değişti. En son sürümü yüklemek için yeniden yükleyin.",
+    "reloadApp": "Uygulamayı yeniden yükle",
     "persistHint": "Sorun devam ederse farklı bir sekmeye geçmeyi veya uygulamayı yeniden başlatmayı deneyin."
   },
   "firmwareStatus": {

@@ -2656,6 +2656,8 @@
     "title": "algo salió mal",
     "unexpectedError": "Ocurrió un error inesperado",
     "tryAgain": "Intentar otra vez",
+    "staleChunk": "Algunos archivos de la aplicación cambiaron desde que se abrió esta ventana. Recarga para cargar la versión más reciente.",
+    "reloadApp": "Recargar aplicación",
     "persistHint": "Si el problema persiste, intente cambiar a una pestaña diferente o reiniciar la aplicación."
   },
   "firmwareStatus": {

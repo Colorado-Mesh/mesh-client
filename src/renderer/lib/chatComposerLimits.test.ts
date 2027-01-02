@@ -230,7 +230,6 @@ describe('computeComposerLimitStatus', () => {
 
     const ok = computeComposerLimitStatus('a'.repeat(155), 'meshcom', {
       meshcomWireDest: '260',
-      useWireByteCount: true,
     });
     expect(ok.singleMessageLimit).toBe(155);
     expect(ok.phase).not.toBe('overMax');
@@ -238,10 +237,96 @@ describe('computeComposerLimitStatus', () => {
     // MeshCom allows up to 9 `[i/N]` parts (unlike MeshCore single-packet).
     const split = computeComposerLimitStatus('a'.repeat(156), 'meshcom', {
       meshcomWireDest: '260',
-      useWireByteCount: true,
     });
     expect(split.phase).toBe('split');
     expect(split.chunkCount).toBe(2);
+  });
+
+  describe('reply overhead', () => {
+    // 12-byte own name and 20-byte reply target: 160 - 14 = 146, then `@[Name] ` takes 24.
+    const meshcoreReply = {
+      composerContext: 'channel' as const,
+      senderDisplayName: 'Example Node',
+      replyToSenderName: 'Example Other Node 1',
+      replyKey: 1780235760,
+    };
+
+    it('takes the MeshCore reply prefix off the limit for typed text', () => {
+      const full = computeComposerLimitStatus('a'.repeat(122), 'meshcore', meshcoreReply);
+      // Split and send subtract the overhead themselves, so the packet limit must stay whole.
+      expect(full.singleMessageLimit).toBe(146);
+      expect(full.bodyLimit).toBe(122);
+      expect(full.phase).toBe('warn');
+      const over = computeComposerLimitStatus('a'.repeat(123), 'meshcore', meshcoreReply);
+      expect(over.phase).toBe('overMax');
+    });
+
+    it('takes the reply_id field off the Meshtastic limit for typed text', () => {
+      const full = computeComposerLimitStatus('a'.repeat(223), 'meshtastic', { replyKey: 1 });
+      expect(full.bodyLimit).toBe(223);
+      expect(full.phase).toBe('warn');
+      const over = computeComposerLimitStatus('a'.repeat(224), 'meshtastic', { replyKey: 1 });
+      expect(over.phase).toBe('split');
+    });
+
+    it('warns at 80% of the limit for typed text', () => {
+      const at = (chars: number) =>
+        computeComposerLimitStatus('a'.repeat(chars), 'meshcore', meshcoreReply).phase;
+      expect(at(96)).toBe('ok');
+      expect(at(97)).toBe('warn');
+    });
+
+    it('never goes below zero when the reply target name fills the packet', () => {
+      const status = computeComposerLimitStatus('', 'meshcore', {
+        ...meshcoreReply,
+        replyToSenderName: 'x'.repeat(150),
+      });
+      expect(status.bodyLimit).toBe(0);
+    });
+  });
+
+  it.each([
+    ['meshtastic', MESHTASTIC_PAYLOAD_LIMIT],
+    ['meshcore', 160],
+    ['meshcom', MESHCOM_PAYLOAD_LIMIT],
+    ['reticulum', RETICULUM_LXMF_PAYLOAD_LIMIT],
+  ] as const)('counts %s text in the bytes of its limit', (protocol, limit) => {
+    // Two bytes per letter: half as many letters fill the limit.
+    const full = computeComposerLimitStatus('ü'.repeat(limit / 2), protocol, {
+      composerContext: 'dm',
+    });
+    expect(full.bodyLimit).toBe(limit);
+    expect(full.byteCount).toBe(limit);
+    expect(full.charCount).toBe(limit / 2);
+    expect(full.phase).toBe('warn');
+    const over = computeComposerLimitStatus('ü'.repeat(limit / 2) + 'a', protocol, {
+      composerContext: 'dm',
+    });
+    expect(over.phase).toBe(protocol === 'meshcore' ? 'overMax' : 'split');
+  });
+
+  describe('showCounter', () => {
+    it.each(['meshtastic', 'meshcore', 'meshcom'] as const)('is on for an empty %s box', (p) => {
+      expect(computeComposerLimitStatus('', p).showCounter).toBe(true);
+    });
+
+    it('waits for the last fifth of the LXMF limit, which is too large to write towards', () => {
+      const at = (chars: number) =>
+        computeComposerLimitStatus('a'.repeat(chars), 'reticulum').showCounter;
+      expect(at(0)).toBe(false);
+      expect(at(3275)).toBe(false);
+      expect(at(3276)).toBe(true);
+      expect(at(5000)).toBe(true);
+    });
+
+    it('is on for an RRC hub limit and off for a draft that has no limit', () => {
+      const rrc = { payloadLimitOverride: 335 };
+      expect(computeComposerLimitStatus('', 'reticulum', rrc).showCounter).toBe(true);
+      expect(
+        computeComposerLimitStatus('/help', 'reticulum', { ...rrc, suppressLimits: true })
+          .showCounter,
+      ).toBe(false);
+    });
   });
 
   it('returns overMax when text exceeds total max chars', () => {
