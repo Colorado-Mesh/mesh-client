@@ -1946,6 +1946,50 @@ describe('useMeshcoreRuntime traceRoute over a route the radio knows', () => {
     expect(ended).toBe(end);
   });
 
+  it.each([
+    { end: 'the user stops it', after: 'the known route', relays: 1 },
+    { end: 'the user stops it', after: 'the shorter route', relays: 2 },
+    { end: 'the radio disconnects', after: 'the known route', relays: 1 },
+    { end: 'the radio disconnects', after: 'the shorter route', relays: 2 },
+  ])('a ping ends without an error when $end during the advert after $after', async (ping) => {
+    const { near, mid } = RELAY_HASHES[1];
+    const twoRelays = ping.relays === 2;
+    useHashSize(2);
+    savedHops(twoRelays ? 1 : 2);
+    if (!twoRelays) rememberRoute(mid, 1);
+    const learned = routedContact(0x42, [...mid, ...near]);
+    getContactsMock.mockResolvedValue([
+      twoRelays ? routedContact(0x42, [...near, ...mid]) : routeResetContact([]),
+    ]);
+    startMeshcoreTracePathMultiplexedMock.mockImplementation((...args: unknown[]) => {
+      confirmSend(args);
+      return Promise.reject(new Error('timeout'));
+    });
+    const result = await connectConfiguredRuntime();
+    const stop = new AbortController();
+    sendFloodAdvertMock.mockImplementation(() => {
+      getContactsMock.mockResolvedValue([learned]);
+      setTimeout(() => {
+        if (ping.end === 'the user stops it') stop.abort();
+        else void result.current.disconnect();
+      }, 2_000);
+      return Promise.resolve();
+    });
+
+    vi.useFakeTimers();
+    let ended: unknown;
+    await act(async () => {
+      const outcome = result.current.traceRouteOutcome(FAR_NODE_ID, stop.signal);
+      await vi.advanceTimersByTimeAsync(ONE_HOP_FULL_PRIME_MS);
+      ended = (await outcome).outcome;
+    });
+
+    expect(sendFloodAdvertMock).toHaveBeenCalledTimes(1);
+    expect(ended).toBe('cancelled');
+    expect(sentWirePaths().at(-1)).toEqual(wireOver(2, twoRelays ? near : mid));
+    expect(result.current.meshcorePingErrors.get(FAR_NODE_ID)).toBeUndefined();
+  });
+
   it('the full-key retry to a repeater the radio lists as direct keeps its long wait', async () => {
     getContactsMock.mockResolvedValue([
       makeRoutedRadioContact({
