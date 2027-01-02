@@ -21,6 +21,7 @@ import { patchMeshcoreCompanionTxEchoFilter } from '../../meshcoreCompanionTxEch
 import { notifyBlePrimaryRfLinkReady } from '../../meshcoreDualNobleBleInit';
 import { createSerializedWritableStream } from '../../meshtastic/meshtasticTransportLossDetection';
 import { parseTcpAddress } from '../../parseTcpAddress';
+import { loadPickedSerialPortSignature, savePickedSerialPort } from '../../pickedSerialPorts';
 import { isProtocolSerialRfAutoConnectInFlight } from '../../protocolRfAutoConnectGate';
 import { getReticulumBleBondDesyncActive } from '../../reticulum/reticulumBleBondDesync';
 import { noteSavedPortAsChosen, saveOpenedSerialPort } from '../../serialChosenPort';
@@ -32,6 +33,7 @@ import {
 import { openSerialPortWithTimeout } from '../../serialPortRecovery';
 import {
   isAmbiguousSerialPortMatchError,
+  loadLastSerialPortSignature,
   selectGrantedSerialPort,
 } from '../../serialPortSignature';
 import {
@@ -543,6 +545,7 @@ async function openSerialPort(port: SerialPort): Promise<Connection> {
 async function connectSerial(): Promise<Connection> {
   if (!navigator.serial?.requestPort) throw new Error('Web Serial API not available');
   const port = await navigator.serial.requestPort();
+  savePickedSerialPort(port);
   return withExclusiveSerialPortClaim('meshcore', port, async () => {
     await closeSerialPortIfOpen(port);
     saveOpenedSerialPort('meshcore', port);
@@ -559,7 +562,7 @@ export async function reconnectMeshcoreSerial(
     throw new Error('Web Serial API not available');
   }
   const ports = await navigator.serial.getPorts();
-  // A click on a saved radio means the one picked last, which may not have answered yet.
+  // A click on a saved radio means that one, the app itself the one that answered last.
   const isAppStart = isProtocolSerialRfAutoConnectInFlight('meshcore');
   const isByTheApp = opts?.reopen || isAppStart;
   let port: SerialPort;
@@ -568,7 +571,9 @@ export async function reconnectMeshcoreSerial(
       ports,
       lastPortId,
       opts?.reopen ? getLastClaimedSerialPort('meshcore') : null,
-      isByTheApp ? 'meshcore' : undefined,
+      isByTheApp
+        ? loadLastSerialPortSignature('meshcore')
+        : loadPickedSerialPortSignature(lastPortId),
     );
   } catch (err) {
     if (isAmbiguousSerialPortMatchError(err)) {

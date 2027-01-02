@@ -9,10 +9,10 @@ import {
 import type { MeshProtocol } from './types';
 
 /**
- * A click on a saved radio opens the port that is saved for all protocols: the one that the user
- * opened last in any of them. The app opens radios by itself too, and then maybe another one: at
- * app start the one that answered the protocol last, and after a failed connect the one that worked
- * before. That must not change what a click opens.
+ * A click on a radio that an older version saved (see `pickedSerialPorts.ts`) opens the port that is
+ * saved for all protocols: the one that the user opened last in any of them. The app opens radios by
+ * itself too, and then maybe another one: at app start the one that answered the protocol last, and
+ * after a failed connect the one that worked before. That must not change what a click opens.
  *
  * So each protocol has a chosen port here, and saves only that one for all. It is the one that the
  * user opened there last, or at app start the saved one. Two protocols never have the same one.

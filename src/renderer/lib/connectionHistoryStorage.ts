@@ -6,6 +6,7 @@ import {
   MESHCOM_KISS_TCP_PORT,
   MESHCOM_NETCONSOLE_PORT,
 } from '@/shared/meshcomConstants';
+import { REGISTERED_MESH_PROTOCOLS } from '@/shared/meshProtocol';
 
 import {
   clearLastConnection,
@@ -15,6 +16,7 @@ import {
   saveLastConnection,
 } from './lastConnectionStorage';
 import { parseStoredJson } from './parseStoredJson';
+import { removePickedSerialPort } from './pickedSerialPorts';
 import type { ConnectionType, MeshProtocol } from './types';
 
 export interface UpsertConnectionHistoryOptions {
@@ -367,6 +369,11 @@ export function deleteConnectionHistory(
       return null;
     }
   }
+  // The same radio can be saved for more than one protocol.
+  const portId = removed.serialPortId;
+  const isSavedFor = (p: MeshProtocol) =>
+    loadConnectionHistory(p).some((entry) => entry.serialPortId === portId);
+  if (portId && !REGISTERED_MESH_PROTOCOLS.some(isSavedFor)) removePickedSerialPort(portId);
   return next;
 }
 

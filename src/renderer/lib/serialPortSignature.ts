@@ -209,14 +209,14 @@ export function isSerialPortTakenError(err: unknown): boolean {
  * When 2+ ports share the saved signature, throws {@link SERIAL_MULTIPLE_MATCH_ERROR}
  * so callers open the picker instead of binding the wrong Dual CP2105 interface.
  *
- * With `ownPort`, the port the caller had, only that device matches. Otherwise the one that is
- * saved for `protocol` does, or without that the one that the app opened last.
+ * With `ownPort`, the port the caller had, only that device matches. Otherwise the one with
+ * `savedSignature` does, by default the one that the app opened last.
  */
 export function selectGrantedSerialPort(
   ports: SerialPort[],
   lastPortId?: string | null,
   ownPort?: SerialPort | null,
-  protocol?: MeshProtocol,
+  savedSignature = loadLastSerialPortSignature(),
 ): SerialPort {
   if (ports.length === 0) {
     throw new Error('No previously granted serial ports found');
@@ -228,7 +228,7 @@ export function selectGrantedSerialPort(
   if (wantedId) {
     port = (ports as (SerialPort & { portId?: string })[]).find((p) => p.portId === wantedId);
   }
-  const lastSignature = ownPort ? getPortSignature(ownPort) : loadLastSerialPortSignature(protocol);
+  const lastSignature = ownPort ? getPortSignature(ownPort) : savedSignature;
   if (!port && lastSignature) {
     const matches = ports.filter(
       (candidate) =>

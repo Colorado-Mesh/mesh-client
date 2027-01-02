@@ -10,6 +10,11 @@ import {
   upsertConnectionHistory,
 } from './connectionHistoryStorage';
 import { loadLastConnection, saveLastConnection } from './lastConnectionStorage';
+import {
+  loadPickedSerialPortSignature,
+  notePickedPortId,
+  savePickedSerialPort,
+} from './pickedSerialPorts';
 
 describe('connectionHistoryStorage', () => {
   beforeEach(() => {
@@ -218,6 +223,19 @@ describe('connectionHistoryStorage', () => {
     deleteConnectionHistory('meshcom', 'id-only');
     expect(loadConnectionHistory('meshcom')).toEqual([]);
     expect(loadLastConnection('meshcom')).toBeNull();
+  });
+
+  it('forgets which radio a deleted serial device is once no protocol has it saved', () => {
+    notePickedPortId('port-1');
+    savePickedSerialPort({ getInfo: () => ({ usbProductId: 1 }) } as unknown as SerialPort);
+    for (const protocol of ['meshtastic', 'meshcore'] as const) {
+      upsertConnectionHistory(protocol, { type: 'serial', serialPortId: 'port-1' }, 1, 'id-1');
+    }
+
+    deleteConnectionHistory('meshtastic', 'id-1');
+    expect(loadPickedSerialPortSignature('port-1')?.usbProductId).toBe(1);
+    deleteConnectionHistory('meshcore', 'id-1');
+    expect(loadPickedSerialPortSignature('port-1')).toBeNull();
   });
 
   it('trims history to the max cap', () => {

@@ -25,6 +25,7 @@ import { saveLastConnection } from '../lib/lastConnectionStorage';
 import { setMeshProfileState } from '../lib/meshProfiles/meshProfileStore';
 import { disconnectRfAndClearChannelsForMeshProfileSwitch } from '../lib/meshProfiles/meshProfileSwitchTeardown';
 import { ensureOfflineProtocolIdentities } from '../lib/offlineProtocolIdentities';
+import { notePickedPortId } from '../lib/pickedSerialPorts';
 import {
   beginProtocolSerialRfAutoConnectAttempt,
   endProtocolSerialRfAutoConnectAttempt,
@@ -171,6 +172,7 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
           picked.forgotten = false;
           // The panel keeps the id that Electron has for the port. The port itself has none.
           localStorage.setItem(LAST_SERIAL_PORT_KEY, picked.name);
+          notePickedPortId(picked.name);
           return picked;
         },
       },
@@ -1070,7 +1072,7 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     }
 
     async function expectClickOpensRadioOfSecond(): Promise<void> {
-      const row = await automatic(second, radio2.name);
+      const row = await automatic(second, 'a port that an older version saved');
       await runUntil(() => row() !== 'pending');
 
       expect(row()).toBe('connected');
@@ -1191,30 +1193,47 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
       },
     );
 
-    it(`a click on the saved radio of ${second} opens that when ${first} gave up before it had connected`, async () => {
-      await atAppStart(first);
-      await advance(300);
-      granted.delete(radio1);
-      pullCable(radio1);
-      await startApp([second]);
-      await runUntil(() => app.current[first].state.serialNeedsReselect === true, 6_000);
+    it.each(['', ', on a board that MeshCom has too'])(
+      `a click on the saved radio of ${second} opens that when ${first} gave up before it had connected%s`,
+      async (what) => {
+        if (what) saveLastSerialPortSignature(radio1.asPort(), 'meshcom');
+        await atAppStart(first);
+        await advance(300);
+        granted.delete(radio1);
+        pullCable(radio1);
+        await runUntil(() => app.current[first].state.serialNeedsReselect === true, 6_000);
 
-      await expectClickOpensRadioOfSecond();
-    });
+        await expectClickOpensRadioOfSecond();
+      },
+    );
 
-    it(`what an older version saved for all protocols stays when ${first} gave up on a board that MeshCom has too`, async () => {
-      saveLastSerialPortSignature(radio1.asPort(), 'meshcom');
-      await atAppStart(first);
-      await advance(300);
-      granted.delete(radio1);
-      pullCable(radio1);
-      await runUntil(() => app.current[first].state.serialNeedsReselect === true, 6_000);
-
-      const row = await automatic(second, 'a port that an older version saved');
+    it(`a click on the saved radio of ${first} opens that, not the one that was picked last`, async () => {
+      const row = await automatic(first, radio1.name);
       await runUntil(() => row() !== 'pending');
 
       expect(row()).toBe('connected');
-      expect(getSerialOpenHold(second)).toBe(radio2);
+      expect(getSerialOpenHold(first)).toBe(radio1);
+    });
+
+    it(`a click on the saved radio of ${first} opens no other one when that is unplugged`, async () => {
+      granted.delete(radio1);
+
+      const row = await automatic(first, radio1.name);
+      await runUntil(() => row() !== 'pending');
+
+      expect(row()).toContain('No matching previously used serial device');
+    });
+
+    it(`a click on the saved radio of ${first} opens the port picker when there is one more of the kind`, async () => {
+      const twin = new UsbRadio('radio 3', 0x1001);
+      granted.add(twin);
+      choice = twin;
+
+      const row = await automatic(first, radio1.name);
+      await runUntil(() => row() !== 'pending');
+
+      expect(row()).toBe('connected');
+      expect(getSerialOpenHold(first)).toBe(twin);
     });
   });
 
@@ -1261,7 +1280,7 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
       await sleepAndWake();
       await runUntil(() => getSerialOpenHold(protocol) !== null);
       await advance(3_000);
-      const row = await automatic(protocol);
+      const row = await automatic(protocol, radio2.name);
       await runUntil(() => row() !== 'pending');
 
       expect(row()).toBe('connected');
@@ -1282,7 +1301,7 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
     granted = new Set([radio1, radio2]);
     radio2.broken = false;
 
-    const row = await automatic('meshtastic');
+    const row = await automatic('meshtastic', radio1.name);
     await runUntil(() => row() !== 'pending');
 
     expect(row()).toBe('connected');
@@ -1309,7 +1328,7 @@ describe('a USB port after a connect that was cancelled or replaced', () => {
         await advance(30_000);
       }
 
-      const row = await automatic(user);
+      const row = await automatic(user, radio2.name);
       await runUntil(() => row() !== 'pending');
 
       expect(row()).toBe('connected');

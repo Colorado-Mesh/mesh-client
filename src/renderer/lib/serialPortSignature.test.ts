@@ -7,6 +7,7 @@ import {
   isAmbiguousSerialPortMatchError,
   isSerialNoMatchError,
   LAST_SERIAL_PORT_SIGNATURE_KEY,
+  loadLastSerialPortSignature,
   persistSerialPortIdentity,
   saveLastSerialPortSignature,
   selectGrantedSerialPort,
@@ -137,19 +138,22 @@ describe('serialPortSignature', () => {
     it('counts for that protocol instead of the one that any protocol opened last', () => {
       saveLastSerialPortSignature(own, 'meshcore');
       const ports = [lastOfAll, own];
-      expect(selectGrantedSerialPort(ports, null, null, 'meshcore')).toBe(own);
+      const saved = loadLastSerialPortSignature('meshcore');
+      expect(selectGrantedSerialPort(ports, null, null, saved)).toBe(own);
       expect(selectGrantedSerialPort(ports, null)).toBe(lastOfAll);
     });
 
     it('is not replaced by the one of another protocol while it is unplugged', () => {
       saveLastSerialPortSignature(own, 'meshcore');
-      expect(() => selectGrantedSerialPort([lastOfAll], null, null, 'meshcore')).toThrow(
+      const saved = loadLastSerialPortSignature('meshcore');
+      expect(() => selectGrantedSerialPort([lastOfAll], null, null, saved)).toThrow(
         SERIAL_NO_MATCH_ERROR,
       );
     });
 
     it('is the one of an older version, which saved one for all protocols', () => {
-      expect(selectGrantedSerialPort([own, lastOfAll], null, null, 'meshcore')).toBe(lastOfAll);
+      const saved = loadLastSerialPortSignature('meshcore');
+      expect(selectGrantedSerialPort([own, lastOfAll], null, null, saved)).toBe(lastOfAll);
     });
 
     it('is forgotten on giving up only if it can also be the one of another protocol', () => {

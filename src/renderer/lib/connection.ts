@@ -18,6 +18,7 @@ import { notifyBlePrimaryRfLinkReady } from './meshcoreDualNobleBleInit';
 import { armMeshtasticLateConfigureRetryableSwallow } from './meshtastic/meshtasticLateConfigureRetryableSwallow';
 import { sendMeshtasticPhoneApiDisconnect } from './meshtastic/meshtasticPhoneApiDisconnect';
 import { parseMeshtasticTcpAddress } from './parseMeshtasticTcpAddress';
+import { loadPickedSerialPortSignature, savePickedSerialPort } from './pickedSerialPorts';
 import { isProtocolSerialRfAutoConnectInFlight } from './protocolRfAutoConnectGate';
 import {
   isBlePeripheralConflictErrorMessage,
@@ -44,6 +45,7 @@ export { closeSerialPortIfOpen };
 import {
   getPortSignature,
   isAmbiguousSerialPortMatchError,
+  loadLastSerialPortSignature,
   persistSerialPortIdentity,
   selectGrantedSerialPort,
 } from './serialPortSignature';
@@ -275,6 +277,7 @@ export async function createConnection(
       let serialClaimAbandoned = false;
       serialApi.requestPort = async (options?: { filters?: unknown[] }) => {
         const p = await origRequestPort(options);
+        savePickedSerialPort(p);
         startSerialOpenDeadline();
         capturedSerialPort.port = p;
         const end = await beginExclusiveSerialClaim('meshtastic');
@@ -460,7 +463,7 @@ export async function reconnectSerial(
   console.debug(
     `[connection] reconnectSerial: getPorts returned ${ports.length} port(s), lastPortId=${lastPortId ?? 'none'}`,
   );
-  // A click on a saved radio means the one picked last, which may not have answered yet.
+  // A click on a saved radio means that one, the app itself the one that answered last.
   const isAppStart = isProtocolSerialRfAutoConnectInFlight('meshtastic');
   const isByTheApp = opts?.reopen || isAppStart;
   let port: SerialPort;
@@ -469,7 +472,9 @@ export async function reconnectSerial(
       ports,
       lastPortId,
       opts?.reopen ? getLastClaimedSerialPort('meshtastic') : null,
-      isByTheApp ? 'meshtastic' : undefined,
+      isByTheApp
+        ? loadLastSerialPortSignature('meshtastic')
+        : loadPickedSerialPortSignature(lastPortId),
     );
   } catch (err) {
     // Dual CP2105 (Standard + Enhanced) share VID/PID — open the picker instead of

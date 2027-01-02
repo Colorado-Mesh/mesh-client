@@ -233,6 +233,7 @@ import {
 } from '../lib/mqttProfiles';
 import { requestOpenSetting } from '../lib/openSettingRequest';
 import { parseStoredJson } from '../lib/parseStoredJson';
+import { notePickedPortId } from '../lib/pickedSerialPorts';
 import {
   blePickerDisplayName,
   defaultPickerSort,
@@ -2707,6 +2708,7 @@ function LoraConnectionPanelImpl({
               clearTimeout(autoConnectTimeoutRef.current);
               autoConnectTimeoutRef.current = null;
             }
+            notePickedPortId(match.portId);
             window.electronAPI.selectSerialPort(match.portId);
             setConnectionStage('connectionPanel.stageConnecting');
             return;
@@ -3040,6 +3042,7 @@ function LoraConnectionPanelImpl({
       const conn: LastConnection = { type: 'serial', serialPortId: portId };
       saveLastConnection(protocol, conn);
       setLastConnection(conn);
+      notePickedPortId(portId);
       window.electronAPI.selectSerialPort(portId);
       setShowSerialPicker(false);
       setConnectionStage('connectionPanel.stageConnecting');
